@@ -37,20 +37,37 @@ GPL 头或从 GPL 源码抄来的结构体/宏。
 
 | 组件 | 来源 | pin | 落点 |
 |---|---|---|---|
-| Linux（含 cfg80211/mac80211/rtw88） | 本机 `../../linux-upstream` 或远端 | `b98a1dfd`（v7.3-rc2） | `external/linux/` |
-| rtw8822b 固件 | linux-firmware | 取时记录 | `external/firmware/` |
+| Linux（含 cfg80211/mac80211/rtw88） | 本机 `../../linux-upstream` 或远端 | `b98a1dfd4661`（v7.3-rc2） | `external/linux/` |
+| rtw8822b 固件 | linux-firmware（kernel.org） | sha256 `a72da690…` | `external/firmware/` |
 
 CherryUSB 的 pin 属于 BSP（`../cherryusb/`），不在本仓。每条 run 写自己用的 pin；
 `manifests/pins.md` 是汇总。
 
-## 构建顺序（P1 起）
+## 构建顺序（S4 起）
 
-1. `linuxkpi/` → 静态库（host 编译先过）。
-2. `external/linux` 的 `net/wireless` + `net/mac80211` → 静态库（G0 闭包）。
-3. `external/linux/.../rtw88` + `ports/rtw88` → 静态库。
-4. BSP（`../`）把本仓产物 + CherryUSB 链成 `rtos.bin`。
+1. `linuxkpi/`（BSD 域）→ 目标文件；BSD 域的 include 路径**不含** `external/linux/include`。
+2. `external/linux` 的 `net/wireless` + `net/mac80211`（GPL 域）→ 目标文件（C0 闭包）。
+3. `external/linux/.../rtw88` + `ports/rtw88`（GPL 域）→ 目标文件。
+4. 本仓 `tools/build-image.sh` 调 BSP 的 `PROFILE=rk3568-itx-wifi-bsp` 导出
+   `libbsp.a`/flags，再链成 `build/rtos.bin`（ADR-0003：最终链接在栈侧）。
 
-**G0 判据**：链接成功，`nm -u` 只剩清单里的待补符号；清单进 `runs/stack/`。
+**C0 判据**：链接成功，`nm -u` 只剩清单里的待补符号；清单进 `runs/stack/`。
+
+### 当前状态（S4.0，2026-12-09）
+
+- 外部树 `b98a1dfd`、固件 `a72da690…` 已取回并由 `tools/fetch-*.sh --check` 校验。
+- linuxkpi 基线（`fdceccb9`）已导入；许可门过；86 TU 清单冻结。
+- 首次 census：BSD 8/8，GPL 0/78；缺口分类见
+  `../../runs/stack/2026-12-09-s4-foundation/RUN.md`。
+- 尚未上板；C0 链接未跑。
+
+```sh
+tools/fetch-linux.sh --check
+tools/fetch-firmware.sh --check
+tools/import-linuxkpi.sh --check
+make check          # 许可门 + 清单
+make census         # 逐 TU 编译，写 build/census/summary.{md,json}
+```
 
 ## 不要做
 
