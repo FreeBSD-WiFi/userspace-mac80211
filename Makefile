@@ -6,9 +6,10 @@
 #   - linuxkpi/   BSD-3.  Its include path intentionally does NOT contain
 #                 external/linux/include, so a GPL header cannot be pulled in
 #                 by accident (ADR-0003 / docs/GPL-SOURCES.md §4).
-#   - external/linux/  GPL-2.0 (rtw88 dual).  Compiles against the real
-#                 cfg80211/mac80211 headers, with the linuxkpi face shadowing
-#                 the kernel's linux/* and asm/* headers.
+#   - LINUX_KERNEL_DIR  GPL-2.0 (rtw88 dual).  The pinned kernel tree supplies
+#                 the GPL sources and the real cfg80211/mac80211 headers; the
+#                 linuxkpi face shadows the kernel's linux/* and asm/* headers
+#                 (docs/GPL-SOURCES.md §4).
 #
 # Targets:
 #   make fetch        materialize external/linux + external/firmware
@@ -22,7 +23,8 @@
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BSP ?= $(ROOT)/..
-LINUX ?= $(ROOT)/external/linux
+LINUX_KERNEL_DIR ?= $(ROOT)/external/linux
+LINUX := $(LINUX_KERNEL_DIR)
 BUILD ?= $(ROOT)/build
 OBJ := $(BUILD)/obj
 GEN := $(BUILD)/gen
@@ -118,29 +120,29 @@ $(GEN_KERNEL)/asm/kernel-hwcap.h: $(LINUX)/arch/arm64/tools/gen-kernel-hwcaps.sh
 # and the real linux/compiler.h carries the __cold/__noreturn attributes the
 # same headers declare. In the GPL domain they pass through; the BSD domain
 # keeps the smaller face and never sees external/linux.
-$(GEN_GPL)/linux/types.h:
+$(GEN_GPL)/linux/types.h: $(LINUX_KERNEL_DIR)/include/linux/types.h
 	@mkdir -p $(dir $@)
-	@printf '#include "../../../external/linux/include/linux/types.h"\n' > $@
+	@printf '#include "%s"\n' '$(abspath $<)' > $@
 
-$(GEN_GPL)/linux/compiler.h:
+$(GEN_GPL)/linux/compiler.h: $(LINUX_KERNEL_DIR)/include/linux/compiler.h
 	@mkdir -p $(dir $@)
-	@printf '#include "../../../external/linux/include/linux/compiler.h"\n' > $@
+	@printf '#include "%s"\n' '$(abspath $<)' > $@
 
-$(GEN_GPL)/linux/time.h:
+$(GEN_GPL)/linux/time.h: $(LINUX_KERNEL_DIR)/include/linux/time.h
 	@mkdir -p $(dir $@)
-	@printf '#include "../../../external/linux/include/linux/time.h"\n' > $@
+	@printf '#include "%s"\n' '$(abspath $<)' > $@
 
 # The BSD face also spells the log2 helpers (as macros/one inline). The real
 # kernel header declares the same names; in the GPL domain the kernel's
 # definitions win, so drop the face's spellings before including it.
-$(GEN_GPL)/linux/log2.h:
+$(GEN_GPL)/linux/log2.h: $(LINUX_KERNEL_DIR)/include/linux/log2.h
 	@mkdir -p $(dir $@)
 	@printf '%s\n' \
 	  '#undef ilog2' \
 	  '#undef __roundup_pow_of_two' '#undef roundup_pow_of_two' \
 	  '#undef __rounddown_pow_of_two' '#undef rounddown_pow_of_two' \
 	  '#define is_power_of_2 __wifi_kernel_is_power_of_2' \
-	  '#include "../../../external/linux/include/linux/log2.h"' > $@
+	  '#include "$(abspath $(LINUX_KERNEL_DIR)/include/linux/log2.h)"' > $@
 
 config: $(CONFIG_H) $(GEN)/generated/utsrelease.h \
 	$(GEN)/generated/uapi/linux/version.h $(GEN)/generated/bounds.h \
@@ -178,7 +180,9 @@ check: config
 	@bash $(ROOT)/tools/check-license.sh
 	@test -z '$(OTHER_SRCS)' || { echo "unknown source group: $(OTHER_SRCS)" >&2; exit 1; }
 	@test -n '$(BSD_SRCS)' -a -n '$(GPL_SRCS)' || { echo "source list is incomplete" >&2; exit 1; }
+	@test -d '$(LINUX_KERNEL_DIR)' || { echo "LINUX_KERNEL_DIR missing: $(LINUX_KERNEL_DIR)" >&2; exit 1; }
 	@echo "source list: $(words $(SRCS)) TUs ($(words $(BSD_SRCS)) BSD, $(words $(GPL_SRCS)) GPL)"
+	@echo "LINUX_KERNEL_DIR: $(LINUX_KERNEL_DIR)"
 
 fetch:
 	@$(ROOT)/tools/fetch-linux.sh

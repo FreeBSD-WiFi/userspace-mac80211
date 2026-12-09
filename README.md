@@ -67,7 +67,16 @@ tools/fetch-firmware.sh --check
 tools/import-linuxkpi.sh --check
 make check          # 许可门 + 清单
 make census         # 逐 TU 编译，写 build/census/summary.{md,json}
+
+# 内核树可指定任意完整 checkout（默认 external/linux）
+make LINUX_KERNEL_DIR=/path/to/linux check
+make LINUX_KERNEL_DIR=/path/to/linux census
 ```
+
+GPL 源文件和真头都从 `LINUX_KERNEL_DIR` 取；linuxkpi 头按 `docs/GPL-SOURCES.md` §4
+遮蔽内核头（OS 替换面），不是把整棵内核头替换掉。把内核头整体前置的 kernel-first
+试验在 2026-12-09 做过，停在同名类型/宏重复定义，代码已回退；记录见
+`../../runs/stack/2026-12-09-s4-kernel-dir/RUN.md`。
 
 ## 不要做
 
