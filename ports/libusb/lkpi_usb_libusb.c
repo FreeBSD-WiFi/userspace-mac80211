@@ -1,0 +1,356 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * lkpi_usb_libusb.c - lkpi_usb_be_ops over the BSP libusb API.
+ *
+ * The engine (external/linuxkpi/bus/usb.c) owns urbs and deferred
+ * completions; this backend only moves one transfer and reports its outcome.
+ * The one subtle rule is the completion handoff: a driver's completion may
+ * resubmit the same endpoint, so the slot is freed for the next submit only
+ * after the engine's callback has returned. A killer waits on the slot's
+ * dedicated semaphore, which is released after that callback.
+ */
+#include <stdint.h>
+#include <string.h>
+
+#include "lkpi_usb_libusb.h"
+
+#include <linux/usb.h>
+
+static int lkpi_usb_libusb_control_transfer(void *arg,
+    struct lkpi_usb_be_hubport *port,
+    const struct lkpi_usb_setup_packet *setup, void *buffer);
+
+static int
+map_libusb_error(int rc)
+{
+	switch (rc) {
+	case LIBUSB_ERROR_IO:		return -LKPI_USB_BE_ERR_IO;
+	case LIBUSB_ERROR_INVALID_PARAM:	return -LKPI_USB_BE_ERR_INVAL;
+	case LIBUSB_ERROR_NO_DEVICE:	return -LKPI_USB_BE_ERR_NODEV;
+	case LIBUSB_ERROR_NOT_FOUND:	return -LKPI_USB_BE_ERR_INVAL;
+	case LIBUSB_ERROR_BUSY:		return -LKPI_USB_BE_ERR_BUSY;
+	case LIBUSB_ERROR_TIMEOUT:	return -LKPI_USB_BE_ERR_TIMEOUT;
+	case LIBUSB_ERROR_OVERFLOW:	return -LKPI_USB_BE_ERR_IO;
+	case LIBUSB_ERROR_PIPE:		return -LKPI_USB_BE_ERR_STALL;
+	case LIBUSB_ERROR_NO_MEM:	return -LKPI_USB_BE_ERR_NOMEM;
+	case LIBUSB_ERROR_NOT_SUPPORTED:	return -LKPI_USB_BE_ERR_NOTSUPP;
+	default:			return -LKPI_USB_BE_ERR_IO;
+	}
+}
+
+static int
+map_status(enum libusb_transfer_status status)
+{
+	switch (status) {
+	case LIBUSB_TRANSFER_COMPLETED:	return 0;
+	case LIBUSB_TRANSFER_ERROR:	return -LKPI_USB_BE_ERR_IO;
+	case LIBUSB_TRANSFER_TIMED_OUT:	return -LKPI_USB_BE_ERR_TIMEOUT;
+	case LIBUSB_TRANSFER_CANCELLED:	return -LKPI_USB_BE_ERR_CANCELLED;
+	case LIBUSB_TRANSFER_STALL:	return -LKPI_USB_BE_ERR_STALL;
+	case LIBUSB_TRANSFER_NO_DEVICE:	return -LKPI_USB_BE_ERR_NODEV;
+	case LIBUSB_TRANSFER_OVERFLOW:	return -LKPI_USB_BE_ERR_IO;
+	default:			return -LKPI_USB_BE_ERR_IO;
+	}
+}
+
+static struct lkpi_usb_libusb_slot *
+slot_find(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be)
+{
+	unsigned int i;
+
+	for (i = 0; i < LKPI_USB_LIBUSB_SLOTS; i++) {
+		if (ctx->slots[i].state != 0 && ctx->slots[i].be == be)
+			return &ctx->slots[i];
+	}
+	return NULL;
+}
+
+static struct lkpi_usb_libusb_slot *
+slot_alloc(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be)
+{
+	struct lkpi_usb_libusb_slot *slot = NULL;
+	unsigned int i;
+
+	osMutexAcquire(ctx->lock, osWaitForever);
+	for (i = 0; i < LKPI_USB_LIBUSB_SLOTS; i++) {
+		if (ctx->slots[i].state == 0) {
+			slot = &ctx->slots[i];
+			slot->state = 1;
+			slot->be = be;
+			slot->zlp_pending = 0;
+			slot->kill_wait = 0;
+			break;
+		}
+	}
+	osMutexRelease(ctx->lock);
+	if (slot != NULL)
+		(void)osSemaphoreAcquire(slot->killed, 0); /* drain stale */
+	return slot;
+}
+
+static void
+slot_finish(struct lkpi_usb_libusb *ctx, struct lkpi_usb_libusb_slot *slot,
+    enum libusb_transfer_status status, int actual)
+{
+	struct lkpi_usb_be_urb *be = slot->be;
+
+	if (be == NULL)
+		return;
+
+	be->actual_length = (u32)actual;
+	be->errorcode = map_status(status);
+	if (be->complete != NULL)
+		be->complete(be->arg, actual);
+
+	osMutexAcquire(ctx->lock, osWaitForever);
+	slot->be = NULL;
+	slot->state = 0;
+	if (slot->kill_wait) {
+		slot->kill_wait = 0;
+		osSemaphoreRelease(slot->killed);
+	}
+	osMutexRelease(ctx->lock);
+}
+
+static struct lkpi_usb_libusb_ep *
+urb_ep(struct lkpi_usb_be_urb *be)
+{
+	if (be == NULL || be->ep == NULL || be->ep->hcpriv == NULL)
+		return NULL;
+	return (struct lkpi_usb_libusb_ep *)be->ep->hcpriv;
+}
+
+static void
+xfer_cb(struct libusb_transfer *xfer)
+{
+	struct lkpi_usb_libusb_slot *slot = xfer->user_data;
+	struct lkpi_usb_libusb *ctx = slot->ctx;
+	struct lkpi_usb_libusb_ep *ep = urb_ep(slot->be);
+
+	if (xfer == slot->zlp) {
+		enum libusb_transfer_status st = xfer->status == LIBUSB_TRANSFER_COMPLETED ?
+		    (enum libusb_transfer_status)slot->data_status : xfer->status;
+
+		slot_finish(ctx, slot, st, slot->data_actual);
+		return;
+	}
+	if (slot->zlp_pending && ep != NULL && xfer->status == LIBUSB_TRANSFER_COMPLETED) {
+		slot->data_actual = xfer->actual_length;
+		slot->data_status = xfer->status;
+		slot->zlp_pending = 0;
+		libusb_fill_bulk_transfer(slot->zlp, ctx->handle, ep->addr, NULL,
+		    0, xfer_cb, slot, 0);
+		if (libusb_submit_transfer(slot->zlp) == 0)
+			return;
+	}
+	slot_finish(ctx, slot, xfer->status, xfer->actual_length);
+}
+
+static int
+submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
+    struct lkpi_usb_libusb_ep *ep)
+{
+	struct lkpi_usb_libusb_slot *slot;
+	int rc;
+
+	slot = slot_alloc(ctx, be);
+	if (slot == NULL)
+		return -LKPI_USB_BE_ERR_NOMEM;
+	slot->ctx = ctx;
+	slot->zlp_pending = (be->transfer_flags & LKPI_USB_BE_URB_ZERO_PACKET) != 0 &&
+	    be->transfer_buffer_length != 0 && ep->maxp != 0 &&
+	    (be->transfer_buffer_length % ep->maxp) == 0;
+
+	if (ep->type == USB_ENDPOINT_XFER_INT)
+		libusb_fill_interrupt_transfer(slot->xfer, ctx->handle, ep->addr,
+		    be->transfer_buffer, (int)be->transfer_buffer_length,
+		    xfer_cb, slot, 0);
+	else
+		libusb_fill_bulk_transfer(slot->xfer, ctx->handle, ep->addr,
+		    be->transfer_buffer, (int)be->transfer_buffer_length,
+		    xfer_cb, slot, 0);
+
+	rc = libusb_submit_transfer(slot->xfer);
+	if (rc != 0) {
+		osMutexAcquire(ctx->lock, osWaitForever);
+		slot->be = NULL;
+		slot->state = 0;
+		osMutexRelease(ctx->lock);
+		return map_libusb_error(rc);
+	}
+	return 0;
+}
+
+static int
+submit_sync(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
+    struct lkpi_usb_libusb_ep *ep)
+{
+	int transferred = 0;
+	int rc;
+
+	if (ep->type == USB_ENDPOINT_XFER_INT)
+		rc = libusb_interrupt_transfer(ctx->handle, ep->addr,
+		    be->transfer_buffer, (int)be->transfer_buffer_length,
+		    &transferred, be->timeout);
+	else
+		rc = libusb_bulk_transfer(ctx->handle, ep->addr,
+		    be->transfer_buffer, (int)be->transfer_buffer_length,
+		    &transferred, be->timeout);
+
+	be->actual_length = (u32)transferred;
+	be->errorcode = rc < 0 ? map_libusb_error(rc) : 0;
+	return 0;
+}
+
+static int
+lkpi_usb_libusb_submit_urb(void *arg, struct lkpi_usb_be_urb *be)
+{
+	struct lkpi_usb_libusb *ctx = arg;
+	struct lkpi_usb_libusb_ep *ep;
+
+	if (ctx == NULL || ctx->handle == NULL)
+		return -LKPI_USB_BE_ERR_NODEV;
+	if (be == NULL)
+		return -LKPI_USB_BE_ERR_INVAL;
+
+	if (be->setup != NULL) {
+		int rc = lkpi_usb_libusb_control_transfer(ctx, be->hport,
+		    (const struct lkpi_usb_setup_packet *)be->setup,
+		    be->transfer_buffer);
+		if (be->timeout == 0 && be->complete != NULL) {
+			be->actual_length = rc == 0 ? be->transfer_buffer_length : 0;
+			be->errorcode = rc;
+			be->complete(be->arg, rc == 0 ? (int)be->transfer_buffer_length : 0);
+		}
+		return rc;
+	}
+
+	ep = urb_ep(be);
+	if (ep == NULL)
+		return -LKPI_USB_BE_ERR_INVAL;
+	if (be->timeout != 0)
+		return submit_sync(ctx, be, ep);
+	return submit_async(ctx, be, ep);
+}
+
+static int
+lkpi_usb_libusb_kill_urb(void *arg, struct lkpi_usb_be_urb *be)
+{
+	struct lkpi_usb_libusb *ctx = arg;
+	struct lkpi_usb_libusb_slot *slot;
+	int rc = 0;
+
+	if (ctx == NULL || be == NULL)
+		return -LKPI_USB_BE_ERR_INVAL;
+
+	osMutexAcquire(ctx->lock, osWaitForever);
+	slot = slot_find(ctx, be);
+	if (slot == NULL) {
+		osMutexRelease(ctx->lock);
+		return -LKPI_USB_BE_ERR_INVAL;
+	}
+	slot->kill_wait = 1;
+	osMutexRelease(ctx->lock);
+
+	if (slot->xfer != NULL)
+		rc = libusb_cancel_transfer(slot->xfer);
+	if (slot->zlp != NULL && slot->zlp->status == LIBUSB_TRANSFER_COMPLETED)
+		(void)libusb_cancel_transfer(slot->zlp);
+	if (rc != 0 && rc != LIBUSB_ERROR_NOT_FOUND)
+		return map_libusb_error(rc);
+
+	(void)osSemaphoreAcquire(slot->killed, 2000);
+	return 0;
+}
+
+static int
+lkpi_usb_libusb_control_transfer(void *arg, struct lkpi_usb_be_hubport *port,
+    const struct lkpi_usb_setup_packet *setup, void *buffer)
+{
+	struct lkpi_usb_libusb *ctx = arg;
+	int rc;
+
+	(void)port;
+	if (ctx == NULL || ctx->handle == NULL)
+		return -LKPI_USB_BE_ERR_NODEV;
+	if (setup == NULL)
+		return -LKPI_USB_BE_ERR_INVAL;
+
+	rc = libusb_control_transfer(ctx->handle, setup->bmRequestType,
+	    setup->bRequest, setup->wValue, setup->wIndex, buffer,
+	    setup->wLength, 5000);
+	if (rc < 0)
+		return map_libusb_error(rc);
+	if ((setup->bmRequestType & 0x80) != 0 && rc < setup->wLength)
+		return -LKPI_USB_BE_ERR_SHORT;
+	return 0;
+}
+
+static const struct lkpi_usb_be_ops lkpi_usb_libusb_ops = {
+	.submit_urb = lkpi_usb_libusb_submit_urb,
+	.kill_urb = lkpi_usb_libusb_kill_urb,
+	.control_transfer = lkpi_usb_libusb_control_transfer,
+	.poll = NULL,
+};
+
+const struct lkpi_usb_be_ops *
+lkpi_usb_libusb_be_ops(void)
+{
+	return &lkpi_usb_libusb_ops;
+}
+
+int
+lkpi_usb_libusb_init(struct lkpi_usb_libusb *ctx, libusb_device_handle *handle)
+{
+	unsigned int i;
+
+	if (ctx == NULL || handle == NULL)
+		return -1;
+	memset(ctx, 0, sizeof(*ctx));
+	ctx->handle = handle;
+	ctx->lock = osMutexNew(NULL);
+	if (ctx->lock == NULL)
+		return -1;
+	for (i = 0; i < LKPI_USB_LIBUSB_SLOTS; i++) {
+		ctx->slots[i].state = 0;
+		ctx->slots[i].ctx = ctx;
+		ctx->slots[i].xfer = libusb_alloc_transfer(0);
+		ctx->slots[i].zlp = libusb_alloc_transfer(0);
+		ctx->slots[i].killed = osSemaphoreNew(1, 0, NULL);
+		if (ctx->slots[i].xfer == NULL || ctx->slots[i].zlp == NULL ||
+		    ctx->slots[i].killed == NULL) {
+			lkpi_usb_libusb_fini(ctx);
+			return -1;
+		}
+	}
+	return 0;
+}
+
+void
+lkpi_usb_libusb_fini(struct lkpi_usb_libusb *ctx)
+{
+	unsigned int i;
+
+	if (ctx == NULL)
+		return;
+	for (i = 0; i < LKPI_USB_LIBUSB_SLOTS; i++) {
+		if (ctx->slots[i].xfer != NULL) {
+			(void)libusb_cancel_transfer(ctx->slots[i].xfer);
+			libusb_free_transfer(ctx->slots[i].xfer);
+			ctx->slots[i].xfer = NULL;
+		}
+		if (ctx->slots[i].zlp != NULL) {
+			libusb_free_transfer(ctx->slots[i].zlp);
+			ctx->slots[i].zlp = NULL;
+		}
+		if (ctx->slots[i].killed != NULL) {
+			osSemaphoreDelete(ctx->slots[i].killed);
+			ctx->slots[i].killed = NULL;
+		}
+	}
+	if (ctx->lock != NULL) {
+		osMutexDelete(ctx->lock);
+		ctx->lock = NULL;
+	}
+	ctx->handle = NULL;
+}

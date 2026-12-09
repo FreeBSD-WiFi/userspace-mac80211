@@ -25,6 +25,7 @@ LINUXKPI_GPL_DIR ?= $(ROOT)/external/linuxkpi-gpl
 LINUX := $(LINUX_KERNEL_DIR)
 BUILD ?= $(ROOT)/build
 OBJ := $(BUILD)/kpi/obj
+PORT_OBJ := $(BUILD)/kpi/port-obj
 
 CC := aarch64-none-elf-gcc
 AR := aarch64-none-elf-ar
@@ -54,7 +55,12 @@ KPI_SRCS := \
 	linuxkpi_nl80211_probe.c
 
 KPI_OBJS := $(addprefix $(OBJ)/,$(KPI_SRCS:.c=.o))
-KPI_DEPS := $(KPI_OBJS:.o=.d)
+
+PORT_SRCS := \
+	ports/libusb/lkpi_usb_libusb.c \
+	ports/libusb/lkpi_usbh_libusb.c
+
+PORT_OBJS := $(addprefix $(PORT_OBJ)/,$(PORT_SRCS:ports/%.c=%.o))
 KPI_LIB := $(BUILD)/kpi/liblinuxkpi.a
 
 KCONTRACT := -fno-strict-aliasing -fno-strict-overflow -fno-delete-null-pointer-checks
@@ -67,10 +73,10 @@ COMMON := $(OPT) -g -std=gnu11 -ffreestanding -fno-builtin -fno-stack-protector 
 # The BSD face wins; the GPL used-surface overlay fills the 18 trimmed headers;
 # -idirafter lets LINUX_KERNEL_DIR supply the 58 verbatim GPL headers and the
 # rest of the kernel API only when the face has no answer.
-KPI_INC := -I$(ROOT)/ports/freertos \
+KPI_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/libusb \
 	-I$(LINUXKPI_DIR)/include -I$(LINUXKPI_DIR) \
 	-I$(LINUXKPI_DIR)/include/linux80211 -I$(LINUXKPI_DIR)/bus \
-	-I$(LINUXKPI_GPL_DIR)/include \
+	-I$(LINUXKPI_GPL_DIR)/include -I$(BSP)/cherryusb/platform/libusb \
 	-I$(BSP)/platform -I$(BSP)/platform/os/cmsis2 \
 	-I$(BSP)/platform/os/cherryusb \
 	-I$(BSP)/third-party/CMSIS_6/CMSIS/RTOS2/Include \
@@ -88,11 +94,16 @@ $(OBJ)/%.o: $(LINUXKPI_DIR)/%.c
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(KPI_CFLAGS) -c $< -o $@
 
-$(KPI_LIB): $(KPI_OBJS)
+$(PORT_OBJ)/%.o: $(ROOT)/ports/%.c
+	@mkdir -p $(dir $@)
+	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
+	@$(CC) $(KPI_CFLAGS) -c $< -o $@
+
+$(KPI_LIB): $(KPI_OBJS) $(PORT_OBJS)
 	@mkdir -p $(dir $@)
 	@rm -f $@
 	@$(AR) rcs $@ $^
-	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(KPI_OBJS))'
+	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(KPI_OBJS) $(PORT_OBJS))'
 
 kpi: $(KPI_LIB)
 
@@ -101,7 +112,7 @@ check:
 	@test -d '$(LINUX_KERNEL_DIR)' || { echo "LINUX_KERNEL_DIR missing: $(LINUX_KERNEL_DIR)" >&2; exit 1; }
 	@test -d '$(LINUXKPI_DIR)' || { echo "LINUXKPI_DIR missing: $(LINUXKPI_DIR)" >&2; exit 1; }
 	@test -d '$(LINUXKPI_GPL_DIR)' || { echo "LINUXKPI_GPL_DIR missing: $(LINUXKPI_GPL_DIR)" >&2; exit 1; }
-	@echo "kpi sources: $(words $(KPI_SRCS))"
+	@echo "kpi sources: $(words $(KPI_SRCS)) external + $(words $(PORT_SRCS)) ports"
 
 fetch:
 	@$(ROOT)/tools/fetch-linux.sh
