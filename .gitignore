@@ -1,0 +1,12 @@
+# fetched GPL sources, never committed
+/external/
+
+# build outputs
+/build/
+*.o
+*.a
+*.elf
+
+# python
+**/__pycache__/
+*.pyc
