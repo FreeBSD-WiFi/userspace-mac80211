@@ -31,9 +31,15 @@
 #define CONFIG_CFG80211			1
 #define CONFIG_MAC80211			1
 
-/* cfg80211: built-in world regulatory domain, no signed regdb, no wext. */
-#define CONFIG_CFG80211_REQUIRE_SIGNED_REGDB	0
-#define CONFIG_CFG80211_USE_KERNEL_REGDB_KEYS	0
+/* The imported stack's feature identity, read by stack_config.h. */
+#define CONFIG_LIBLINUX80211_CFG80211	1
+#define CONFIG_LIBLINUX80211_MAC80211	1
+#define CONFIG_LIBLINUX80211_RTW88	1
+
+/* cfg80211: built-in world regulatory domain, no signed regdb, no wext.
+ * The two key/regdb switches stay UNDEFINED on purpose: the stack tests them
+ * with #ifdef, so defining them to 0 would still pull keys/asymmetric-type.h
+ * and its kernel-only uidgid/rwsem/sysctl closure. */
 
 /* --- rtw88 ---------------------------------------------------------------- */
 #define CONFIG_RTW88_CORE		1

@@ -19,6 +19,8 @@
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BSP ?= $(ROOT)/..
+BSP_FLAGS ?= $(BSP)/build/bsp-flags.mk
+-include $(BSP_FLAGS)
 LINUX_KERNEL_DIR ?= $(ROOT)/external/linux
 LINUXKPI_DIR ?= $(ROOT)/external/linuxkpi
 LINUXKPI_GPL_DIR ?= $(ROOT)/external/linuxkpi-gpl
@@ -26,9 +28,14 @@ LINUX := $(LINUX_KERNEL_DIR)
 BUILD ?= $(ROOT)/build
 OBJ := $(BUILD)/kpi/obj
 PORT_OBJ := $(BUILD)/kpi/port-obj
+GEN := $(BUILD)/gen
+CONFIG_H := $(GEN)/generated/autoconf.h
+GPL_OBJ := $(BUILD)/gpl/obj
 
 CC := aarch64-none-elf-gcc
+LD := aarch64-none-elf-ld
 AR := aarch64-none-elf-ar
+OBJCOPY := aarch64-none-elf-objcopy
 OPT ?= -O2
 
 KPI_SRCS := \
@@ -63,6 +70,11 @@ PORT_SRCS := \
 PORT_OBJS := $(addprefix $(PORT_OBJ)/,$(PORT_SRCS:ports/%.c=%.o))
 KPI_LIB := $(BUILD)/kpi/liblinuxkpi.a
 
+GPL_MANIFEST := $(ROOT)/manifests/linux-b98a1dfd.sources
+GPL_SRCS := $(shell sed -e 's/#.*//' -e 's/[[:space:]]*$$//' $(GPL_MANIFEST) | grep -v '^$$')
+GPL_OBJS := $(addprefix $(GPL_OBJ)/,$(GPL_SRCS:.c=.o))
+GPL_LIB := $(BUILD)/gpl/libwifi-gpl.a
+
 KCONTRACT := -fno-strict-aliasing -fno-strict-overflow -fno-delete-null-pointer-checks
 COMMON := $(OPT) -g -std=gnu11 -ffreestanding -fno-builtin -fno-stack-protector \
 	$(KCONTRACT) -march=armv8-a -mgeneral-regs-only -mstrict-align \
@@ -88,6 +100,38 @@ KPI_CFLAGS := $(COMMON) $(KPI_INC) -Wall -Wextra -Wno-unused-parameter \
 	-Wno-sign-compare -Wno-missing-field-initializers \
 	-Wno-address-of-packed-member -Wno-type-limits
 
+# The GPL world: the face/overlay first, then the kernel's include/ before its
+# uapi/ (the reverse order lets include/uapi/linux/if_vlan.h shadow the kernel
+# header and breaks the stack's VLAN macros). linux/kernel.h is force-included
+# before linux/units.h's abs() macro, because the face's static inline abs()
+# must be parsed before the macro owns the name.
+GPL_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/libusb \
+	-I$(LINUXKPI_DIR)/include -I$(LINUXKPI_DIR) \
+	-I$(LINUXKPI_DIR)/include/linux80211 -I$(LINUXKPI_DIR)/bus \
+	-I$(LINUXKPI_GPL_DIR)/include -I$(GEN) \
+	-I$(LINUX)/include -I$(LINUX)/arch/arm64/include \
+	-I$(LINUX)/include/uapi -I$(LINUX)/arch/arm64/include/uapi \
+	-I$(LINUX)/net/mac80211 -I$(LINUX)/net/wireless \
+	-I$(LINUX)/drivers/net/wireless/realtek/rtw88 \
+	-I$(BSP)/platform -I$(BSP)/platform/os/cmsis2 \
+	-I$(BSP)/platform/os/cherryusb \
+	-I$(BSP)/third-party/CMSIS_6/CMSIS/RTOS2/Include \
+	-I$(BSP)/platform/arch/aarch64 -I$(BSP)/platform/board/rk3568-itx \
+	-I$(BSP)/cherryusb/platform/libusb
+
+GPL_CFLAGS := $(COMMON) $(GPL_INC) -w \
+	-include $(ROOT)/ports/freertos/kpi_types_compat.h \
+	-include linux/kernel.h -include linux/math.h -include $(CONFIG_H) \
+	-include $(LINUXKPI_DIR)/include/linux80211/stack_config.h \
+	-include $(LINUXKPI_DIR)/include/linux80211/driver_config.h
+
+# --- generated config --------------------------------------------------------
+$(CONFIG_H): $(ROOT)/manifests/config-mac80211.h
+	@mkdir -p $(dir $@)
+	@cp $< $@
+
+config: $(CONFIG_H)
+
 # --- targets -----------------------------------------------------------------
 $(OBJ)/%.o: $(LINUXKPI_DIR)/%.c
 	@mkdir -p $(dir $@)
@@ -107,19 +151,71 @@ $(KPI_LIB): $(KPI_OBJS) $(PORT_OBJS)
 
 kpi: $(KPI_LIB)
 
-check:
+APP_OBJ := $(BUILD)/app/wifi-probe.o
+APP_CFLAGS := $(COMMON) $(GPL_INC) $(BSP_INC) -Wall -Wextra
+
+$(APP_OBJ): $(ROOT)/apps/wifi-probe/main.c
+	@mkdir -p $(dir $@)
+	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
+	@$(CC) $(APP_CFLAGS) -c $< -o $@
+
+app: $(APP_OBJ)
+
+$(GPL_OBJ)/%.o: $(ROOT)/%.c $(CONFIG_H)
+	@mkdir -p $(dir $@)
+	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
+	@$(CC) $(GPL_CFLAGS) -c $< -o $@
+
+$(GPL_LIB): $(GPL_OBJS)
+	@mkdir -p $(dir $@)
+	@rm -f $@
+	@$(AR) rcs $@ $^
+	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(GPL_OBJS))'
+
+gpl: $(GPL_LIB)
+
+# C0 closure: fold both archives and list the remaining undefined symbols.
+# The final link (Phase 4) resolves these against libbsp.a/newlib/libgcc and
+# the BSP linker script's .lkpi_init/.lkpi_module brackets.
+closure: kpi gpl
+	@mkdir -p $(BUILD)/closure
+	@$(LD) -r -o $(BUILD)/closure/combined.o \
+		--whole-archive $(KPI_LIB) $(GPL_LIB) --no-whole-archive
+	@aarch64-none-elf-nm -u $(BUILD)/closure/combined.o | \
+		awk '{print $$2}' | sort -u > $(BUILD)/closure/nm-u.txt
+	@printf 'undefined symbols: %s\n' "$$(wc -l < $(BUILD)/closure/nm-u.txt)"
+	@printf 'defined symbols:   %s\n' "$$(aarch64-none-elf-nm -g --defined-only $(BUILD)/closure/combined.o | wc -l)"
+	@sed -e 's/#.*//' -e 's/[[:space:]]*$$//' $(ROOT)/manifests/undefined.allow | \
+		grep -v '^$$' | LC_ALL=C sort -u > $(BUILD)/closure/allow.txt
+	@if ! diff -u $(BUILD)/closure/allow.txt $(BUILD)/closure/nm-u.txt; then \
+		echo "C0 undefined set differs from manifests/undefined.allow" >&2; exit 1; \
+	fi
+	@echo "C0 undefined set: matches manifests/undefined.allow"
+
+check: config
 	@bash $(ROOT)/tools/check-license.sh
 	@test -d '$(LINUX_KERNEL_DIR)' || { echo "LINUX_KERNEL_DIR missing: $(LINUX_KERNEL_DIR)" >&2; exit 1; }
 	@test -d '$(LINUXKPI_DIR)' || { echo "LINUXKPI_DIR missing: $(LINUXKPI_DIR)" >&2; exit 1; }
 	@test -d '$(LINUXKPI_GPL_DIR)' || { echo "LINUXKPI_GPL_DIR missing: $(LINUXKPI_GPL_DIR)" >&2; exit 1; }
 	@echo "kpi sources: $(words $(KPI_SRCS)) external + $(words $(PORT_SRCS)) ports"
+	@echo "gpl sources: $(words $(GPL_SRCS))"
 
 fetch:
 	@$(ROOT)/tools/fetch-linux.sh
 	@$(ROOT)/tools/fetch-linuxkpi.sh
 	@$(ROOT)/tools/fetch-firmware.sh
 
+image: kpi gpl app
+	@test -n '$(BSP_LIB)' || { echo "bsp-flags.mk missing: run tools/build-image.sh" >&2; exit 1; }
+	@mkdir -p $(BUILD)
+	@printf '  LD  %s\n' 'build/rtos.elf'
+	@$(CC) -o $(BUILD)/rtos.elf \
+		-Wl,--whole-archive $(BSP_LIB) $(KPI_LIB) $(GPL_LIB) -Wl,--no-whole-archive \
+		$(APP_OBJ) $(BSP_LDFLAGS)
+	@printf '  BIN %s\n' 'build/rtos.bin'
+	@$(OBJCOPY) -O binary $(BUILD)/rtos.elf $(BUILD)/rtos.bin
+
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: kpi check fetch clean
+.PHONY: kpi gpl closure app image config check fetch clean

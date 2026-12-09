@@ -169,8 +169,6 @@ lkpi_usb_libusb_attach(libusb_context *lctx, uint16_t vid, uint16_t pid,
 
 	if (g_lkpi_usb_libusb != NULL)
 		return -EBUSY;
-	if (lctx == NULL)
-		return -EINVAL;
 
 	ctx = kzalloc(sizeof(*ctx), GFP_KERNEL);
 	if (ctx == NULL)

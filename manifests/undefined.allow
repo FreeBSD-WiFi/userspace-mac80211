@@ -1,0 +1,77 @@
+# C0 undefined-symbol allowlist (Linux b98a1dfd, ADR-0005).
+#
+# The final image resolves these against:
+#   - libbsp.a / newlib / libgcc: libusb_*, os*, mem*/str*/snprintf/abort, __udivti3
+#   - the BSP linker script (baremetal.ld): __lkpi_init_*/__lkpi_module_*
+#   - weak zero: chu_seam_async_* (CherryUSB seam optional on the libusb path),
+#     lkpi_netdev_rx (registered only by a net egress image)
+#
+# C0 is "compile+fold closure", not the final link: a symbol here is expected
+# to leave the list when tools/build-image.sh links libbsp.a.
+__lkpi_init_end
+__lkpi_init_start
+__lkpi_module_end
+__lkpi_module_start
+__udivti3
+abort
+chu_seam_async_rearm
+chu_seam_async_report
+libusb_alloc_transfer
+libusb_bulk_transfer
+libusb_cancel_transfer
+libusb_claim_interface
+libusb_close
+libusb_control_transfer
+libusb_fill_bulk_transfer
+libusb_fill_interrupt_transfer
+libusb_free_config_descriptor
+libusb_free_device_list
+libusb_free_transfer
+libusb_get_config_descriptor
+libusb_get_device_descriptor
+libusb_get_device_list
+libusb_interrupt_transfer
+libusb_open_device_with_vid_pid
+libusb_release_interface
+libusb_submit_transfer
+lkpi_netdev_rx
+memcmp
+memcpy
+memmove
+memset
+osCriticalEnter
+osCriticalExit
+osDelay
+osKernelGetTickCount
+osMemoryAlloc
+osMemoryFree
+osMessageQueueDelete
+osMessageQueueGet
+osMessageQueueGetCount
+osMessageQueueNew
+osMessageQueuePut
+osMutexAcquire
+osMutexDelete
+osMutexNew
+osMutexRelease
+osSemaphoreAcquire
+osSemaphoreDelete
+osSemaphoreNew
+osSemaphoreRelease
+osThreadGetId
+osThreadGetName
+osThreadGetStackSpace
+osThreadGetState
+osThreadNew
+osThreadSetPriority
+osThreadTerminate
+osThreadYield
+osTimerNew
+osTimerStart
+osTimerStop
+snprintf
+sprintf
+sscanf
+strcmp
+strlen
+vsnprintf

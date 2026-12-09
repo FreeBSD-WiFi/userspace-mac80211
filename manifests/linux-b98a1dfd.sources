@@ -1,0 +1,97 @@
+# Frozen GPL source list for the S4 C0 closure (Linux pin b98a1dfd4661).
+#
+# Paths are relative to the wifi-stack-rtos root. The list is the
+# liblinux80211 stack set (18 cfg80211 + 44 mac80211) plus the rtw88
+# 8822BU USB closure (20). The KPI/ports objects are built by make kpi;
+# the control shim linuxkpi_nl80211_probe.c is a KPI object.
+
+# cfg80211 (GPL-2.0)
+external/linux/net/wireless/core.c
+external/linux/net/wireless/sysfs.c
+external/linux/net/wireless/radiotap.c
+external/linux/net/wireless/util.c
+external/linux/net/wireless/reg.c
+external/linux/net/wireless/scan.c
+external/linux/net/wireless/nl80211.c
+external/linux/net/wireless/mlme.c
+external/linux/net/wireless/ibss.c
+external/linux/net/wireless/sme.c
+external/linux/net/wireless/chan.c
+external/linux/net/wireless/ethtool.c
+external/linux/net/wireless/mesh.c
+external/linux/net/wireless/ap.c
+external/linux/net/wireless/trace.c
+external/linux/net/wireless/ocb.c
+external/linux/net/wireless/michael-mic.c
+external/linux/net/wireless/pmsr.c
+
+# mac80211 (GPL-2.0)
+external/linux/net/mac80211/main.c
+external/linux/net/mac80211/status.c
+external/linux/net/mac80211/driver-ops.c
+external/linux/net/mac80211/sta_info.c
+external/linux/net/mac80211/wep.c
+external/linux/net/mac80211/aead_api.c
+external/linux/net/mac80211/wpa.c
+external/linux/net/mac80211/scan.c
+external/linux/net/mac80211/offchannel.c
+external/linux/net/mac80211/ht.c
+external/linux/net/mac80211/agg-tx.c
+external/linux/net/mac80211/agg-rx.c
+external/linux/net/mac80211/vht.c
+external/linux/net/mac80211/he.c
+external/linux/net/mac80211/s1g.c
+external/linux/net/mac80211/ibss.c
+external/linux/net/mac80211/iface.c
+external/linux/net/mac80211/link.c
+external/linux/net/mac80211/rate.c
+external/linux/net/mac80211/tkip.c
+external/linux/net/mac80211/aes_cmac.c
+external/linux/net/mac80211/aes_gmac.c
+external/linux/net/mac80211/fils_aead.c
+external/linux/net/mac80211/cfg.c
+external/linux/net/mac80211/ethtool.c
+external/linux/net/mac80211/rx.c
+external/linux/net/mac80211/spectmgmt.c
+external/linux/net/mac80211/tx.c
+external/linux/net/mac80211/key.c
+external/linux/net/mac80211/util.c
+external/linux/net/mac80211/parse.c
+external/linux/net/mac80211/wme.c
+external/linux/net/mac80211/chan.c
+external/linux/net/mac80211/ap.c
+external/linux/net/mac80211/trace.c
+external/linux/net/mac80211/mlme.c
+external/linux/net/mac80211/tdls.c
+external/linux/net/mac80211/ocb.c
+external/linux/net/mac80211/airtime.c
+external/linux/net/mac80211/eht.c
+external/linux/net/mac80211/uhr.c
+external/linux/net/mac80211/nan.c
+external/linux/net/mac80211/wbrf.c
+external/linux/net/mac80211/rc80211_minstrel_ht.c
+
+# lib/math (GPL-2.0): reciprocal_scale() used by the rate/airtime code
+external/linux/lib/math/reciprocal_div.c
+
+# rtw88 8822BU USB (GPL-2.0 OR BSD-3-Clause)
+external/linux/drivers/net/wireless/realtek/rtw88/main.c
+external/linux/drivers/net/wireless/realtek/rtw88/mac80211.c
+external/linux/drivers/net/wireless/realtek/rtw88/util.c
+external/linux/drivers/net/wireless/realtek/rtw88/debug.c
+external/linux/drivers/net/wireless/realtek/rtw88/tx.c
+external/linux/drivers/net/wireless/realtek/rtw88/rx.c
+external/linux/drivers/net/wireless/realtek/rtw88/mac.c
+external/linux/drivers/net/wireless/realtek/rtw88/phy.c
+external/linux/drivers/net/wireless/realtek/rtw88/coex.c
+external/linux/drivers/net/wireless/realtek/rtw88/efuse.c
+external/linux/drivers/net/wireless/realtek/rtw88/fw.c
+external/linux/drivers/net/wireless/realtek/rtw88/ps.c
+external/linux/drivers/net/wireless/realtek/rtw88/sec.c
+external/linux/drivers/net/wireless/realtek/rtw88/bf.c
+external/linux/drivers/net/wireless/realtek/rtw88/sar.c
+external/linux/drivers/net/wireless/realtek/rtw88/regd.c
+external/linux/drivers/net/wireless/realtek/rtw88/rtw8822b.c
+external/linux/drivers/net/wireless/realtek/rtw88/rtw8822b_table.c
+external/linux/drivers/net/wireless/realtek/rtw88/usb.c
+external/linux/drivers/net/wireless/realtek/rtw88/rtw8822bu.c
