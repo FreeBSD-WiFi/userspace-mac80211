@@ -1,86 +1,114 @@
 # wifi-stack-rtos
 
-FreeRTOS 上的 Linux 无线栈集成层，**独立 git 仓库**。它与上游 `../cherryusb/`
-**并行**，由 BSP `../`（`cherryusb_rk3568`）消费；GPL 源码按 pin 拉取、不提交。
+FreeRTOS 上的 **libusb 接口**与 S4 无线接入层，**独立 git 仓库**。它与上游
+`../cherryusb/` 并行，由 BSP `../`（`cherryusb_rk3568`）消费。
 
 - BSP：`../README.md`
-- 源码模型（外部 pin/稀疏检出/源码清单/头策略/补丁）：[`../../docs/GPL-SOURCES.md`](../../docs/GPL-SOURCES.md)
+- 现行边界（2026-12-10）：[`../../docs/decisions/0005-libusb-boundary.md`](../../docs/decisions/0005-libusb-boundary.md)
+- 源码模型（历史 + 现行摘要）：[`../../docs/GPL-SOURCES.md`](../../docs/GPL-SOURCES.md)
 - 目标与判据：[`../../docs/TARGETS.md`](../../docs/TARGETS.md)
-- 上游/许可边界：[`../../docs/UPSTREAM.md`](../../docs/UPSTREAM.md)
+
+## 这个仓提供什么
+
+**稳定契约是 libusb 接缝**：`lkpi_usb_be_ops`（submit / kill / control + completion）
+与 BSP 的 `libusb` API。LinuxKPI 兼容层是随内核 pin 变化的 BSD-3 外部依赖，不是本仓
+产品；GPL 的 cfg80211/mac80211/rtw88 也不在本仓。
+
+```
+GPL 域（external/linux@b98a1dfd，gitignored）
+  cfg80211 + mac80211 + rtw88
+        │ Linux API
+BSD 兼容层（external/linuxkpi@57a7fb13，只抽 BSD，gitignored）
+  KPI core/netdev/skb + USB 引擎 bus/usb.c
+        │ lkpi_usb_be_ops（稳定契约）
+libusb 接口（本仓，BSD-3）
+  ports/libusb/lkpi_usb_libusb.c   后端
+  ports/libusb/lkpi_usbh_libusb.c  class hook（枚举/claim/建 Linux 设备/probe）
+        │ libusb API
+BSP libusb（cherryusb/platform/libusb，Apache-2.0）
+  → CherryUSB usbh → DWC3 xHCI / EHCI
+```
 
 ## 布局
 
 ```
 wifi-stack-rtos/          # 本仓（独立 git）
-  linuxkpi/               Linux API 面（BSD-3，提交）
-  ports/                  薄适配（提交）：mac80211↔linuxkpi、rtw88↔libusb、netdev↔lwIP
-  patches/                对拉取源码的补丁（提交）
-  manifests/              pin、hash、源码清单（提交）
-  external/               按 pin 拉取的 GPL 源码（gitignored，不提交）
+  ports/libusb/           libusb 后端 + class hook（提交，BSD-3）
+  ports/freertos/         OS 胶水（提交，BSD-3）
+  apps/wifi-scan/         S4 scan 用例（提交，BSD-3）
+  tests/host/libusb-backend/  host 测试（提交）
+  linuxkpi-overlay/       BSD face 补丁/替代头（提交，BSD-3）
+  patches/linuxkpi/       BSD 补丁（提交，BSD-3）
+  manifests/              pin、源码清单、许可分类（提交）
+  tools/                  fetch/split/census/license/closure（提交）
+  external/linux/         GPL 栈/驱动/GPL 头（gitignored）
+  external/linuxkpi/      BSD-3 兼容层抽取（gitignored）
 ```
+
+旧 `linuxkpi/`（`project_rea_wcam/freewificam@fdceccb9` 的 net80211 线 face）只作历史；
+G1 后从当前树移除，不再参与 S4 构建。
 
 ## 边界
 
 | 谁 | 在哪 | 提交 | 许可 |
 |---|---|---|---|
-| linuxkpi | `linuxkpi/` | 是 | BSD-3-Clause |
-| 适配层 | `ports/` | 是 | BSD-3-Clause |
-| 补丁 | `patches/` | 是 | 跟随被补丁文件 |
-| mac80211/cfg80211 | `external/linux/net/` | **否** | GPL-2.0 |
+| libusb 后端/class hook | `ports/libusb/` | 是 | BSD-3-Clause |
+| OS 胶水 / app / 测试 | `ports/freertos/`、`apps/`、`tests/` | 是 | BSD-3-Clause |
+| BSD face 适配 | `linuxkpi-overlay/`、`patches/linuxkpi/` | 是 | BSD-3-Clause |
+| LinuxKPI 兼容层 | `external/linuxkpi/` | **否** | BSD-3/Apache/MIT（抽取时按 SPDX） |
+| cfg80211/mac80211 | `external/linux/net/` | **否** | GPL-2.0 |
 | rtw88 | `external/linux/drivers/.../rtw88/` | **否** | GPL-2.0 OR BSD-3 |
+| GPL 头 | `external/linux/include/` | **否** | GPL-2.0 |
 | 固件 blob | `external/firmware/` | **否** | 厂商条款 |
 
-硬门（在本仓内跑）：`git ls-files external` 必须为空；`linuxkpi/` 与 `ports/` 里不出现
-GPL 头或从 GPL 源码抄来的结构体/宏。
+硬门（在本仓内跑）：`git ls-files external` 必须为空；tracked 文件不得出现 GPL SPDX；
+`external/linuxkpi` 不得含 GPL 头；GPL 源码/头零补丁。
 
 ## 源码 pin
 
 | 组件 | 来源 | pin | 落点 |
 |---|---|---|---|
-| Linux（含 cfg80211/mac80211/rtw88） | 本机 `../../linux-upstream` 或远端 | `b98a1dfd4661`（v7.3-rc2） | `external/linux/` |
+| Linux（cfg80211/mac80211/rtw88/GPL 头） | 本机 `../../linux-upstream` 或远端 | `b98a1dfd4661`（v7.3-rc2） | `external/linux/` |
+| LinuxKPI 兼容层（BSD 抽取） | `../../../project_linux_wcam/freewificam` | `57a7fb1307bb`（`linux-dev`） | `external/linuxkpi/` |
+| 栈 import 来源说明 | 同上 `components/liblinux80211/stack/IMPORT.tsv` | `63a2a8ab9cd3` | 只读对照 |
+| libusb 后端行为参考 | `../../../project_openipc_wcam/userspace-wifi-hal` | `282837b` | 只读参考 |
 | rtw8822b 固件 | linux-firmware（kernel.org） | sha256 `a72da690…` | `external/firmware/` |
 
-CherryUSB 的 pin 属于 BSP（`../cherryusb/`），不在本仓。每条 run 写自己用的 pin；
-`manifests/pins.md` 是汇总。
+每条 run 写自己用的 pin；`manifests/pins.md` 是汇总。
 
 ## 构建顺序（S4 起）
 
-1. `linuxkpi/`（BSD 域）→ 目标文件；BSD 域的 include 路径**不含** `external/linux/include`。
-2. `external/linux` 的 `net/wireless` + `net/mac80211`（GPL 域）→ 目标文件（C0 闭包）。
-3. `external/linux/.../rtw88` + `ports/rtw88`（GPL 域）→ 目标文件。
-4. 本仓 `tools/build-image.sh` 调 BSP 的 `PROFILE=rk3568-itx-wifi-bsp` 导出
-   `libbsp.a`/flags，再链成 `build/rtos.bin`（ADR-0003：最终链接在栈侧）。
+1. `tools/fetch-linux.sh` + `tools/fetch-linuxkpi.sh` 物化两个外部树。
+2. `make kpi`（BSD 域）——只吃 `external/linuxkpi/include` + BSP CMSIS2，不指
+   `external/linux/include`。
+3. `make gpl`（GPL 域）——`cfg80211` + `mac80211` + `rtw88` + `linuxkpi_nl80211_probe.c`
+   + `ports/libusb`；face 在前，`-idirafter $(LINUX)/include` 只补 GPL 头。
+4. `tools/build-image.sh` 调 BSP `PROFILE=rk3568-itx-wifi-bsp lib`，再链
+   `libbsp.a` + KPI + GPL 对象成 `build/rtos.bin`（ADR-0003/0005：最终链接在栈侧）。
 
-**C0 判据**：链接成功，`nm -u` 只剩清单里的待补符号；清单进 `runs/stack/`。
+**C0 判据**：链接成功，`nm -u` 只剩 `manifests/undefined.allow` 的待补符号；清单进
+`runs/stack/`。
 
-### 当前状态（S4.0，2026-12-09）
+### 当前状态（2026-12-10，Phase 0）
 
-- 外部树 `b98a1dfd`、固件 `a72da690…` 已取回并由 `tools/fetch-*.sh --check` 校验。
-- linuxkpi 基线（`fdceccb9`）已导入；许可门过；86 TU 清单冻结。
-- 首次 census：BSD 8/8，GPL 0/78；缺口分类见
-  `../../runs/stack/2026-12-09-s4-foundation/RUN.md`。
-- 尚未上板；C0 链接未跑。
+- 现行边界 ADR-0005 已落地；Phase 0 正在做 BSD 抽取清单与许可门。
+- 旧 S4.0 基线（`fdceccb9` 的 linuxkpi、86 TU 清单、首次 census 8/86）保留在
+  `runs/stack/2026-12-09-s4-foundation/RUN.md` 与 git 历史，不再是本轮基线。
+- 新基线尚未编译；C0 与板上 E2–E7 都未验证。
 
 ```sh
 tools/fetch-linux.sh --check
-tools/fetch-firmware.sh --check
-tools/import-linuxkpi.sh --check
-make check          # 许可门 + 清单
-make census         # 逐 TU 编译，写 build/census/summary.{md,json}
-
-# 内核树可指定任意完整 checkout（默认 external/linux）
-make LINUX_KERNEL_DIR=/path/to/linux check
-make LINUX_KERNEL_DIR=/path/to/linux census
+tools/fetch-linuxkpi.sh --check
+tools/check-license.sh
+make kpi
+make gpl
 ```
-
-GPL 源文件和真头都从 `LINUX_KERNEL_DIR` 取；linuxkpi 头按 `docs/GPL-SOURCES.md` §4
-遮蔽内核头（OS 替换面），不是把整棵内核头替换掉。把内核头整体前置的 kernel-first
-试验在 2026-12-09 做过，停在同名类型/宏重复定义，代码已回退；记录见
-`../../runs/stack/2026-12-09-s4-kernel-dir/RUN.md`。
 
 ## 不要做
 
-- 不在 `external/` 里改文件（补丁进 `patches/`，构建时按顺序应用）。
-- 不把 `external/` 的源码复制进 `linuxkpi/` 来"省一个 include"。
-- 不在驱动里加 `#ifdef RTOS`；缺口补在 linuxkpi 或 ports。
-- 不把本仓嵌进 BSP 的 git 历史；BSP 通过相对路径/子模块引用本仓。
+- 不把 `external/linux` 或 `external/linuxkpi` 提交进任何一方 git。
+- 不把 GPL 头/源码抄进 `linuxkpi-overlay/`、`ports/` 或 `patches/`。
+- 不回到 kernel-first include overlay；不整体前置内核头。
+- 不走用户态工程的"直接 `rtw_usb_probe`"旁路；必须走 Linux `usb_driver` probe。
+- 不用 `linuxkpi_80211`/`cfg80211` 替身替代真栈。
+- 不在 `external/` 里改文件；GPL 源零补丁，BSD 适配进 overlay/patches。
