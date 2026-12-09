@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
- * Minimal uLog vocabulary required by linuxkpi_impl.h / linuxkpi_core.c.
- * The upstream baseline linked the MIT uLog implementation; linuxkpi only
- * names the severity levels here, and the image's console sink owns the
+ * Minimal uLog vocabulary required by the external LinuxKPI compatibility
+ * layer. The upstream baseline linked the MIT uLog implementation; the KPI
+ * only names the severity levels, and this image's console sink owns the
  * formatting. Values follow uLog's ascending severity order.
  */
 #ifndef ULOG_H
