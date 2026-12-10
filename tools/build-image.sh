@@ -18,6 +18,7 @@ PROFILE="${PROFILE:-rk3568-itx-wifi-bsp}"
 APP="${APP:-wifi-probe}"
 POOL="${POOL:-std}"
 USBPOLL="${USBPOLL:-1}"
+USBRECOVER="${USBRECOVER:-1}"
 SOAK="${SOAK:-0}"
 # The soak arm's uplink window is one continuous 360 s client, so the BSP's
 # lwiperf client leg has to be given a ceiling at least that long; the six 30 s
@@ -30,8 +31,9 @@ else
 fi
 
 make -C "$BSP" PROFILE="$PROFILE" LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" lib
-make -C "$ROOT" APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" SOAK="$SOAK" image
-printf 'image: %s (%s bytes) app=%s pool=%s usbpoll=%s soak=%s lwiperf_client=%ss\n' \
+make -C "$ROOT" APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
+	USBRECOVER="$USBRECOVER" SOAK="$SOAK" image
+printf 'image: %s (%s bytes) app=%s pool=%s usbpoll=%s usbrecover=%s soak=%s lwiperf_client=%ss\n' \
 	"$ROOT/build/rtos.bin" "$(stat -c '%s' "$ROOT/build/rtos.bin")" \
-	"$APP" "$POOL" "$USBPOLL" "$SOAK" "$LWIPERF_CLIENT_SEC"
+	"$APP" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" "$LWIPERF_CLIENT_SEC"
 PROFILE="$PROFILE" "$ROOT/tools/check-image.sh"

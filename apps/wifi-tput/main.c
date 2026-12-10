@@ -24,8 +24,9 @@
  *   wifi-tput: phase <n> census usb ... poll=<calls>/<hits> age=<max_us>
  *   wifi-tput: phase <n> census net ...
  *   wifi-tput: phase <n> census pool ...
- *   wifi-tput: phase <n> census eng polls=<n> drained=<n> in_flight=<n>
- *                  qlen=<n> done_pending=<n> idle_queued=<n> irq=<n>
+ *   wifi-tput: phase <n> census eng polls=<n> drained=<n> recover=<tries>/<ok>
+ *                  in_flight=<n> qlen=<n> done_pending=<n> idle_queued=<n>
+ *                  irq=<n>
  *   wifi-tput: snap ...                             (first stalls of a boot,
  *                                                    <=3 lines: the counters
  *                                                    at the freeze instant)
@@ -136,6 +137,7 @@ struct tput_sample {
 	 * produced that no interrupt carried; age = the elapsed submit-to-poll
 	 * time of the eldest one) */
 	unsigned long	poll_calls, poll_hits, poll_age_us;
+	unsigned long	rec_tries, rec_ok;
 	unsigned long	eng_polls, eng_drained, eng_in_flight, eng_qlen;
 	unsigned long	eng_done_pending, eng_idle_queued;
 	unsigned long	irq;
@@ -210,6 +212,8 @@ sample_take(struct tput_sample *s)
 	s->poll_calls = usb.poll_calls;
 	s->poll_hits = usb.poll_hits;
 	s->poll_age_us = usb.poll_hit_max_age_us;
+	s->rec_tries = usb.recover_tries;
+	s->rec_ok = usb.recover_ok;
 	s->eng_polls = eng.polls;
 	s->eng_drained = eng.poll_drained;
 	s->eng_in_flight = eng.in_flight;
@@ -284,11 +288,13 @@ snap_print(unsigned phase, const struct tput_stall *st,
 	tput_snap_n++;
 	usb_console_line("wifi-tput: snap n=%u phase=%u at_ms=%u frontier=%s "
 	    "usb_active_in=%lu usb_active_out=%lu usb_in=%lu usb_out=%lu "
-	    "poll=%lu/%lu age=%lu polls=%lu drained=%lu in_flight=%lu qlen=%lu "
-	    "done_pending=%lu idle_queued=%lu irq=%lu deq=%lu purged=%lu",
+	    "poll=%lu/%lu age=%lu recover=%lu/%lu polls=%lu drained=%lu "
+	    "in_flight=%lu qlen=%lu done_pending=%lu idle_queued=%lu irq=%lu "
+	    "deq=%lu purged=%lu",
 	    tput_snap_n, phase, at_ms, st->frontier, s->usb_active_in,
 	    s->usb_active_out, s->usb_in, s->usb_out, s->poll_calls,
-	    s->poll_hits, s->poll_age_us, s->eng_polls, s->eng_drained,
+	    s->poll_hits, s->poll_age_us, s->rec_tries, s->rec_ok,
+	    s->eng_polls, s->eng_drained,
 	    s->eng_in_flight, s->eng_qlen, s->eng_done_pending,
 	    s->eng_idle_queued, s->irq, s->deq_frames, s->purges);
 }
@@ -388,10 +394,12 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->fail_hdr - a->fail_hdr, b->fail_small - a->fail_small,
 	    b->fail_large - a->fail_large, b->heap_live, b->heap_cap);
 	usb_console_line("wifi-tput: phase %u census eng polls=%lu "
-	    "drained=%lu in_flight=%lu qlen=%lu done_pending=%lu "
-	    "idle_queued=%lu irq=%lu", phase, b->eng_polls - a->eng_polls,
-	    b->eng_drained - a->eng_drained, b->eng_in_flight, b->eng_qlen,
-	    b->eng_done_pending, b->eng_idle_queued, b->irq - a->irq);
+	    "drained=%lu recover=%lu/%lu in_flight=%lu qlen=%lu "
+	    "done_pending=%lu idle_queued=%lu irq=%lu", phase,
+	    b->eng_polls - a->eng_polls, b->eng_drained - a->eng_drained,
+	    b->rec_tries - a->rec_tries, b->rec_ok - a->rec_ok,
+	    b->eng_in_flight, b->eng_qlen, b->eng_done_pending,
+	    b->eng_idle_queued, b->irq - a->irq);
 	usb_console_line("wifi-tput: phase %u txhealth tx_irq=%lu tx_skb=%lu "
 	    "mgmt=%lu data=%lu deq_calls=%lu deq_frames=%lu purged=%lu", phase,
 	    b->tx_irq - a->tx_irq, b->tx_skb - a->tx_skb,

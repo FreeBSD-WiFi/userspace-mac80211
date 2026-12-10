@@ -112,6 +112,15 @@ SOAK ?= 0
 ifeq ($(filter $(SOAK),0 1),)
 $(error unknown SOAK '$(SOAK)': the arms are 0 (six 30 s windows) and 1 (two 360 s windows))
 endif
+# The bounded receive-endpoint recovery that rides on the poll seam: 1 hands a
+# receive urb armed past the recovery window to the HCD's cancel (stop endpoint
+# + set tr dequeue + doorbell) and reports it to the driver as a zero-length
+# short packet, so a receive path whose endpoint view has drifted re-arms
+# instead of hanging.  0 is the seam without recovery.
+USBRECOVER ?= 1
+ifeq ($(filter $(USBRECOVER),0 1),)
+$(error unknown USBRECOVER '$(USBRECOVER)': the arms are 0 (no recovery) and 1 (recover a stuck IN urb))
+endif
 
 KCONTRACT := -fno-strict-aliasing -fno-strict-overflow -fno-delete-null-pointer-checks
 COMMON := $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding -fno-builtin -fno-stack-protector \
@@ -138,6 +147,7 @@ KPI_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/libusb \
 	-I$(LINUX)/arch/arm64/include -I$(LINUX)/arch/arm64/include/uapi
 
 KPI_CFLAGS := $(COMMON) $(KPI_INC) -DWIFI_USBPOLL=$(USBPOLL) \
+	-DWIFI_USBRECOVER=$(USBRECOVER) \
 	-Wall -Wextra -Wno-unused-parameter \
 	-Wno-sign-compare -Wno-missing-field-initializers \
 	-Wno-address-of-packed-member -Wno-type-limits
@@ -181,7 +191,7 @@ FLAG_STAMP := $(BUILD)/flags.stamp
 $(FLAG_STAMP): FORCE
 	@mkdir -p $(BUILD)
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
-		'soak=$(SOAK)' > $(FLAG_STAMP).tmp
+		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
 		rm -f $(FLAG_STAMP).tmp; \
 	else \

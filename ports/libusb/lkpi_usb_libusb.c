@@ -291,6 +291,19 @@ xfer_cb(struct libusb_transfer *xfer)
 		slot_finish(ctx, slot, st, slot->data_actual);
 		return;
 	}
+	if (slot->recovering) {
+		/* this completion is the recovery cancel's: hand the driver the
+		 * zero-length short packet its receive path resubmits after */
+		slot->recovering = 0;
+		if (xfer->status == LIBUSB_TRANSFER_CANCELLED) {
+			g_stats.recover_ok++;
+			slot_finish(ctx, slot, LIBUSB_TRANSFER_COMPLETED, 0);
+		} else {
+			slot_finish(ctx, slot, xfer->status,
+			    xfer->actual_length);
+		}
+		return;
+	}
 	if (slot->bounce != NULL && slot->bounce_in &&
 	    xfer->actual_length > 0 && slot->be != NULL &&
 	    slot->be->transfer_buffer != NULL) {
@@ -541,15 +554,57 @@ lkpi_usb_libusb_control_transfer(void *arg, struct lkpi_usb_be_hubport *port,
 #ifndef WIFI_USBPOLL
 #define WIFI_USBPOLL	1
 #endif
+#ifndef WIFI_USBRECOVER
+#define WIFI_USBRECOVER	1
+#endif
+
+/* A receive urb that has been armed this long with no completion is not
+ * waiting for the device to have data any more - the endpoints in this lane
+ * complete every few hundred microseconds while traffic flows.  The window is
+ * deliberately loose (a genuinely quiet link arms an IN urb for seconds, and
+ * that is normal); the gap keeps a recovery from becoming a poll-rate loop. */
+#define LKPI_USB_RECOVER_US	700000ull
+#define LKPI_USB_RECOVER_GAP_US	1500000ull
+
+static uint64_t g_last_recover_ticks;
+
+/* Cancel a stuck IN urb: the libusb layer's cancel runs the HCD's
+ * stop-endpoint + set-tr-dequeue + doorbell, which is the only path that
+ * re-points an endpoint whose host and controller views have drifted.  The
+ * cancellation is then delivered to the driver as a zero-length completion
+ * (xfer_cb below), which is the short packet its receive path already knows
+ * how to resubmit after. */
+static void
+lkpi_usb_libusb_recover(struct lkpi_usb_libusb *ctx,
+    struct lkpi_usb_libusb_slot *slot)
+{
+	if (ctx == NULL || slot == NULL)
+		return;
+	osMutexAcquire(ctx->lock, osWaitForever);
+	if (slot->state == 0 || slot->recovering || !slot->dir_in ||
+	    slot->xfer == NULL) {
+		osMutexRelease(ctx->lock);
+		return;
+	}
+	slot->recovering = 1;
+	g_stats.recover_tries++;
+	g_stats.recover_discarded_bytes +=
+	    slot->be != NULL ? slot->be->transfer_buffer_length : 0u;
+	osMutexRelease(ctx->lock);
+
+	if (libusb_cancel_transfer(slot->xfer) != 0)
+		slot->recovering = 0;	/* nothing to cancel after all */
+}
 
 static void
 lkpi_usb_libusb_poll(void *arg)
 {
 	struct lkpi_usb_libusb *ctx = arg;
 	struct libusb_poll_stats before, after;
+	struct lkpi_usb_libusb_slot *eldest_slot = NULL;
 	uint64_t now, eldest = 0u;
 	unsigned int i;
-	unsigned long hits;
+	unsigned long hits, age_us = 0u;
 	uint32_t hz;
 
 	if (ctx == NULL || ctx->handle == NULL)
@@ -564,8 +619,10 @@ lkpi_usb_libusb_poll(void *arg)
 		    now <= ctx->slots[i].t0_ticks)
 			continue;
 		age = now - ctx->slots[i].t0_ticks;
-		if (age > eldest)
+		if (age > eldest) {
 			eldest = age;
+			eldest_slot = &ctx->slots[i];
+		}
 	}
 	osMutexRelease(ctx->lock);
 
@@ -575,16 +632,31 @@ lkpi_usb_libusb_poll(void *arg)
 
 	g_stats.poll_calls++;
 	hits = (unsigned long)(after.hits - before.hits);
-	if (hits == 0u)
-		return;
-	g_stats.poll_hits += hits;
 	hz = lkpi_port_ticks_per_sec();
-	if (hz != 0u) {
-		unsigned long age_us = (unsigned long)(eldest * 1000000u / hz);
-
+	if (hz != 0u)
+		age_us = (unsigned long)(eldest * 1000000u / hz);
+	if (hits != 0u) {
+		g_stats.poll_hits += hits;
 		if (age_us > g_stats.poll_hit_max_age_us)
 			g_stats.poll_hit_max_age_us = age_us;
 	}
+
+#if WIFI_USBRECOVER
+	/* nothing completed and the eldest receive urb is far past the point
+	 * where this lane would have completed: resync the endpoint */
+	if (hz != 0u && eldest_slot != NULL && eldest_slot->dir_in != 0 &&
+	    age_us > (unsigned long)LKPI_USB_RECOVER_US &&
+	    (g_last_recover_ticks == 0u ||
+	     (now > g_last_recover_ticks &&
+	      (now - g_last_recover_ticks) * 1000000u / hz >
+	      LKPI_USB_RECOVER_GAP_US))) {
+		g_last_recover_ticks = now;
+		lkpi_usb_libusb_recover(ctx, eldest_slot);
+	}
+#else
+	(void)eldest_slot;
+	(void)age_us;
+#endif
 }
 
 static const struct lkpi_usb_be_ops lkpi_usb_libusb_ops = {

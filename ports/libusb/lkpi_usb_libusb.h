@@ -46,6 +46,7 @@ struct lkpi_usb_libusb_slot {
 	void				*bounce;
 	int				bounce_in;
 	int				dir_in;		/* this transfer reads the device */
+	int				recovering;	/* a lost-endpoint recovery owns it */
 	uint64_t			t0_ticks;	/* submit stamp, see the seam below */
 };
 
@@ -127,6 +128,18 @@ struct lkpi_usb_libusb_stats {
 	unsigned long	poll_calls;
 	unsigned long	poll_hits;
 	unsigned long	poll_hit_max_age_us;
+	/*
+	 * The bounded recovery of a receive endpoint that stopped completing:
+	 * how many times the backend cancelled an IN urb that had been armed
+	 * for longer than the recovery window (the cancel is the HCD's
+	 * stop-endpoint + set-tr-dequeue + doorbell, i.e. the resync), and how
+	 * many of those handed the driver a zero-length short packet so it
+	 * re-arms.  discarded bytes is the requested length of those urbs - an
+	 * upper bound on what the recovery threw away.
+	 */
+	unsigned long	recover_tries;
+	unsigned long	recover_ok;
+	unsigned long long recover_discarded_bytes;
 };
 
 void lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out);
