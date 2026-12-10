@@ -137,4 +137,20 @@ int lkpinetif_tcp_down_start(unsigned port);
 int lkpinetif_tcp_down_wait(struct lkpinetif_tcp_report *out,
     unsigned timeout_ms);
 
+/*
+ * Windowed variants for the throughput case. The phase runner samples the
+ * four-layer counters once a second while a window runs, so it cannot block
+ * inside this layer: arm a window, poll its report, and stop when it says
+ * done. The downlink server is started once per boot; a window only arms a
+ * fresh report (the lwiperf listener survives a session, which is what makes
+ * three consecutive downlink windows possible in one boot). Poll returns 0
+ * when the window's report has arrived, 1 while still pending, and a negative
+ * value on a caller error.
+ */
+int lkpinetif_tcp_down_server_start(unsigned port);
+int lkpinetif_tcp_down_window_arm(void);
+int lkpinetif_tcp_down_window_poll(struct lkpinetif_tcp_report *out);
+int lkpinetif_tcp_up_window_start(const char *peer, unsigned port);
+int lkpinetif_tcp_up_window_poll(struct lkpinetif_tcp_report *out);
+
 #endif /* LKPINETIF_SEAM_H */

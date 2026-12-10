@@ -47,6 +47,42 @@ urb_is_in(const struct lkpi_usb_be_urb *be)
 	return ep != NULL && (ep->addr & 0x80u) != 0u;
 }
 
+/* --- transfer age --------------------------------------------------------- */
+
+static void
+lat_add(struct lkpi_usb_lat *lat, uint64_t ticks)
+{
+	uint32_t hz = lkpi_port_ticks_per_sec();
+	uint64_t us;
+	unsigned int idx = 0u;
+
+	if (lat == NULL || hz == 0u)
+		return;
+	us = ticks * 1000000u / (uint64_t)hz;
+	lat->n++;
+	lat->total_us += us;
+	if (us > (uint64_t)lat->max_us)
+		lat->max_us = (unsigned long)us;
+	while ((us >>= 1) != 0u)
+		idx++;
+	if (idx >= LKPI_USB_LAT_BUCKETS)
+		idx = LKPI_USB_LAT_BUCKETS - 1u;
+	lat->bucket[idx]++;
+}
+
+static void
+lat_note(uint64_t t0_ticks, int in)
+{
+	uint64_t now;
+
+	if (t0_ticks == 0u)
+		return;
+	now = lkpi_port_now_ticks();
+	if (now < t0_ticks)
+		return;
+	lat_add(in ? &g_stats.lat_in : &g_stats.lat_out, now - t0_ticks);
+}
+
 static int lkpi_usb_libusb_control_transfer(void *arg,
     struct lkpi_usb_be_hubport *port,
     const struct lkpi_usb_setup_packet *setup, void *buffer);
@@ -145,6 +181,10 @@ slot_alloc(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be)
 			slot->bounce_in = 0;
 			slot->zlp_pending = 0;
 			slot->kill_wait = 0;
+			slot->t0_ticks = 0u;
+			g_stats.active++;
+			if (g_stats.active > g_stats.active_high)
+				g_stats.active_high = g_stats.active;
 			break;
 		}
 	}
@@ -152,6 +192,21 @@ slot_alloc(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be)
 	if (slot != NULL)
 		(void)osSemaphoreAcquire(slot->killed, 0); /* drain stale */
 	return slot;
+}
+
+/* Give a slot back without a completion (a failed submit, or a staging
+ * allocation that never reached the controller). Every async path that takes a
+ * slot must release it through this or slot_finish, or the depth census drifts
+ * above the real in-flight count. */
+static void
+slot_release(struct lkpi_usb_libusb *ctx, struct lkpi_usb_libusb_slot *slot)
+{
+	osMutexAcquire(ctx->lock, osWaitForever);
+	slot->be = NULL;
+	slot->state = 0;
+	if (g_stats.active != 0u)
+		g_stats.active--;
+	osMutexRelease(ctx->lock);
 }
 
 static void
@@ -175,6 +230,8 @@ slot_finish(struct lkpi_usb_libusb *ctx, struct lkpi_usb_libusb_slot *slot,
 	} else {
 		g_stats.bytes_out += (unsigned long long)be->actual_length;
 	}
+	lat_note(slot->t0_ticks, urb_is_in(be));
+	slot->t0_ticks = 0u;
 	if (be->complete != NULL)
 		be->complete(be->arg, actual);
 
@@ -186,6 +243,8 @@ slot_finish(struct lkpi_usb_libusb *ctx, struct lkpi_usb_libusb_slot *slot,
 	osMutexAcquire(ctx->lock, osWaitForever);
 	slot->be = NULL;
 	slot->state = 0;
+	if (g_stats.active != 0u)
+		g_stats.active--;
 	if (slot->kill_wait) {
 		slot->kill_wait = 0;
 		osSemaphoreRelease(slot->killed);
@@ -256,16 +315,19 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	if (needs_bounce(buf, be->transfer_buffer_length)) {
 		slot->bounce = bounce_alloc(be->transfer_buffer_length);
 		if (slot->bounce == NULL) {
-			osMutexAcquire(ctx->lock, osWaitForever);
-			slot->be = NULL;
-			slot->state = 0;
-			osMutexRelease(ctx->lock);
+			g_stats.bounce_fails++;
+			slot_release(ctx, slot);
 			return -LKPI_USB_BE_ERR_NOMEM;
 		}
+		g_stats.bounce_allocs++;
+		g_stats.bounce_bytes +=
+		    (unsigned long long)be->transfer_buffer_length;
 		slot->bounce_in = in;
 		if (!in && buf != NULL)
 			memcpy(slot->bounce, buf, be->transfer_buffer_length);
 		buf = slot->bounce;
+	} else {
+		g_stats.aligned_runs++;
 	}
 
 	if (ep->type == USB_ENDPOINT_XFER_INT)
@@ -275,16 +337,17 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 		libusb_fill_bulk_transfer(slot->xfer, ctx->handle, ep->addr,
 		    buf, (int)be->transfer_buffer_length, xfer_cb, slot, 0);
 
+	/* The age starts at the submit, not at the staging copy: the question is
+	 * how long the controller and the device hold the buffer. */
+	slot->t0_ticks = lkpi_port_now_ticks();
 	rc = libusb_submit_transfer(slot->xfer);
 	if (rc != 0) {
+		slot->t0_ticks = 0u;
 		if (slot->bounce != NULL) {
 			bounce_free(slot->bounce);
 			slot->bounce = NULL;
 		}
-		osMutexAcquire(ctx->lock, osWaitForever);
-		slot->be = NULL;
-		slot->state = 0;
-		osMutexRelease(ctx->lock);
+		slot_release(ctx, slot);
 		return map_libusb_error(rc);
 	}
 	return 0;
@@ -299,22 +362,32 @@ submit_sync(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	int in = (ep->addr & USB_DIR_IN) != 0;
 	int transferred = 0;
 	int rc;
+	uint64_t t0_ticks;
 
 	if (needs_bounce(buf, be->transfer_buffer_length)) {
 		bounce = bounce_alloc(be->transfer_buffer_length);
-		if (bounce == NULL)
+		if (bounce == NULL) {
+			g_stats.bounce_fails++;
 			return -LKPI_USB_BE_ERR_NOMEM;
+		}
+		g_stats.bounce_allocs++;
+		g_stats.bounce_bytes +=
+		    (unsigned long long)be->transfer_buffer_length;
 		if (!in && buf != NULL)
 			memcpy(bounce, buf, be->transfer_buffer_length);
 		buf = bounce;
+	} else {
+		g_stats.aligned_runs++;
 	}
 
+	t0_ticks = lkpi_port_now_ticks();
 	if (ep->type == USB_ENDPOINT_XFER_INT)
 		rc = libusb_interrupt_transfer(ctx->handle, ep->addr, buf,
 		    (int)be->transfer_buffer_length, &transferred, be->timeout);
 	else
 		rc = libusb_bulk_transfer(ctx->handle, ep->addr, buf,
 		    (int)be->transfer_buffer_length, &transferred, be->timeout);
+	lat_note(t0_ticks, in);
 
 	if (bounce != NULL) {
 		if (in && transferred > 0 && buf != NULL) {
@@ -329,6 +402,16 @@ submit_sync(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 
 	be->actual_length = (u32)transferred;
 	be->errorcode = rc < 0 ? map_libusb_error(rc) : 0;
+	g_stats.completions++;
+	if (be->errorcode != 0) {
+		g_stats.errors++;
+		if (be->errorcode == -LKPI_USB_BE_ERR_TIMEOUT)
+			g_stats.timeouts++;
+	} else if (in) {
+		g_stats.bytes_in += (unsigned long long)be->actual_length;
+	} else {
+		g_stats.bytes_out += (unsigned long long)be->actual_length;
+	}
 	return 0;
 }
 

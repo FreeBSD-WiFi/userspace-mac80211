@@ -16,6 +16,10 @@ __udivti3
 abort
 chu_seam_async_rearm
 chu_seam_async_report
+# the image's clock seam: ports/freertos/board_clock.c reads the BSP's generic
+# timer for the libusb backend's transfer-age census
+gtimer_count_get
+gtimer_freq_get
 libusb_alloc_transfer
 libusb_bulk_transfer
 libusb_cancel_transfer

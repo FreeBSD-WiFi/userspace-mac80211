@@ -45,6 +45,7 @@ struct lkpi_usb_libusb_slot {
 	int				data_status;
 	void				*bounce;
 	int				bounce_in;
+	uint64_t			t0_ticks;	/* submit stamp, see the seam below */
 };
 
 struct lkpi_usb_libusb {
@@ -61,11 +62,35 @@ struct lkpi_usb_libusb {
 };
 
 /*
+ * Submit -> completion age, per direction, in microseconds. A log2 histogram
+ * (bucket i counts samples in [2^i, 2^(i+1)) us) answers the two questions a
+ * mean cannot: whether the mode is "a few hundred microseconds" and how long
+ * the tail is. The counts are observations only.
+ */
+#define LKPI_USB_LAT_BUCKETS	24u
+
+struct lkpi_usb_lat {
+	unsigned long		n;
+	unsigned long long	total_us;
+	unsigned long		max_us;
+	unsigned int		bucket[LKPI_USB_LAT_BUCKETS];
+};
+
+/*
  * Transport counters for the S5 four-layer census: every URB the engine hands
- * to this backend, every completion it delivers, and the byte counts split by
- * direction. They are read-only observations (no data-path decision reads
- * them); a counter reset is offered so the join case can exclude the known
- * first-firmware-boot reset/re-enumerate from E7's post-attach window.
+ * to this backend, every completion it delivers, the byte counts split by
+ * direction, the staging (bounce) traffic, the in-flight depth and the
+ * per-direction transfer age. They are read-only observations (no data-path
+ * decision reads them); a counter reset is offered so the join case can exclude
+ * the known first-firmware-boot reset/re-enumerate from E7's post-attach window.
+ *
+ * The bounce counters say how much of the traffic needs the private aligned
+ * staging block (the BSP xHCI port requires 64 B-aligned transfer buffers and
+ * rtw88's are not), and the aligned counter says how often the caller's buffer
+ * could be handed through as-is. Active/active_high is the asynchronous
+ * transfer depth this seam actually gives the driver: the libusb adapter holds
+ * one active request per endpoint, so a driver that arms four receive URBs
+ * still sees depth one.
  */
 struct lkpi_usb_libusb_stats {
 	unsigned long	submits;
@@ -75,10 +100,31 @@ struct lkpi_usb_libusb_stats {
 	unsigned long	cancels;
 	unsigned long long bytes_out;
 	unsigned long long bytes_in;
+	/* staging: an unaligned buffer is copied through a private block */
+	unsigned long	bounce_allocs;
+	unsigned long	bounce_fails;
+	unsigned long long bounce_bytes;
+	unsigned long	aligned_runs;	/* handed through with no staging */
+	/* asynchronous depth (one slot = one backend transfer in flight) */
+	unsigned long	active;
+	unsigned long	active_high;
+	struct lkpi_usb_lat lat_in;
+	struct lkpi_usb_lat lat_out;
 };
 
 void lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out);
 void lkpi_usb_libusb_stats_reset(void);
+
+/*
+ * The image's monotonic clock seam, in hardware ticks (24 MHz on this board:
+ * CNTFRQ/cntvct_el0). The backend stamps one transfer at submit and ages it at
+ * completion; the portable files carry no architectural register access, so
+ * the image supplies the two functions (ports/freertos/board_clock.c on the
+ * board, a fake clock in the host test). A zero frequency means "no clock",
+ * and the backend then skips the age accounting.
+ */
+uint64_t lkpi_port_now_ticks(void);
+uint32_t lkpi_port_ticks_per_sec(void);
 
 int lkpi_usb_libusb_init(struct lkpi_usb_libusb *ctx,
 	    libusb_device_handle *handle);

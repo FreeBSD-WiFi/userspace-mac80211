@@ -1,0 +1,473 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * @file    main.c
+ * @brief   wifi-tput - S5 throughput: the phase runner and its censuses.
+ *
+ * The case brings the 8822BU up and joins the bench AP exactly as the S5 join
+ * case does (wifi_sta.c), then drives six 30 s TCP windows - three downlink,
+ * three uplink, interleaved so a drift over the boot cannot masquerade as a
+ * direction difference - and reports, per window, what four layers did:
+ *
+ *   USB backend (submit/complete/bytes/bounce/in-flight/staging age)
+ *   netdev egress (frames/bytes handed over, failures)
+ *   lwIP (tcp_recv/tcp_xmit/drop, pbuf errors)
+ *   mac80211/rtw88 TX (dequeue, status handoff, status processing, queue door)
+ *
+ * plus the skb pool's supply side. The host harness starts the AP-side iperf2
+ * on each `begin` anchor, so no output is dated by a sleep.
+ *
+ * Anchors:
+ *   wifi-tput: boot pool=<hdr>/<data>/<heap>
+ *   wifi-tput: join done ...                        (from wifi_sta.c)
+ *   wifi-tput: phase <n> begin proto=tcp role=<r> port=<p> window_ms=<w> arm_ms=<a> name=<name>
+ *   wifi-tput: phase <n> report bytes=<n> ms=<n> kbit=<n> type=<t>
+ *   wifi-tput: phase <n> census usb ...
+ *   wifi-tput: phase <n> census net ...
+ *   wifi-tput: phase <n> census pool ...
+ *   wifi-tput: phase <n> txhealth ...
+ *   wifi-tput: phase <n> stall n=<n> max_ms=<n> total_ms=<n> frontier=<tok>
+ *   wifi-tput: phase <n> done ok=<0|1>
+ *   wifi-tput: lat <in|out> n=<n> avg_us=<n> max_us=<n> hot=<bucket>:<count>...
+ *   wifi-tput: END ok=<0|1> reason=<tok>
+ *
+ * The counters are observations: this case never changes a lever to make a
+ * number look better, and it never claims T1/T2 - the harness applies the T1
+ * gate to the phase reports. A stall is reported as a span plus the layer
+ * where progress stopped first; the mechanism is the next arm's business.
+ */
+
+#include <stdint.h>
+#include <string.h>
+
+#include "os/cmsis2/cmsis2.h"
+#include "uart.h"
+#include "generic_timer.h"
+
+#include "lkpi_usb_libusb.h"
+#include "skbuff/skbuff_pool.h"
+#include "lkpinetif_seam.h"
+#include "wifi_sta.h"
+#include "tx_health.h"
+
+/* The phase table: A/B/A/B interleaved, so a thermal or airtime drift over the
+ * boot lands on both directions instead of on one. `arm_ms` is the settle time
+ * the uplink phases give the AP side to start its iperf2 server after the
+ * begin anchor; the downlink server is already listening. */
+struct tput_phase {
+	int		 kind;
+	const char	*name;
+	unsigned	 port;
+	unsigned	 window_ms;
+	unsigned	 arm_ms;
+};
+
+enum {
+	TPUT_DOWN = 0,
+	TPUT_UP,
+};
+
+static const struct tput_phase g_phases[] = {
+	{ TPUT_DOWN, "tcpdn",  WIFI_STA_TCP_PORT, 30000u, 0u },
+	{ TPUT_UP,   "tcpup",  WIFI_STA_TCP_PORT, 30000u, 5000u },
+	{ TPUT_DOWN, "tcpdn2", WIFI_STA_TCP_PORT, 30000u, 0u },
+	{ TPUT_UP,   "tcpup2", WIFI_STA_TCP_PORT, 30000u, 5000u },
+	{ TPUT_DOWN, "tcpdn3", WIFI_STA_TCP_PORT, 30000u, 0u },
+	{ TPUT_UP,   "tcpup3", WIFI_STA_TCP_PORT, 30000u, 5000u },
+};
+
+#define TPUT_ARM_MAX_MS		10000u	/* the window extends past its nominal
+					 * length to let a stalled session's
+					 * report still arrive */
+
+/* --- clock ---------------------------------------------------------------- */
+
+static void
+delay_ms(unsigned ms)
+{
+	(void)osDelay(ms == 0u ? 1u : ms);
+}
+
+/* --- one census sample ---------------------------------------------------- */
+
+struct tput_sample {
+	unsigned long	usb_sub, usb_done, usb_err, usb_to;
+	unsigned long	usb_in, usb_out, usb_active;
+	unsigned long	bounce, bounce_bytes, aligned;
+	unsigned long	lat_in_n, lat_in_us, lat_out_n, lat_out_us;
+	unsigned long	seam_rx, seam_tx, seam_rxb, seam_txb, seam_fail;
+	unsigned long	tcp_recv, tcp_xmit, tcp_drop, pbuf_err;
+	unsigned long	tx_irq, tx_skb, tx_mgmt, tx_data;
+	unsigned long	deq_calls, deq_frames, stop, wake;
+	unsigned long	purges;
+	unsigned long	pool_skb, pool_data, pool_high_skb, pool_high_data;
+	unsigned long	fail_hdr, fail_small, fail_large;
+	unsigned long	heap_live, heap_cap;
+};
+
+static void
+sample_take(struct tput_sample *s)
+{
+	struct lkpi_usb_libusb_stats usb;
+	struct lkpinetif_diag diag;
+	struct lkpinetif_stack_diag sd;
+	struct lkpi_skb_pool_stats pool;
+	struct wifi_tx_census tx;
+
+	memset(s, 0, sizeof(*s));
+	lkpi_usb_libusb_stats_get(&usb);
+	lkpinetif_get_diag(&diag);
+	lkpinetif_get_stack_diag(&sd);
+	lkpi_skb_pool_stats(&pool);
+	wifi_tx_census_get(&tx);
+
+	s->usb_sub = usb.submits;
+	s->usb_done = usb.completions;
+	s->usb_err = usb.errors;
+	s->usb_to = usb.timeouts;
+	s->usb_in = (unsigned long)usb.bytes_in;
+	s->usb_out = (unsigned long)usb.bytes_out;
+	s->usb_active = usb.active;
+	s->bounce = usb.bounce_allocs;
+	s->bounce_bytes = (unsigned long)usb.bounce_bytes;
+	s->aligned = usb.aligned_runs;
+	s->lat_in_n = usb.lat_in.n;
+	s->lat_in_us = (unsigned long)usb.lat_in.total_us;
+	s->lat_out_n = usb.lat_out.n;
+	s->lat_out_us = (unsigned long)usb.lat_out.total_us;
+
+	s->seam_rx = diag.rx_frames;
+	s->seam_tx = diag.tx_frames;
+	s->seam_rxb = diag.rx_bytes;
+	s->seam_txb = diag.tx_bytes;
+	s->seam_fail = diag.rx_no_netif + diag.rx_alloc_fail +
+	    diag.rx_post_fail + diag.rx_input_fail + diag.tx_fail;
+
+	s->tcp_recv = sd.tcp_recv;
+	s->tcp_xmit = sd.tcp_xmit;
+	s->tcp_drop = sd.tcp_drop;
+	s->pbuf_err = sd.pbuf_err;
+
+	s->tx_irq = tx.tx_irq;
+	s->tx_skb = tx.tx_skb;
+	s->tx_mgmt = tx.status_mgmt;
+	s->tx_data = tx.status_data;
+	s->deq_calls = tx.deq_calls;
+	s->deq_frames = tx.deq_frames;
+	s->stop = tx.stop_queue;
+	s->wake = tx.wake_queue;
+	s->purges = wifi_sta_tx_report_purges();
+
+	s->pool_skb = pool.skb_used;
+	s->pool_high_skb = pool.skb_high;
+	s->pool_data = pool.data_used;
+	s->pool_high_data = pool.data_high;
+	s->fail_hdr = pool.fail_hdr;
+	s->fail_small = pool.fail_small;
+	s->fail_large = pool.fail_large;
+	s->heap_live = pool.heap_hdr_live;
+	s->heap_cap = pool.heap_hdr_cap;
+}
+
+static int
+sample_progress(const struct tput_sample *a, const struct tput_sample *b)
+{
+	return a->usb_done != b->usb_done || a->usb_in != b->usb_in ||
+	    a->usb_out != b->usb_out || a->seam_rx != b->seam_rx ||
+	    a->seam_tx != b->seam_tx || a->tcp_recv != b->tcp_recv ||
+	    a->tcp_xmit != b->tcp_xmit || a->tx_irq != b->tx_irq ||
+	    a->tx_skb != b->tx_skb || a->deq_frames != b->deq_frames;
+}
+
+/* --- stall bookkeeping ---------------------------------------------------- */
+
+struct tput_stall {
+	int		started;
+	int		in_stall;
+	unsigned long	stalled_ms;
+	unsigned long	n;
+	unsigned long	max_ms;
+	unsigned long	total_ms;
+	unsigned long	active_max;
+	const char	*frontier;
+};
+
+static const char *
+stall_classify(int kind, const struct tput_sample *a,
+    const struct tput_sample *b)
+{
+	if (kind == TPUT_DOWN) {
+		if (b->usb_in == a->usb_in)
+			return b->usb_active == 0u ? "no_urb_armed" :
+			    "usb_no_data";
+		if (b->seam_rx == a->seam_rx)
+			return "seam_stuck";
+		if (b->tcp_recv == a->tcp_recv)
+			return "lwip_stuck";
+		return "ok";
+	}
+	/* uplink: the board is the sender */
+	if (b->deq_frames == a->deq_frames)
+		return "tx_stuck";
+	if (b->usb_out == a->usb_out)
+		return "usb_no_data";
+	if (b->tx_skb == a->tx_skb)
+		return "seam_stuck";
+	return "ok";
+}
+
+static void
+stall_note(unsigned phase, struct tput_stall *st, int kind,
+    const struct tput_sample *a, const struct tput_sample *b, unsigned at_ms)
+{
+	if (b->usb_active > st->active_max)
+		st->active_max = b->usb_active;
+	if (!st->started) {
+		if (sample_progress(a, b))
+			st->started = 1;
+		return;
+	}
+	if (sample_progress(a, b)) {
+		if (st->in_stall) {
+			usb_console_line("wifi-tput: phase %u stall end "
+			    "at_ms=%u dur_ms=%lu", phase, at_ms,
+			    st->stalled_ms);
+			if (st->stalled_ms > st->max_ms)
+				st->max_ms = st->stalled_ms;
+			st->in_stall = 0;
+		}
+		st->stalled_ms = 0u;
+		return;
+	}
+
+	st->stalled_ms += 1000u;
+	if (!st->in_stall && st->stalled_ms >= 2000u) {
+		st->in_stall = 1;
+		st->n++;
+		st->total_ms += st->stalled_ms;
+		st->frontier = stall_classify(kind, a, b);
+		usb_console_line("wifi-tput: phase %u stall begin at_ms=%u "
+		    "frontier=%s usb_active=%lu usb_in=%lu seam_rx=%lu "
+		    "tcp_recv=%lu deq=%lu", phase, at_ms, st->frontier,
+		    b->usb_active, b->usb_in, b->seam_rx, b->tcp_recv,
+		    b->deq_frames);
+	} else if (st->in_stall) {
+		st->total_ms += 1000u;
+	}
+}
+
+static void
+stall_close(unsigned phase, struct tput_stall *st, unsigned at_ms)
+{
+	if (!st->in_stall)
+		return;
+	usb_console_line("wifi-tput: phase %u stall end at_ms=%u dur_ms=%lu",
+	    phase, at_ms, st->stalled_ms);
+	if (st->stalled_ms > st->max_ms)
+		st->max_ms = st->stalled_ms;
+	st->in_stall = 0;
+	st->stalled_ms = 0u;
+}
+
+/* --- census prints -------------------------------------------------------- */
+
+static void
+print_census(unsigned phase, const struct tput_sample *a,
+    const struct tput_sample *b, const struct tput_stall *st)
+{
+	usb_console_line("wifi-tput: phase %u census usb sub=%lu done=%lu "
+	    "err=%lu to=%lu in=%lu out=%lu active=%lu/%lu bounce=%lu b=%lu "
+	    "aligned=%lu", phase, b->usb_sub - a->usb_sub,
+	    b->usb_done - a->usb_done, b->usb_err - a->usb_err,
+	    b->usb_to - a->usb_to, b->usb_in - a->usb_in,
+	    b->usb_out - a->usb_out, b->usb_active, st->active_max,
+	    b->bounce - a->bounce, b->bounce_bytes - a->bounce_bytes,
+	    b->aligned - a->aligned);
+	usb_console_line("wifi-tput: phase %u census net seam_rx=%lu "
+	    "seam_tx=%lu rx_b=%lu tx_b=%lu fail=%lu tcp_recv=%lu tcp_xmit=%lu "
+	    "tcp_drop=%lu pbuf_err=%lu lat_in=%lu/%lu lat_out=%lu/%lu", phase,
+	    b->seam_rx - a->seam_rx, b->seam_tx - a->seam_tx,
+	    b->seam_rxb - a->seam_rxb, b->seam_txb - a->seam_txb,
+	    b->seam_fail - a->seam_fail, b->tcp_recv - a->tcp_recv,
+	    b->tcp_xmit - a->tcp_xmit, b->tcp_drop - a->tcp_drop,
+	    b->pbuf_err - a->pbuf_err, b->lat_in_n - a->lat_in_n,
+	    b->lat_in_n - a->lat_in_n != 0u ?
+	    (b->lat_in_us - a->lat_in_us) / (b->lat_in_n - a->lat_in_n) : 0u,
+	    b->lat_out_n - a->lat_out_n,
+	    b->lat_out_n - a->lat_out_n != 0u ?
+	    (b->lat_out_us - a->lat_out_us) / (b->lat_out_n - a->lat_out_n) :
+	    0u);
+	usb_console_line("wifi-tput: phase %u census pool skb=%lu/%lu "
+	    "data=%lu/%lu fail=%lu/%lu/%lu heap=%lu/%lu", phase, b->pool_skb,
+	    b->pool_high_skb, b->pool_data, b->pool_high_data,
+	    b->fail_hdr - a->fail_hdr, b->fail_small - a->fail_small,
+	    b->fail_large - a->fail_large, b->heap_live, b->heap_cap);
+	usb_console_line("wifi-tput: phase %u txhealth tx_irq=%lu tx_skb=%lu "
+	    "mgmt=%lu data=%lu deq_calls=%lu deq_frames=%lu purged=%lu", phase,
+	    b->tx_irq - a->tx_irq, b->tx_skb - a->tx_skb,
+	    b->tx_mgmt - a->tx_mgmt, b->tx_data - a->tx_data,
+	    b->deq_calls - a->deq_calls, b->deq_frames - a->deq_frames,
+	    b->purges - a->purges);
+	usb_console_line("wifi-tput: phase %u stall n=%lu max_ms=%lu "
+	    "total_ms=%lu frontier=%s", phase, st->n, st->max_ms,
+	    st->total_ms, st->frontier);
+}
+
+/* The boot-wide staging-age summary: count, mean and the busiest buckets. The
+ * harness reads the median's bucket, not a hand-rounded average. */
+static void
+print_lat(void)
+{
+	struct lkpi_usb_libusb_stats usb;
+
+	lkpi_usb_libusb_stats_get(&usb);
+	usb_console_line("wifi-tput: lat in n=%lu avg_us=%lu max_us=%lu",
+	    usb.lat_in.n, usb.lat_in.n != 0u ?
+	    (unsigned long)(usb.lat_in.total_us / usb.lat_in.n) : 0u,
+	    usb.lat_in.max_us);
+	usb_console_line("wifi-tput: lat out n=%lu avg_us=%lu max_us=%lu",
+	    usb.lat_out.n, usb.lat_out.n != 0u ?
+	    (unsigned long)(usb.lat_out.total_us / usb.lat_out.n) : 0u,
+	    usb.lat_out.max_us);
+}
+
+/* --- one phase ------------------------------------------------------------ */
+
+static int
+run_phase(unsigned n, const struct tput_phase *ph)
+{
+	const char *role = ph->kind == TPUT_DOWN ? "server" : "client";
+	struct lkpinetif_tcp_report rep;
+	struct tput_sample before, prev, cur;
+	struct tput_stall st;
+	unsigned waited = 0u, since_sample = 0u, cap;
+
+	memset(&rep, 0, sizeof(rep));
+	memset(&st, 0, sizeof(st));
+	st.frontier = "ok";
+
+	usb_console_line("wifi-tput: phase %u begin proto=tcp role=%s "
+	    "port=%u window_ms=%u arm_ms=%u name=%s", n, role, ph->port,
+	    ph->window_ms, ph->arm_ms, ph->name);
+	sample_take(&before);
+	if (ph->kind == TPUT_DOWN) {
+		if (lkpinetif_tcp_down_window_arm() != 0) {
+			usb_console_line("wifi-tput: phase %u done ok=0", n);
+			return -1;
+		}
+	} else {
+		delay_ms(ph->arm_ms);
+		if (lkpinetif_tcp_up_window_start(WIFI_STA_GW, ph->port) != 0) {
+			usb_console_line("wifi-tput: phase %u done ok=0", n);
+			return -1;
+		}
+	}
+
+	prev = before;
+	cap = ph->window_ms + TPUT_ARM_MAX_MS;
+	while (waited < cap) {
+		int done;
+
+		(void)osDelay(50u);
+		waited += 50u;
+		since_sample += 50u;
+		done = ph->kind == TPUT_DOWN ?
+		    lkpinetif_tcp_down_window_poll(&rep) :
+		    lkpinetif_tcp_up_window_poll(&rep);
+		if (done == 0)
+			break;
+		if (since_sample >= 1000u) {
+			since_sample = 0u;
+			sample_take(&cur);
+			stall_note(n, &st, ph->kind, &prev, &cur, waited);
+			prev = cur;
+		}
+	}
+	stall_close(n, &st, waited);
+	sample_take(&cur);
+
+	usb_console_line("wifi-tput: phase %u report bytes=%lu ms=%u "
+	    "kbit=%u type=%d", n, rep.bytes, rep.ms, rep.kbit, rep.type);
+	print_census(n, &before, &cur, &st);
+	usb_console_line("wifi-tput: phase %u done ok=%d", n,
+	    rep.done != 0 ? 1 : 0);
+	return rep.done != 0 ? 0 : -1;
+}
+
+/* --- runner --------------------------------------------------------------- */
+
+static void
+park(void)
+{
+	for (;;)
+		(void)osDelay(1000u);
+}
+
+static void
+runner(void *arg)
+{
+	struct lkpinetif_ping_report ping;
+	struct tput_sample end;
+	unsigned i;
+	int ok = 1;
+
+	(void)arg;
+	uart_early_puts("wifi-tput: boot\n");
+	usb_console_line("wifi-tput: boot pool=%d/%d/%d",
+	    CONFIG_LKPI_SKB_POOL_NUM, CONFIG_LKPI_SKB_DATA_POOL_NUM,
+	    CONFIG_LKPI_SKB_HEAP_HDR_MAX);
+
+	if (wifi_sta_attach("wifi-tput") != 0) {
+		usb_console_line("wifi-tput: END ok=0 reason=attach");
+		park();
+	}
+	if (wifi_sta_netif_up("wifi-tput") != 0) {
+		usb_console_line("wifi-tput: END ok=0 reason=netif");
+		park();
+	}
+	/* Warm the ARP path the peer's iperf client will use; this is not a
+	 * verdict. */
+	if (wifi_sta_ping("wifi-tput", 10u, 56u, 1000u, &ping) != 0 ||
+	    ping.rx != 10u) {
+		usb_console_line("wifi-tput: END ok=0 reason=ping");
+		park();
+	}
+	if (lkpinetif_tcp_down_server_start(WIFI_STA_TCP_PORT) != 0) {
+		usb_console_line("wifi-tput: END ok=0 reason=tcp-server");
+		park();
+	}
+
+	for (i = 0u; i < sizeof(g_phases) / sizeof(g_phases[0]); i++) {
+		if (run_phase(i + 1u, &g_phases[i]) != 0)
+			ok = 0;
+	}
+
+	sample_take(&end);
+	usb_console_line("wifi-tput: final pool skb=%lu/%lu data=%lu/%lu "
+	    "fail=%lu/%lu/%lu heap=%lu/%lu", end.pool_skb, end.pool_high_skb,
+	    end.pool_data, end.pool_high_data, end.fail_hdr, end.fail_small,
+	    end.fail_large, end.heap_live, end.heap_cap);
+	print_lat();
+	usb_console_line("wifi-tput: END ok=%d reason=%s", ok,
+	    ok != 0 ? "phases" : "phase");
+	park();
+}
+
+int
+main(void)
+{
+	const osThreadAttr_t attr = {
+		.name = "wifi-tput",
+		.priority = osPriorityNormal,
+		.stack_size = 65536u,
+	};
+
+	uart_early_init();
+	uart_early_puts("wifi-tput: boot\n");
+	if (osKernelInitialize() != osOK)
+		for (;;) { }
+	if (osThreadNew(runner, NULL, &attr) == NULL)
+		for (;;) { }
+	if (osKernelStart() != osOK)
+		for (;;) { }
+	for (;;) { }
+}

@@ -319,7 +319,23 @@ lkpinetif_tcp_up_start(const char *peer, unsigned port)
 	return session != NULL ? 0 : -1;
 }
 
+int
+lkpinetif_tcp_up_window_start(const char *peer, unsigned port)
+{
+	return lkpinetif_tcp_up_start(peer, port);
+}
+
+int
+lkpinetif_tcp_up_window_poll(struct lkpinetif_tcp_report *out)
+{
+	if (out == NULL)
+		return -1;
+	*out = g_tcp;
+	return g_tcp.done ? 0 : 1;
+}
+
 static struct lkpinetif_tcp_report g_tcp_down;
+static int g_tcp_down_server;
 
 static void
 tcp_down_report(void *arg, enum lwiperf_report_type type,
@@ -341,11 +357,13 @@ tcp_down_report(void *arg, enum lwiperf_report_type type,
 }
 
 int
-lkpinetif_tcp_down_start(unsigned port)
+lkpinetif_tcp_down_server_start(unsigned port)
 {
 	ip_addr_t addr;
 	void *session;
 
+	if (g_tcp_down_server)
+		return 0;
 	if (port == 0u || port > 65535u)
 		return -1;
 	memset(&g_tcp_down, 0, sizeof(g_tcp_down));
@@ -354,7 +372,36 @@ lkpinetif_tcp_down_start(unsigned port)
 	session = lwiperf_start_tcp_server(&addr, (u16_t)port,
 	    tcp_down_report, NULL);
 	UNLOCK_TCPIP_CORE();
-	return session != NULL ? 0 : -1;
+	if (session == NULL)
+		return -1;
+	g_tcp_down_server = 1;
+	return 0;
+}
+
+int
+lkpinetif_tcp_down_window_arm(void)
+{
+	if (!g_tcp_down_server)
+		return -1;
+	memset(&g_tcp_down, 0, sizeof(g_tcp_down));
+	return 0;
+}
+
+int
+lkpinetif_tcp_down_window_poll(struct lkpinetif_tcp_report *out)
+{
+	if (out == NULL)
+		return -1;
+	*out = g_tcp_down;
+	return g_tcp_down.done ? 0 : 1;
+}
+
+int
+lkpinetif_tcp_down_start(unsigned port)
+{
+	if (lkpinetif_tcp_down_server_start(port) != 0)
+		return -1;
+	return lkpinetif_tcp_down_window_arm();
 }
 
 int
@@ -365,14 +412,12 @@ lkpinetif_tcp_down_wait(struct lkpinetif_tcp_report *out, unsigned timeout_ms)
 	if (out == NULL)
 		return -1;
 	while (waited <= timeout_ms) {
-		if (g_tcp_down.done) {
-			*out = g_tcp_down;
+		if (lkpinetif_tcp_down_window_poll(out) == 0)
 			return 0;
-		}
 		(void)osDelay(50u);
 		waited += 50u;
 	}
-	*out = g_tcp_down;
+	(void)lkpinetif_tcp_down_window_poll(out);
 	return 1;
 }
 
@@ -384,13 +429,11 @@ lkpinetif_tcp_up_wait(struct lkpinetif_tcp_report *out, unsigned timeout_ms)
 	if (out == NULL)
 		return -1;
 	while (waited <= timeout_ms) {
-		if (g_tcp.done) {
-			*out = g_tcp;
+		if (lkpinetif_tcp_up_window_poll(out) == 0)
 			return 0;
-		}
 		(void)osDelay(50u);
 		waited += 50u;
 	}
-	*out = g_tcp;
+	(void)lkpinetif_tcp_up_window_poll(out);
 	return 1;
 }

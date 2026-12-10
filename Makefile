@@ -66,7 +66,8 @@ KPI_OBJS := $(addprefix $(OBJ)/,$(KPI_SRCS:.c=.o))
 PORT_SRCS := \
 	ports/libusb/lkpi_usb_libusb.c \
 	ports/libusb/lkpi_usbh_libusb.c \
-	ports/freertos/freertos_hooks.c
+	ports/freertos/freertos_hooks.c \
+	ports/freertos/board_clock.c
 
 PORT_OBJS := $(addprefix $(PORT_OBJ)/,$(PORT_SRCS:ports/%.c=%.o))
 KPI_LIB := $(BUILD)/kpi/liblinuxkpi.a
@@ -76,11 +77,30 @@ GPL_SRCS := $(shell sed -e 's/#.*//' -e 's/[[:space:]]*$$//' $(GPL_MANIFEST) | g
 GPL_OBJS := $(addprefix $(GPL_OBJ)/,$(GPL_SRCS:.c=.o))
 GPL_LIB := $(BUILD)/gpl/libwifi-gpl.a
 
+# The skb pool geometry is a named arm, not an ad-hoc flag: `POOL=std` is the
+# bring-up build (the upstream header defaults, 48/48/32) and `POOL=big` the
+# throughput arm (128/64/64, the geometry the sibling line's verified arms
+# used). Every KPI/GPL/app TU must see the same values, so they ride on COMMON;
+# the throughput case prints them at boot, which puts the arm's identity in the
+# transcript instead of in a shell history.
+POOL ?= std
+ifeq ($(POOL),std)
+POOL_DEFS := -DCONFIG_LKPI_SKB_POOL_NUM=48 \
+	-DCONFIG_LKPI_SKB_DATA_POOL_NUM=48 \
+	-DCONFIG_LKPI_SKB_HEAP_HDR_MAX=32
+else ifeq ($(POOL),big)
+POOL_DEFS := -DCONFIG_LKPI_SKB_POOL_NUM=128 \
+	-DCONFIG_LKPI_SKB_DATA_POOL_NUM=64 \
+	-DCONFIG_LKPI_SKB_HEAP_HDR_MAX=64
+else
+$(error unknown POOL '$(POOL)': the arms are std (48/48/32) and big (128/64/64))
+endif
+
 KCONTRACT := -fno-strict-aliasing -fno-strict-overflow -fno-delete-null-pointer-checks
 COMMON := $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding -fno-builtin -fno-stack-protector \
 	$(KCONTRACT) -march=armv8-a -mgeneral-regs-only -mstrict-align \
 	-mno-outline-atomics -ffunction-sections -fdata-sections \
-	-ffile-prefix-map=$(ROOT)=. -MMD -MP \
+	-ffile-prefix-map=$(ROOT)=. -MMD -MP $(POOL_DEFS) \
 	-include $(ROOT)/manifests/build-defs-rtos.h
 
 # The BSD face wins; the GPL used-surface overlay fills the 18 trimmed headers;
@@ -158,15 +178,25 @@ kpi: $(KPI_LIB)
 
 APP ?= wifi-probe
 APP_DIR := $(ROOT)/apps/$(APP)
-APP_SRCS := $(wildcard $(APP_DIR)/*.c)
-APP_OBJS := $(patsubst $(APP_DIR)/%.c,$(BUILD)/app/$(APP)/%.o,$(APP_SRCS))
+
+# Case sources are named relative to apps/ so one case can share another's
+# translation units. The S5 throughput case reuses the join case's station
+# bring-up (wifi_sta.[ch]), its WPA2 state machine, crypto and the link-seam
+# counters: those live in apps/wifi-join/ and have exactly one home. The case's
+# own main.c is the only file an app owns alone.
+APP_SRCS_REL := $(patsubst $(ROOT)/apps/%,%,$(wildcard $(APP_DIR)/*.c))
+ifeq ($(APP),wifi-tput)
+APP_SRCS_REL += $(patsubst $(ROOT)/apps/%,%,$(filter-out \
+	$(ROOT)/apps/wifi-join/main.c,$(wildcard $(ROOT)/apps/wifi-join/*.c)))
+endif
+APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
 APP_CFLAGS := $(COMMON) -I$(ROOT)/ports/linuxkpi-overlay/include \
-	-I$(APP_DIR) -I$(GEN) -I$(ROOT)/ports/netdev $(GPL_INC) $(BSP_INC) \
-	-Wall -Wextra
+	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \
+	-I$(ROOT)/ports/netdev $(GPL_INC) $(BSP_INC) -Wall -Wextra
 FW_C := $(BUILD)/app/rtw8822b_fw.c
 FW_OBJ := $(BUILD)/app/rtw8822b_fw.o
 APP_EXTRA_OBJS :=
-ifneq ($(filter wifi-scan wifi-fullscan wifi-join,$(APP)),)
+ifneq ($(filter wifi-scan wifi-fullscan wifi-join wifi-tput,$(APP)),)
 APP_EXTRA_OBJS += $(FW_OBJ)
 endif
 
@@ -182,7 +212,7 @@ LWIP_WORLD_CFLAGS := $(COMMON) $(BSP_INC) \
 	-I$(BSP)/third-party/lwip/src/include -I$(BSP)/platform/net \
 	-I$(ROOT)/ports/netdev -I$(LINUXKPI_DIR)/include \
 	-Wall -Wextra -Wno-unused-parameter -Wno-sign-compare
-ifeq ($(APP),wifi-join)
+ifneq ($(filter wifi-join wifi-tput,$(APP)),)
 APP_EXTRA_OBJS += $(NETIF_OBJS)
 endif
 
@@ -190,7 +220,7 @@ endif
 # turned into build/gen/sta_psk.h. The generator refuses tracked destinations.
 STA_PSK_FILE ?= $(BUILD)/sta_psk
 GEN_STA_PSK := $(GEN)/sta_psk.h
-ifeq ($(APP),wifi-join)
+ifneq ($(filter wifi-join wifi-tput,$(APP)),)
 $(APP_OBJS): $(GEN_STA_PSK)
 endif
 
@@ -198,7 +228,7 @@ $(GEN_STA_PSK): $(ROOT)/tools/gen-sta-psk.sh $(STA_PSK_FILE)
 	@mkdir -p $(dir $@)
 	@$(ROOT)/tools/gen-sta-psk.sh $(STA_PSK_FILE) $@
 
-$(BUILD)/app/$(APP)/%.o: $(APP_DIR)/%.c
+$(BUILD)/app/$(APP)/%.o: $(ROOT)/apps/%.c
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(APP_CFLAGS) -c $< -o $@
@@ -279,7 +309,11 @@ image: kpi gpl app
 	@$(CC) -o $(BUILD)/rtos.elf \
 		-Wl,--whole-archive $(BSP_LIB) $(KPI_LIB) $(GPL_LIB) -Wl,--no-whole-archive \
 		$(APP_OBJS) $(APP_EXTRA_OBJS) $(BSP_LDFLAGS) \
-		-Wl,--wrap=ieee80211_tx_dequeue
+		-Wl,--wrap=ieee80211_tx_dequeue \
+		-Wl,--wrap=ieee80211_tx_status_irqsafe \
+		-Wl,--wrap=ieee80211_tx_status_skb \
+		-Wl,--wrap=ieee80211_stop_queue \
+		-Wl,--wrap=ieee80211_wake_queue
 	@printf '  BIN %s\n' 'build/rtos.bin'
 	@$(OBJCOPY) -O binary $(BUILD)/rtos.elf $(BUILD)/rtos.bin
 

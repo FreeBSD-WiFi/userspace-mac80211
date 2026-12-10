@@ -185,6 +185,88 @@ test_zlp(void)
 	teardown();
 }
 
+static void
+test_census(void)
+{
+	struct lkpi_usb_be_urb be;
+	struct lkpi_usb_libusb_stats st;
+	uint8_t raw[128 + 64];
+	uint8_t *aligned;
+	uint8_t *misaligned;
+	struct libusb_transfer *t;
+	uint64_t t0;
+	int rc;
+
+	setup();
+	lkpi_usb_libusb_stats_reset();
+
+	/* (1) an unaligned buffer takes the private aligned staging block */
+	aligned = (uint8_t *)(((uintptr_t)raw + 63u) & ~(uintptr_t)63u);
+	misaligned = aligned + 8u;
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = misaligned;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	rc = lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be);
+	assert(rc == 0);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.submits == 1u);
+	assert(st.bounce_allocs == 1u);
+	assert(st.bounce_bytes == 64u);
+	assert(st.aligned_runs == 0u);
+	assert(st.active == 1u);
+	assert(st.active_high >= 1u);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	/* the age histogram needs a tick of wall time before the completion */
+	t0 = lkpi_port_now_ticks();
+	while (lkpi_port_now_ticks() - t0 < 4u) {
+	}
+	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 64);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.completions == 1u);
+	assert(st.active == 0u);
+	assert(st.lat_in.n == 1u);	/* ep_ctx.addr is 0x84: IN */
+	assert(st.lat_out.n == 0u);
+
+	/* (2) the aligned buffer is handed to the controller as-is */
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = aligned;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	rc = lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be);
+	assert(rc == 0);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.bounce_allocs == 1u);
+	assert(st.aligned_runs == 1u);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 64);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.lat_in.n == 2u);
+	assert(st.active == 0u);
+
+	/* (3) a sync transfer is one completion and one age sample too */
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = aligned;
+	be.transfer_buffer_length = 64;
+	be.timeout = 1000;
+	rc = lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be);
+	assert(rc == 0);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.completions == 3u);
+	assert(st.lat_in.n == 3u);
+	assert(st.active == 0u);
+
+	teardown();
+}
+
 int
 main(void)
 {
@@ -193,6 +275,7 @@ main(void)
 	test_sync_bulk();
 	test_kill();
 	test_zlp();
-	printf("libusb-backend: PASS (control/async/sync/kill/zlp)\n");
+	test_census();
+	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census)\n");
 	return 0;
 }
