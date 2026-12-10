@@ -151,15 +151,31 @@ $(KPI_LIB): $(KPI_OBJS) $(PORT_OBJS)
 
 kpi: $(KPI_LIB)
 
-APP_OBJ := $(BUILD)/app/wifi-probe.o
-APP_CFLAGS := $(COMMON) $(GPL_INC) $(BSP_INC) -Wall -Wextra
+APP ?= wifi-probe
+APP_OBJ := $(BUILD)/app/$(APP).o
+APP_CFLAGS := $(COMMON) -I$(ROOT)/ports/linuxkpi-overlay/include $(GPL_INC) $(BSP_INC) -Wall -Wextra
+FW_C := $(BUILD)/app/rtw8822b_fw.c
+FW_OBJ := $(BUILD)/app/rtw8822b_fw.o
+ifeq ($(APP),wifi-scan)
+APP_EXTRA_OBJS := $(FW_OBJ)
+else
+APP_EXTRA_OBJS :=
+endif
 
-$(APP_OBJ): $(ROOT)/apps/wifi-probe/main.c
+$(APP_OBJ): $(ROOT)/apps/$(APP)/main.c
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(APP_CFLAGS) -c $< -o $@
 
-app: $(APP_OBJ)
+$(FW_C): $(ROOT)/external/firmware/rtw88/rtw8822b_fw.bin $(ROOT)/tools/gen-firmware.py
+	@mkdir -p $(dir $@)
+	@python3 $(ROOT)/tools/gen-firmware.py $< $@
+
+$(FW_OBJ): $(FW_C)
+	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
+	@$(CC) $(COMMON) -c $< -o $@
+
+app: $(APP_OBJ) $(APP_EXTRA_OBJS)
 
 $(GPL_OBJ)/%.o: $(ROOT)/%.c $(CONFIG_H)
 	@mkdir -p $(dir $@)
@@ -211,7 +227,7 @@ image: kpi gpl app
 	@printf '  LD  %s\n' 'build/rtos.elf'
 	@$(CC) -o $(BUILD)/rtos.elf \
 		-Wl,--whole-archive $(BSP_LIB) $(KPI_LIB) $(GPL_LIB) -Wl,--no-whole-archive \
-		$(APP_OBJ) $(BSP_LDFLAGS)
+		$(APP_OBJ) $(APP_EXTRA_OBJS) $(BSP_LDFLAGS)
 	@printf '  BIN %s\n' 'build/rtos.bin'
 	@$(OBJCOPY) -O binary $(BUILD)/rtos.elf $(BUILD)/rtos.bin
 

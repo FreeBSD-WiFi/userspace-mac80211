@@ -43,6 +43,8 @@ struct lkpi_usb_libusb_slot {
 	int				zlp_pending;
 	int				data_actual;
 	int				data_status;
+	void				*bounce;
+	int				bounce_in;
 };
 
 struct lkpi_usb_libusb {
@@ -61,6 +63,7 @@ struct lkpi_usb_libusb {
 int lkpi_usb_libusb_init(struct lkpi_usb_libusb *ctx,
 	    libusb_device_handle *handle);
 void lkpi_usb_libusb_fini(struct lkpi_usb_libusb *ctx);
+int lkpi_usb_libusb_active_slots(struct lkpi_usb_libusb *ctx);
 const struct lkpi_usb_be_ops *lkpi_usb_libusb_be_ops(void);
 
 /*

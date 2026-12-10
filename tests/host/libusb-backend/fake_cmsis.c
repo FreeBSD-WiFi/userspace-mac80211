@@ -7,6 +7,12 @@
 
 #include "os/cmsis2/cmsis2.h"
 
+void
+lkpi_printf(int level, const char *fmt, ...)
+{
+	(void)level; (void)fmt;
+}
+
 osMutexId_t osMutexNew(const void *attr)
 {
 	pthread_mutex_t *m = malloc(sizeof(*m));
@@ -87,4 +93,16 @@ int osSemaphoreAcquire(osSemaphoreId_t id, uint32_t timeout)
 int osSemaphoreRelease(osSemaphoreId_t id)
 {
 	return sem_post(id) == 0 ? 0 : -1;
+}
+
+void *
+osMemoryAlloc(size_t size)
+{
+	return malloc(size);
+}
+
+void
+osMemoryFree(void *p)
+{
+	free(p);
 }

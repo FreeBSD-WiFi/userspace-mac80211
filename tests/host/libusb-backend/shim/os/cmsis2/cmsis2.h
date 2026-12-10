@@ -16,4 +16,6 @@ osSemaphoreId_t osSemaphoreNew(uint32_t max_count, uint32_t initial_count,
 void osSemaphoreDelete(osSemaphoreId_t id);
 int osSemaphoreAcquire(osSemaphoreId_t id, uint32_t timeout);
 int osSemaphoreRelease(osSemaphoreId_t id);
+void *osMemoryAlloc(size_t size);
+void osMemoryFree(void *p);
 #endif

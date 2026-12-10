@@ -174,7 +174,9 @@ lkpi_usb_libusb_attach(libusb_context *lctx, uint16_t vid, uint16_t pid,
 	if (ctx == NULL)
 		return -ENOMEM;
 
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: attach enter\n");
 	n = libusb_get_device_list(lctx, &list);
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: list=%d\n", (int)n);
 	if (n < 0) {
 		rc = -ENODEV;
 		goto fail;
@@ -191,21 +193,25 @@ lkpi_usb_libusb_attach(libusb_context *lctx, uint16_t vid, uint16_t pid,
 		rc = -ENODEV;
 		goto fail;
 	}
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: match\n");
 	if (libusb_get_config_descriptor(ldev, 0, &cfg) != 0) {
 		rc = -EIO;
 		goto fail;
 	}
 	alt = find_alt(cfg, intfno);
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: alt=%s\n", alt != NULL ? "yes" : "no");
 	if (alt == NULL) {
 		rc = -ENODEV;
 		goto fail;
 	}
 
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: open\n");
 	handle = libusb_open_device_with_vid_pid(lctx, vid, pid);
 	if (handle == NULL) {
 		rc = -EIO;
 		goto fail;
 	}
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: claim\n");
 	if (libusb_claim_interface(handle, intfno) != 0) {
 		rc = -EBUSY;
 		goto fail;
@@ -216,10 +222,13 @@ lkpi_usb_libusb_attach(libusb_context *lctx, uint16_t vid, uint16_t pid,
 	}
 	ctx->intfno = intfno;
 	rc = build_linux_view(ctx, &dd, cfg, alt);
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: view rc=%d\n", rc);
 	if (rc != 0)
 		goto fail;
 
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: probe\n");
 	rc = lkpi_usb_probe_drivers(ctx->intf);
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: probe rc=%d\n", rc);
 	if (rc != 0) {
 		lkpi_usb_be_register(NULL, NULL);
 		goto fail;
@@ -255,14 +264,34 @@ lkpi_usb_libusb_detach(void)
 	if (ctx == NULL)
 		return;
 	g_lkpi_usb_libusb = NULL;
-	if (ctx->intf != NULL)
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: detach enter\n");
+	if (ctx->intf != NULL) {
 		lkpi_usb_disconnect_drivers(ctx->intf);
-	lkpi_usb_be_register(NULL, NULL);
-	if (ctx->handle != NULL) {
-		(void)libusb_release_interface(ctx->handle, ctx->intfno);
-		libusb_close(ctx->handle);
+		lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: detach drivers\n");
 	}
-	lkpi_usb_libusb_fini(ctx);
-	kfree(ctx->build);
-	kfree(ctx);
+	lkpi_usb_be_register(NULL, NULL);
+	lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: detach be\n");
+	/* Cancel transfers while the handle is still valid: the BSP cancel path
+	 * dereferences transfer->dev_handle->ctx. */
+	{
+		libusb_device_handle *handle = ctx->handle;
+		uint8_t intfno = ctx->intfno;
+		int active = lkpi_usb_libusb_active_slots(ctx);
+
+		lkpi_usb_libusb_fini(ctx);
+		lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: detach fini active=%d\n",
+		    active);
+		if (active == 0) {
+			if (handle != NULL) {
+				(void)libusb_release_interface(handle, intfno);
+				libusb_close(handle);
+			}
+			lkpi_printf(ULOG_INFO_LEVEL, "lkpi-usb: detach close\n");
+			kfree(ctx->build);
+			kfree(ctx);
+		} else {
+			lkpi_printf(ULOG_INFO_LEVEL,
+			    "lkpi-usb: detach abandons %d in-flight slot(s)\n", active);
+		}
+	}
 }
