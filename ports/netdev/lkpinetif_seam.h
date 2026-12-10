@@ -148,8 +148,9 @@ int lkpinetif_tcp_down_wait(struct lkpinetif_tcp_report *out,
  * value on a caller error.
  */
 int lkpinetif_tcp_down_server_start(unsigned port);
-int lkpinetif_tcp_down_window_arm(void);
-int lkpinetif_tcp_down_window_poll(struct lkpinetif_tcp_report *out);
+int lkpinetif_tcp_down_window_arm(unsigned port);
+int lkpinetif_tcp_down_window_poll(unsigned port,
+    struct lkpinetif_tcp_report *out);
 int lkpinetif_tcp_up_window_start(const char *peer, unsigned port);
 int lkpinetif_tcp_up_window_poll(struct lkpinetif_tcp_report *out);
 

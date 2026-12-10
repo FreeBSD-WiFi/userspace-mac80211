@@ -45,6 +45,7 @@ struct lkpi_usb_libusb_slot {
 	int				data_status;
 	void				*bounce;
 	int				bounce_in;
+	int				dir_in;		/* this transfer reads the device */
 	uint64_t			t0_ticks;	/* submit stamp, see the seam below */
 };
 
@@ -87,10 +88,12 @@ struct lkpi_usb_lat {
  * The bounce counters say how much of the traffic needs the private aligned
  * staging block (the BSP xHCI port requires 64 B-aligned transfer buffers and
  * rtw88's are not), and the aligned counter says how often the caller's buffer
- * could be handed through as-is. Active/active_high is the asynchronous
- * transfer depth this seam actually gives the driver: the libusb adapter holds
- * one active request per endpoint, so a driver that arms four receive URBs
- * still sees depth one.
+ * could be handed through as-is. The active counters are the asynchronous
+ * transfer depth this seam actually gives the driver, split by direction: the
+ * libusb adapter holds one active request per endpoint, so a driver that arms
+ * four receive URBs still sees depth one. The split matters to a stalled
+ * window's diagnosis - "an IN urb is armed and producing nothing" and "no IN
+ * urb is armed at all" are different faults.
  */
 struct lkpi_usb_libusb_stats {
 	unsigned long	submits;
@@ -106,8 +109,10 @@ struct lkpi_usb_libusb_stats {
 	unsigned long long bounce_bytes;
 	unsigned long	aligned_runs;	/* handed through with no staging */
 	/* asynchronous depth (one slot = one backend transfer in flight) */
-	unsigned long	active;
-	unsigned long	active_high;
+	unsigned long	active_in;	/* async slots held by IN urbs */
+	unsigned long	active_out;
+	unsigned long	active_high_in;
+	unsigned long	active_high_out;
 	struct lkpi_usb_lat lat_in;
 	struct lkpi_usb_lat lat_out;
 };

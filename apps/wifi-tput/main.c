@@ -67,12 +67,16 @@ enum {
 };
 
 static const struct tput_phase g_phases[] = {
-	{ TPUT_DOWN, "tcpdn",  WIFI_STA_TCP_PORT, 30000u, 0u },
-	{ TPUT_UP,   "tcpup",  WIFI_STA_TCP_PORT, 30000u, 5000u },
-	{ TPUT_DOWN, "tcpdn2", WIFI_STA_TCP_PORT, 30000u, 0u },
-	{ TPUT_UP,   "tcpup2", WIFI_STA_TCP_PORT, 30000u, 5000u },
-	{ TPUT_DOWN, "tcpdn3", WIFI_STA_TCP_PORT, 30000u, 0u },
-	{ TPUT_UP,   "tcpup3", WIFI_STA_TCP_PORT, 30000u, 5000u },
+	/* Each downlink window owns a port: a lwiperf report is stamped by the
+	 * listener that produced it, so a late report from a stalled window
+	 * cannot be read as the next window's. The uplink windows all connect to
+	 * the AP's one server port; their report slot is per client session. */
+	{ TPUT_DOWN, "tcpdn",  WIFI_STA_TCP_PORT + 0u, 30000u, 0u },
+	{ TPUT_UP,   "tcpup",  WIFI_STA_TCP_PORT,      30000u, 5000u },
+	{ TPUT_DOWN, "tcpdn2", WIFI_STA_TCP_PORT + 1u, 30000u, 0u },
+	{ TPUT_UP,   "tcpup2", WIFI_STA_TCP_PORT,      30000u, 5000u },
+	{ TPUT_DOWN, "tcpdn3", WIFI_STA_TCP_PORT + 2u, 30000u, 0u },
+	{ TPUT_UP,   "tcpup3", WIFI_STA_TCP_PORT,      30000u, 5000u },
 };
 
 #define TPUT_ARM_MAX_MS		10000u	/* the window extends past its nominal
@@ -91,7 +95,8 @@ delay_ms(unsigned ms)
 
 struct tput_sample {
 	unsigned long	usb_sub, usb_done, usb_err, usb_to;
-	unsigned long	usb_in, usb_out, usb_active;
+	unsigned long	usb_in, usb_out;
+	unsigned long	usb_active_in, usb_active_out;
 	unsigned long	bounce, bounce_bytes, aligned;
 	unsigned long	lat_in_n, lat_in_us, lat_out_n, lat_out_us;
 	unsigned long	seam_rx, seam_tx, seam_rxb, seam_txb, seam_fail;
@@ -126,7 +131,8 @@ sample_take(struct tput_sample *s)
 	s->usb_to = usb.timeouts;
 	s->usb_in = (unsigned long)usb.bytes_in;
 	s->usb_out = (unsigned long)usb.bytes_out;
-	s->usb_active = usb.active;
+	s->usb_active_in = usb.active_in;
+	s->usb_active_out = usb.active_out;
 	s->bounce = usb.bounce_allocs;
 	s->bounce_bytes = (unsigned long)usb.bounce_bytes;
 	s->aligned = usb.aligned_runs;
@@ -187,7 +193,8 @@ struct tput_stall {
 	unsigned long	n;
 	unsigned long	max_ms;
 	unsigned long	total_ms;
-	unsigned long	active_max;
+	unsigned long	active_max_in;
+	unsigned long	active_max_out;
 	const char	*frontier;
 };
 
@@ -197,7 +204,7 @@ stall_classify(int kind, const struct tput_sample *a,
 {
 	if (kind == TPUT_DOWN) {
 		if (b->usb_in == a->usb_in)
-			return b->usb_active == 0u ? "no_urb_armed" :
+			return b->usb_active_in == 0u ? "no_urb_armed" :
 			    "usb_no_data";
 		if (b->seam_rx == a->seam_rx)
 			return "seam_stuck";
@@ -209,7 +216,8 @@ stall_classify(int kind, const struct tput_sample *a,
 	if (b->deq_frames == a->deq_frames)
 		return "tx_stuck";
 	if (b->usb_out == a->usb_out)
-		return "usb_no_data";
+		return b->usb_active_out == 0u ? "no_urb_armed" :
+		    "usb_no_data";
 	if (b->tx_skb == a->tx_skb)
 		return "seam_stuck";
 	return "ok";
@@ -219,8 +227,10 @@ static void
 stall_note(unsigned phase, struct tput_stall *st, int kind,
     const struct tput_sample *a, const struct tput_sample *b, unsigned at_ms)
 {
-	if (b->usb_active > st->active_max)
-		st->active_max = b->usb_active;
+	if (b->usb_active_in > st->active_max_in)
+		st->active_max_in = b->usb_active_in;
+	if (b->usb_active_out > st->active_max_out)
+		st->active_max_out = b->usb_active_out;
 	if (!st->started) {
 		if (sample_progress(a, b))
 			st->started = 1;
@@ -246,10 +256,11 @@ stall_note(unsigned phase, struct tput_stall *st, int kind,
 		st->total_ms += st->stalled_ms;
 		st->frontier = stall_classify(kind, a, b);
 		usb_console_line("wifi-tput: phase %u stall begin at_ms=%u "
-		    "frontier=%s usb_active=%lu usb_in=%lu seam_rx=%lu "
-		    "tcp_recv=%lu deq=%lu", phase, at_ms, st->frontier,
-		    b->usb_active, b->usb_in, b->seam_rx, b->tcp_recv,
-		    b->deq_frames);
+		    "frontier=%s usb_active_in=%lu usb_active_out=%lu "
+		    "usb_in=%lu usb_out=%lu seam_rx=%lu tcp_recv=%lu "
+		    "deq=%lu", phase, at_ms, st->frontier,
+		    b->usb_active_in, b->usb_active_out, b->usb_in,
+		    b->usb_out, b->seam_rx, b->tcp_recv, b->deq_frames);
 	} else if (st->in_stall) {
 		st->total_ms += 1000u;
 	}
@@ -275,13 +286,14 @@ print_census(unsigned phase, const struct tput_sample *a,
     const struct tput_sample *b, const struct tput_stall *st)
 {
 	usb_console_line("wifi-tput: phase %u census usb sub=%lu done=%lu "
-	    "err=%lu to=%lu in=%lu out=%lu active=%lu/%lu bounce=%lu b=%lu "
-	    "aligned=%lu", phase, b->usb_sub - a->usb_sub,
-	    b->usb_done - a->usb_done, b->usb_err - a->usb_err,
-	    b->usb_to - a->usb_to, b->usb_in - a->usb_in,
-	    b->usb_out - a->usb_out, b->usb_active, st->active_max,
-	    b->bounce - a->bounce, b->bounce_bytes - a->bounce_bytes,
-	    b->aligned - a->aligned);
+	    "err=%lu to=%lu in=%lu out=%lu active_in=%lu/%lu "
+	    "active_out=%lu/%lu bounce=%lu b=%lu aligned=%lu", phase,
+	    b->usb_sub - a->usb_sub, b->usb_done - a->usb_done,
+	    b->usb_err - a->usb_err, b->usb_to - a->usb_to,
+	    b->usb_in - a->usb_in, b->usb_out - a->usb_out,
+	    b->usb_active_in, st->active_max_in, b->usb_active_out,
+	    st->active_max_out, b->bounce - a->bounce,
+	    b->bounce_bytes - a->bounce_bytes, b->aligned - a->aligned);
 	usb_console_line("wifi-tput: phase %u census net seam_rx=%lu "
 	    "seam_tx=%lu rx_b=%lu tx_b=%lu fail=%lu tcp_recv=%lu tcp_xmit=%lu "
 	    "tcp_drop=%lu pbuf_err=%lu lat_in=%lu/%lu lat_out=%lu/%lu", phase,
@@ -350,7 +362,7 @@ run_phase(unsigned n, const struct tput_phase *ph)
 	    ph->window_ms, ph->arm_ms, ph->name);
 	sample_take(&before);
 	if (ph->kind == TPUT_DOWN) {
-		if (lkpinetif_tcp_down_window_arm() != 0) {
+		if (lkpinetif_tcp_down_window_arm(ph->port) != 0) {
 			usb_console_line("wifi-tput: phase %u done ok=0", n);
 			return -1;
 		}
@@ -371,7 +383,7 @@ run_phase(unsigned n, const struct tput_phase *ph)
 		waited += 50u;
 		since_sample += 50u;
 		done = ph->kind == TPUT_DOWN ?
-		    lkpinetif_tcp_down_window_poll(&rep) :
+		    lkpinetif_tcp_down_window_poll(ph->port, &rep) :
 		    lkpinetif_tcp_up_window_poll(&rep);
 		if (done == 0)
 			break;
@@ -386,7 +398,8 @@ run_phase(unsigned n, const struct tput_phase *ph)
 	sample_take(&cur);
 
 	usb_console_line("wifi-tput: phase %u report bytes=%lu ms=%u "
-	    "kbit=%u type=%d", n, rep.bytes, rep.ms, rep.kbit, rep.type);
+	    "kbit=%u type=%d", n, rep.bytes, rep.ms, rep.kbit,
+	    rep.done != 0 ? rep.type : -1);
 	print_census(n, &before, &cur, &st);
 	usb_console_line("wifi-tput: phase %u done ok=%d", n,
 	    rep.done != 0 ? 1 : 0);
@@ -431,11 +444,6 @@ runner(void *arg)
 		usb_console_line("wifi-tput: END ok=0 reason=ping");
 		park();
 	}
-	if (lkpinetif_tcp_down_server_start(WIFI_STA_TCP_PORT) != 0) {
-		usb_console_line("wifi-tput: END ok=0 reason=tcp-server");
-		park();
-	}
-
 	for (i = 0u; i < sizeof(g_phases) / sizeof(g_phases[0]); i++) {
 		if (run_phase(i + 1u, &g_phases[i]) != 0)
 			ok = 0;

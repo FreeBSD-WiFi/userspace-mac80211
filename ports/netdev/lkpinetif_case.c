@@ -278,9 +278,49 @@ lkpinetif_net_ping(const char *dst, unsigned count, unsigned payload_len,
 	return rc;
 }
 
-/* --- one lwiperf TCP uplink ---------------------------------------------- */
+/* --- lwiperf TCP windows --------------------------------------------------
+ *
+ * The throughput case runs three downlink windows in one boot, and a window
+ * that stops receiving can leave its session open long after the window
+ * closes: its report then arrives on the shared callback while a later window
+ * is running and would be counted in the wrong window (the 2026-12-10 E1
+ * baseline showed exactly that: phase 3 read the late report of phase 1's
+ * session, 67.7 s after it started). The report channel is therefore split per
+ * window - one lwiperf listener per downlink port, and a fresh report slot per
+ * uplink client - so a late report can only land in the slot of the window
+ * that produced it.
+ *
+ * The S5 join case keeps its one-window API (start/wait); it is the same code
+ * path with one slot.
+ */
+#define LKPINETIF_TCP_SLOTS	4u
 
-static struct lkpinetif_tcp_report g_tcp;
+struct lkpinetif_tcp_slot {
+	unsigned			port;
+	int				used;
+	int				server;	/* expected DONE_* type */
+	int				started;	/* downlink listener up */
+	struct lkpinetif_tcp_report	rep;
+};
+
+static struct lkpinetif_tcp_slot g_down_slots[LKPINETIF_TCP_SLOTS];
+static struct lkpinetif_tcp_slot g_up_slot;
+static struct lkpinetif_tcp_slot *g_last_down;
+
+static void
+tcp_report_fill(struct lkpinetif_tcp_slot *slot, enum lwiperf_report_type type,
+    u32_t bytes, u32_t ms, u32_t kbit)
+{
+	if (slot == NULL)
+		return;
+	slot->rep.done = 1;
+	slot->rep.ok = (type == (slot->server ? LWIPERF_TCP_DONE_SERVER :
+	    LWIPERF_TCP_DONE_CLIENT)) ? 1 : 0;
+	slot->rep.type = (int)type;
+	slot->rep.bytes = (unsigned long)bytes;
+	slot->rep.ms = (unsigned)ms;
+	slot->rep.kbit = (unsigned)kbit;
+}
 
 static void
 tcp_report(void *arg, enum lwiperf_report_type type,
@@ -288,21 +328,93 @@ tcp_report(void *arg, enum lwiperf_report_type type,
     const ip_addr_t *remote_addr, u16_t remote_port, u32_t bytes,
     u32_t ms, u32_t kbit)
 {
-	(void)arg;
 	(void)local_addr;
 	(void)local_port;
 	(void)remote_addr;
 	(void)remote_port;
-	g_tcp.done = 1;
-	g_tcp.ok = (type == LWIPERF_TCP_DONE_CLIENT) ? 1 : 0;
-	g_tcp.type = (int)type;
-	g_tcp.bytes = (unsigned long)bytes;
-	g_tcp.ms = (unsigned)ms;
-	g_tcp.kbit = (unsigned)kbit;
+	tcp_report_fill((struct lkpinetif_tcp_slot *)arg, type, bytes, ms, kbit);
+}
+
+static struct lkpinetif_tcp_slot *
+down_slot(unsigned port, int create)
+{
+	unsigned int i;
+
+	for (i = 0u; i < LKPINETIF_TCP_SLOTS; i++) {
+		if (g_down_slots[i].used && g_down_slots[i].port == port)
+			return &g_down_slots[i];
+	}
+	if (!create)
+		return NULL;
+	for (i = 0u; i < LKPINETIF_TCP_SLOTS; i++) {
+		if (!g_down_slots[i].used) {
+			memset(&g_down_slots[i], 0, sizeof(g_down_slots[i]));
+			g_down_slots[i].used = 1;
+			g_down_slots[i].port = port;
+			g_down_slots[i].server = 1;
+			return &g_down_slots[i];
+		}
+	}
+	return NULL;
 }
 
 int
-lkpinetif_tcp_up_start(const char *peer, unsigned port)
+lkpinetif_tcp_down_server_start(unsigned port)
+{
+	struct lkpinetif_tcp_slot *slot;
+	ip_addr_t addr;
+	void *session;
+
+	if (port == 0u || port > 65535u)
+		return -1;
+	slot = down_slot(port, 1);
+	if (slot == NULL)
+		return -1;
+	if (slot->started)
+		return 0;
+	ip_addr_set_any(0, &addr);
+	LOCK_TCPIP_CORE();
+	session = lwiperf_start_tcp_server(&addr, (u16_t)port, tcp_report, slot);
+	UNLOCK_TCPIP_CORE();
+	if (session == NULL) {
+		slot->used = 0;
+		return -1;
+	}
+	slot->started = 1;
+	return 0;
+}
+
+int
+lkpinetif_tcp_down_window_arm(unsigned port)
+{
+	struct lkpinetif_tcp_slot *slot;
+
+	if (lkpinetif_tcp_down_server_start(port) != 0)
+		return -1;
+	slot = down_slot(port, 0);
+	if (slot == NULL)
+		return -1;
+	memset(&slot->rep, 0, sizeof(slot->rep));
+	g_last_down = slot;
+	return 0;
+}
+
+int
+lkpinetif_tcp_down_window_poll(unsigned port, struct lkpinetif_tcp_report *out)
+{
+	struct lkpinetif_tcp_slot *slot;
+
+	if (out == NULL)
+		return -1;
+	slot = down_slot(port, 0);
+	if (slot == NULL)
+		return -1;
+	*out = slot->rep;
+	return slot->rep.done ? 0 : 1;
+}
+
+int
+lkpinetif_tcp_up_window_start(const char *peer, unsigned port)
 {
 	ip_addr_t addr;
 	void *session;
@@ -311,18 +423,15 @@ lkpinetif_tcp_up_start(const char *peer, unsigned port)
 		return -1;
 	if (!ipaddr_aton(peer, &addr))
 		return -1;
-	memset(&g_tcp, 0, sizeof(g_tcp));
+	memset(&g_up_slot, 0, sizeof(g_up_slot));
+	g_up_slot.port = port;
+	g_up_slot.used = 1;
+	/* a fresh slot per window: the client's report arg names this window */
 	LOCK_TCPIP_CORE();
 	session = lwiperf_start_tcp_client(&addr, (u16_t)port, LWIPERF_CLIENT,
-	    tcp_report, NULL);
+	    tcp_report, &g_up_slot);
 	UNLOCK_TCPIP_CORE();
 	return session != NULL ? 0 : -1;
-}
-
-int
-lkpinetif_tcp_up_window_start(const char *peer, unsigned port)
-{
-	return lkpinetif_tcp_up_start(peer, port);
 }
 
 int
@@ -330,78 +439,16 @@ lkpinetif_tcp_up_window_poll(struct lkpinetif_tcp_report *out)
 {
 	if (out == NULL)
 		return -1;
-	*out = g_tcp;
-	return g_tcp.done ? 0 : 1;
+	*out = g_up_slot.rep;
+	return g_up_slot.rep.done ? 0 : 1;
 }
 
-static struct lkpinetif_tcp_report g_tcp_down;
-static int g_tcp_down_server;
-
-static void
-tcp_down_report(void *arg, enum lwiperf_report_type type,
-    const ip_addr_t *local_addr, u16_t local_port,
-    const ip_addr_t *remote_addr, u16_t remote_port, u32_t bytes,
-    u32_t ms, u32_t kbit)
-{
-	(void)arg;
-	(void)local_addr;
-	(void)local_port;
-	(void)remote_addr;
-	(void)remote_port;
-	g_tcp_down.done = 1;
-	g_tcp_down.ok = (type == LWIPERF_TCP_DONE_SERVER) ? 1 : 0;
-	g_tcp_down.type = (int)type;
-	g_tcp_down.bytes = (unsigned long)bytes;
-	g_tcp_down.ms = (unsigned)ms;
-	g_tcp_down.kbit = (unsigned)kbit;
-}
-
-int
-lkpinetif_tcp_down_server_start(unsigned port)
-{
-	ip_addr_t addr;
-	void *session;
-
-	if (g_tcp_down_server)
-		return 0;
-	if (port == 0u || port > 65535u)
-		return -1;
-	memset(&g_tcp_down, 0, sizeof(g_tcp_down));
-	ip_addr_set_any(0, &addr);
-	LOCK_TCPIP_CORE();
-	session = lwiperf_start_tcp_server(&addr, (u16_t)port,
-	    tcp_down_report, NULL);
-	UNLOCK_TCPIP_CORE();
-	if (session == NULL)
-		return -1;
-	g_tcp_down_server = 1;
-	return 0;
-}
-
-int
-lkpinetif_tcp_down_window_arm(void)
-{
-	if (!g_tcp_down_server)
-		return -1;
-	memset(&g_tcp_down, 0, sizeof(g_tcp_down));
-	return 0;
-}
-
-int
-lkpinetif_tcp_down_window_poll(struct lkpinetif_tcp_report *out)
-{
-	if (out == NULL)
-		return -1;
-	*out = g_tcp_down;
-	return g_tcp_down.done ? 0 : 1;
-}
+/* --- the S5 join case's one-window API (same code path) ------------------- */
 
 int
 lkpinetif_tcp_down_start(unsigned port)
 {
-	if (lkpinetif_tcp_down_server_start(port) != 0)
-		return -1;
-	return lkpinetif_tcp_down_window_arm();
+	return lkpinetif_tcp_down_window_arm(port);
 }
 
 int
@@ -409,16 +456,22 @@ lkpinetif_tcp_down_wait(struct lkpinetif_tcp_report *out, unsigned timeout_ms)
 {
 	unsigned waited = 0u;
 
-	if (out == NULL)
+	if (out == NULL || g_last_down == NULL)
 		return -1;
 	while (waited <= timeout_ms) {
-		if (lkpinetif_tcp_down_window_poll(out) == 0)
+		if (lkpinetif_tcp_down_window_poll(g_last_down->port, out) == 0)
 			return 0;
 		(void)osDelay(50u);
 		waited += 50u;
 	}
-	(void)lkpinetif_tcp_down_window_poll(out);
+	(void)lkpinetif_tcp_down_window_poll(g_last_down->port, out);
 	return 1;
+}
+
+int
+lkpinetif_tcp_up_start(const char *peer, unsigned port)
+{
+	return lkpinetif_tcp_up_window_start(peer, port);
 }
 
 int

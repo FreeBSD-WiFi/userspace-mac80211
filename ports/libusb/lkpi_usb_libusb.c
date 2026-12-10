@@ -166,7 +166,7 @@ slot_find(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be)
 }
 
 static struct lkpi_usb_libusb_slot *
-slot_alloc(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be)
+slot_alloc(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be, int in)
 {
 	struct lkpi_usb_libusb_slot *slot = NULL;
 	unsigned int i;
@@ -182,9 +182,18 @@ slot_alloc(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be)
 			slot->zlp_pending = 0;
 			slot->kill_wait = 0;
 			slot->t0_ticks = 0u;
-			g_stats.active++;
-			if (g_stats.active > g_stats.active_high)
-				g_stats.active_high = g_stats.active;
+			slot->dir_in = in;
+			if (in) {
+				g_stats.active_in++;
+				if (g_stats.active_in > g_stats.active_high_in)
+					g_stats.active_high_in = g_stats.active_in;
+			} else {
+				g_stats.active_out++;
+				if (g_stats.active_out >
+				    g_stats.active_high_out)
+					g_stats.active_high_out =
+					    g_stats.active_out;
+			}
 			break;
 		}
 	}
@@ -204,8 +213,12 @@ slot_release(struct lkpi_usb_libusb *ctx, struct lkpi_usb_libusb_slot *slot)
 	osMutexAcquire(ctx->lock, osWaitForever);
 	slot->be = NULL;
 	slot->state = 0;
-	if (g_stats.active != 0u)
-		g_stats.active--;
+	if (slot->dir_in) {
+		if (g_stats.active_in != 0u)
+			g_stats.active_in--;
+	} else if (g_stats.active_out != 0u) {
+		g_stats.active_out--;
+	}
 	osMutexRelease(ctx->lock);
 }
 
@@ -243,8 +256,12 @@ slot_finish(struct lkpi_usb_libusb *ctx, struct lkpi_usb_libusb_slot *slot,
 	osMutexAcquire(ctx->lock, osWaitForever);
 	slot->be = NULL;
 	slot->state = 0;
-	if (g_stats.active != 0u)
-		g_stats.active--;
+	if (slot->dir_in) {
+		if (g_stats.active_in != 0u)
+			g_stats.active_in--;
+	} else if (g_stats.active_out != 0u) {
+		g_stats.active_out--;
+	}
 	if (slot->kill_wait) {
 		slot->kill_wait = 0;
 		osSemaphoreRelease(slot->killed);
@@ -304,7 +321,7 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	int in = (ep->addr & USB_DIR_IN) != 0;
 	int rc;
 
-	slot = slot_alloc(ctx, be);
+	slot = slot_alloc(ctx, be, in);
 	if (slot == NULL)
 		return -LKPI_USB_BE_ERR_NOMEM;
 	slot->ctx = ctx;

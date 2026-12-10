@@ -216,8 +216,9 @@ test_census(void)
 	assert(st.bounce_allocs == 1u);
 	assert(st.bounce_bytes == 64u);
 	assert(st.aligned_runs == 0u);
-	assert(st.active == 1u);
-	assert(st.active_high >= 1u);
+	assert(st.active_in == 1u);	/* the fake endpoint is 0x84: IN */
+	assert(st.active_out == 0u);
+	assert(st.active_high_in >= 1u);
 	t = fake_libusb_active();
 	assert(t != NULL);
 	/* the age histogram needs a tick of wall time before the completion */
@@ -227,7 +228,8 @@ test_census(void)
 	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 64);
 	lkpi_usb_libusb_stats_get(&st);
 	assert(st.completions == 1u);
-	assert(st.active == 0u);
+	assert(st.active_in == 0u);
+	assert(st.active_out == 0u);
 	assert(st.lat_in.n == 1u);	/* ep_ctx.addr is 0x84: IN */
 	assert(st.lat_out.n == 0u);
 
@@ -248,7 +250,7 @@ test_census(void)
 	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 64);
 	lkpi_usb_libusb_stats_get(&st);
 	assert(st.lat_in.n == 2u);
-	assert(st.active == 0u);
+	assert(st.active_in == 0u);
 
 	/* (3) a sync transfer is one completion and one age sample too */
 	memset(&be, 0, sizeof(be));
@@ -262,7 +264,8 @@ test_census(void)
 	lkpi_usb_libusb_stats_get(&st);
 	assert(st.completions == 3u);
 	assert(st.lat_in.n == 3u);
-	assert(st.active == 0u);
+	assert(st.active_in == 0u);
+	assert(st.active_out == 0u);
 
 	teardown();
 }
