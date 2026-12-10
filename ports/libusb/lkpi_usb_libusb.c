@@ -529,11 +529,73 @@ lkpi_usb_libusb_control_transfer(void *arg, struct lkpi_usb_be_hubport *port,
 	return 0;
 }
 
+/* The lost-completion compensation (see the `poll` member's contract in
+ * lkpi_usb_backend.h).  The BSP's libusb layer runs the controller's
+ * completion path from this thread and counts the completions that were
+ * already unclaimed when it ran - that count is a lost interrupt.  This
+ * wrapper adds the one datum the ledger cannot infer: the age of the eldest
+ * in-flight transfer at that moment, sampled before the dispatch while the
+ * rescued completion is still unclaimed.  "The urb had been armed 800 ms"
+ * is then an observation, not an inference.  No print here: the census'
+ * `poll` field and the stall snapshot read these counters. */
+#ifndef WIFI_USBPOLL
+#define WIFI_USBPOLL	1
+#endif
+
+static void
+lkpi_usb_libusb_poll(void *arg)
+{
+	struct lkpi_usb_libusb *ctx = arg;
+	struct libusb_poll_stats before, after;
+	uint64_t now, eldest = 0u;
+	unsigned int i;
+	unsigned long hits;
+	uint32_t hz;
+
+	if (ctx == NULL || ctx->handle == NULL)
+		return;
+
+	now = lkpi_port_now_ticks();
+	osMutexAcquire(ctx->lock, osWaitForever);
+	for (i = 0u; i < LKPI_USB_LIBUSB_SLOTS; i++) {
+		uint64_t age;
+
+		if (ctx->slots[i].state == 0 || ctx->slots[i].t0_ticks == 0u ||
+		    now <= ctx->slots[i].t0_ticks)
+			continue;
+		age = now - ctx->slots[i].t0_ticks;
+		if (age > eldest)
+			eldest = age;
+	}
+	osMutexRelease(ctx->lock);
+
+	libusb_get_poll_stats(&before);
+	(void)libusb_poll_device(ctx->handle);
+	libusb_get_poll_stats(&after);
+
+	g_stats.poll_calls++;
+	hits = (unsigned long)(after.hits - before.hits);
+	if (hits == 0u)
+		return;
+	g_stats.poll_hits += hits;
+	hz = lkpi_port_ticks_per_sec();
+	if (hz != 0u) {
+		unsigned long age_us = (unsigned long)(eldest * 1000000u / hz);
+
+		if (age_us > g_stats.poll_hit_max_age_us)
+			g_stats.poll_hit_max_age_us = age_us;
+	}
+}
+
 static const struct lkpi_usb_be_ops lkpi_usb_libusb_ops = {
 	.submit_urb = lkpi_usb_libusb_submit_urb,
 	.kill_urb = lkpi_usb_libusb_kill_urb,
 	.control_transfer = lkpi_usb_libusb_control_transfer,
+#if WIFI_USBPOLL
+	.poll = lkpi_usb_libusb_poll,
+#else
 	.poll = NULL,
+#endif
 };
 
 const struct lkpi_usb_be_ops *

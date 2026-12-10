@@ -73,6 +73,16 @@ int libusb_interrupt_transfer(libusb_device_handle *dev_handle,
     unsigned char endpoint, unsigned char *data, int length, int *transferred,
     unsigned int timeout);
 
+/* the lost-completion seam: run the controller's completion path from the
+ * caller's thread, and the counters that tell a lost interrupt from a device
+ * that merely had data at that instant */
+struct libusb_poll_stats {
+	unsigned int polls;
+	unsigned int hits;
+};
+int libusb_poll_device(libusb_device_handle *dev_handle);
+void libusb_get_poll_stats(struct libusb_poll_stats *out);
+
 /* test control */
 void fake_libusb_reset(void);
 struct libusb_transfer *fake_libusb_active(void);
@@ -81,4 +91,5 @@ void fake_libusb_complete(struct libusb_transfer *transfer,
     enum libusb_transfer_status status, int actual);
 void fake_libusb_set_control_rc(int rc);
 void fake_libusb_set_bulk_rc(int rc);
+void fake_libusb_poll_arm(struct libusb_transfer *transfer);
 #endif

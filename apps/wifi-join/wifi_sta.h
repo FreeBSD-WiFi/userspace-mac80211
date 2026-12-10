@@ -30,6 +30,9 @@
 #define WIFI_STA_MASK		"255.255.255.0"
 #define WIFI_STA_GW		"192.168.99.1"
 #define WIFI_STA_TCP_PORT	5001U
+/* The USB bus the 8822BU sits on (xHCI1, `0bda:b82c`); the cases read the
+ * controller counters for this bus through the board glue. */
+#define WIFI_STA_BUS		3U
 
 /* Case-facing console line: the BSP library's log macros and the USB host
  * stack's own log calls resolve to this symbol, so it must stay non-static and

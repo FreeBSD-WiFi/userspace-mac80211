@@ -8,6 +8,11 @@ static struct libusb_transfer *active[FAKE_MAX_ACTIVE];
 static int n_active;
 static int control_rc;
 static int bulk_rc;
+/* the completion the "controller" has produced but no interrupt carried:
+ * armed by the test, delivered by libusb_poll_device() */
+static struct libusb_transfer *poll_target;
+static unsigned int poll_calls;
+static unsigned int poll_hits;
 
 void fake_libusb_reset(void)
 {
@@ -15,6 +20,14 @@ void fake_libusb_reset(void)
 	n_active = 0;
 	control_rc = 0;
 	bulk_rc = 0;
+	poll_target = NULL;
+	poll_calls = 0;
+	poll_hits = 0;
+}
+
+void fake_libusb_poll_arm(struct libusb_transfer *transfer)
+{
+	poll_target = transfer;
 }
 
 void fake_libusb_set_control_rc(int rc) { control_rc = rc; }
@@ -97,6 +110,32 @@ int libusb_submit_transfer(struct libusb_transfer *transfer)
 		return LIBUSB_ERROR_BUSY;
 	active[n_active++] = transfer;
 	return 0;
+}
+
+/* The controller's completion path run from the caller's thread: the transfer
+ * armed by the test is the completion that is already waiting in the event
+ * ring, so this is the "lost interrupt" the seam is meant to recover. */
+int libusb_poll_device(libusb_device_handle *dev_handle)
+{
+	(void)dev_handle;
+	poll_calls++;
+	if (poll_target != NULL) {
+		struct libusb_transfer *transfer = poll_target;
+
+		poll_target = NULL;
+		poll_hits++;
+		fake_libusb_complete(transfer, LIBUSB_TRANSFER_COMPLETED, 20);
+	}
+	return LIBUSB_SUCCESS;
+}
+
+void libusb_get_poll_stats(struct libusb_poll_stats *out)
+{
+	if (out == NULL) {
+		return;
+	}
+	out->polls = poll_calls;
+	out->hits = poll_hits;
 }
 
 int libusb_cancel_transfer(struct libusb_transfer *transfer)

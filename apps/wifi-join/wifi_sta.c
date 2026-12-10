@@ -49,7 +49,7 @@
 #define PROBE_VID	0x0bdaU
 #define PROBE_PID	0xb82cU
 #define PROBE_INTF	2U
-#define PROBE_BUS	3U
+#define PROBE_BUS	WIFI_STA_BUS
 
 #define EAPOL_RING	4u
 

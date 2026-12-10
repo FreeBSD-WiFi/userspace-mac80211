@@ -96,6 +96,23 @@ else
 $(error unknown POOL '$(POOL)': the arms are std (48/48/32) and big (128/64/64))
 endif
 
+# Two more named arms, not ad-hoc flags.  USBPOLL is the lost-completion
+# compensation: 1 installs the backend's thread-context poll (the seam the
+# engine's 20 ms outstanding-transfer fallback calls), 0 is the control arm
+# that keeps the seam NULL and therefore has no recovery from a completion
+# interrupt the controller never delivered.  SOAK only changes the throughput
+# case's phase table: 1 = two 360 s windows (downlink then uplink), 0 = the
+# six 30 s windows.  Both ride on the flag stamp so a change rebuilds the
+# world instead of mixing objects from two arms.
+USBPOLL ?= 1
+ifeq ($(filter $(USBPOLL),0 1),)
+$(error unknown USBPOLL '$(USBPOLL)': the arms are 0 (seam off) and 1 (seam on))
+endif
+SOAK ?= 0
+ifeq ($(filter $(SOAK),0 1),)
+$(error unknown SOAK '$(SOAK)': the arms are 0 (six 30 s windows) and 1 (two 360 s windows))
+endif
+
 KCONTRACT := -fno-strict-aliasing -fno-strict-overflow -fno-delete-null-pointer-checks
 COMMON := $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding -fno-builtin -fno-stack-protector \
 	$(KCONTRACT) -march=armv8-a -mgeneral-regs-only -mstrict-align \
@@ -120,7 +137,8 @@ KPI_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/libusb \
 	-idirafter $(LINUX)/include -I$(LINUX)/include/uapi \
 	-I$(LINUX)/arch/arm64/include -I$(LINUX)/arch/arm64/include/uapi
 
-KPI_CFLAGS := $(COMMON) $(KPI_INC) -Wall -Wextra -Wno-unused-parameter \
+KPI_CFLAGS := $(COMMON) $(KPI_INC) -DWIFI_USBPOLL=$(USBPOLL) \
+	-Wall -Wextra -Wno-unused-parameter \
 	-Wno-sign-compare -Wno-missing-field-initializers \
 	-Wno-address-of-packed-member -Wno-type-limits
 
@@ -162,7 +180,8 @@ $(CONFIG_H): $(ROOT)/manifests/config-mac80211.h
 FLAG_STAMP := $(BUILD)/flags.stamp
 $(FLAG_STAMP): FORCE
 	@mkdir -p $(BUILD)
-	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' > $(FLAG_STAMP).tmp
+	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
+		'soak=$(SOAK)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
 		rm -f $(FLAG_STAMP).tmp; \
 	else \
@@ -205,7 +224,8 @@ APP_SRCS_REL += $(patsubst $(ROOT)/apps/%,%,$(filter-out \
 	$(ROOT)/apps/wifi-join/main.c,$(wildcard $(ROOT)/apps/wifi-join/*.c)))
 endif
 APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
-APP_CFLAGS := $(COMMON) -I$(ROOT)/ports/linuxkpi-overlay/include \
+APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) \
+	-I$(ROOT)/ports/linuxkpi-overlay/include \
 	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \
 	-I$(ROOT)/ports/netdev $(GPL_INC) $(BSP_INC) -Wall -Wextra
 FW_C := $(BUILD)/app/rtw8822b_fw.c

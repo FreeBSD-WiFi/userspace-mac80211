@@ -115,6 +115,18 @@ struct lkpi_usb_libusb_stats {
 	unsigned long	active_high_out;
 	struct lkpi_usb_lat lat_in;
 	struct lkpi_usb_lat lat_out;
+	/*
+	 * The lost-completion compensation (CONFIG/WIFI_USBPOLL): how many
+	 * times the engine asked this backend to run the controller's
+	 * completion path, and how many completions were already unclaimed
+	 * when it ran.  A hit is a completion the controller had produced that
+	 * no interrupt claimed; the age is the submit-to-poll age of the
+	 * eldest completion caught that way, so "the urb had been armed for
+	 * 800 ms" is on the ledger, not inferred.
+	 */
+	unsigned long	poll_calls;
+	unsigned long	poll_hits;
+	unsigned long	poll_hit_max_age_us;
 };
 
 void lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out);

@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "lkpi_usb_libusb.h"
 #include "libusb.h"
@@ -52,6 +53,58 @@ static void
 teardown(void)
 {
 	lkpi_usb_libusb_fini(&ctx);
+}
+
+/* The lost-completion seam: the fake controller has a completion waiting that
+ * no interrupt carried; one poll runs the controller path from this thread and
+ * the backend counts it as a hit with the age of the eldest in-flight urb. */
+static void
+test_poll(void)
+{
+	struct lkpi_usb_libusb_stats st;
+	struct lkpi_usb_be_urb be;
+	struct libusb_transfer *t;
+	unsigned char buf[64];
+	int rc;
+
+	setup();
+	completions = 0;
+	memset(&st, 0, sizeof(st));
+	lkpi_usb_libusb_stats_reset();
+	assert(lkpi_usb_libusb_be_ops()->poll != NULL);
+
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	rc = lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be);
+	assert(rc == 0);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	assert(completions == 0);
+
+	/* the interrupt never arrives; the controller has the completion */
+	fake_libusb_poll_arm(t);
+	usleep(2000);
+	lkpi_usb_libusb_be_ops()->poll(&ctx);
+	assert(completions == 1);
+
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.poll_calls == 1u);
+	assert(st.poll_hits == 1u);
+	assert(st.poll_hit_max_age_us >= 1000u);
+	assert(st.active_in == 0u);
+	assert(st.completions == 1u);
+
+	/* nothing waiting: a poll is a no-op and is not a hit */
+	lkpi_usb_libusb_be_ops()->poll(&ctx);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.poll_calls == 2u);
+	assert(st.poll_hits == 1u);
+
+	teardown();
 }
 
 static void
@@ -279,6 +332,7 @@ main(void)
 	test_kill();
 	test_zlp();
 	test_census();
-	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census)\n");
+	test_poll();
+	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll)\n");
 	return 0;
 }
