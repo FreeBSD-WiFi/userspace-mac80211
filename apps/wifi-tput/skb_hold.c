@@ -250,6 +250,87 @@ skb_hold_tick(unsigned int phase, unsigned int at_ms)
 	    g_hold_alloc, g_hold_free, g_hold_unmatched);
 }
 
+unsigned int
+skb_hold_live(void)
+{
+	os_critical_state_t st;
+	unsigned int n;
+
+	st = osCriticalEnter();
+	n = g_hold_n;
+	osCriticalExit(st);
+	return n;
+}
+
+/* One compact line for the independent monitor task: the live count, the
+ * largest caller group, and the first object of that group with its linkage
+ * (next/prev/_queue) - enough to see a leak grow and tell a chained object
+ * from an orphaned one while the case's own thread may be blocked. */
+void
+skb_hold_monitor_line(unsigned long t_ms)
+{
+	struct skb_hold_ent snap[SKBHOLD_MAX];
+	unsigned int n, i, r;
+	const void *ra[SKBHOLD_ROWS];
+	unsigned long cnt[SKBHOLD_ROWS];
+	os_critical_state_t st;
+	unsigned int best = 0u;
+
+	st = osCriticalEnter();
+	n = g_hold_n;
+	if (n > SKBHOLD_MAX)
+		n = SKBHOLD_MAX;
+	memcpy(snap, g_hold, n * sizeof(snap[0]));
+	osCriticalExit(st);
+
+	for (r = 0u; r < SKBHOLD_ROWS; r++) {
+		ra[r] = NULL;
+		cnt[r] = 0u;
+	}
+	for (i = 0u; i < n; i++) {
+		for (r = 0u; r < SKBHOLD_ROWS; r++) {
+			if (ra[r] == snap[i].ra) {
+				cnt[r]++;
+				break;
+			}
+			if (ra[r] == NULL) {
+				ra[r] = snap[i].ra;
+				cnt[r] = 1u;
+				break;
+			}
+		}
+	}
+	for (r = 1u; r < SKBHOLD_ROWS; r++)
+		if (cnt[r] > cnt[best])
+			best = r;
+	if (ra[best] == NULL) {
+		usb_console_line("wifi-tput: mon t=%lums hold live=%u alloc=%lu "
+		    "free=%lu unmatched=%lu", t_ms, n, g_hold_alloc,
+		    g_hold_free, g_hold_unmatched);
+		return;
+	}
+	for (i = 0u; i < n; i++) {
+		const struct sk_buff *skb = snap[i].skb;
+
+		if (snap[i].ra != ra[best])
+			continue;
+		usb_console_line("wifi-tput: mon t=%lums hold live=%u top=%08lx "
+		    "top_n=%lu alloc=%lu free=%lu unmatched=%lu first skb=%08lx "
+		    "next=%08lx prev=%08lx queue=%08lx len=%u dev=%08lx "
+		    "proto=%04x pkt=%u age_ms=%lu", t_ms, n,
+		    (unsigned long)(uintptr_t)ra[best], cnt[best],
+		    g_hold_alloc, g_hold_free, g_hold_unmatched,
+		    (unsigned long)(uintptr_t)skb,
+		    (unsigned long)(uintptr_t)skb->next,
+		    (unsigned long)(uintptr_t)skb->prev,
+		    (unsigned long)(uintptr_t)skb->_queue, skb->len,
+		    (unsigned long)(uintptr_t)skb->dev,
+		    (unsigned int)skb->protocol, (unsigned int)skb->pkt_type,
+		    (unsigned long)(lkpi_jiffies() - snap[i].tick));
+		return;
+	}
+}
+
 #else /* !WIFI_SKBHOLD */
 
 void
@@ -263,6 +344,18 @@ skb_hold_tick(unsigned int phase, unsigned int at_ms)
 {
 	(void)phase;
 	(void)at_ms;
+}
+
+unsigned int
+skb_hold_live(void)
+{
+	return 0u;
+}
+
+void
+skb_hold_monitor_line(unsigned long t_ms)
+{
+	(void)t_ms;
 }
 
 #endif

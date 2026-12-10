@@ -61,6 +61,8 @@
 /* skb_hold.c: the allocator-holder table, built only for SKBHOLD=1. */
 void skb_hold_report(unsigned int phase);
 void skb_hold_tick(unsigned int phase, unsigned int at_ms);
+unsigned int skb_hold_live(void);
+void skb_hold_monitor_line(unsigned long t_ms);
 
 /* The phase table: A/B/A/B interleaved, so a thermal or airtime drift over the
  * boot lands on both directions instead of on one. `arm_ms` is the settle time
@@ -568,6 +570,47 @@ print_lat(void)
 	    usb.lat_out.max_us);
 }
 
+/* --- independent monitor -------------------------------------------------- */
+
+/* Two seconds, no tcpip lock, no allocations: this task's whole point is to
+ * keep reporting after the case's own thread has blocked, so it reads only
+ * the counters the other threads publish and the pool's critical-section
+ * census.  It also prints the first leaked object's linkage, which is what
+ * turns "the pool is full" into "these frames are chained/lost here". */
+static void
+monitor_task(void *arg)
+{
+	unsigned long t = 0u;
+
+	(void)arg;
+	for (;;) {
+		struct lkpi_skb_pool_stats pool;
+		struct lkpi_usb_libusb_stats usb;
+		struct wifi_tx_census tx;
+		struct lkpi_usb_engine_stats eng;
+		struct lkpi_timer_stats tim;
+
+		(void)osDelay(2000u);
+		t += 2000u;
+		lkpi_skb_pool_stats(&pool);
+		lkpi_usb_libusb_stats_get(&usb);
+		wifi_tx_census_get(&tx);
+		lkpi_usb_engine_stats_get(&eng);
+		lkpi_timer_stats_get(&tim);
+		usb_console_line("wifi-tput: mon t=%lums pool=%lu/%lu heap=%lu/%lu "
+		    "fail=%lu usb=%lu/%lu/%lu out=%lu act=%lu/%lu eng=%lu/%lu "
+		    "tx_deq=%lu tx_irq=%lu tx_skb=%lu timer_fail=%lu hb=%lu "
+		    "hold=%u", t, pool.skb_used, pool.skb_high,
+		    pool.heap_hdr_live, pool.heap_hdr_cap, pool.alloc_fail,
+		    usb.submits, usb.completions, usb.errors,
+		    (unsigned long)usb.bytes_out, usb.active_in,
+		    usb.active_out, eng.in_flight, eng.qlen, tx.deq_frames,
+		    tx.tx_irq, tx.tx_skb, tim.mod_fail, g_hb_fires,
+		    skb_hold_live());
+		skb_hold_monitor_line(t);
+	}
+}
+
 /* --- one phase ------------------------------------------------------------ */
 
 static int
@@ -680,6 +723,15 @@ runner(void *arg)
 		park();
 	}
 	hb_start();
+	{
+		const osThreadAttr_t mon_attr = {
+			.name = "tput-mon",
+			.priority = osPriorityNormal,
+			.stack_size = 8192u,
+		};
+
+		(void)osThreadNew(monitor_task, NULL, &mon_attr);
+	}
 	for (i = 0u; i < sizeof(g_phases) / sizeof(g_phases[0]); i++) {
 		if (run_phase(i + 1u, &g_phases[i]) != 0)
 			ok = 0;
