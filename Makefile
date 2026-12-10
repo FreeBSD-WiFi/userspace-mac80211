@@ -156,7 +156,7 @@ APP_OBJ := $(BUILD)/app/$(APP).o
 APP_CFLAGS := $(COMMON) -I$(ROOT)/ports/linuxkpi-overlay/include $(GPL_INC) $(BSP_INC) -Wall -Wextra
 FW_C := $(BUILD)/app/rtw8822b_fw.c
 FW_OBJ := $(BUILD)/app/rtw8822b_fw.o
-ifeq ($(APP),wifi-scan)
+ifneq ($(filter wifi-scan wifi-fullscan,$(APP)),)
 APP_EXTRA_OBJS := $(FW_OBJ)
 else
 APP_EXTRA_OBJS :=
