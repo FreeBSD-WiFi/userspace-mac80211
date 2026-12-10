@@ -23,7 +23,11 @@ extern volatile uint32_t g_freeze_tick_hb;
 /* current task name (a static TCB string), or "?" before the first task */
 const char *freeze_task_name(void);
 
-/* xTaskGetSchedulerState(): 0 not started, 1 running, 2 suspended */
+/* xTaskGetSchedulerState() as this kernel defines it (task.h V11.3.1):
+ * 0 suspended, 1 not started, 2 running.  The numeric values are NOT the
+ * intuitive order - the first probe build printed "scheduler-suspended" for
+ * every sample because it tested == 2; the tput-mon/witness lines were the
+ * proof the scheduler was in fact running. */
 int freeze_sched_state(void);
 
 /* the interrupted context's FreeRTOS critical-section depth; the port's IRQ

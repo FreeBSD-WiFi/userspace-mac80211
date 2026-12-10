@@ -116,7 +116,7 @@ freeze_witness_start(void)
 
 static void
 probe_report(const char *why, uint32_t pc, uint32_t nest, uint64_t pmr,
-    uint32_t sched)
+    uint32_t sched, int with_ring)
 {
 	usb_console_line("FREEZE %s n=%lu tick=%lu wit=%lu mon=%lu hb=%lu "
 	    "task=%s nest=%lu pmr=0x%lx sched=%lu pc=0x%lx",
@@ -125,6 +125,12 @@ probe_report(const char *why, uint32_t pc, uint32_t nest, uint64_t pmr,
 	    (unsigned long)g_mon_beat, (unsigned long)g_hb_fires,
 	    freeze_task_name(), (unsigned long)nest, (unsigned long)pmr,
 	    (unsigned long)sched, (unsigned long)pc);
+	/* The PC ring is the expensive second line.  Print it only for the
+	 * system-level classes; a data-observer stall (monitor/timer daemon)
+	 * is diagnosed by its single line and must not mask the xHCI line for
+	 * a second console write. */
+	if (!with_ring)
+		return;
 	usb_console_line("FREEZE pc ring %lx %lx %lx %lx %lx %lx %lx %lx",
 	    (unsigned long)pc_ring[(pc_head + 0u) & 7u],
 	    (unsigned long)pc_ring[(pc_head + 1u) & 7u],
@@ -134,22 +140,6 @@ probe_report(const char *why, uint32_t pc, uint32_t nest, uint64_t pmr,
 	    (unsigned long)pc_ring[(pc_head + 5u) & 7u],
 	    (unsigned long)pc_ring[(pc_head + 6u) & 7u],
 	    (unsigned long)pc_ring[(pc_head + 7u) & 7u]);
-}
-
-static void
-probe_heartbeat(uint32_t pc, uint32_t nest, uint64_t pmr, uint32_t sched)
-{
-	/* Keep this line under the 256-byte console buffer: the DAIF census
-	 * and the geometry counter ride on the data observer's watch line
-	 * (every 2 s), so the 10 s heartbeat only proves the sampler is alive
-	 * and names the interrupted context. */
-	usb_console_line("PROBE hb n=%lu tick=%lu wit=%lu mon=%lu hb=%lu "
-	    "task=%s nest=%lu pmr=0x%lx sched=%lu pc=0x%lx",
-	    (unsigned long)probe_n,
-	    (unsigned long)g_freeze_tick_hb, (unsigned long)g_wit_beat,
-	    (unsigned long)g_mon_beat, (unsigned long)g_hb_fires,
-	    freeze_task_name(), (unsigned long)nest, (unsigned long)pmr,
-	    (unsigned long)sched, (unsigned long)pc);
 }
 
 static void
@@ -206,7 +196,7 @@ probe_irq(void *arg)
 		} else {
 			hb_stall++;
 		}
-		if (sched == 2u)
+		if (sched == 0u)	/* taskSCHEDULER_SUSPENDED */
 			sched_stall++;
 		else
 			sched_stall = 0;
@@ -219,7 +209,7 @@ probe_irq(void *arg)
 	if (tick_stall >= PROBE_TICK_STALL &&
 	    (tick_reported == 0u ||
 	     probe_n - tick_reported >= PROBE_REPEAT_FIRES)) {
-		probe_report("tick-stalled", pc, nest, pmr, sched);
+		probe_report("tick-stalled", pc, nest, pmr, sched, 1);
 		tick_reported = probe_n;
 	} else if (tick_stall == 0u) {
 		tick_reported = 0u;
@@ -228,7 +218,7 @@ probe_irq(void *arg)
 	if (wit_stall >= PROBE_WIT_STALL &&
 	    (wit_reported == 0u ||
 	     probe_n - wit_reported >= PROBE_REPEAT_FIRES)) {
-		probe_report("witness-starved", pc, nest, pmr, sched);
+		probe_report("witness-starved", pc, nest, pmr, sched, 1);
 		wit_reported = probe_n;
 	} else if (wit_stall == 0u) {
 		wit_reported = 0u;
@@ -237,7 +227,7 @@ probe_irq(void *arg)
 	if (mon_stall >= PROBE_MON_STALL &&
 	    (mon_reported == 0u ||
 	     probe_n - mon_reported >= PROBE_REPEAT_FIRES)) {
-		probe_report("monitor-stale", pc, nest, pmr, sched);
+		probe_report("monitor-stale", pc, nest, pmr, sched, 0);
 		mon_reported = probe_n;
 	} else if (mon_stall == 0u) {
 		mon_reported = 0u;
@@ -246,7 +236,7 @@ probe_irq(void *arg)
 	if (hb_stall >= PROBE_HB_STALL &&
 	    (hb_reported == 0u ||
 	     probe_n - hb_reported >= PROBE_REPEAT_FIRES)) {
-		probe_report("timer-daemon-stalled", pc, nest, pmr, sched);
+		probe_report("timer-daemon-stalled", pc, nest, pmr, sched, 0);
 		hb_reported = probe_n;
 	} else if (hb_stall == 0u) {
 		hb_reported = 0u;
@@ -255,7 +245,7 @@ probe_irq(void *arg)
 	if (sched_stall >= PROBE_SCHED_STALL &&
 	    (sched_reported == 0u ||
 	     probe_n - sched_reported >= PROBE_REPEAT_FIRES)) {
-		probe_report("scheduler-suspended", pc, nest, pmr, sched);
+		probe_report("scheduler-suspended", pc, nest, pmr, sched, 1);
 		sched_reported = probe_n;
 	} else if (sched_stall == 0u) {
 		sched_reported = 0u;
@@ -264,14 +254,19 @@ probe_irq(void *arg)
 	if (crit_stall >= PROBE_CRIT_STALL &&
 	    (crit_reported == 0u ||
 	     probe_n - crit_reported >= PROBE_REPEAT_FIRES)) {
-		probe_report("rtos-crit", pc, nest, pmr, sched);
+		probe_report("rtos-crit", pc, nest, pmr, sched, 1);
 		crit_reported = probe_n;
 	} else if (crit_stall == 0u) {
 		crit_reported = 0u;
 	}
 
-	if ((probe_n % PROBE_HB_FIRES) == 0u)
-		probe_heartbeat(pc, nest, pmr, sched);
+	/* No periodic print from this ISR: the 0x60 handler is above the xHCI
+	 * line (0xd0), so a long console write here masks USB completion for
+	 * its duration.  The first F3 boot proved the point the hard way - a
+	 * false "scheduler-suspended" every 5 s (the enum-order bug above)
+	 * printed from this ISR while the RX path was starting, and the USB
+	 * IN path stopped at the same 5 s.  Liveness is reported by the
+	 * monitor's PROBE hb / watch lines from task context instead. */
 }
 
 int

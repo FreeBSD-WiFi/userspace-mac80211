@@ -648,6 +648,21 @@ monitor_task(void *arg)
 		    (unsigned long)(uintptr_t)os_crit_last_ra,
 		    (unsigned long)g_geo_bad,
 		    (unsigned long)freeze_probe_count());
+		/* The PPI30 sampler must not print from its 0x60 ISR: that
+		 * masks the xHCI line (0xd0) for the console write.  Its
+		 * liveness anchor is this task-context line, one per 10 s. */
+		if ((t % 10000u) == 0u)
+			usb_console_line("PROBE hb n=%lu tick=%lu wit=%lu "
+			    "mon=%lu hb=%lu crit=%lu/%lu/%lu geo=%lu",
+			    (unsigned long)freeze_probe_count(),
+			    (unsigned long)g_freeze_tick_hb,
+			    (unsigned long)g_wit_beat,
+			    (unsigned long)g_mon_beat,
+			    (unsigned long)g_hb_fires,
+			    (unsigned long)os_crit_nest,
+			    (unsigned long)os_crit_long,
+			    (unsigned long)os_crit_max_us,
+			    (unsigned long)g_geo_bad);
 		skb_hold_monitor_line(t);
 		g_mon_beat++;
 	}
