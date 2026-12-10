@@ -107,6 +107,67 @@ test_poll(void)
 	teardown();
 }
 
+/* The bounded recovery: a receive urb armed past the recovery window with
+ * nothing completing is cancelled through the HCD and handed to the driver as
+ * a zero-length short packet, which is what its receive path resubmits after.
+ * The fake's cancel completes synchronously, as a real cancel would from the
+ * cancelling thread. */
+static void
+test_recover(void)
+{
+	struct lkpi_usb_libusb_stats st;
+	struct lkpi_usb_be_urb be;
+	struct libusb_transfer *t;
+	unsigned char buf[64];
+	int rc;
+
+	setup();
+	completions = 0;
+	last_actual = -1;
+	lkpi_usb_libusb_stats_reset();
+
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	rc = lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be);
+	assert(rc == 0);
+	t = fake_libusb_active();
+	assert(t != NULL);
+
+	/* nothing pending in the controller: the poll recovers instead of
+	 * draining, once the urb is older than the recovery window */
+	usleep(800000);
+	lkpi_usb_libusb_be_ops()->poll(&ctx);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.recover_tries == 1u);
+	assert(st.recover_ok == 1u);
+	assert(completions == 1);
+	assert(last_actual == 0);
+	assert(st.active_in == 0u);
+
+	/* a fresh submit inside the recovery gap is not second-guessed */
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	rc = lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be);
+	assert(rc == 0);
+	lkpi_usb_libusb_be_ops()->poll(&ctx);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.recover_tries == 1u);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 20);
+	assert(completions == 2);
+
+	teardown();
+}
+
 static void
 test_control(void)
 {
@@ -333,6 +394,7 @@ main(void)
 	test_zlp();
 	test_census();
 	test_poll();
-	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll)\n");
+	test_recover();
+	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll/recover)\n");
 	return 0;
 }
