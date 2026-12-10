@@ -17,6 +17,36 @@
 
 #include <linux/usb.h>
 
+/* Transport counters (see lkpi_usb_libusb.h): observations only, read by the
+ * join case's census. */
+static struct lkpi_usb_libusb_stats g_stats;
+
+void
+lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out)
+{
+	if (out != NULL)
+		*out = g_stats;
+}
+
+void
+lkpi_usb_libusb_stats_reset(void)
+{
+	memset(&g_stats, 0, sizeof(g_stats));
+}
+
+static int
+urb_is_in(const struct lkpi_usb_be_urb *be)
+{
+	const struct lkpi_usb_libusb_ep *ep;
+
+	if (be == NULL)
+		return 0;
+	if (be->setup != NULL)
+		return (((const unsigned char *)be->setup)[0] & 0x80u) != 0u;
+	ep = (const struct lkpi_usb_libusb_ep *)be->ep->hcpriv;
+	return ep != NULL && (ep->addr & 0x80u) != 0u;
+}
+
 static int lkpi_usb_libusb_control_transfer(void *arg,
     struct lkpi_usb_be_hubport *port,
     const struct lkpi_usb_setup_packet *setup, void *buffer);
@@ -135,6 +165,16 @@ slot_finish(struct lkpi_usb_libusb *ctx, struct lkpi_usb_libusb_slot *slot,
 
 	be->actual_length = (u32)actual;
 	be->errorcode = map_status(status);
+	g_stats.completions++;
+	if (be->errorcode != 0) {
+		g_stats.errors++;
+		if (be->errorcode == -LKPI_USB_BE_ERR_TIMEOUT)
+			g_stats.timeouts++;
+	} else if (urb_is_in(be)) {
+		g_stats.bytes_in += (unsigned long long)be->actual_length;
+	} else {
+		g_stats.bytes_out += (unsigned long long)be->actual_length;
+	}
 	if (be->complete != NULL)
 		be->complete(be->arg, actual);
 
@@ -302,11 +342,22 @@ lkpi_usb_libusb_submit_urb(void *arg, struct lkpi_usb_be_urb *be)
 		return -LKPI_USB_BE_ERR_NODEV;
 	if (be == NULL)
 		return -LKPI_USB_BE_ERR_INVAL;
+	g_stats.submits++;
 
 	if (be->setup != NULL) {
 		int rc = lkpi_usb_libusb_control_transfer(ctx, be->hport,
 		    (const struct lkpi_usb_setup_packet *)be->setup,
 		    be->transfer_buffer);
+		g_stats.completions++;
+		if (rc != 0) {
+			g_stats.errors++;
+			if (rc == -LKPI_USB_BE_ERR_TIMEOUT)
+				g_stats.timeouts++;
+		} else if ((((const unsigned char *)be->setup)[0] & 0x80u) != 0u) {
+			g_stats.bytes_in += (unsigned long long)be->transfer_buffer_length;
+		} else {
+			g_stats.bytes_out += (unsigned long long)be->transfer_buffer_length;
+		}
 		if (be->timeout == 0 && be->complete != NULL) {
 			be->actual_length = rc == 0 ? be->transfer_buffer_length : 0;
 			be->errorcode = rc;
@@ -335,6 +386,8 @@ lkpi_usb_libusb_kill_urb(void *arg, struct lkpi_usb_be_urb *be)
 
 	osMutexAcquire(ctx->lock, osWaitForever);
 	slot = slot_find(ctx, be);
+	if (slot != NULL)
+		g_stats.cancels++;
 	if (slot == NULL) {
 		osMutexRelease(ctx->lock);
 		return -LKPI_USB_BE_ERR_INVAL;

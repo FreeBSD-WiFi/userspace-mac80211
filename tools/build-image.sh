@@ -14,4 +14,4 @@ make -C "$BSP" PROFILE="$PROFILE" lib
 make -C "$ROOT" image
 printf 'image: %s (%s bytes)\n' "$ROOT/build/rtos.bin" \
 	"$(stat -c '%s' "$ROOT/build/rtos.bin")"
-sha256sum "$ROOT/build/rtos.bin"
+PROFILE="$PROFILE" "$ROOT/tools/check-image.sh"

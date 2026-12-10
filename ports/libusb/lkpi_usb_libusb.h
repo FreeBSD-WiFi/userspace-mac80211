@@ -60,6 +60,26 @@ struct lkpi_usb_libusb {
 	uint8_t				intfno;
 };
 
+/*
+ * Transport counters for the S5 four-layer census: every URB the engine hands
+ * to this backend, every completion it delivers, and the byte counts split by
+ * direction. They are read-only observations (no data-path decision reads
+ * them); a counter reset is offered so the join case can exclude the known
+ * first-firmware-boot reset/re-enumerate from E7's post-attach window.
+ */
+struct lkpi_usb_libusb_stats {
+	unsigned long	submits;
+	unsigned long	completions;
+	unsigned long	errors;
+	unsigned long	timeouts;	/* -110 class: the E7 signal */
+	unsigned long	cancels;
+	unsigned long long bytes_out;
+	unsigned long long bytes_in;
+};
+
+void lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out);
+void lkpi_usb_libusb_stats_reset(void);
+
 int lkpi_usb_libusb_init(struct lkpi_usb_libusb *ctx,
 	    libusb_device_handle *handle);
 void lkpi_usb_libusb_fini(struct lkpi_usb_libusb *ctx);

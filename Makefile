@@ -65,7 +65,8 @@ KPI_OBJS := $(addprefix $(OBJ)/,$(KPI_SRCS:.c=.o))
 
 PORT_SRCS := \
 	ports/libusb/lkpi_usb_libusb.c \
-	ports/libusb/lkpi_usbh_libusb.c
+	ports/libusb/lkpi_usbh_libusb.c \
+	ports/freertos/freertos_hooks.c
 
 PORT_OBJS := $(addprefix $(PORT_OBJ)/,$(PORT_SRCS:ports/%.c=%.o))
 KPI_LIB := $(BUILD)/kpi/liblinuxkpi.a
@@ -76,7 +77,7 @@ GPL_OBJS := $(addprefix $(GPL_OBJ)/,$(GPL_SRCS:.c=.o))
 GPL_LIB := $(BUILD)/gpl/libwifi-gpl.a
 
 KCONTRACT := -fno-strict-aliasing -fno-strict-overflow -fno-delete-null-pointer-checks
-COMMON := $(OPT) -g -std=gnu11 -ffreestanding -fno-builtin -fno-stack-protector \
+COMMON := $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding -fno-builtin -fno-stack-protector \
 	$(KCONTRACT) -march=armv8-a -mgeneral-regs-only -mstrict-align \
 	-mno-outline-atomics -ffunction-sections -fdata-sections \
 	-ffile-prefix-map=$(ROOT)=. -MMD -MP \
@@ -86,6 +87,9 @@ COMMON := $(OPT) -g -std=gnu11 -ffreestanding -fno-builtin -fno-stack-protector 
 # -idirafter lets LINUX_KERNEL_DIR supply the 58 verbatim GPL headers and the
 # rest of the kernel API only when the face has no answer.
 KPI_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/libusb \
+	-I$(BSP)/third-party/FreeRTOS-Kernel/include \
+	-I$(BSP)/third-party/FreeRTOS-Kernel/portable/GCC/ARM_AARCH64_SRE \
+	-I$(BSP)/platform/os/freertos \
 	-I$(LINUXKPI_DIR)/include -I$(LINUXKPI_DIR) \
 	-I$(LINUXKPI_DIR)/include/linux80211 -I$(LINUXKPI_DIR)/bus \
 	-I$(LINUXKPI_GPL_DIR)/include -I$(BSP)/cherryusb/platform/libusb \
@@ -106,6 +110,7 @@ KPI_CFLAGS := $(COMMON) $(KPI_INC) -Wall -Wextra -Wno-unused-parameter \
 # before linux/units.h's abs() macro, because the face's static inline abs()
 # must be parsed before the macro owns the name.
 GPL_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/libusb \
+	-I$(ROOT)/ports/gpl-shim/include \
 	-I$(LINUXKPI_DIR)/include -I$(LINUXKPI_DIR) \
 	-I$(LINUXKPI_DIR)/include/linux80211 -I$(LINUXKPI_DIR)/bus \
 	-I$(LINUXKPI_GPL_DIR)/include -I$(GEN) \
@@ -152,20 +157,66 @@ $(KPI_LIB): $(KPI_OBJS) $(PORT_OBJS)
 kpi: $(KPI_LIB)
 
 APP ?= wifi-probe
-APP_OBJ := $(BUILD)/app/$(APP).o
-APP_CFLAGS := $(COMMON) -I$(ROOT)/ports/linuxkpi-overlay/include $(GPL_INC) $(BSP_INC) -Wall -Wextra
+APP_DIR := $(ROOT)/apps/$(APP)
+APP_SRCS := $(wildcard $(APP_DIR)/*.c)
+APP_OBJS := $(patsubst $(APP_DIR)/%.c,$(BUILD)/app/$(APP)/%.o,$(APP_SRCS))
+APP_CFLAGS := $(COMMON) -I$(ROOT)/ports/linuxkpi-overlay/include \
+	-I$(APP_DIR) -I$(GEN) -I$(ROOT)/ports/netdev $(GPL_INC) $(BSP_INC) \
+	-Wall -Wextra
 FW_C := $(BUILD)/app/rtw8822b_fw.c
 FW_OBJ := $(BUILD)/app/rtw8822b_fw.o
-ifneq ($(filter wifi-scan wifi-fullscan,$(APP)),)
-APP_EXTRA_OBJS := $(FW_OBJ)
-else
 APP_EXTRA_OBJS :=
+ifneq ($(filter wifi-scan wifi-fullscan wifi-join,$(APP)),)
+APP_EXTRA_OBJS += $(FW_OBJ)
 endif
 
-$(APP_OBJ): $(ROOT)/apps/$(APP)/main.c
+# The wireless egress (S5): the netdev half sees the Linux/netdev types, the
+# lwIP half sees lwIP's headers, and the case face is plain C for the app.
+# Two worlds, two flag sets; no TU may include both header families.
+NETIF_DIR := $(ROOT)/ports/netdev
+NETIF_NETDEV_OBJ := $(BUILD)/netdev/lkpinetif.o
+NETIF_LWIP_OBJS := $(BUILD)/netdev/lkpinetif_lwip.o \
+	$(BUILD)/netdev/lkpinetif_case.o
+NETIF_OBJS := $(NETIF_NETDEV_OBJ) $(NETIF_LWIP_OBJS)
+LWIP_WORLD_CFLAGS := $(COMMON) $(BSP_INC) \
+	-I$(BSP)/third-party/lwip/src/include -I$(BSP)/platform/net \
+	-I$(ROOT)/ports/netdev -I$(LINUXKPI_DIR)/include \
+	-Wall -Wextra -Wno-unused-parameter -Wno-sign-compare
+ifeq ($(APP),wifi-join)
+APP_EXTRA_OBJS += $(NETIF_OBJS)
+endif
+
+# The lab PSA is a build input, never a tracked file: build/sta_psk (0600) is
+# turned into build/gen/sta_psk.h. The generator refuses tracked destinations.
+STA_PSK_FILE ?= $(BUILD)/sta_psk
+GEN_STA_PSK := $(GEN)/sta_psk.h
+ifeq ($(APP),wifi-join)
+$(APP_OBJS): $(GEN_STA_PSK)
+endif
+
+$(GEN_STA_PSK): $(ROOT)/tools/gen-sta-psk.sh $(STA_PSK_FILE)
+	@mkdir -p $(dir $@)
+	@$(ROOT)/tools/gen-sta-psk.sh $(STA_PSK_FILE) $@
+
+$(BUILD)/app/$(APP)/%.o: $(APP_DIR)/%.c
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(APP_CFLAGS) -c $< -o $@
+
+$(NETIF_NETDEV_OBJ): $(NETIF_DIR)/lkpinetif.c
+	@mkdir -p $(dir $@)
+	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
+	@$(CC) $(KPI_CFLAGS) -I$(ROOT)/ports/netdev -c $< -o $@
+
+$(BUILD)/netdev/lkpinetif_lwip.o: $(NETIF_DIR)/lkpinetif_lwip.c
+	@mkdir -p $(dir $@)
+	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
+	@$(CC) $(LWIP_WORLD_CFLAGS) -c $< -o $@
+
+$(BUILD)/netdev/lkpinetif_case.o: $(NETIF_DIR)/lkpinetif_case.c
+	@mkdir -p $(dir $@)
+	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
+	@$(CC) $(LWIP_WORLD_CFLAGS) -c $< -o $@
 
 $(FW_C): $(ROOT)/external/firmware/rtw88/rtw8822b_fw.bin $(ROOT)/tools/gen-firmware.py
 	@mkdir -p $(dir $@)
@@ -175,7 +226,7 @@ $(FW_OBJ): $(FW_C)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(COMMON) -c $< -o $@
 
-app: $(APP_OBJ) $(APP_EXTRA_OBJS)
+app: $(APP_OBJS) $(APP_EXTRA_OBJS)
 
 $(GPL_OBJ)/%.o: $(ROOT)/%.c $(CONFIG_H)
 	@mkdir -p $(dir $@)
@@ -227,11 +278,24 @@ image: kpi gpl app
 	@printf '  LD  %s\n' 'build/rtos.elf'
 	@$(CC) -o $(BUILD)/rtos.elf \
 		-Wl,--whole-archive $(BSP_LIB) $(KPI_LIB) $(GPL_LIB) -Wl,--no-whole-archive \
-		$(APP_OBJ) $(APP_EXTRA_OBJS) $(BSP_LDFLAGS)
+		$(APP_OBJS) $(APP_EXTRA_OBJS) $(BSP_LDFLAGS) \
+		-Wl,--wrap=ieee80211_tx_dequeue
 	@printf '  BIN %s\n' 'build/rtos.bin'
 	@$(OBJCOPY) -O binary $(BUILD)/rtos.elf $(BUILD)/rtos.bin
+
+# Host-side regression for the parts that do not need the board: the WPA2
+# supplicant's KAT/4-way and the libusb backend.
+host-tests:
+	@$(MAKE) --no-print-directory -C $(ROOT)/tests/host/sta-supplicant
+	@$(MAKE) --no-print-directory -C $(ROOT)/tests/host/libusb-backend
 
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: kpi gpl closure app image config check fetch clean
+# Header dependencies: every object rule passes -MMD -MP; without these
+# includes a header-only change (a face/overlay/shim) rebuilds nothing, which
+# is exactly how a stale object can certify the wrong bytes.
+-include $(KPI_OBJS:.o=.d) $(PORT_OBJS:.o=.d) $(GPL_OBJS:.o=.d) \
+	$(APP_OBJS:.o=.d) $(NETIF_OBJS:.o=.d) $(FW_OBJ:.o=.d)
+
+.PHONY: kpi gpl closure app image config check fetch clean host-tests
