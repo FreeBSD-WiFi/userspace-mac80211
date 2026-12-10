@@ -150,6 +150,26 @@ SKBHOLD_LDFLAGS := -Wl,--wrap=lkpi_skb_alloc -Wl,--wrap=lkpi_dev_alloc_skb \
 else
 SKBHOLD_LDFLAGS :=
 endif
+# The freeze-probe arm: 1 starts the independent witness and the raw-priority
+# CNTP/PPI30 sampler, and compiles the BSP's osCriticalEnter/Exit census.  It
+# is diagnostic only; the delivery/soak arm keeps it 0.
+FREEZE ?= 0
+ifeq ($(filter $(FREEZE),0 1),)
+$(error unknown FREEZE '$(FREEZE)': the arms are 0 (off) and 1 (witness + PPI30 + os_crit census))
+endif
+# The geometry-op pre-state probe: 1 wraps the three pool geometry entry points
+# so the first refused object's gen/fields/caller RA are printed before the
+# KPI's own refusal line.  Link-time wrap: external/linuxkpi is not modified.
+GEOCHK ?= 0
+ifeq ($(filter $(GEOCHK),0 1),)
+$(error unknown GEOCHK '$(GEOCHK)': the arms are 0 (off) and 1 (wrap put/push/reserve))
+endif
+ifeq ($(GEOCHK),1)
+GEO_LDFLAGS := -Wl,--wrap=lkpi_skb_put -Wl,--wrap=lkpi_skb_push \
+	-Wl,--wrap=lkpi_skb_reserve
+else
+GEO_LDFLAGS :=
+endif
 
 KCONTRACT := -fno-strict-aliasing -fno-strict-overflow -fno-delete-null-pointer-checks
 ifeq ($(SKBQ),1)
@@ -226,7 +246,8 @@ $(FLAG_STAMP): FORCE
 	@mkdir -p $(BUILD)
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
-		'ladder=$(LADDER)' 'skbhold=$(SKBHOLD)' > $(FLAG_STAMP).tmp
+		'ladder=$(LADDER)' 'skbhold=$(SKBHOLD)' \
+		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
 		rm -f $(FLAG_STAMP).tmp; \
 	else \
@@ -272,6 +293,7 @@ APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
 APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
 	-DWIFI_SKBHOLD=$(SKBHOLD) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
+	-DWIFI_FREEZE=$(FREEZE) -DWIFI_GEOCHK=$(GEOCHK) \
 	-I$(ROOT)/ports/linuxkpi-overlay/include \
 	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \
 	-I$(ROOT)/ports/netdev $(GPL_INC) $(BSP_INC) -Wall -Wextra
@@ -396,7 +418,7 @@ image: kpi gpl app
 		-Wl,--wrap=ieee80211_tx_status_skb \
 		-Wl,--wrap=ieee80211_stop_queue \
 		-Wl,--wrap=ieee80211_wake_queue \
-		$(SKBHOLD_LDFLAGS)
+		$(SKBHOLD_LDFLAGS) $(GEO_LDFLAGS)
 	@printf '  BIN %s\n' 'build/rtos.bin'
 	@$(OBJCOPY) -O binary $(BUILD)/rtos.elf $(BUILD)/rtos.bin
 

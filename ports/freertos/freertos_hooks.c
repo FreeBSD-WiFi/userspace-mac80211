@@ -21,9 +21,47 @@
 #include "task.h"
 
 #include "linuxkpi_core.h"
+#include "freeze_rtos.h"
+
+extern volatile uint64_t ullCriticalNesting;
+extern void *volatile pxCurrentTCB;
+
+/* See freeze_rtos.h: read-only scheduler state for the raw-priority probe,
+ * which cannot call the kernel itself. */
+const char *
+freeze_task_name(void)
+{
+	return (pxCurrentTCB != NULL) ? pcTaskGetName(NULL) : "?";
+}
+
+int
+freeze_sched_state(void)
+{
+	return (int)xTaskGetSchedulerState();
+}
+
+uint64_t
+freeze_crit_nest(void)
+{
+	return ullCriticalNesting;
+}
+
+/*
+ * Freeze-probe tick witness (2026-12-10). The freeze probe runs from a raw
+ * priority 0x60 PPI and may not call any FreeRTOS API, so it cannot ask the
+ * kernel for the tick count. This counter is advanced by the tick ISR's own
+ * hook; it stops when the tick line is masked (PMR critical section, DAIF
+ * section, or a stopped tick) and keeps running when a task merely monopolizes
+ * the CPU. That is the first split the probe needs.
+ *
+ * The increment is unconditional: one store per tick (1 kHz) is below the
+ * noise floor, and an image without the probe still links the same report.
+ */
+volatile uint32_t g_freeze_tick_hb;
 
 void
 vApplicationTickHook(void)
 {
 	lkpi_tick_advance();
+	g_freeze_tick_hb++;
 }

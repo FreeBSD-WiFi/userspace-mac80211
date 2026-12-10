@@ -75,9 +75,15 @@ osThreadYield
 osTimerNew
 osTimerStart
 osTimerStop
+# freeze probe's read-only scheduler accessors (ports/freertos/freertos_hooks.c):
+# kernel/BSP symbols, resolved by libbsp.a at final link
+pcTaskGetName
+pxCurrentTCB
 snprintf
 sprintf
 sscanf
 strcmp
 strlen
+ullCriticalNesting
 vsnprintf
+xTaskGetSchedulerState

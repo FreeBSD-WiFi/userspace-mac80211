@@ -26,6 +26,13 @@ SOAK="${SOAK:-0}"
 SKBQ="${SKBQ:-0}"
 LADDER="${LADDER:-0}"
 SKBHOLD="${SKBHOLD:-0}"
+# The freeze-probe arm: 1 starts the independent witness and the raw-priority
+# CNTP/PPI30 sampler (app) and compiles the BSP's osCriticalEnter/Exit census
+# (BSP lib).  GEOCHK wraps the pool geometry entry points at link time so the
+# first refused object's fields/caller RA are printed; external/linuxkpi is
+# not modified by either arm.
+FREEZE="${FREEZE:-0}"
+GEOCHK="${GEOCHK:-0}"
 # The soak arm's uplink window is one continuous 360 s client, so the BSP's
 # lwiperf client leg has to be given a ceiling at least that long; the six 30 s
 # windows keep the 30 s arm. It is a build lever of the BSP lib (NET_CFLAGS,
@@ -36,12 +43,13 @@ else
 	LWIPERF_CLIENT_SEC="${LWIPERF_CLIENT_SEC:-30}"
 fi
 
-make -C "$BSP" PROFILE="$PROFILE" LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" lib
+make -C "$BSP" PROFILE="$PROFILE" LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" \
+	FREEZE="$FREEZE" lib
 make -C "$ROOT" APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
 	USBRECOVER="$USBRECOVER" SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" \
-	SKBHOLD="$SKBHOLD" image
-printf 'image: %s (%s bytes) app=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s skbhold=%s lwiperf_client=%ss\n' \
+	SKBHOLD="$SKBHOLD" FREEZE="$FREEZE" GEOCHK="$GEOCHK" image
+printf 'image: %s (%s bytes) app=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s skbhold=%s freeze=%s geochk=%s lwiperf_client=%ss\n' \
 	"$ROOT/build/rtos.bin" "$(stat -c '%s' "$ROOT/build/rtos.bin")" \
 	"$APP" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" "$SKBQ" "$LADDER" \
-	"$SKBHOLD" "$LWIPERF_CLIENT_SEC"
+	"$SKBHOLD" "$FREEZE" "$GEOCHK" "$LWIPERF_CLIENT_SEC"
 PROFILE="$PROFILE" "$ROOT/tools/check-image.sh"

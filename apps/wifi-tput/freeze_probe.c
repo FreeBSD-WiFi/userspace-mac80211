@@ -1,0 +1,325 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * @file    freeze_probe.c
+ * @brief   The 2026-12-10 freeze probe: an independent witness task, a
+ *          raw-priority CNTP/PPI-30 sampler, and the stall snapshots that
+ *          turn a silent whole-machine stop into a named state.
+ *
+ * Why two observers:
+ *   - tput-wit (priority 55) does nothing but increment a counter and write
+ *     one polled-UART line every 2 s.  It takes no lock, allocates nothing,
+ *     and never calls a stats function.  Its stop is system-level (tick/PMR/
+ *     DAIF/fault/scheduler-suspended); the old tput-mon at Normal(24) takes
+ *     pool/engine/timer locks and is therefore a data-path observer, not a
+ *     witness.
+ *   - the PPI30 sampler runs above configMAX_API_CALL_INTERRUPT_PRIORITY
+ *     (raw 0x60 vs PMR 0xd0), so it still runs inside a FreeRTOS PMR critical
+ *     section.  It therefore sees "tick stopped + nest>0 + pmr=0xd0" that a
+ *     lower-priority interrupt could never report.  It cannot run inside a
+ *     DAIF-off osCriticalEnter() section; that residual case is the hardware
+ *     watchdog/second-core arm, and the last heartbeat is the boundary.
+ *
+ * The probe may not call FreeRTOS: its priority is above the API ceiling, so
+ * xTaskGetTickCountFromISR()/vTaskDelay() would assert.  It reads the tick
+ * hook's own counter, the witness/monitor heartbeats, the FreeRTOS nesting
+ * word, ICC_PMR_EL1, ELR_EL1 and the task name through freeze_rtos.h only.
+ *
+ * Anchors:
+ *   PROBE armed intid=30 prio=0x60 en=1 reload=...
+ *   PROBE hb n=... tick=... wit=... mon=... hb=... task=... nest=... pmr=...
+ *   FREEZE <class> ...                          (one snapshot, then <=1/5 s)
+ *   FREEZE pc ...                               (the last 8 sampled ELRs)
+ *   WIT alive n=...
+ */
+
+#include <stdint.h>
+
+#include "os/cmsis2/cmsis2.h"
+
+#include "board_conf.h"
+#include "generic_timer.h"
+#include "gicv3.h"
+#include "uart.h"
+#include "arch_asm.h"
+#include "freeze_probe.h"
+#include "freeze_rtos.h"
+
+void usb_console_line(const char *fmt, ...);
+
+/* defined in main.c */
+extern volatile uint32_t g_mon_beat;
+extern volatile unsigned long g_hb_fires;
+/* defined in skb_geo_probe.c (always compiled for wifi-tput) */
+extern volatile uint32_t g_geo_bad;
+
+volatile uint32_t g_wit_beat;
+
+#define PROBE_HZ		100u
+#define PROBE_GRACE		300u	/* 3 s: let the monitor/witness start */
+#define PROBE_HB_FIRES		1000u	/* 10 s */
+#define PROBE_TICK_STALL	200u	/* 2 s without a tick */
+#define PROBE_WIT_STALL		400u	/* 4 s without a witness line */
+#define PROBE_MON_STALL		400u
+#define PROBE_HB_STALL		400u
+#define PROBE_SCHED_STALL	100u	/* 1 s suspended */
+#define PROBE_CRIT_STALL	100u	/* 1 s with a FreeRTOS nesting > 0 */
+#define PROBE_REPEAT_FIRES	500u	/* re-report a persisting class <= 1/5 s */
+
+static uint32_t probe_reload;
+static volatile uint32_t probe_n;
+
+static uint32_t last_tick, last_wit, last_mon, last_hb;
+static uint32_t tick_stall, wit_stall, mon_stall, hb_stall;
+static uint32_t sched_stall, crit_stall;
+static uint32_t tick_reported, wit_reported, mon_reported, hb_reported;
+static uint32_t sched_reported, crit_reported;
+
+static uint32_t pc_ring[8];
+static uint32_t pc_head;
+
+/* ------------------------------------------------------------------ */
+/* the independent witness                                             */
+/* ------------------------------------------------------------------ */
+
+/* The highest application priority (55).  Above Tmr Svc (49) and the KPI
+ * receive thread (48): a task that monopolizes either cannot starve it.  If
+ * it stops, the scheduler/tick/IRQ path stopped, not a data-path lock. */
+static void
+witness_task(void *arg)
+{
+	(void)arg;
+	for (;;) {
+		g_wit_beat++;
+		uart_early_puts("WIT alive n=");
+		uart_early_put_hex32(g_wit_beat);
+		uart_early_puts("\n");
+		(void)osDelay(2000u);
+	}
+}
+
+void
+freeze_witness_start(void)
+{
+	const osThreadAttr_t attr = {
+		.name = "tput-wit",
+		.priority = osPriorityRealtime7,
+		.stack_size = 4096u,
+	};
+
+	if (osThreadNew(witness_task, NULL, &attr) == NULL)
+		usb_console_line("WIT FAIL");
+}
+
+/* ------------------------------------------------------------------ */
+/* the raw-priority sampler                                            */
+/* ------------------------------------------------------------------ */
+
+static void
+probe_report(const char *why, uint32_t pc, uint32_t nest, uint64_t pmr,
+    uint32_t sched)
+{
+	usb_console_line("FREEZE %s n=%lu tick=%lu wit=%lu mon=%lu hb=%lu "
+	    "task=%s nest=%lu pmr=0x%lx sched=%lu pc=0x%lx",
+	    why, (unsigned long)probe_n,
+	    (unsigned long)g_freeze_tick_hb, (unsigned long)g_wit_beat,
+	    (unsigned long)g_mon_beat, (unsigned long)g_hb_fires,
+	    freeze_task_name(), (unsigned long)nest, (unsigned long)pmr,
+	    (unsigned long)sched, (unsigned long)pc);
+	usb_console_line("FREEZE pc ring %lx %lx %lx %lx %lx %lx %lx %lx",
+	    (unsigned long)pc_ring[(pc_head + 0u) & 7u],
+	    (unsigned long)pc_ring[(pc_head + 1u) & 7u],
+	    (unsigned long)pc_ring[(pc_head + 2u) & 7u],
+	    (unsigned long)pc_ring[(pc_head + 3u) & 7u],
+	    (unsigned long)pc_ring[(pc_head + 4u) & 7u],
+	    (unsigned long)pc_ring[(pc_head + 5u) & 7u],
+	    (unsigned long)pc_ring[(pc_head + 6u) & 7u],
+	    (unsigned long)pc_ring[(pc_head + 7u) & 7u]);
+}
+
+static void
+probe_heartbeat(uint32_t pc, uint32_t nest, uint64_t pmr, uint32_t sched)
+{
+	/* Keep this line under the 256-byte console buffer: the DAIF census
+	 * and the geometry counter ride on the data observer's watch line
+	 * (every 2 s), so the 10 s heartbeat only proves the sampler is alive
+	 * and names the interrupted context. */
+	usb_console_line("PROBE hb n=%lu tick=%lu wit=%lu mon=%lu hb=%lu "
+	    "task=%s nest=%lu pmr=0x%lx sched=%lu pc=0x%lx",
+	    (unsigned long)probe_n,
+	    (unsigned long)g_freeze_tick_hb, (unsigned long)g_wit_beat,
+	    (unsigned long)g_mon_beat, (unsigned long)g_hb_fires,
+	    freeze_task_name(), (unsigned long)nest, (unsigned long)pmr,
+	    (unsigned long)sched, (unsigned long)pc);
+}
+
+static void
+probe_irq(void *arg)
+{
+	uint64_t elr64;
+	uint64_t pmr;
+	uint32_t pc;
+	uint32_t tick, wit, mon, hb;
+	uint32_t nest;
+	uint32_t sched;
+
+	(void)arg;
+
+	/* Level-sensitive line: re-arming clears it.  Do it first so a
+	 * long print below can never look like a missed interrupt. */
+	gtimer_ptimer_tval_set(probe_reload);
+
+	ARCH_MRS(elr_el1, elr64);
+	pc = (uint32_t)elr64;
+	pc_ring[pc_head++ & 7u] = pc;
+
+	probe_n++;
+	tick = g_freeze_tick_hb;
+	wit = g_wit_beat;
+	mon = g_mon_beat;
+	hb = (uint32_t)g_hb_fires;
+	nest = (uint32_t)freeze_crit_nest();
+	ARCH_MRS(s3_0_c4_c6_0, pmr);
+	sched = (uint32_t)freeze_sched_state();
+
+	if (probe_n > PROBE_GRACE) {
+		if (tick != last_tick) {
+			last_tick = tick;
+			tick_stall = 0;
+		} else {
+			tick_stall++;
+		}
+		if (wit != last_wit) {
+			last_wit = wit;
+			wit_stall = 0;
+		} else {
+			wit_stall++;
+		}
+		if (mon != last_mon) {
+			last_mon = mon;
+			mon_stall = 0;
+		} else {
+			mon_stall++;
+		}
+		if (hb != last_hb) {
+			last_hb = hb;
+			hb_stall = 0;
+		} else {
+			hb_stall++;
+		}
+		if (sched == 2u)
+			sched_stall++;
+		else
+			sched_stall = 0;
+		if (nest > 0u)
+			crit_stall++;
+		else
+			crit_stall = 0;
+	}
+
+	if (tick_stall >= PROBE_TICK_STALL &&
+	    (tick_reported == 0u ||
+	     probe_n - tick_reported >= PROBE_REPEAT_FIRES)) {
+		probe_report("tick-stalled", pc, nest, pmr, sched);
+		tick_reported = probe_n;
+	} else if (tick_stall == 0u) {
+		tick_reported = 0u;
+	}
+
+	if (wit_stall >= PROBE_WIT_STALL &&
+	    (wit_reported == 0u ||
+	     probe_n - wit_reported >= PROBE_REPEAT_FIRES)) {
+		probe_report("witness-starved", pc, nest, pmr, sched);
+		wit_reported = probe_n;
+	} else if (wit_stall == 0u) {
+		wit_reported = 0u;
+	}
+
+	if (mon_stall >= PROBE_MON_STALL &&
+	    (mon_reported == 0u ||
+	     probe_n - mon_reported >= PROBE_REPEAT_FIRES)) {
+		probe_report("monitor-stale", pc, nest, pmr, sched);
+		mon_reported = probe_n;
+	} else if (mon_stall == 0u) {
+		mon_reported = 0u;
+	}
+
+	if (hb_stall >= PROBE_HB_STALL &&
+	    (hb_reported == 0u ||
+	     probe_n - hb_reported >= PROBE_REPEAT_FIRES)) {
+		probe_report("timer-daemon-stalled", pc, nest, pmr, sched);
+		hb_reported = probe_n;
+	} else if (hb_stall == 0u) {
+		hb_reported = 0u;
+	}
+
+	if (sched_stall >= PROBE_SCHED_STALL &&
+	    (sched_reported == 0u ||
+	     probe_n - sched_reported >= PROBE_REPEAT_FIRES)) {
+		probe_report("scheduler-suspended", pc, nest, pmr, sched);
+		sched_reported = probe_n;
+	} else if (sched_stall == 0u) {
+		sched_reported = 0u;
+	}
+
+	if (crit_stall >= PROBE_CRIT_STALL &&
+	    (crit_reported == 0u ||
+	     probe_n - crit_reported >= PROBE_REPEAT_FIRES)) {
+		probe_report("rtos-crit", pc, nest, pmr, sched);
+		crit_reported = probe_n;
+	} else if (crit_stall == 0u) {
+		crit_reported = 0u;
+	}
+
+	if ((probe_n % PROBE_HB_FIRES) == 0u)
+		probe_heartbeat(pc, nest, pmr, sched);
+}
+
+int
+freeze_probe_start(void)
+{
+	uint32_t freq = gtimer_freq_get();
+
+	if (freq == 0u) {
+		usb_console_line("PROBE FAIL cntfrq=0");
+		return -1;
+	}
+	probe_reload = freq / PROBE_HZ;
+	if (probe_reload == 0u) {
+		usb_console_line("PROBE FAIL reload=0");
+		return -1;
+	}
+	if (irq_register(BOARD_TICK_MON_INTID, probe_irq, 0) != 0) {
+		usb_console_line("PROBE FAIL irq_register");
+		return -1;
+	}
+	(void)irq_set_mode_level(BOARD_TICK_MON_INTID);
+	(void)irq_set_priority(BOARD_TICK_MON_INTID,
+	    BOARD_TICK_MON_PRIORITY_RAW);
+	(void)irq_clear_pending(BOARD_TICK_MON_INTID);
+	if (irq_enable(BOARD_TICK_MON_INTID) != 0) {
+		usb_console_line("PROBE FAIL irq_enable");
+		return -1;
+	}
+
+	last_tick = g_freeze_tick_hb;
+	last_wit = g_wit_beat;
+	last_mon = g_mon_beat;
+	last_hb = (uint32_t)g_hb_fires;
+
+	gtimer_ptimer_ctl_set(0u);
+	gtimer_ptimer_tval_set(probe_reload);
+	gtimer_ptimer_ctl_set(1u);
+
+	usb_console_line("PROBE armed intid=%u prio=0x%02x en=%d reload=%lu",
+	    (unsigned)BOARD_TICK_MON_INTID,
+	    (unsigned)BOARD_TICK_MON_PRIORITY_RAW,
+	    (int)gic_irq_is_enabled(BOARD_TICK_MON_INTID),
+	    (unsigned long)probe_reload);
+	return 0;
+}
+
+uint32_t
+freeze_probe_count(void)
+{
+	return probe_n;
+}

@@ -57,6 +57,23 @@
 #include "usb_glue.h"
 #include "wifi_sta.h"
 #include "tx_health.h"
+#include "freeze_probe.h"
+#include "freeze_rtos.h"
+
+#ifndef WIFI_FREEZE
+#define WIFI_FREEZE	0
+#endif
+#ifndef WIFI_GEOCHK
+#define WIFI_GEOCHK	0
+#endif
+
+/* freeze_probe.c: the independent witness and the raw-priority sampler. */
+void freeze_witness_start(void);
+int freeze_probe_start(void);
+uint32_t freeze_probe_count(void);
+extern volatile uint32_t g_wit_beat;
+/* skb_geo_probe.c: bad geometry ops seen by the --wrap probe. */
+extern volatile uint32_t g_geo_bad;
 
 /* skb_hold.c: the allocator-holder table, built only for SKBHOLD=1. */
 void skb_hold_report(unsigned int phase);
@@ -145,7 +162,8 @@ static const struct tput_phase g_phases[] = {
  * "hb flat + mod_fail climbing" is therefore "nothing is consuming the timer
  * command queue", not "the queue is momentarily deep". */
 static struct timer_list g_hb;
-static unsigned long g_hb_fires;
+volatile unsigned long g_hb_fires;
+volatile uint32_t g_mon_beat;
 
 static void
 hb_fn(struct timer_list *t)
@@ -570,13 +588,14 @@ print_lat(void)
 	    usb.lat_out.max_us);
 }
 
-/* --- independent monitor -------------------------------------------------- */
+/* --- data observer -------------------------------------------------------- */
 
-/* Two seconds, no tcpip lock, no allocations: this task's whole point is to
- * keep reporting after the case's own thread has blocked, so it reads only
- * the counters the other threads publish and the pool's critical-section
- * census.  It also prints the first leaked object's linkage, which is what
- * turns "the pool is full" into "these frames are chained/lost here". */
+/* Two seconds, no tcpip lock, no allocations: this task keeps reporting after
+ * the case's own thread has blocked.  It is NOT the system-level witness -
+ * it takes the pool/engine/timer locks, so its silence can mean a blocked
+ * observer rather than a dead board; tput-wit (freeze_probe.c) is the
+ * independent witness.  This task still provides the data-plane counters and
+ * the first leaked object's linkage. */
 static void
 monitor_task(void *arg)
 {
@@ -597,17 +616,40 @@ monitor_task(void *arg)
 		wifi_tx_census_get(&tx);
 		lkpi_usb_engine_stats_get(&eng);
 		lkpi_timer_stats_get(&tim);
+		/* every field is cast to the type its %lu length modifier
+		 * expects: a bare uint32_t in a varargs call leaves the upper
+		 * 32 bits undefined, which is how F2's mod_fail=4095 printed
+		 * as 0xa5a5a5a500000fff */
 		usb_console_line("wifi-tput: mon t=%lums pool=%lu/%lu heap=%lu/%lu "
 		    "fail=%lu usb=%lu/%lu/%lu out=%lu act=%lu/%lu eng=%lu/%lu "
 		    "tx_deq=%lu tx_irq=%lu tx_skb=%lu timer_fail=%lu hb=%lu "
-		    "hold=%u", t, pool.skb_used, pool.skb_high,
-		    pool.heap_hdr_live, pool.heap_hdr_cap, pool.alloc_fail,
-		    usb.submits, usb.completions, usb.errors,
-		    (unsigned long)usb.bytes_out, usb.active_in,
-		    usb.active_out, eng.in_flight, eng.qlen, tx.deq_frames,
-		    tx.tx_irq, tx.tx_skb, tim.mod_fail, g_hb_fires,
-		    skb_hold_live());
+		    "hold=%lu", t,
+		    (unsigned long)pool.skb_used, (unsigned long)pool.skb_high,
+		    (unsigned long)pool.heap_hdr_live,
+		    (unsigned long)pool.heap_hdr_cap,
+		    (unsigned long)pool.alloc_fail,
+		    (unsigned long)usb.submits, (unsigned long)usb.completions,
+		    (unsigned long)usb.errors, (unsigned long)usb.bytes_out,
+		    (unsigned long)usb.active_in, (unsigned long)usb.active_out,
+		    (unsigned long)eng.in_flight, (unsigned long)eng.qlen,
+		    (unsigned long)tx.deq_frames, (unsigned long)tx.tx_irq,
+		    (unsigned long)tx.tx_skb, (unsigned long)tim.mod_fail,
+		    (unsigned long)g_hb_fires,
+		    (unsigned long)skb_hold_live());
+		/* lock-free watchdog state: the tick hook's own counter, the
+		 * independent witness, the DAIF section census, the geometry
+		 * probe and the raw-priority sampler.  A frozen mon line next
+		 * to a live watch line is a monitor problem, not a dead board. */
+		usb_console_line("wifi-tput: watch t=%lums tick=%lu wit=%lu "
+		    "crit=%lu/%lu/%lu last_ra=0x%lx geo=%lu probe=%lu",
+		    t, (unsigned long)g_freeze_tick_hb,
+		    (unsigned long)g_wit_beat, (unsigned long)os_crit_nest,
+		    (unsigned long)os_crit_long, (unsigned long)os_crit_max_us,
+		    (unsigned long)(uintptr_t)os_crit_last_ra,
+		    (unsigned long)g_geo_bad,
+		    (unsigned long)freeze_probe_count());
 		skb_hold_monitor_line(t);
+		g_mon_beat++;
 	}
 }
 
@@ -626,17 +668,25 @@ run_phase(unsigned n, const struct tput_phase *ph)
 	memset(&st, 0, sizeof(st));
 	st.frontier = "ok";
 
-	usb_console_line("wifi-tput: phase %u begin proto=tcp role=%s "
-	    "port=%u window_ms=%u arm_ms=%u name=%s", n, role, ph->port,
-	    ph->window_ms, ph->arm_ms, ph->name);
-	sample_take(&before);
-	print_skbq(n, "before");
 	if (ph->kind == TPUT_DOWN) {
+		/* Arm the listener BEFORE the begin anchor.  The harness starts
+		 * the peer on that anchor; arming after it left the AP's first
+		 * connect without a listener (D3/F2 phase 1 = 0 bytes with the
+		 * peer already connected).  Instrument fix only; the data path
+		 * is unchanged. */
 		if (lkpinetif_tcp_down_window_arm(ph->port) != 0) {
 			usb_console_line("wifi-tput: phase %u done ok=0", n);
 			return -1;
 		}
+		sample_take(&before);
+		print_skbq(n, "before");
+		usb_console_line("wifi-tput: phase %u begin proto=tcp role=%s "
+		    "port=%u window_ms=%u arm_ms=%u name=%s", n, role, ph->port,
+		    ph->window_ms, ph->arm_ms, ph->name);
 	} else {
+		usb_console_line("wifi-tput: phase %u begin proto=tcp role=%s "
+		    "port=%u window_ms=%u arm_ms=%u name=%s", n, role, ph->port,
+		    ph->window_ms, ph->arm_ms, ph->name);
 		delay_ms(ph->arm_ms);
 		/* the transition has had its settle time: this is the pool
 		 * state the uplink window starts from */
@@ -702,10 +752,11 @@ runner(void *arg)
 	(void)arg;
 	uart_early_puts("wifi-tput: boot\n");
 	usb_console_line("wifi-tput: boot pool=%d/%d/%d soak=%d ladder=%d "
-	    "skbq=%d usbpoll=%d usbrecover=%d",
+	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d",
 	    CONFIG_LKPI_SKB_POOL_NUM, CONFIG_LKPI_SKB_DATA_POOL_NUM,
 	    CONFIG_LKPI_SKB_HEAP_HDR_MAX, WIFI_TPUT_SOAK, WIFI_TPUT_LADDER,
-	    TPUT_SKBQ_ARM, WIFI_USBPOLL, WIFI_USBRECOVER);
+	    TPUT_SKBQ_ARM, WIFI_USBPOLL, WIFI_USBRECOVER, WIFI_FREEZE,
+	    WIFI_GEOCHK);
 
 	if (wifi_sta_attach("wifi-tput") != 0) {
 		usb_console_line("wifi-tput: END ok=0 reason=attach");
@@ -715,6 +766,12 @@ runner(void *arg)
 		usb_console_line("wifi-tput: END ok=0 reason=netif");
 		park();
 	}
+#if WIFI_FREEZE
+	/* The independent witness starts before the load so its line is the
+	 * system-level liveness reference for every phase.  It is part of the
+	 * probe arm, not of the delivery image. */
+	freeze_witness_start();
+#endif
 	/* Warm the ARP path the peer's iperf client will use; this is not a
 	 * verdict. */
 	if (wifi_sta_ping("wifi-tput", 10u, 56u, 1000u, &ping) != 0 ||
@@ -732,6 +789,12 @@ runner(void *arg)
 
 		(void)osThreadNew(monitor_task, NULL, &mon_attr);
 	}
+#if WIFI_FREEZE
+	/* The raw-priority sampler starts after the monitor so its first
+	 * heartbeat already has a live monitor counter to compare against. */
+	if (freeze_probe_start() != 0)
+		usb_console_line("PROBE start failed");
+#endif
 	for (i = 0u; i < sizeof(g_phases) / sizeof(g_phases[0]); i++) {
 		if (run_phase(i + 1u, &g_phases[i]) != 0)
 			ok = 0;
