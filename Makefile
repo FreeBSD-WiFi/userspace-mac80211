@@ -155,15 +155,30 @@ $(CONFIG_H): $(ROOT)/manifests/config-mac80211.h
 	@mkdir -p $(dir $@)
 	@cp $< $@
 
+# A flag change must rebuild the world. The pool arm lives in COMMON, and an
+# object built under one arm would otherwise certify the bytes of another (the
+# BSP carries the same stamp for its own flags). The stamp is rewritten only
+# when its content changes, so an unchanged tree keeps its object mtimes.
+FLAG_STAMP := $(BUILD)/flags.stamp
+$(FLAG_STAMP): FORCE
+	@mkdir -p $(BUILD)
+	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' > $(FLAG_STAMP).tmp
+	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
+		rm -f $(FLAG_STAMP).tmp; \
+	else \
+		mv $(FLAG_STAMP).tmp $(FLAG_STAMP); \
+	fi
+FORCE:
+
 config: $(CONFIG_H)
 
 # --- targets -----------------------------------------------------------------
-$(OBJ)/%.o: $(LINUXKPI_DIR)/%.c
+$(OBJ)/%.o: $(LINUXKPI_DIR)/%.c $(FLAG_STAMP)
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(KPI_CFLAGS) -c $< -o $@
 
-$(PORT_OBJ)/%.o: $(ROOT)/ports/%.c
+$(PORT_OBJ)/%.o: $(ROOT)/ports/%.c $(FLAG_STAMP)
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(KPI_CFLAGS) -c $< -o $@
@@ -228,22 +243,22 @@ $(GEN_STA_PSK): $(ROOT)/tools/gen-sta-psk.sh $(STA_PSK_FILE)
 	@mkdir -p $(dir $@)
 	@$(ROOT)/tools/gen-sta-psk.sh $(STA_PSK_FILE) $@
 
-$(BUILD)/app/$(APP)/%.o: $(ROOT)/apps/%.c
+$(BUILD)/app/$(APP)/%.o: $(ROOT)/apps/%.c $(FLAG_STAMP)
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(APP_CFLAGS) -c $< -o $@
 
-$(NETIF_NETDEV_OBJ): $(NETIF_DIR)/lkpinetif.c
+$(NETIF_NETDEV_OBJ): $(NETIF_DIR)/lkpinetif.c $(FLAG_STAMP)
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(KPI_CFLAGS) -I$(ROOT)/ports/netdev -c $< -o $@
 
-$(BUILD)/netdev/lkpinetif_lwip.o: $(NETIF_DIR)/lkpinetif_lwip.c
+$(BUILD)/netdev/lkpinetif_lwip.o: $(NETIF_DIR)/lkpinetif_lwip.c $(FLAG_STAMP)
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(LWIP_WORLD_CFLAGS) -c $< -o $@
 
-$(BUILD)/netdev/lkpinetif_case.o: $(NETIF_DIR)/lkpinetif_case.c
+$(BUILD)/netdev/lkpinetif_case.o: $(NETIF_DIR)/lkpinetif_case.c $(FLAG_STAMP)
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(LWIP_WORLD_CFLAGS) -c $< -o $@
@@ -252,13 +267,13 @@ $(FW_C): $(ROOT)/external/firmware/rtw88/rtw8822b_fw.bin $(ROOT)/tools/gen-firmw
 	@mkdir -p $(dir $@)
 	@python3 $(ROOT)/tools/gen-firmware.py $< $@
 
-$(FW_OBJ): $(FW_C)
+$(FW_OBJ): $(FW_C) $(FLAG_STAMP)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(COMMON) -c $< -o $@
 
 app: $(APP_OBJS) $(APP_EXTRA_OBJS)
 
-$(GPL_OBJ)/%.o: $(ROOT)/%.c $(CONFIG_H)
+$(GPL_OBJ)/%.o: $(ROOT)/%.c $(CONFIG_H) $(FLAG_STAMP)
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(GPL_CFLAGS) -c $< -o $@
@@ -332,4 +347,4 @@ clean:
 -include $(KPI_OBJS:.o=.d) $(PORT_OBJS:.o=.d) $(GPL_OBJS:.o=.d) \
 	$(APP_OBJS:.o=.d) $(NETIF_OBJS:.o=.d) $(FW_OBJ:.o=.d)
 
-.PHONY: kpi gpl closure app image config check fetch clean host-tests
+.PHONY: kpi gpl closure app image config check fetch clean host-tests FORCE
