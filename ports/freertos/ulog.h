@@ -13,7 +13,11 @@ typedef enum {
 	ULOG_INFO_LEVEL,
 	ULOG_WARNING_LEVEL,
 	ULOG_ERROR_LEVEL,
-	ULOG_CRITICAL_LEVEL
+	ULOG_CRITICAL_LEVEL,
+	/* the KPI queue-owner audit's "print even at quiet levels" name; the
+	 * external face uses it for the bounded diagnostics a bench round asks
+	 * for, so it maps to the highest severity this sink always prints */
+	ULOG_ALWAYS_LEVEL = ULOG_CRITICAL_LEVEL
 } ulog_level_t;
 
 #endif /* ULOG_H */

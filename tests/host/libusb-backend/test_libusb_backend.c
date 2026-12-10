@@ -484,6 +484,141 @@ test_census(void)
 	teardown();
 }
 
+/* The seam-entry census (WIFI_SEAM): a submit entered with interrupts already
+ * masked is counted, the same call from task context is not. The fake defines
+ * the BSP's os_crit_nest so the backend's weak reference resolves. */
+extern volatile uint32_t os_crit_nest;
+
+static void
+test_seam_in_crit(void)
+{
+	struct lkpi_usb_libusb_stats st;
+	struct lkpi_usb_be_urb be;
+	struct libusb_transfer *t;
+	uint8_t buf[64];
+
+	setup();
+	lkpi_usb_libusb_stats_reset();
+	os_crit_nest = 1;
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = sizeof(buf);
+	be.complete = done;
+	assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) == 0);
+	os_crit_nest = 0;
+	t = fake_libusb_active();
+	assert(t != NULL);
+	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 64);
+
+	/* the same shape from task context is not counted */
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = sizeof(buf);
+	be.complete = done;
+	assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) == 0);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 64);
+
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.submits_in_crit == 1u);
+	assert(st.completions == 2u);
+	teardown();
+}
+
+/*
+ * The kill contract (F4): the seam says a kill delivers the transfer's one
+ * completion itself. The adapter's cancel only starts the HCD kill; the
+ * completion is handed back by the event thread, and this backend waits a
+ * bounded time for it and returns 0 even when it has not arrived. The fake's
+ * deferred cancel reproduces that handoff: the test records the shape (the
+ * fix round flips the assertion to require the completion before return).
+ */
+static void
+test_kill_deferred(void)
+{
+	struct lkpi_usb_be_urb be;
+	struct libusb_transfer *t;
+	uint8_t buf[64];
+	int rc;
+
+	setup();
+	completions = 0;
+	fake_libusb_set_cancel_deferred(1);
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = sizeof(buf);
+	be.complete = done;
+	rc = lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be);
+	assert(rc == 0);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	rc = lkpi_usb_libusb_be_ops()->kill_urb(&ctx, &be);
+	assert(rc == 0);
+	printf("libusb-backend: CONTRACT kill returned 0 before delivery\n");
+	assert(completions == 0);
+
+	fake_libusb_complete(t, LIBUSB_TRANSFER_CANCELLED, 0);
+	assert(completions == 1);
+	assert(be.errorcode == -LKPI_USB_BE_ERR_CANCELLED);
+	teardown();
+}
+
+/* A kill's deferred cancel is overtaken by the real completion: exactly one
+ * completion reaches the driver, and the late cancel does not add a second. */
+static void
+test_kill_race(void)
+{
+	struct lkpi_usb_be_urb be;
+	struct libusb_transfer *t;
+	uint8_t buf[64];
+
+	setup();
+	completions = 0;
+	fake_libusb_set_cancel_deferred(1);
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = sizeof(buf);
+	be.complete = done;
+	assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) == 0);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	assert(lkpi_usb_libusb_be_ops()->kill_urb(&ctx, &be) == 0);
+	assert(completions == 0);
+
+	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 32);
+	assert(completions == 1);
+	assert(last_actual == 32);
+	assert(be.errorcode == 0);
+	fake_libusb_complete(t, LIBUSB_TRANSFER_CANCELLED, 0);
+	assert(completions == 1);
+	teardown();
+}
+
+/* A kill with no submitted transfer is an invalid request, not a completion. */
+static void
+test_kill_unsubmitted(void)
+{
+	struct lkpi_usb_be_urb be;
+	int rc;
+
+	setup();
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	rc = lkpi_usb_libusb_be_ops()->kill_urb(&ctx, &be);
+	assert(rc == -LKPI_USB_BE_ERR_INVAL);
+	teardown();
+}
+
 int
 main(void)
 {
@@ -496,6 +631,10 @@ main(void)
 	test_poll();
 	test_recover();
 	test_recover_backoff();
-	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll/recover/backoff)\n");
+	test_seam_in_crit();
+	test_kill_deferred();
+	test_kill_race();
+	test_kill_unsubmitted();
+	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll/recover/backoff/seam/kill-contract)\n");
 	return 0;
 }

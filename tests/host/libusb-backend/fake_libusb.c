@@ -11,6 +11,7 @@ static int bulk_rc;
 /* the completion the "controller" has produced but no interrupt carried:
  * armed by the test, delivered by libusb_poll_device() */
 static struct libusb_transfer *poll_target;
+static int cancel_deferred;
 static unsigned int poll_calls;
 static unsigned int poll_hits;
 
@@ -23,6 +24,7 @@ void fake_libusb_reset(void)
 	poll_target = NULL;
 	poll_calls = 0;
 	poll_hits = 0;
+	cancel_deferred = 0;
 }
 
 void fake_libusb_poll_arm(struct libusb_transfer *transfer)
@@ -30,6 +32,7 @@ void fake_libusb_poll_arm(struct libusb_transfer *transfer)
 	poll_target = transfer;
 }
 
+void fake_libusb_set_cancel_deferred(int on) { cancel_deferred = on; }
 void fake_libusb_set_control_rc(int rc) { control_rc = rc; }
 void fake_libusb_set_bulk_rc(int rc) { bulk_rc = rc; }
 
@@ -144,6 +147,8 @@ int libusb_cancel_transfer(struct libusb_transfer *transfer)
 
 	for (i = 0; i < n_active; i++) {
 		if (active[i] == transfer) {
+			if (cancel_deferred)
+				return 0; /* the test delivers the completion */
 			fake_libusb_complete(transfer, LIBUSB_TRANSFER_CANCELLED, 0);
 			return 0;
 		}

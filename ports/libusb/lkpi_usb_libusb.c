@@ -21,6 +21,75 @@
  * join case's census. */
 static struct lkpi_usb_libusb_stats g_stats;
 
+/*
+ * The seam-entry census (WIFI_SEAM, the F4 round).  A seam call that is
+ * entered while interrupts are already masked and then takes a long time is
+ * the "the calling task blocked inside a spinlock" shape: this backend takes
+ * one blocking mutex (ctx->lock) and, for unaligned buffers, one heap
+ * allocation per transfer, so either is a candidate.  The counters are read
+ * by the throughput case's phase census; with the lever off the helpers
+ * compile to nothing and no additional code runs.
+ */
+#ifndef WIFI_SEAM
+#define WIFI_SEAM	0
+#endif
+
+#if WIFI_SEAM
+/* the BSP's DAIF census (freeze_probe.h); weak so the host harness can link
+ * this file without a BSP */
+extern volatile uint32_t os_crit_nest __attribute__((weak));
+
+static inline uint32_t
+seam_crit(void)
+{
+	return &os_crit_nest != NULL ? os_crit_nest : 0u;
+}
+
+static inline uint64_t
+seam_now_us(void)
+{
+	uint32_t hz = lkpi_port_ticks_per_sec();
+
+	return hz != 0u ? lkpi_port_now_ticks() * 1000000ull / (uint64_t)hz :
+	    0ull;
+}
+
+static inline void
+seam_max(unsigned long *max, uint64_t t0)
+{
+	uint64_t now;
+	uint64_t us;
+
+	if (max == NULL || t0 == 0u)
+		return;
+	now = seam_now_us();
+	if (now < t0)
+		return;
+	us = now - t0;
+	if (us > (uint64_t)*max)
+		*max = (unsigned long)us;
+}
+#else
+static inline uint32_t
+seam_crit(void)
+{
+	return 0u;
+}
+
+static inline uint64_t
+seam_now_us(void)
+{
+	return 0ull;
+}
+
+static inline void
+seam_max(unsigned long *max, uint64_t t0)
+{
+	(void)max;
+	(void)t0;
+}
+#endif
+
 /* A receive urb that has been armed this long with no completion is not
  * waiting for the device to have data any more - the endpoints in this lane
  * complete every few hundred microseconds while traffic flows.  The window is
@@ -44,6 +113,14 @@ static struct lkpi_usb_libusb_stats g_stats;
 #define LKPI_USB_RECOVER_GAP_MAX_US	30000000ull
 #ifndef LKPI_USB_RECOVER_STOP_STREAK
 #define LKPI_USB_RECOVER_STOP_STREAK	8u
+#endif
+
+/* How long a kill waits for the event thread to hand the cancel's completion
+ * back.  The seam's contract says the kill delivers that completion itself;
+ * this bounded wait is the difference being measured (F4).  The host harness
+ * shortens it so the contract test does not sleep two seconds. */
+#ifndef LKPI_USB_KILL_WAIT_MS
+#define LKPI_USB_KILL_WAIT_MS	2000u
 #endif
 
 static uint64_t g_last_recover_ticks;
@@ -152,13 +229,17 @@ bounce_alloc(size_t len)
 {
 	void *raw;
 	uintptr_t p;
+	uint64_t t0 = seam_now_us();
 
 	raw = osMemoryAlloc(len + LKPI_USB_BOUNCE_ALIGN + sizeof(void *));
-	if (raw == NULL)
+	if (raw == NULL) {
+		seam_max(&g_stats.bounce_us_max, t0);
 		return NULL;
+	}
 	p = ((uintptr_t)raw + sizeof(void *) + LKPI_USB_BOUNCE_ALIGN - 1U) &
 	    ~(uintptr_t)(LKPI_USB_BOUNCE_ALIGN - 1U);
 	((void **)p)[-1] = raw;
+	seam_max(&g_stats.bounce_us_max, t0);
 	return (void *)p;
 }
 
@@ -231,6 +312,7 @@ slot_alloc(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be, int in)
 		if (ctx->slots[i].state == 0) {
 			slot = &ctx->slots[i];
 			slot->state = 1;
+			slot->submit_seq++;
 			slot->be = be;
 			slot->bounce = NULL;
 			slot->bounce_in = 0;
@@ -339,6 +421,19 @@ xfer_cb(struct libusb_transfer *xfer)
 	struct lkpi_usb_libusb *ctx = slot->ctx;
 	struct lkpi_usb_libusb_ep *ep = urb_ep(slot->be);
 
+	if (xfer != slot->zlp) {
+		if (slot->cb_seq >= slot->submit_seq) {
+			g_stats.dup_callbacks++;
+			if (g_stats.dup_callbacks == 1u)
+				lkpi_printf(ULOG_ERROR_LEVEL,
+				    "lkpiu: duplicate completion slot=%u "
+				    "cb=%lu sub=%lu len=%u\n",
+				    (unsigned int)(slot - ctx->slots),
+				    slot->cb_seq, slot->submit_seq,
+				    xfer->length);
+		}
+		slot->cb_seq++;
+	}
 	if (xfer == slot->zlp) {
 		enum libusb_transfer_status st = xfer->status == LIBUSB_TRANSFER_COMPLETED ?
 		    (enum libusb_transfer_status)slot->data_status : xfer->status;
@@ -523,7 +618,7 @@ submit_sync(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 }
 
 static int
-lkpi_usb_libusb_submit_urb(void *arg, struct lkpi_usb_be_urb *be)
+lkpi_usb_libusb_submit_urb_inner(void *arg, struct lkpi_usb_be_urb *be)
 {
 	struct lkpi_usb_libusb *ctx = arg;
 	struct lkpi_usb_libusb_ep *ep;
@@ -564,8 +659,25 @@ lkpi_usb_libusb_submit_urb(void *arg, struct lkpi_usb_be_urb *be)
 	return submit_async(ctx, be, ep);
 }
 
+/* The seam-entry census wrapper (WIFI_SEAM): the whole submit, including the
+ * staging allocation, the ctx mutex and the controller call, is timed; the
+ * entry's DAIF depth says whether the caller entered with interrupts already
+ * masked.  With the lever off these helpers expand to constants. */
 static int
-lkpi_usb_libusb_kill_urb(void *arg, struct lkpi_usb_be_urb *be)
+lkpi_usb_libusb_submit_urb(void *arg, struct lkpi_usb_be_urb *be)
+{
+	uint32_t crit = seam_crit();
+	uint64_t t0 = seam_now_us();
+	int rc = lkpi_usb_libusb_submit_urb_inner(arg, be);
+
+	if (crit != 0u)
+		g_stats.submits_in_crit++;
+	seam_max(&g_stats.submit_us_max, t0);
+	return rc;
+}
+
+static int
+lkpi_usb_libusb_kill_urb_inner(void *arg, struct lkpi_usb_be_urb *be)
 {
 	struct lkpi_usb_libusb *ctx = arg;
 	struct lkpi_usb_libusb_slot *slot;
@@ -592,12 +704,26 @@ lkpi_usb_libusb_kill_urb(void *arg, struct lkpi_usb_be_urb *be)
 	if (rc != 0 && rc != LIBUSB_ERROR_NOT_FOUND)
 		return map_libusb_error(rc);
 
-	(void)osSemaphoreAcquire(slot->killed, 2000);
+	(void)osSemaphoreAcquire(slot->killed, LKPI_USB_KILL_WAIT_MS);
 	return 0;
 }
 
 static int
-lkpi_usb_libusb_control_transfer(void *arg, struct lkpi_usb_be_hubport *port,
+lkpi_usb_libusb_kill_urb(void *arg, struct lkpi_usb_be_urb *be)
+{
+	uint32_t crit = seam_crit();
+	uint64_t t0 = seam_now_us();
+	int rc = lkpi_usb_libusb_kill_urb_inner(arg, be);
+
+	if (crit != 0u)
+		g_stats.kills_in_crit++;
+	seam_max(&g_stats.kill_us_max, t0);
+	return rc;
+}
+
+static int
+lkpi_usb_libusb_control_transfer_inner(void *arg,
+    struct lkpi_usb_be_hubport *port,
     const struct lkpi_usb_setup_packet *setup, void *buffer)
 {
 	struct lkpi_usb_libusb *ctx = arg;
@@ -617,6 +743,21 @@ lkpi_usb_libusb_control_transfer(void *arg, struct lkpi_usb_be_hubport *port,
 	if ((setup->bmRequestType & 0x80) != 0 && rc < setup->wLength)
 		return -LKPI_USB_BE_ERR_SHORT;
 	return 0;
+}
+
+static int
+lkpi_usb_libusb_control_transfer(void *arg, struct lkpi_usb_be_hubport *port,
+    const struct lkpi_usb_setup_packet *setup, void *buffer)
+{
+	uint32_t crit = seam_crit();
+	uint64_t t0 = seam_now_us();
+	int rc = lkpi_usb_libusb_control_transfer_inner(arg, port, setup,
+	    buffer);
+
+	if (crit != 0u)
+		g_stats.ctrls_in_crit++;
+	seam_max(&g_stats.ctrl_us_max, t0);
+	return rc;
 }
 
 /* The lost-completion compensation (see the `poll` member's contract in

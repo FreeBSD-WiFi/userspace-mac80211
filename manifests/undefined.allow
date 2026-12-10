@@ -87,3 +87,6 @@ strlen
 ullCriticalNesting
 vsnprintf
 xTaskGetSchedulerState
+# the BSP's DAIF census the libusb seam reads through a weak reference (F4):
+# defined in platform/os/freertos/cmsis2_ext_board.c, resolved by libbsp.a
+os_crit_nest

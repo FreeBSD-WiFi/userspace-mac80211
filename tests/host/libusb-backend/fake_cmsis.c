@@ -1,11 +1,16 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 #include <errno.h>
+#include <stdint.h>
 #include <pthread.h>
 #include <semaphore.h>
 #include <stdlib.h>
 #include <time.h>
 
 #include "os/cmsis2/cmsis2.h"
+
+/* the BSP DAIF census symbol; the seam census links against the weak
+ * reference in ports/libusb/lkpi_usb_libusb.c */
+volatile uint32_t os_crit_nest;
 
 void
 lkpi_printf(int level, const char *fmt, ...)

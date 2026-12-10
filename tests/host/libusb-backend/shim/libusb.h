@@ -92,4 +92,7 @@ void fake_libusb_complete(struct libusb_transfer *transfer,
 void fake_libusb_set_control_rc(int rc);
 void fake_libusb_set_bulk_rc(int rc);
 void fake_libusb_poll_arm(struct libusb_transfer *transfer);
+/* 1 = cancel returns 0 and leaves the completion for the test to
+ * deliver later (the real adapter's event-thread handoff shape) */
+void fake_libusb_set_cancel_deferred(int on);
 #endif

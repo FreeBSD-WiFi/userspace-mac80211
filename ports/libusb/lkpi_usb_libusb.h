@@ -48,6 +48,8 @@ struct lkpi_usb_libusb_slot {
 	int				dir_in;		/* this transfer reads the device */
 	int				recovering;	/* a lost-endpoint recovery owns it */
 	uint64_t			t0_ticks;	/* submit stamp, see the seam below */
+	unsigned long			submit_seq;	/* slots handed out for this slot */
+	unsigned long			cb_seq;		/* data callbacks run */
 };
 
 struct lkpi_usb_libusb {
@@ -109,6 +111,28 @@ struct lkpi_usb_libusb_stats {
 	unsigned long	bounce_fails;
 	unsigned long long bounce_bytes;
 	unsigned long	aligned_runs;	/* handed through with no staging */
+	/*
+	 * The seam-entry census (WIFI_SEAM): how often a seam call was entered
+	 * with interrupts already masked, and how long the call then took.  A
+	 * long submit/kill/control entered with os_crit_nest != 0 is the
+	 * "blocking inside a spinlock" shape the F4 round hunts: the wall time
+	 * of the call is the time the calling task held the section.  The
+	 * staging column is the worst bounce allocation, because that is the
+	 * one heap touch this backend adds to every transfer.  Observations
+	 * only; no data-path decision reads them.
+	 */
+	unsigned long	submits_in_crit;
+	unsigned long	kills_in_crit;
+	unsigned long	ctrls_in_crit;
+	unsigned long	submit_us_max;
+	unsigned long	kill_us_max;
+	unsigned long	ctrl_us_max;
+	unsigned long	bounce_us_max;
+	/* a data-transfer callback entered with no new submit since the previous
+	 * one: the libusb transfer object was delivered twice (or a stale
+	 * completion arrived after the slot was reused).  The engine has its own
+	 * duplicate-claim latch; this one names the layer below it. */
+	unsigned long	dup_callbacks;
 	/* asynchronous depth (one slot = one backend transfer in flight) */
 	unsigned long	active_in;	/* async slots held by IN urbs */
 	unsigned long	active_out;

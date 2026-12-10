@@ -8,7 +8,10 @@ CC ?= cc
 # keeps the header's 700 ms / 1.5 s / 8.
 GEOM := -DLKPI_USB_RECOVER_US=200000ull -DLKPI_USB_RECOVER_GAP_US=200000ull \
 	-DLKPI_USB_RECOVER_STOP_STREAK=2u
-CFLAGS := -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter $(GEOM) \
+# the seam-entry census and a short kill wait: the contract test
+# must not sleep the board's two seconds
+SEAM := -DWIFI_SEAM=1 -DLKPI_USB_KILL_WAIT_MS=20u
+CFLAGS := -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter $(GEOM) $(SEAM) \
 	-I$(ROOT)/tests/host/libusb-backend/shim \
 	-I$(ROOT)/tests/host/libusb-backend \
 	-I$(ROOT)/ports/libusb \

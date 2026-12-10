@@ -33,6 +33,12 @@ SKBHOLD="${SKBHOLD:-0}"
 # not modified by either arm.
 FREEZE="${FREEZE:-0}"
 GEOCHK="${GEOCHK:-0}"
+# The libusb seam-entry arm: 1 compiles the backend's in-critical-section /
+# duration census and link-wraps lkpi_spin_lock (caller RA) and the rtw88 C2H
+# handler (skb/offset pre-check).  Diagnostic only; the data path is unchanged.
+SEAM="${SEAM:-0}"
+TXAUDIT="${TXAUDIT:-0}"
+USBOBS="${USBOBS:-0}"
 # The soak arm's uplink window is one continuous 360 s client, so the BSP's
 # lwiperf client leg has to be given a ceiling at least that long; the six 30 s
 # windows keep the 30 s arm. It is a build lever of the BSP lib (NET_CFLAGS,
@@ -47,9 +53,10 @@ make -C "$BSP" PROFILE="$PROFILE" LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" \
 	FREEZE="$FREEZE" lib
 make -C "$ROOT" APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
 	USBRECOVER="$USBRECOVER" SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" \
-	SKBHOLD="$SKBHOLD" FREEZE="$FREEZE" GEOCHK="$GEOCHK" image
-printf 'image: %s (%s bytes) app=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s skbhold=%s freeze=%s geochk=%s lwiperf_client=%ss\n' \
+	SKBHOLD="$SKBHOLD" FREEZE="$FREEZE" GEOCHK="$GEOCHK" SEAM="$SEAM" \
+	TXAUDIT="$TXAUDIT" USBOBS="$USBOBS" image
+printf 'image: %s (%s bytes) app=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s lwiperf_client=%ss\n' \
 	"$ROOT/build/rtos.bin" "$(stat -c '%s' "$ROOT/build/rtos.bin")" \
 	"$APP" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" "$SKBQ" "$LADDER" \
-	"$SKBHOLD" "$FREEZE" "$GEOCHK" "$LWIPERF_CLIENT_SEC"
+	"$SKBHOLD" "$FREEZE" "$GEOCHK" "$SEAM" "$TXAUDIT" "$USBOBS" "$LWIPERF_CLIENT_SEC"
 PROFILE="$PROFILE" "$ROOT/tools/check-image.sh"

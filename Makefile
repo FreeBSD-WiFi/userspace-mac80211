@@ -170,6 +170,52 @@ GEO_LDFLAGS := -Wl,--wrap=lkpi_skb_put -Wl,--wrap=lkpi_skb_push \
 else
 GEO_LDFLAGS :=
 endif
+# The KPI queue-owner audit (CONFIG_LKPI_TXQ_AUDIT): the existing KPI hook that
+# names q/skb/stale_list/prev/next/ra when an skb is enqueued on a second queue.
+# NOTE: this tree's KPI face does not implement the audit's consumer hooks
+# (txq_audit_op/reset/...), so the flag alone does not link; the F4 round used
+# the lkpi_skb_queue_tail wrap in SEAM for the same datum.  The lever stays
+# recorded for the face that grows the hooks.
+TXAUDIT ?= 0
+ifeq ($(filter $(TXAUDIT),0 1),)
+$(error unknown TXAUDIT '$(TXAUDIT)': the arms are 0 (off) and 1 (KPI queue-owner audit))
+endif
+ifeq ($(TXAUDIT),1)
+TXAUDIT_DEFS := -DCONFIG_LKPI_TXQ_AUDIT=1
+else
+TXAUDIT_DEFS :=
+endif
+# The libusb seam-entry arm: 1 compiles the backend's in-critical-section /
+# call-duration census and duplicate-callback detector, and link-wraps the
+# spinlock pairs (caller RA + wall time, both the plain and irqsave forms), the
+# skb queue tail (double-enqueue pre-state) and the rtw88 C2H handler
+# (skb/offset pre-check).  Diagnostic only; the data path is unchanged and
+# external trees are not modified.
+SEAM ?= 0
+ifeq ($(filter $(SEAM),0 1),)
+$(error unknown SEAM '$(SEAM)': the arms are 0 (off) and 1 (seam census + spin/C2H wraps))
+endif
+# The engine observation lever (CONFIG_LKPI_USB_OBS): the drain thread publishes
+# which stage it is in and how many completions it carried, so a receive stall
+# can be read as "drain parked" vs "inside a driver callback".  Diagnostic only.
+USBOBS ?= 0
+ifeq ($(filter $(USBOBS),0 1),)
+$(error unknown USBOBS '$(USBOBS)': the arms are 0 (off) and 1 (drain stage census))
+endif
+ifeq ($(USBOBS),1)
+USBOBS_DEFS := -DCONFIG_LKPI_USB_OBS=1
+else
+USBOBS_DEFS :=
+endif
+ifeq ($(SEAM),1)
+SEAM_DEFS := -DWIFI_SEAM=1
+SEAM_LDFLAGS := -Wl,--wrap=lkpi_spin_lock -Wl,--wrap=lkpi_spin_unlock \
+	-Wl,--wrap=lkpi_spin_lock_irqsave -Wl,--wrap=lkpi_spin_unlock_irqrestore \
+	-Wl,--wrap=lkpi_skb_queue_tail -Wl,--wrap=rtw_fw_c2h_cmd_handle
+else
+SEAM_DEFS :=
+SEAM_LDFLAGS :=
+endif
 
 KCONTRACT := -fno-strict-aliasing -fno-strict-overflow -fno-delete-null-pointer-checks
 ifeq ($(SKBQ),1)
@@ -202,6 +248,7 @@ KPI_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/libusb \
 
 KPI_CFLAGS := $(COMMON) $(KPI_INC) -DWIFI_USBPOLL=$(USBPOLL) \
 	-DWIFI_USBRECOVER=$(USBRECOVER) \
+	$(SEAM_DEFS) $(TXAUDIT_DEFS) $(USBOBS_DEFS) \
 	-Wall -Wextra -Wno-unused-parameter \
 	-Wno-sign-compare -Wno-missing-field-initializers \
 	-Wno-address-of-packed-member -Wno-type-limits
@@ -247,7 +294,7 @@ $(FLAG_STAMP): FORCE
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
 		'ladder=$(LADDER)' 'skbhold=$(SKBHOLD)' \
-		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' > $(FLAG_STAMP).tmp
+		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' 'seam=$(SEAM)' 'txaudit=$(TXAUDIT)' 'usbobs=$(USBOBS)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
 		rm -f $(FLAG_STAMP).tmp; \
 	else \
@@ -294,6 +341,7 @@ APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
 	-DWIFI_SKBHOLD=$(SKBHOLD) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-DWIFI_FREEZE=$(FREEZE) -DWIFI_GEOCHK=$(GEOCHK) \
+	$(SEAM_DEFS) \
 	-I$(ROOT)/ports/linuxkpi-overlay/include \
 	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \
 	-I$(ROOT)/ports/netdev $(GPL_INC) $(BSP_INC) -Wall -Wextra
@@ -418,7 +466,7 @@ image: kpi gpl app
 		-Wl,--wrap=ieee80211_tx_status_skb \
 		-Wl,--wrap=ieee80211_stop_queue \
 		-Wl,--wrap=ieee80211_wake_queue \
-		$(SKBHOLD_LDFLAGS) $(GEO_LDFLAGS)
+		$(SKBHOLD_LDFLAGS) $(GEO_LDFLAGS) $(SEAM_LDFLAGS)
 	@printf '  BIN %s\n' 'build/rtos.bin'
 	@$(OBJCOPY) -O binary $(BUILD)/rtos.elf $(BUILD)/rtos.bin
 

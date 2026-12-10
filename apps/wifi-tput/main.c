@@ -74,6 +74,10 @@ uint32_t freeze_probe_count(void);
 extern volatile uint32_t g_wit_beat;
 /* skb_geo_probe.c: bad geometry ops seen by the --wrap probe. */
 extern volatile uint32_t g_geo_bad;
+/* seam_probe.c (SEAM=1): cumulative observables, one per probe */
+extern volatile unsigned long g_seam_qtail_owned;
+extern volatile unsigned long g_seam_spin_long;
+extern volatile unsigned long g_seam_c2h_bad;
 
 /* skb_hold.c: the allocator-holder table, built only for SKBHOLD=1. */
 void skb_hold_report(unsigned int phase);
@@ -210,6 +214,12 @@ struct tput_sample {
 	unsigned long	poll_calls, poll_hits, poll_age_us;
 	unsigned long	rec_tries, rec_ok, rec_giveup, rec_streak_max;
 	unsigned long	usb_recovered;
+	/* the seam-entry census: calls entered with interrupts already masked
+	 * and the worst wall time of each seam operation (WIFI_SEAM) */
+	unsigned long	seam_in_crit, seam_kill_crit, seam_ctrl_crit;
+	unsigned long	seam_submit_max, seam_kill_max, seam_ctrl_max;
+	unsigned long	seam_bounce_max;
+	unsigned long	seam_dup;
 	unsigned long	timer_mods, timer_fail, timer_fires, timer_new_fail;
 	unsigned long	timer_hb;
 	unsigned long	pool_alloc, pool_free;
@@ -297,6 +307,14 @@ sample_take(struct tput_sample *s)
 	s->rec_giveup = usb.recover_giveup;
 	s->rec_streak_max = usb.recover_streak_max;
 	s->usb_recovered = usb.recovered;
+	s->seam_in_crit = usb.submits_in_crit;
+	s->seam_kill_crit = usb.kills_in_crit;
+	s->seam_ctrl_crit = usb.ctrls_in_crit;
+	s->seam_submit_max = usb.submit_us_max;
+	s->seam_kill_max = usb.kill_us_max;
+	s->seam_ctrl_max = usb.ctrl_us_max;
+	s->seam_bounce_max = usb.bounce_us_max;
+	s->seam_dup = usb.dup_callbacks;
 
 	lkpi_timer_stats_get(&tim);
 	s->timer_mods = tim.mods;
@@ -522,6 +540,15 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->bounce_bytes - a->bounce_bytes, b->aligned - a->aligned,
 	    b->poll_calls - a->poll_calls, b->poll_hits - a->poll_hits,
 	    b->poll_age_us);
+	usb_console_line("wifi-tput: phase %u census seam in_crit=%lu/%lu/%lu "
+	    "max_us sub=%lu kill=%lu ctrl=%lu bounce=%lu dup=%lu "
+	    "qtail=%lu spin_long=%lu c2h=%lu", phase,
+	    b->seam_in_crit - a->seam_in_crit,
+	    b->seam_kill_crit - a->seam_kill_crit,
+	    b->seam_ctrl_crit - a->seam_ctrl_crit,
+	    b->seam_submit_max, b->seam_kill_max, b->seam_ctrl_max,
+	    b->seam_bounce_max, b->seam_dup,
+	    g_seam_qtail_owned, g_seam_spin_long, g_seam_c2h_bad);
 	usb_console_line("wifi-tput: phase %u census net seam_rx=%lu "
 	    "seam_tx=%lu rx_b=%lu tx_b=%lu fail=%lu tcp_recv=%lu tcp_xmit=%lu "
 	    "tcp_drop=%lu pbuf_err=%lu lat_in=%lu/%lu lat_out=%lu/%lu", phase,
@@ -557,13 +584,16 @@ print_census(unsigned phase, const struct tput_sample *a,
 	usb_console_line("wifi-tput: phase %u census eng polls=%lu "
 	    "drained=%lu recover=%lu/%lu giveup=%lu streak_max=%lu "
 	    "recovered=%lu in_flight=%lu qlen=%lu "
-	    "done_pending=%lu idle_queued=%lu irq=%lu", phase,
+	    "done_pending=%lu idle_queued=%lu irq=%lu "
+	    "drain=%u dphase=%u ddone=%u", phase,
 	    b->eng_polls - a->eng_polls, b->eng_drained - a->eng_drained,
 	    b->rec_tries - a->rec_tries, b->rec_ok - a->rec_ok,
 	    b->rec_giveup - a->rec_giveup, b->rec_streak_max,
 	    b->usb_recovered - a->usb_recovered,
 	    b->eng_in_flight, b->eng_qlen, b->eng_done_pending,
-	    b->eng_idle_queued, b->irq - a->irq);
+	    b->eng_idle_queued, b->irq - a->irq,
+	    lkpi_usb_drain_state(), lkpi_usb_drain_phase(),
+	    lkpi_usb_drain_done_count());
 	usb_console_line("wifi-tput: phase %u stall n=%lu max_ms=%lu "
 	    "total_ms=%lu frontier=%s", phase, st->n, st->max_ms,
 	    st->total_ms, st->frontier);
