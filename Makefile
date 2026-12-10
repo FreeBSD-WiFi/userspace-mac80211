@@ -136,6 +136,20 @@ LADDER ?= 0
 ifeq ($(filter $(LADDER),0 1),)
 $(error unknown LADDER '$(LADDER)': the arms are 0 (S5 phase table) and 1 (four-rate ladder))
 endif
+# The holder-identity arm: 1 wraps the pool's allocation entry points so the
+# case can say which call site is holding the live objects that are parked on
+# no queue.  Diagnostic only; it must be off for a measured arm.
+SKBHOLD ?= 0
+ifeq ($(filter $(SKBHOLD),0 1),)
+$(error unknown SKBHOLD '$(SKBHOLD)': the arms are 0 (no holder table) and 1 (wrap the allocator))
+endif
+ifeq ($(SKBHOLD),1)
+SKBHOLD_LDFLAGS := -Wl,--wrap=lkpi_skb_alloc -Wl,--wrap=lkpi_dev_alloc_skb \
+	-Wl,--wrap=__netdev_alloc_skb -Wl,--wrap=skb_clone \
+	-Wl,--wrap=lkpi_skb_free
+else
+SKBHOLD_LDFLAGS :=
+endif
 
 KCONTRACT := -fno-strict-aliasing -fno-strict-overflow -fno-delete-null-pointer-checks
 ifeq ($(SKBQ),1)
@@ -212,7 +226,7 @@ $(FLAG_STAMP): FORCE
 	@mkdir -p $(BUILD)
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
-		'ladder=$(LADDER)' > $(FLAG_STAMP).tmp
+		'ladder=$(LADDER)' 'skbhold=$(SKBHOLD)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
 		rm -f $(FLAG_STAMP).tmp; \
 	else \
@@ -256,6 +270,7 @@ APP_SRCS_REL += $(patsubst $(ROOT)/apps/%,%,$(filter-out \
 endif
 APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
 APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
+	-DWIFI_SKBHOLD=$(SKBHOLD) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-I$(ROOT)/ports/linuxkpi-overlay/include \
 	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \
@@ -380,7 +395,8 @@ image: kpi gpl app
 		-Wl,--wrap=ieee80211_tx_status_irqsafe \
 		-Wl,--wrap=ieee80211_tx_status_skb \
 		-Wl,--wrap=ieee80211_stop_queue \
-		-Wl,--wrap=ieee80211_wake_queue
+		-Wl,--wrap=ieee80211_wake_queue \
+		$(SKBHOLD_LDFLAGS)
 	@printf '  BIN %s\n' 'build/rtos.bin'
 	@$(OBJCOPY) -O binary $(BUILD)/rtos.elf $(BUILD)/rtos.bin
 

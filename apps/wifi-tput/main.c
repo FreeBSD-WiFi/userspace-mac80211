@@ -58,6 +58,10 @@
 #include "wifi_sta.h"
 #include "tx_health.h"
 
+/* skb_hold.c: the allocator-holder table, built only for SKBHOLD=1. */
+void skb_hold_report(unsigned int phase);
+void skb_hold_tick(unsigned int phase, unsigned int at_ms);
+
 /* The phase table: A/B/A/B interleaved, so a thermal or airtime drift over the
  * boot lands on both directions instead of on one. `arm_ms` is the settle time
  * the uplink phases give the AP side to start its iperf2 server after the
@@ -130,6 +134,31 @@ static const struct tput_phase g_phases[] = {
 					 * length to let a stalled session's
 					 * report still arrive */
 
+/* --- timer-daemon heartbeat ---------------------------------------------- */
+
+/* One 1 s one-shot timer that re-arms itself from its own callback. The KPI
+ * runs mac80211's timer callbacks inside the FreeRTOS timer task, so this
+ * heartbeat dies with that task (a blocking callback, or a daemon that never
+ * gets CPU) while the timer census keeps showing refused arms. The pair
+ * "hb flat + mod_fail climbing" is therefore "nothing is consuming the timer
+ * command queue", not "the queue is momentarily deep". */
+static struct timer_list g_hb;
+static unsigned long g_hb_fires;
+
+static void
+hb_fn(struct timer_list *t)
+{
+	g_hb_fires++;
+	mod_timer(t, lkpi_jiffies() + 1000u);
+}
+
+static void
+hb_start(void)
+{
+	timer_setup(&g_hb, hb_fn, 0);
+	mod_timer(&g_hb, lkpi_jiffies() + 1000u);
+}
+
 /* --- clock ---------------------------------------------------------------- */
 
 static void
@@ -162,6 +191,8 @@ struct tput_sample {
 	unsigned long	rec_tries, rec_ok, rec_giveup, rec_streak_max;
 	unsigned long	usb_recovered;
 	unsigned long	timer_mods, timer_fail, timer_fires, timer_new_fail;
+	unsigned long	timer_hb;
+	unsigned long	pool_alloc, pool_free;
 	unsigned long	timer_fn[4], timer_fn_n[4];
 	unsigned long	eng_polls, eng_drained, eng_in_flight, eng_qlen;
 	unsigned long	eng_done_pending, eng_idle_queued;
@@ -233,6 +264,8 @@ sample_take(struct tput_sample *s)
 	s->fail_hdr = pool.fail_hdr;
 	s->fail_small = pool.fail_small;
 	s->fail_large = pool.fail_large;
+	s->pool_alloc = pool.n_alloc;
+	s->pool_free = pool.n_free;
 	s->heap_live = pool.heap_hdr_live;
 	s->heap_cap = pool.heap_hdr_cap;
 
@@ -250,6 +283,7 @@ sample_take(struct tput_sample *s)
 	s->timer_fail = tim.mod_fail;
 	s->timer_fires = tim.fires;
 	s->timer_new_fail = tim.new_fail;
+	s->timer_hb = g_hb_fires;
 	for (i = 0u; i < 4u; i++) {
 		s->timer_fn[i] = (unsigned long)tim.fail_fn[i];
 		s->timer_fn_n[i] = tim.fail_fn_n[i];
@@ -494,11 +528,12 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->deq_calls - a->deq_calls, b->deq_frames - a->deq_frames,
 	    b->purges - a->purges);
 	usb_console_line("wifi-tput: phase %u census timer mods=%lu "
-	    "fail=%lu fires=%lu new_fail=%lu fn0=%08lx n0=%lu fn1=%08lx "
-	    "n1=%lu", phase, b->timer_mods - a->timer_mods,
+	    "fail=%lu fires=%lu new_fail=%lu hb=%lu hb_d=%lu fn0=%08lx "
+	    "n0=%lu fn1=%08lx n1=%lu", phase, b->timer_mods - a->timer_mods,
 	    b->timer_fail - a->timer_fail, b->timer_fires - a->timer_fires,
-	    b->timer_new_fail - a->timer_new_fail, b->timer_fn[0],
-	    b->timer_fn_n[0], b->timer_fn[1], b->timer_fn_n[1]);
+	    b->timer_new_fail - a->timer_new_fail, b->timer_hb,
+	    b->timer_hb - a->timer_hb, b->timer_fn[0], b->timer_fn_n[0],
+	    b->timer_fn[1], b->timer_fn_n[1]);
 	usb_console_line("wifi-tput: phase %u census eng polls=%lu "
 	    "drained=%lu recover=%lu/%lu giveup=%lu streak_max=%lu "
 	    "recovered=%lu in_flight=%lu qlen=%lu "
@@ -512,6 +547,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 	usb_console_line("wifi-tput: phase %u stall n=%lu max_ms=%lu "
 	    "total_ms=%lu frontier=%s", phase, st->n, st->max_ms,
 	    st->total_ms, st->frontier);
+	skb_hold_report(phase);
 }
 
 /* The boot-wide staging-age summary: count, mean and the busiest buckets. The
@@ -586,6 +622,7 @@ run_phase(unsigned n, const struct tput_phase *ph)
 			since_sample = 0u;
 			sample_take(&cur);
 			stall_note(n, &st, ph->kind, &prev, &cur, waited);
+			skb_hold_tick(n, waited);
 			prev = cur;
 		}
 	}
@@ -642,6 +679,7 @@ runner(void *arg)
 		usb_console_line("wifi-tput: END ok=0 reason=ping");
 		park();
 	}
+	hb_start();
 	for (i = 0u; i < sizeof(g_phases) / sizeof(g_phases[0]); i++) {
 		if (run_phase(i + 1u, &g_phases[i]) != 0)
 			ok = 0;

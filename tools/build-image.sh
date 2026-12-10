@@ -25,6 +25,7 @@ USBRECOVER="${USBRECOVER:-1}"
 SOAK="${SOAK:-0}"
 SKBQ="${SKBQ:-0}"
 LADDER="${LADDER:-0}"
+SKBHOLD="${SKBHOLD:-0}"
 # The soak arm's uplink window is one continuous 360 s client, so the BSP's
 # lwiperf client leg has to be given a ceiling at least that long; the six 30 s
 # windows keep the 30 s arm. It is a build lever of the BSP lib (NET_CFLAGS,
@@ -37,8 +38,10 @@ fi
 
 make -C "$BSP" PROFILE="$PROFILE" LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" lib
 make -C "$ROOT" APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
-	USBRECOVER="$USBRECOVER" SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" image
-printf 'image: %s (%s bytes) app=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s lwiperf_client=%ss\n' \
+	USBRECOVER="$USBRECOVER" SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" \
+	SKBHOLD="$SKBHOLD" image
+printf 'image: %s (%s bytes) app=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s skbhold=%s lwiperf_client=%ss\n' \
 	"$ROOT/build/rtos.bin" "$(stat -c '%s' "$ROOT/build/rtos.bin")" \
-	"$APP" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" "$SKBQ" "$LADDER" "$LWIPERF_CLIENT_SEC"
+	"$APP" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" "$SKBQ" "$LADDER" \
+	"$SKBHOLD" "$LWIPERF_CLIENT_SEC"
 PROFILE="$PROFILE" "$ROOT/tools/check-image.sh"
