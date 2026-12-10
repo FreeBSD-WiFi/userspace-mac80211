@@ -140,6 +140,19 @@ struct lkpi_usb_libusb_stats {
 	unsigned long	recover_tries;
 	unsigned long	recover_ok;
 	unsigned long long recover_discarded_bytes;
+	/*
+	 * Consecutive recoveries that produced no real receive data: the
+	 * backoff multiplier doubles with this streak, and after
+	 * LKPI_USB_RECOVER_STOP_STREAK the backend stops resyncing the endpoint
+	 * (recover_giveup) instead of cancelling it every gap forever.  A
+	 * completion that actually carried bytes resets the streak.
+	 */
+	unsigned long	recover_streak_max;
+	unsigned long	recover_giveup;
+	/* completions the recovery produced by turning a cancel into a
+	 * zero-length short packet: the driver sees them, but they are not
+	 * data-plane progress and the throughput case subtracts them */
+	unsigned long	recovered;
 };
 
 void lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out);

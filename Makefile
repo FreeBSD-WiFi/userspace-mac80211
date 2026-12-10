@@ -121,12 +121,32 @@ USBRECOVER ?= 1
 ifeq ($(filter $(USBRECOVER),0 1),)
 $(error unknown USBRECOVER '$(USBRECOVER)': the arms are 0 (no recovery) and 1 (recover a stuck IN urb))
 endif
+# The pool-holder census arm: 1 turns on the LinuxKPI face's queue-owner
+# diagnostic (CONFIG_LKPI_SKBQ_DIAG), so `census skbq` can name the enqueue
+# caller of every queue that holds a live skb. It is an instrument arm, not a
+# behaviour change; the hot path grows one return-address lookup per queue op.
+SKBQ ?= 0
+ifeq ($(filter $(SKBQ),0 1),)
+$(error unknown SKBQ '$(SKBQ)': the arms are 0 (census only) and 1 (owner identity on))
+endif
+# The rate-ladder arm: 1 replaces the throughput case's phase table with four
+# 90 s downlink windows the peer drives at 2/5/10/20 Mbit/s.  It answers "is
+# there a rate where the data plane stays up" without touching the driver.
+LADDER ?= 0
+ifeq ($(filter $(LADDER),0 1),)
+$(error unknown LADDER '$(LADDER)': the arms are 0 (S5 phase table) and 1 (four-rate ladder))
+endif
 
 KCONTRACT := -fno-strict-aliasing -fno-strict-overflow -fno-delete-null-pointer-checks
+ifeq ($(SKBQ),1)
+SKBQ_DEFS := -DCONFIG_LKPI_SKBQ_DIAG=1
+else
+SKBQ_DEFS :=
+endif
 COMMON := $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding -fno-builtin -fno-stack-protector \
 	$(KCONTRACT) -march=armv8-a -mgeneral-regs-only -mstrict-align \
 	-mno-outline-atomics -ffunction-sections -fdata-sections \
-	-ffile-prefix-map=$(ROOT)=. -MMD -MP $(POOL_DEFS) \
+	-ffile-prefix-map=$(ROOT)=. -MMD -MP $(POOL_DEFS) $(SKBQ_DEFS) \
 	-include $(ROOT)/manifests/build-defs-rtos.h
 
 # The BSD face wins; the GPL used-surface overlay fills the 18 trimmed headers;
@@ -191,7 +211,8 @@ FLAG_STAMP := $(BUILD)/flags.stamp
 $(FLAG_STAMP): FORCE
 	@mkdir -p $(BUILD)
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
-		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' > $(FLAG_STAMP).tmp
+		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
+		'ladder=$(LADDER)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
 		rm -f $(FLAG_STAMP).tmp; \
 	else \
@@ -234,7 +255,8 @@ APP_SRCS_REL += $(patsubst $(ROOT)/apps/%,%,$(filter-out \
 	$(ROOT)/apps/wifi-join/main.c,$(wildcard $(ROOT)/apps/wifi-join/*.c)))
 endif
 APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
-APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) \
+APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
+	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-I$(ROOT)/ports/linuxkpi-overlay/include \
 	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \
 	-I$(ROOT)/ports/netdev $(GPL_INC) $(BSP_INC) -Wall -Wextra

@@ -21,6 +21,60 @@
  * join case's census. */
 static struct lkpi_usb_libusb_stats g_stats;
 
+/* A receive urb that has been armed this long with no completion is not
+ * waiting for the device to have data any more - the endpoints in this lane
+ * complete every few hundred microseconds while traffic flows.  The window is
+ * deliberately loose (a genuinely quiet link arms an IN urb for seconds, and
+ * that is normal); the gap keeps a recovery from becoming a poll-rate loop.
+ *
+ * The gap backs off: a resync that hands the driver a zero-length completion
+ * with no bytes behind it is not evidence the endpoint came back, and doing it
+ * every 1.5 s forever is the log flood that kept a boot's quiet window from
+ * settling (2026-12-10, B2: 193 lines).  Each such completion doubles the gap
+ * (capped), and after LKPI_USB_RECOVER_STOP_STREAK in a row the backend stops
+ * cancelling the endpoint entirely until a completion that actually carried
+ * bytes proves it alive.  The counters stay readable, so a give-up is an
+ * observation, not a silent change. */
+#ifndef LKPI_USB_RECOVER_US
+#define LKPI_USB_RECOVER_US	700000ull
+#endif
+#ifndef LKPI_USB_RECOVER_GAP_US
+#define LKPI_USB_RECOVER_GAP_US	1500000ull
+#endif
+#define LKPI_USB_RECOVER_GAP_MAX_US	30000000ull
+#ifndef LKPI_USB_RECOVER_STOP_STREAK
+#define LKPI_USB_RECOVER_STOP_STREAK	8u
+#endif
+
+static uint64_t g_last_recover_ticks;
+static unsigned int g_recover_streak;	/* 0-byte recoveries since data */
+static int g_recover_given_up;
+
+static void
+lkpi_usb_libusb_recover_reset(void)
+{
+	g_last_recover_ticks = 0u;
+	g_recover_streak = 0u;
+	g_recover_given_up = 0;
+}
+
+/* A completion that carried bytes proves the endpoint is alive again: the
+ * backoff starts over and a give-up is lifted (the counters keep the history,
+ * so the boot's transcript still says a recovery happened). */
+static void
+lkpi_usb_libusb_recover_note_data(void)
+{
+	if (g_recover_streak != 0u || g_recover_given_up) {
+		if (g_recover_given_up)
+			lkpi_printf(ULOG_INFO_LEVEL,
+			    "lkpiu: recovery resumed (data after %u zero-length "
+			    "resyncs)\n", g_recover_streak);
+		g_recover_streak = 0u;
+		g_recover_given_up = 0;
+	}
+}
+
+
 void
 lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out)
 {
@@ -32,6 +86,7 @@ void
 lkpi_usb_libusb_stats_reset(void)
 {
 	memset(&g_stats, 0, sizeof(g_stats));
+	lkpi_usb_libusb_recover_reset();
 }
 
 static int
@@ -297,13 +352,35 @@ xfer_cb(struct libusb_transfer *xfer)
 		slot->recovering = 0;
 		if (xfer->status == LIBUSB_TRANSFER_CANCELLED) {
 			g_stats.recover_ok++;
+			g_stats.recovered++;
+			/* the resync itself is not evidence the endpoint came
+			 * back: count it toward the backoff, and stop cancelling
+			 * once the endpoint keeps answering with nothing */
+			if (g_recover_streak < 0xFFFFFFFFu)
+				g_recover_streak++;
+			if (g_recover_streak > g_stats.recover_streak_max)
+				g_stats.recover_streak_max = g_recover_streak;
+			if (g_recover_streak >= LKPI_USB_RECOVER_STOP_STREAK &&
+			    !g_recover_given_up) {
+				g_recover_given_up = 1;
+				g_stats.recover_giveup++;
+				lkpi_printf(ULOG_ERROR_LEVEL,
+				    "lkpiu: recovery gave up after %u zero-length "
+				    "resyncs; endpoint left alone until it "
+				    "completes with data\n", g_recover_streak);
+			}
 			slot_finish(ctx, slot, LIBUSB_TRANSFER_COMPLETED, 0);
 		} else {
+			if (slot->dir_in && xfer->actual_length > 0)
+				lkpi_usb_libusb_recover_note_data();
 			slot_finish(ctx, slot, xfer->status,
 			    xfer->actual_length);
 		}
 		return;
 	}
+	if (slot->dir_in && xfer->status == LIBUSB_TRANSFER_COMPLETED &&
+	    xfer->actual_length > 0)
+		lkpi_usb_libusb_recover_note_data();
 	if (slot->bounce != NULL && slot->bounce_in &&
 	    xfer->actual_length > 0 && slot->be != NULL &&
 	    slot->be->transfer_buffer != NULL) {
@@ -558,16 +635,6 @@ lkpi_usb_libusb_control_transfer(void *arg, struct lkpi_usb_be_hubport *port,
 #define WIFI_USBRECOVER	1
 #endif
 
-/* A receive urb that has been armed this long with no completion is not
- * waiting for the device to have data any more - the endpoints in this lane
- * complete every few hundred microseconds while traffic flows.  The window is
- * deliberately loose (a genuinely quiet link arms an IN urb for seconds, and
- * that is normal); the gap keeps a recovery from becoming a poll-rate loop. */
-#define LKPI_USB_RECOVER_US	700000ull
-#define LKPI_USB_RECOVER_GAP_US	1500000ull
-
-static uint64_t g_last_recover_ticks;
-
 /* Cancel a stuck IN urb: the libusb layer's cancel runs the HCD's
  * stop-endpoint + set-tr-dequeue + doorbell, which is the only path that
  * re-points an endpoint whose host and controller views have drifted.  The
@@ -643,15 +710,30 @@ lkpi_usb_libusb_poll(void *arg)
 
 #if WIFI_USBRECOVER
 	/* nothing completed and the eldest receive urb is far past the point
-	 * where this lane would have completed: resync the endpoint */
+	 * where this lane would have completed: resync the endpoint.  The gap
+	 * doubles per zero-length resync in a row (up to the cap) and a run of
+	 * LKPI_USB_RECOVER_STOP_STREAK stops the resync entirely, so a dead
+	 * endpoint is left alone instead of being cancelled every gap. */
 	if (hz != 0u && eldest_slot != NULL && eldest_slot->dir_in != 0 &&
-	    age_us > (unsigned long)LKPI_USB_RECOVER_US &&
-	    (g_last_recover_ticks == 0u ||
-	     (now > g_last_recover_ticks &&
-	      (now - g_last_recover_ticks) * 1000000u / hz >
-	      LKPI_USB_RECOVER_GAP_US))) {
-		g_last_recover_ticks = now;
-		lkpi_usb_libusb_recover(ctx, eldest_slot);
+	    !g_recover_given_up &&
+	    age_us > (unsigned long)LKPI_USB_RECOVER_US) {
+		unsigned int shift = g_recover_streak;
+		unsigned long long gap_us = LKPI_USB_RECOVER_GAP_US;
+		unsigned long long since_us = 0u;
+
+		if (shift > 5u)
+			shift = 5u;
+		gap_us <<= shift;
+		if (gap_us > LKPI_USB_RECOVER_GAP_MAX_US)
+			gap_us = LKPI_USB_RECOVER_GAP_MAX_US;
+		if (g_last_recover_ticks != 0u && now > g_last_recover_ticks)
+			since_us = (unsigned long long)
+			    (now - g_last_recover_ticks) * 1000000ull /
+			    (unsigned long long)hz;
+		if (g_last_recover_ticks == 0u || since_us > gap_us) {
+			g_last_recover_ticks = now;
+			lkpi_usb_libusb_recover(ctx, eldest_slot);
+		}
 	}
 #else
 	(void)eldest_slot;

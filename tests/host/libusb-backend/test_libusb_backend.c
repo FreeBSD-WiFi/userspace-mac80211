@@ -168,6 +168,106 @@ test_recover(void)
 	teardown();
 }
 
+/* The recovery backoff: a resync that keeps handing the driver a zero-length
+ * completion is not evidence the endpoint recovered. The gap doubles per
+ * zero-length resync, a run of them stops the resync entirely (a give-up, not
+ * a silent change), and the first completion that carries bytes clears both.
+ * The host harness shortens the three geometry constants (see this test's
+ * Makefile) the same way the pool's host contract selects a scenario
+ * geometry; the board build keeps 700 ms / 1.5 s / 8. */
+static void
+test_recover_backoff(void)
+{
+	struct lkpi_usb_libusb_stats st;
+	struct lkpi_usb_be_urb be;
+	struct libusb_transfer *t;
+	unsigned char buf[64];
+
+	setup();
+	completions = 0;
+	lkpi_usb_libusb_stats_reset();
+
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) == 0);
+	assert(fake_libusb_active() != NULL);
+	usleep(250000);
+	lkpi_usb_libusb_be_ops()->poll(&ctx);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.recover_tries == 1u);
+	assert(st.recovered == 1u);
+	assert(st.recover_streak_max == 1u);
+	assert(st.recover_giveup == 0u);
+	assert(st.active_in == 0u);
+
+	/* the gap doubled to 400 ms: a fresh urb is not resynced at 250 ms */
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) == 0);
+	usleep(250000);
+	lkpi_usb_libusb_be_ops()->poll(&ctx);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.recover_tries == 1u);
+
+	/* past the doubled gap: the second zero-length resync, and with the
+	 * harness's two-step stop rule that is the give-up */
+	usleep(250000);
+	lkpi_usb_libusb_be_ops()->poll(&ctx);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.recover_tries == 2u);
+	assert(st.recovered == 2u);
+	assert(st.recover_giveup == 1u);
+	assert(completions == 2);
+
+	/* a given-up endpoint is left alone: no third cancel */
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) == 0);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	usleep(250000);
+	lkpi_usb_libusb_be_ops()->poll(&ctx);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.recover_tries == 2u);
+
+	/* data proves the endpoint alive: the streak and the give-up clear */
+	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 20);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(last_actual == 20);
+	/* the give-up count is history and stays; the lift shows as the next
+	 * recovery being possible again (asserted below) */
+	assert(st.recover_giveup == 1u);
+
+	/* and the recovery is allowed again (history is cumulative) */
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) == 0);
+	assert(fake_libusb_active() != NULL);
+	usleep(250000);
+	lkpi_usb_libusb_be_ops()->poll(&ctx);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.recover_tries == 3u);
+	assert(st.recovered == 3u);
+
+	teardown();
+}
+
 static void
 test_control(void)
 {
@@ -395,6 +495,7 @@ main(void)
 	test_census();
 	test_poll();
 	test_recover();
-	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll/recover)\n");
+	test_recover_backoff();
+	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll/recover/backoff)\n");
 	return 0;
 }

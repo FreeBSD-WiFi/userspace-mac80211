@@ -2,7 +2,13 @@
 # Host test for ports/libusb (fake libusb + pthread CMSIS facade).
 ROOT := $(abspath ../../..)
 CC ?= cc
-CFLAGS := -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter \
+# The recovery geometry is a scenario input in the host harness (like the skb
+# pool's host contract geometry): 200 ms windows and a two-step stop rule make
+# the backoff/give-up path observable in a one-second test; the board build
+# keeps the header's 700 ms / 1.5 s / 8.
+GEOM := -DLKPI_USB_RECOVER_US=200000ull -DLKPI_USB_RECOVER_GAP_US=200000ull \
+	-DLKPI_USB_RECOVER_STOP_STREAK=2u
+CFLAGS := -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter $(GEOM) \
 	-I$(ROOT)/tests/host/libusb-backend/shim \
 	-I$(ROOT)/tests/host/libusb-backend \
 	-I$(ROOT)/ports/libusb \
