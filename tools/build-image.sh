@@ -19,15 +19,16 @@ PROFILE="${PROFILE:-rk3568-itx-wifi-bsp}"
 # caller of every queue holding a live skb); LADDER swaps the phase table for
 # the four-rate downlink ladder.
 APP="${APP:-wifi-probe}"
-# Two backend arms, one per image: the throughput/join cases ride the direct
-# CherryUSB backend by default (the path this round is tuning), every other
-# case keeps the libusb legacy path. An explicit BACKEND always wins, and the
-# BSP's LIBUSB arm is derived from it so a half-libusb/half-direct image cannot
-# be built by accident (libusb code in the BSP plus a direct adapter in the
-# stack would link both backends into one image).
+# Two backend arms, one per image.  From 2026-12-11 the libusb line is the
+# main line (community direction; it also measured the higher six-window
+# throughput and the longer soak), so every case defaults to libusb; the direct
+# CherryUSB backend is opt-in with BACKEND=cherryusb for the A/B arms.  An
+# explicit BACKEND always wins, and the BSP's LIBUSB arm is derived from it so a
+# half-libusb/half-direct image cannot be built by accident (libusb code in the
+# BSP plus a direct adapter in the stack would link both backends into one
+# image).
 case "$APP" in
-	wifi-tput|wifi-join) DEF_BACKEND=cherryusb ;;
-	*)                   DEF_BACKEND=libusb ;;
+	*) DEF_BACKEND=libusb ;;
 esac
 BACKEND="${BACKEND:-$DEF_BACKEND}"
 case "$BACKEND" in
