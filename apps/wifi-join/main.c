@@ -156,6 +156,9 @@ main(void)
 	uart_early_puts("wifi-join: boot\n");
 	if (osKernelInitialize() != osOK)
 		for (;;) { }
+
+	/* create the console line mutex before any task can print */
+	console_line_init();
 	if (osThreadNew(runner, NULL, &attr) == NULL)
 		for (;;) { }
 	if (osKernelStart() != osOK)

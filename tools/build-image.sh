@@ -57,6 +57,14 @@ SKBHOLD="${SKBHOLD:-0}"
 # not modified by either arm.
 FREEZE="${FREEZE:-0}"
 GEOCHK="${GEOCHK:-0}"
+# The RX-park witness arm (F7c): 1 makes the throughput case print the engine's
+# per-endpoint handoff state and the xHCI controller view when the receive
+# byte counter stops while an IN transfer stays armed.  Diagnostic only.
+STALLSNAP="${STALLSNAP:-0}"
+# The drain-priority arm (F7d): 0 keeps the engine's drain band; 1..7 sets the
+# linuxkpi USB completion thread's CMSIS band (band*8) before it starts.  The
+# band is a runtime knob; the image only carries the call site and the value.
+DRAINBAND="${DRAINBAND:-0}"
 # The libusb seam-entry arm: 1 compiles the backend's in-critical-section /
 # duration census and link-wraps lkpi_spin_lock (caller RA) and the rtw88 C2H
 # handler (skb/offset pre-check).  Diagnostic only; the data path is unchanged.
@@ -78,6 +86,7 @@ make -C "$BSP" PROFILE="$PROFILE" LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" \
 make -C "$ROOT" APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
 	USBRECOVER="$USBRECOVER" SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" \
 	SKBHOLD="$SKBHOLD" FREEZE="$FREEZE" GEOCHK="$GEOCHK" SEAM="$SEAM" \
+	STALLSNAP="$STALLSNAP" DRAINBAND="$DRAINBAND" \
 	TXAUDIT="$TXAUDIT" USBOBS="$USBOBS" BACKEND="$BACKEND" \
 	STAGE_SIZE="$STAGE_SIZE" STAGE_SLOTS="$STAGE_SLOTS" \
 	CHERRYUSB_SLOTS="$CHERRYUSB_SLOTS" image

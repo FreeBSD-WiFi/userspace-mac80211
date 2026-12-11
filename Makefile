@@ -235,6 +235,29 @@ FREEZE ?= 0
 ifeq ($(filter $(FREEZE),0 1),)
 $(error unknown FREEZE '$(FREEZE)': the arms are 0 (off) and 1 (witness + PPI30 + os_crit census))
 endif
+# The RX-park witness arm (F7c): 1 arms the throughput case's downlink
+# watchdog; when the receive byte counter stops moving while an IN transfer is
+# still armed for three seconds, the case prints the engine's per-endpoint
+# handoff state and asks the BSP for the xHCI controller view (armed TD,
+# endpoint context, event ring).  Diagnostic only; it never touches the path.
+STALLSNAP ?= 0
+ifeq ($(filter $(STALLSNAP),0 1),)
+$(error unknown STALLSNAP '$(STALLSNAP)': the arms are 0 (off) and 1 (RX-park witness))
+endif
+# The drain-priority arm (F7d): the linuxkpi USB engine delivers driver
+# completions (including rtw88's receive re-arm) from its drain thread.  That
+# thread's band is a runtime knob; this arm sets it before the engine starts
+# so one boot can compare "the completion thread is below the TCP/IP thread"
+# against a delivery image that lifts it.  0 = engine default.
+DRAINBAND ?= 0
+ifeq ($(filter $(DRAINBAND),0 1 2 3 4 5 6 7),)
+$(error unknown DRAINBAND '$(DRAINBAND)': the bands are 0 (delivery default) and 1..7)
+endif
+ifeq ($(DRAINBAND),0)
+DRAINBAND_DEFS :=
+else
+DRAINBAND_DEFS := -DWIFI_USB_DRAIN_BAND=$(DRAINBAND)
+endif
 # The geometry-op pre-state probe: 1 wraps the three pool geometry entry points
 # so the first refused object's gen/fields/caller RA are printed before the
 # KPI's own refusal line.  Link-time wrap: external/linuxkpi is not modified.
@@ -426,6 +449,7 @@ APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
 	-DWIFI_SKBHOLD=$(SKBHOLD) $(STAB_DEFS) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-DWIFI_FREEZE=$(FREEZE) -DWIFI_GEOCHK=$(GEOCHK) \
+	-DWIFI_STALLSNAP=$(STALLSNAP) $(DRAINBAND_DEFS) \
 	$(SEAM_DEFS) \
 	-I$(ROOT)/ports/linuxkpi-overlay/include \
 	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \

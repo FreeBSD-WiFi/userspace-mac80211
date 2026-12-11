@@ -63,7 +63,50 @@ extern void lkpi_usb_init(void);
 extern void lkpi_log_sink_register(void (*sink)(ulog_level_t level,
     const char *line));
 
+/* The linuxkpi USB engine hands every driver completion over from its drain
+ * thread: for this line that is rtw88's receive re-arm, the transmit status
+ * handoff and the TX pull.  The engine's default band is osPriorityNormal; on
+ * this board that sits below the TCP/IP thread (band 5) and the KPI BH
+ * workers, and the resulting re-arm delay was measured as silent 802.11 frame
+ * loss with a TCP retransmission sawtooth (F7c/F7d).  Run the drain above the
+ * TCP/IP thread.  A measurement arm may override the value on the command
+ * line (make DRAINBAND=n); this default is the delivery value. */
+#ifndef WIFI_USB_DRAIN_BAND
+#define WIFI_USB_DRAIN_BAND	6u
+#endif
+
 static unsigned long g_tx_report_purges;
+
+/* One line, one writer.  The console is a polled UART with no interlock, and
+ * the case's own anchors are consumed by the bench harness: a monitor line
+ * landing inside a `phase N begin` anchor splits it and the harness reads the
+ * boot as "anchor absent" (measured 2026-12-11: two tasks printed through the
+ * same UART at the same time).  The mutex is created before the scheduler
+ * starts (console_line_init); an interrupt-context caller - the KPI log sink
+ * can be reached from one - writes unserialised rather than taking a mutex it
+ * may not use. */
+static osMutexId_t g_console_mtx;
+
+void
+console_line_init(void)
+{
+	if (g_console_mtx == NULL)
+		g_console_mtx = osMutexNew(NULL);
+}
+
+static void
+console_line_write(const char *line)
+{
+	int locked = 0;
+
+	if (g_console_mtx != NULL && osThreadGetId() != NULL) {
+		locked = osMutexAcquire(g_console_mtx, osWaitForever) == osOK;
+	}
+	uart_early_puts(line);
+	uart_early_putc('\n');
+	if (locked)
+		(void)osMutexRelease(g_console_mtx);
+}
 
 static void
 log_sink(ulog_level_t level, const char *line)
@@ -72,8 +115,7 @@ log_sink(ulog_level_t level, const char *line)
 	if (line != NULL &&
 	    strstr(line, "failed to get tx report from firmware") != NULL)
 		g_tx_report_purges++;
-	uart_early_puts(line);
-	uart_early_putc('\n');
+	console_line_write(line);
 }
 
 unsigned long
@@ -93,8 +135,7 @@ usb_console_line(const char *fmt, ...)
 	va_start(ap, fmt);
 	(void)vsnprintf(line, sizeof(line), fmt, ap);
 	va_end(ap);
-	uart_early_puts(line);
-	uart_early_putc('\n');
+	console_line_write(line);
 }
 
 static void
@@ -575,6 +616,8 @@ wifi_sta_attach(const char *tag)
 		return -1;
 	}
 	lkpi_usb_init();
+	/* Set before the engine starts its drain thread (first submission). */
+	lkpi_usb_drain_prio_band_set(WIFI_USB_DRAIN_BAND);
 	if (bring_up_wlan() != 0) {
 		usb_console_line("%s: FAIL wlan0 bring-up", tag);
 		return -1;

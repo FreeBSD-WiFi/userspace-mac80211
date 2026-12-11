@@ -78,6 +78,9 @@
 #ifndef WIFI_SKBHOLD
 #define WIFI_SKBHOLD	0
 #endif
+#ifndef WIFI_STALLSNAP
+#define WIFI_STALLSNAP	0
+#endif
 #ifndef WIFI_STAB
 #define WIFI_STAB	0
 #endif
@@ -862,6 +865,98 @@ monitor_task(void *arg)
 	}
 }
 
+/* --- RX-park witness (F7c) ------------------------------------------------ */
+
+#if WIFI_STALLSNAP
+/*
+ * The downlink window's receive counter is the only sample that must advance
+ * for the case to have measured anything.  When it stops for three seconds
+ * while an IN transfer is still armed, the boot is in the state this arm was
+ * built to name: print the engine's per-endpoint handoff bookkeeping and ask
+ * the BSP for the controller's own view (armed TD, endpoint context, event
+ * ring, interrupt bits).  No register is written and no transfer is touched;
+ * the witness only reads.
+ *
+ * Flow gate: the witness arms only after the phase has shown at least one
+ * 4 KiB receive interval, so the idle moment between "peer connects" and
+ * "AP's first A-MPDU" is not reported as a stall.  At most three snapshots
+ * per phase, at 3 / 10 / 25 s of continuous park, so a recovery in between
+ * restarts the dwell but cannot exhaust the budget.
+ */
+static const unsigned snap_at_ms[3] = { 3000u, 10000u, 25000u };
+
+static unsigned snap_phase;
+static unsigned snap_parked_ms;
+static unsigned snap_shots;
+static int snap_flow_seen;
+
+static void
+stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
+    const struct tput_sample *b)
+{
+	struct lkpi_usb_ep_stats ep;
+	unsigned int i;
+
+	usb_console_line("wifi-tput: stall snap phase=%u at_ms=%u "
+	    "parked_ms=%u usb_in=%lu seam_rx=%lu tcp_recv=%lu active_in=%lu "
+	    "eng=%lu/%lu irq=%lu timer_fail=%lu hb=%lu drain=%u",
+	    phase, at_ms, parked_ms, b->usb_in, b->seam_rx, b->tcp_recv,
+	    b->usb_active_in, b->eng_in_flight, b->eng_qlen, b->irq,
+	    b->timer_fail, b->timer_hb, lkpi_usb_drain_state());
+	for (i = 0u; i < lkpi_usb_ep_count(); i++) {
+		if (lkpi_usb_ep_stats_get(i, &ep) != 0)
+			continue;
+		if (ep.enqueued == 0u && ep.in_flight == 0u && ep.qlen == 0u)
+			continue;
+		usb_console_line("wifi-tput: stall snap ep i=%u addr=%02x "
+		    "qlen=%u inflight=%u parked=%u done=%u/%u enq=%u "
+		    "kicks=%u comp=%u parks=%u res=%u err=%u rec=%u "
+		    "idle=%u last_in_len=%u words=%08x %08x %08x %08x",
+		    ep.index, ep.ep_addr, ep.qlen, ep.in_flight, ep.parked,
+		    ep.done_pending, ep.done_listed, ep.enqueued, ep.kicks,
+		    ep.completions, ep.parks, ep.resumes, ep.errors,
+		    ep.recovered, ep.idle_kicked, ep.last_in_len,
+		    ep.last_in_words[0], ep.last_in_words[1],
+		    ep.last_in_words[2], ep.last_in_words[3]);
+	}
+#if WIFI_BACKEND_CHERRYUSB
+	usb_console_line("wifi-tput: stall snap xhci phase=%u", phase);
+	usb_board_xhci_stall_dump(WIFI_STA_BUS);
+#endif
+}
+
+static void
+stallsnap_tick(unsigned phase, int kind, unsigned at_ms,
+    const struct tput_sample *a, const struct tput_sample *b)
+{
+	unsigned long d;
+
+	if (phase != snap_phase) {
+		snap_phase = phase;
+		snap_parked_ms = 0u;
+		snap_shots = 0u;
+		snap_flow_seen = 0;
+	}
+	if (kind != TPUT_DOWN || snap_shots >= 3u)
+		return;
+	d = b->usb_in - a->usb_in;
+	if (d >= 4096u) {
+		snap_flow_seen = 1;
+		snap_parked_ms = 0u;
+		return;
+	}
+	if (!snap_flow_seen || b->usb_active_in == 0u) {
+		snap_parked_ms = 0u;
+		return;
+	}
+	snap_parked_ms += 1000u;
+	if (snap_parked_ms < snap_at_ms[snap_shots])
+		return;
+	snap_shots++;
+	stallsnap_dump(phase, at_ms, snap_parked_ms, b);
+}
+#endif /* WIFI_STALLSNAP */
+
 /* --- one phase ------------------------------------------------------------ */
 
 static int
@@ -925,6 +1020,9 @@ run_phase(unsigned n, const struct tput_phase *ph)
 			since_sample = 0u;
 			sample_take(&cur);
 			stall_note(n, &st, ph->kind, &prev, &cur, waited);
+#if WIFI_STALLSNAP
+			stallsnap_tick(n, ph->kind, waited, &prev, &cur);
+#endif
 			skb_hold_tick(n, waited);
 			prev = cur;
 		}
@@ -1039,6 +1137,9 @@ main(void)
 	uart_early_puts("wifi-tput: boot\n");
 	if (osKernelInitialize() != osOK)
 		for (;;) { }
+
+	/* create the console line mutex before any task can print */
+	console_line_init();
 	if (osThreadNew(runner, NULL, &attr) == NULL)
 		for (;;) { }
 	if (osKernelStart() != osOK)

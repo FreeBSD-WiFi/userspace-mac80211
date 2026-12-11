@@ -41,6 +41,12 @@
  * be linked exactly once (this file supplies it for every radio case). */
 void usb_console_line(const char *fmt, ...);
 
+/* Create the console's line mutex.  Call once from the case's main() after
+ * osKernelInitialize() and before the first task starts: the anchors this
+ * console carries are consumed by the bench harness, and two tasks printing
+ * at once split them (see console_line_write). */
+void console_line_init(void);
+
 /*
  * Everything up to and including the WPA2 join, with the anchors under `tag`:
  *   <tag>: firmware bytes=<n>
