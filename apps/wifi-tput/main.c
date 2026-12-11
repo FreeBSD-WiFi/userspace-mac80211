@@ -683,9 +683,9 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->fail_large - a->fail_large, b->heap_live, b->heap_cap,
 	    lkpi_skb_scrub_count());
 	usb_console_line("wifi-tput: phase %u census stab alloc_in_crit=%lu "
-	    "free_in_crit=%lu unmask=%lu events=%lu", phase,
-	    g_stab_alloc_in_crit, g_stab_free_in_crit, g_stab_unmask,
-	    g_stab_unmask_events);
+	    "free_in_crit=%lu portnest0=%lu portnest_ok=%lu daif_open=%lu",
+	    phase, g_stab_alloc_in_crit, g_stab_free_in_crit,
+	    g_stab_portnest0, g_stab_portnest_ok, g_stab_daif_open);
 	usb_console_line("wifi-tput: phase %u txhealth tx_irq=%lu tx_skb=%lu "
 	    "mgmt=%lu data=%lu deq_calls=%lu deq_frames=%lu purged=%lu", phase,
 	    b->tx_irq - a->tx_irq, b->tx_skb - a->tx_skb,
@@ -800,7 +800,8 @@ monitor_task(void *arg)
 		    "fail=%lu usb=%lu/%lu/%lu out=%lu act=%lu/%lu eng=%lu/%lu "
 		    "tx_deq=%lu tx_irq=%lu tx_skb=%lu timer_fail=%lu hb=%lu "
 		    "hold=%lu deq_owned=%lu unlink_owned=%lu free_owned=%lu "
-		    "stab=%lu/%lu/%lu watch=%lu/%lu/%lu", t,
+		    "stab=%lu/%lu pn0=%lu/%lu daif_open=%lu "
+		    "watch=%lu/%lu/%lu", t,
 		    (unsigned long)pool.skb_used, (unsigned long)pool.skb_high,
 		    (unsigned long)pool.heap_hdr_live,
 		    (unsigned long)pool.heap_hdr_cap,
@@ -813,7 +814,8 @@ monitor_task(void *arg)
 		    (unsigned long)g_hb_fires,
 		    (unsigned long)skb_hold_live(),
 		    g_seam_deq_owned, g_seam_unlink_owned, g_hold_free_owned,
-		    g_stab_alloc_in_crit, g_stab_free_in_crit, g_stab_unmask,
+		    g_stab_alloc_in_crit, g_stab_free_in_crit,
+		    g_stab_portnest0, g_stab_portnest_ok, g_stab_daif_open,
 		    g_watch_set, g_watch_realloc, g_watch_free);
 		/* lock-free watchdog state: the tick hook's own counter, the
 		 * independent witness, the DAIF section census, the geometry

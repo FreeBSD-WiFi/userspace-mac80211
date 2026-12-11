@@ -1,23 +1,28 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * @file    stab_probe.c
- * @brief   Witness the KPI critical-section window that FreeRTOS opens early.
+ * @brief   Witness the KPI critical-section hole through the port's own nesting.
  *
  * The pool and queue entry points in this image take lkpi_spin_lock_irqsave(),
  * which is osCriticalEnter() - a DAIF mask with no relation to FreeRTOS's own
  * critical-nesting counter.  pvPortMalloc()/vPortFree() inside an allocation or
  * a release call vTaskSuspendAll()/xTaskResumeAll(); the latter runs
- * taskEXIT_CRITICAL(), and vPortExitCritical() clears the interrupt mask when
- * ullCriticalNesting reaches zero.  The outer DAIF mask is invisible to that
- * counter, so the section can be interrupted exactly where it was meant to be
- * atomic (the pool's slot selection/initialisation and the queue surgery).
+ * taskENTER_CRITICAL()/taskEXIT_CRITICAL().  vPortEnterCritical() masks with
+ * ICC_PMR and vPortExitCritical() restores PMR to 0xff when the port's
+ * ullCriticalNesting reaches zero.  The outer osCriticalEnter() DAIF mask is
+ * invisible to that counter, so with port nesting zero the inner exit reopens
+ * PMR in the middle of the pool's slot selection/initialisation.
  *
- * This file wraps osMemoryAlloc/osMemoryFree, reads DAIF before and after the
- * real call, and counts the 1->0 transitions seen with os_crit_nest > 0.  It
- * does not change the allocator; the first events are stored and printed later
- * by stab_flush() from the census/monitor thread.  A fixed image must report
- * zero here (F7), which is the same-instrument proof that the BSP fix closed
- * the window.
+ * The discriminator is therefore ullCriticalNesting at the allocator entry,
+ * not DAIF: DAIF is unmasked by vPortEnterCritical even after the BSP fix, but
+ * with the fix the port nesting stays >=1 and vPortExitCritical leaves PMR
+ * masked.  Reading DAIF alone produced a false positive in the first F6 run;
+ * this revision counts `os_crit_nest>0 && ullCriticalNesting==0` as the hole
+ * and keeps the DAIF transition only as a secondary counter.
+ *
+ * This file wraps osMemoryAlloc/osMemoryFree; it does not change the
+ * allocator.  The first hole events are stored and printed later by
+ * stab_flush() from the census/monitor thread.
  */
 
 #include <stddef.h>
@@ -34,11 +39,15 @@ void usb_console_line(const char *fmt, ...);
 #define WIFI_STAB	0
 #endif
 
+/* The port exports this symbol; it is the gate vPortExitCritical() uses. */
+extern volatile uint64_t ullCriticalNesting;
+
 /* Always defined: main.c reads them in every arm. */
 volatile unsigned long g_stab_alloc_in_crit;
 volatile unsigned long g_stab_free_in_crit;
-volatile unsigned long g_stab_unmask;
-volatile unsigned long g_stab_unmask_events;
+volatile unsigned long g_stab_portnest0;
+volatile unsigned long g_stab_portnest_ok;
+volatile unsigned long g_stab_daif_open;
 
 #if WIFI_STAB
 
@@ -49,6 +58,7 @@ struct stab_evt {
 	const void	*ra;
 	unsigned long	tick;
 	unsigned int	in_crit;
+	uint64_t	portnest;
 	uint64_t	daif_before;
 	uint64_t	daif_after;
 	osThreadId_t	task;
@@ -74,24 +84,25 @@ stab_task_name(osThreadId_t id)
 	return name != NULL ? name : "?";
 }
 
-static void
-stab_note(const void *ra, int in_crit, uint64_t before, uint64_t after)
+static int
+stab_note(const void *ra, int in_crit, uint64_t portnest, uint64_t before)
 {
 	struct stab_evt *e;
 	unsigned int slot;
 
-	g_stab_unmask++;
 	if (stab_next >= STAB_EVT_MAX)
-		return;
+		return -1;
 	slot = stab_next++;
 	e = &stab_evts[slot];
 	e->armed = 1u;
 	e->ra = ra;
 	e->tick = lkpi_jiffies();
 	e->in_crit = (unsigned int)in_crit;
+	e->portnest = portnest;
 	e->daif_before = before;
-	e->daif_after = after;
+	e->daif_after = before;
 	e->task = osThreadGetId();
+	return (int)slot;
 }
 
 void
@@ -105,10 +116,10 @@ stab_flush(void)
 		if (!e->armed)
 			continue;
 		e->armed = 0u;
-		g_stab_unmask_events++;
-		usb_console_line("STAB unmask ra=0x%lx tick=%lu nest=%u "
-		    "daif=%02llx->%02llx task=%s",
+		usb_console_line("STAB open ra=0x%lx tick=%lu nest=%u "
+		    "portnest=%llu daif=%02llx->%02llx task=%s",
 		    (unsigned long)(uintptr_t)e->ra, e->tick, e->in_crit,
+		    (unsigned long long)e->portnest,
 		    (unsigned long long)e->daif_before,
 		    (unsigned long long)e->daif_after,
 		    stab_task_name(e->task));
@@ -121,35 +132,57 @@ void __real_osMemoryFree(void *ptr);
 void *
 __wrap_osMemoryAlloc(size_t size)
 {
-	uint64_t before = stab_daif();
 	int in_crit = os_crit_nest != 0u;
+	uint64_t portnest = in_crit ? ullCriticalNesting : 0u;
+	uint64_t before = stab_daif();
 	void *p;
 	uint64_t after;
+	int slot = -1;
 
-	if (in_crit)
+	if (in_crit) {
 		g_stab_alloc_in_crit++;
+		if (portnest == 0u) {
+			g_stab_portnest0++;
+			slot = stab_note(__builtin_return_address(0), in_crit,
+			    portnest, before);
+		} else {
+			g_stab_portnest_ok++;
+		}
+	}
 	p = __real_osMemoryAlloc(size);
 	after = stab_daif();
-	/* The I bit is DAIF bit 7.  Only a 1->0 transition inside a
-	 * critical section is the defect; an already-open mask is not. */
+	if (slot >= 0)
+		stab_evts[slot].daif_after = after;
 	if (in_crit && (before & 0x80u) != 0u && (after & 0x80u) == 0u)
-		stab_note(__builtin_return_address(0), in_crit, before, after);
+		g_stab_daif_open++;
 	return p;
 }
 
 void
 __wrap_osMemoryFree(void *ptr)
 {
-	uint64_t before = stab_daif();
 	int in_crit = os_crit_nest != 0u;
+	uint64_t portnest = in_crit ? ullCriticalNesting : 0u;
+	uint64_t before = stab_daif();
 	uint64_t after;
+	int slot = -1;
 
-	if (in_crit)
+	if (in_crit) {
 		g_stab_free_in_crit++;
+		if (portnest == 0u) {
+			g_stab_portnest0++;
+			slot = stab_note(__builtin_return_address(0), in_crit,
+			    portnest, before);
+		} else {
+			g_stab_portnest_ok++;
+		}
+	}
 	__real_osMemoryFree(ptr);
 	after = stab_daif();
+	if (slot >= 0)
+		stab_evts[slot].daif_after = after;
 	if (in_crit && (before & 0x80u) != 0u && (after & 0x80u) == 0u)
-		stab_note(__builtin_return_address(0), in_crit, before, after);
+		g_stab_daif_open++;
 }
 
 #else /* !WIFI_STAB */
