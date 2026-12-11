@@ -246,37 +246,27 @@ static int
 ping_soak_run(void)
 {
 	struct lkpinetif_ping_report rep;
-	unsigned sent = 0u, got = 0u, lost = 0u, printed = 0u;
-	unsigned rtt_last = 0u, rtt_max = 0u;
+	unsigned timeout = WIFI_PING_GAP_MS > 0u ?
+	    (unsigned)WIFI_PING_GAP_MS : 1000u;
+	int rc;
 
 	usb_console_line("wifi-tput: ping soak begin count=%d gap_ms=%d",
 	    WIFI_PINGSOAK, WIFI_PING_GAP_MS);
-	while (sent < (unsigned)WIFI_PINGSOAK) {
-		memset(&rep, 0, sizeof(rep));
-		if (lkpinetif_net_ping(WIFI_STA_GW, 1u, 56u, 1000u, &rep) != 0 ||
-		    rep.rx == 0u) {
-			lost++;
-			if (lost <= 8u)
-				usb_console_line("wifi-tput: ping soak lost seq=%u",
-				    sent);
-		} else {
-			got++;
-			rtt_last = rep.rtt_avg_ms;
-			if (rep.rtt_avg_ms > rtt_max)
-				rtt_max = rep.rtt_avg_ms;
-		}
-		sent++;
-		if (sent - printed >= 50u) {
-			printed = sent;
-			usb_console_line("wifi-tput: ping soak n=%u tx=%u rx=%u "
-			    "lost=%u", sent, sent, got, lost);
-		}
-		if (WIFI_PING_GAP_MS > 0)
-			delay_ms((unsigned)WIFI_PING_GAP_MS);
-	}
+	memset(&rep, 0, sizeof(rep));
+	/* One call, not one call per ping: the shared entry pays a 500 ms ARP
+	 * warm-up per invocation, which turned a 600-ping soak into 600 warm-ups
+	 * (the first F9 idle boot spent 430 s on 200 pings and ran into the boot
+	 * timeout).  The gap variant keeps the send-to-send period fixed, so
+	 * count/gap are the only two inputs of the shape.  The reply timeout is
+	 * the gap itself: a healthy reply is a few ms, and a lost one must not
+	 * stretch the 120 s shape. */
+	rc = lkpinetif_net_ping_gap(WIFI_STA_GW, (unsigned)WIFI_PINGSOAK,
+	    56u, timeout, (unsigned)WIFI_PING_GAP_MS, &rep);
 	usb_console_line("wifi-tput: ping soak result tx=%u rx=%u loss=%u "
-	    "rtt_last_ms=%u rtt_max_ms=%u", sent, got, lost, rtt_last, rtt_max);
-	return sent == got ? 0 : -1;
+	    "rtt_min_ms=%u rtt_avg_ms=%u rtt_max_ms=%u rc=%d",
+	    rep.tx, rep.rx, rep.tx - rep.rx, rep.rtt_min_ms, rep.rtt_avg_ms,
+	    rep.rtt_max_ms, rc);
+	return rc == 0 ? 0 : -1;
 }
 #endif /* WIFI_PINGSOAK */
 

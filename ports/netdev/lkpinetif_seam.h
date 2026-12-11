@@ -116,6 +116,12 @@ struct lkpinetif_ping_report {
 
 int lkpinetif_net_ping(const char *dst, unsigned count, unsigned payload_len,
     unsigned timeout_ms, struct lkpinetif_ping_report *out);
+/* The idle arm's span: the same ping stream with a fixed send-to-send gap, so
+ * count/gap map directly onto "600 packets over 120 s" (T3.1: 1800 over 30
+ * min).  The back-to-back contract above stays unchanged. */
+int lkpinetif_net_ping_gap(const char *dst, unsigned count, unsigned payload_len,
+    unsigned timeout_ms, unsigned gap_ms,
+    struct lkpinetif_ping_report *out);
 
 /* lwiperf TCP uplink (the board is the sender). Start returns 0 when the
  * session is armed; wait returns 0 when the report arrived, 1 on timeout. */

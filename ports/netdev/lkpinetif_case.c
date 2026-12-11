@@ -195,10 +195,14 @@ ping_send(u16_t seq, unsigned payload_len)
 	pbuf_free(p);
 }
 
-int
-lkpi_net_ping(const char *dst, unsigned count, unsigned payload_len,
-    unsigned timeout_ms, unsigned *rx, unsigned *rtt_min_ms,
-    unsigned *rtt_avg_ms, unsigned *rtt_max_ms)
+/* The counted loop is shared by the contract entry (no gap, back-to-back) and
+ * the idle arm (a fixed spacing, so 600 pings really cover 120 s instead of a
+ * burst).  The caller-visible contract stays lkpi_net_ping(); the gap variant
+ * is the board case's own entry, declared in lkpinetif_seam.h. */
+static int
+ping_run(const char *dst, unsigned count, unsigned payload_len,
+    unsigned timeout_ms, unsigned gap_ms, unsigned *rx,
+    unsigned *rtt_min_ms, unsigned *rtt_avg_ms, unsigned *rtt_max_ms)
 {
 	unsigned i;
 
@@ -239,6 +243,10 @@ lkpi_net_ping(const char *dst, unsigned count, unsigned payload_len,
 		     waited < timeout_ms && ping_rx == before;
 		     waited += 10u)
 			(void)osDelay(10u);
+		/* the idle arm's spacing: reply wait + gap is the send-to-send
+		 * period, so a 600-count/200 ms soak covers ~120 s */
+		if (gap_ms != 0u)
+			(void)osDelay(gap_ms);
 	}
 
 	LOCK_TCPIP_CORE();
@@ -256,6 +264,35 @@ lkpi_net_ping(const char *dst, unsigned count, unsigned payload_len,
 	if (rtt_max_ms != NULL)
 		*rtt_max_ms = ping_rtt_max_ms;
 	return ping_rx == count ? 0 : -1;
+}
+
+int
+lkpi_net_ping(const char *dst, unsigned count, unsigned payload_len,
+    unsigned timeout_ms, unsigned *rx, unsigned *rtt_min_ms,
+    unsigned *rtt_avg_ms, unsigned *rtt_max_ms)
+{
+	return ping_run(dst, count, payload_len, timeout_ms, 0u, rx,
+	    rtt_min_ms, rtt_avg_ms, rtt_max_ms);
+}
+
+int
+lkpinetif_net_ping_gap(const char *dst, unsigned count, unsigned payload_len,
+    unsigned timeout_ms, unsigned gap_ms, struct lkpinetif_ping_report *out)
+{
+	unsigned rx = 0, mn = 0, avg = 0, mx = 0;
+	int rc;
+
+	if (out == NULL)
+		return -1;
+	memset(out, 0, sizeof(*out));
+	rc = ping_run(dst, count, payload_len, timeout_ms, gap_ms, &rx, &mn,
+	    &avg, &mx);
+	out->tx = count;
+	out->rx = rx;
+	out->rtt_min_ms = mn;
+	out->rtt_avg_ms = avg;
+	out->rtt_max_ms = mx;
+	return rc;
 }
 
 int
