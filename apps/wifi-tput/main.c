@@ -175,6 +175,15 @@ static const struct tput_phase g_phases[] = {
 #define TPUT_ARM_MAX_MS		10000u	/* the window extends past its nominal
 					 * length to let a stalled session's
 					 * report still arrive */
+/*
+ * Downlink reports arrive from lwIP's server close.  On this bench the peer's
+ * iperf client sends its 30 s and then keeps the socket open until the board's
+ * listener completes; the report can land around 60 s.  A 10 s grace made a
+ * window whose data plane carried 20 MB read as bytes=0, and the still-running
+ * peer then overlapped the next phase.  Wait for the receiver's report before
+ * declaring the window done; this is test-case timing, not the data path.
+ */
+#define TPUT_DOWN_REPORT_GRACE_MS	45000u
 
 /* --- timer-daemon heartbeat ---------------------------------------------- */
 
@@ -899,7 +908,8 @@ run_phase(unsigned n, const struct tput_phase *ph)
 	}
 
 	prev = before;
-	cap = ph->window_ms + TPUT_ARM_MAX_MS;
+	cap = ph->window_ms + (ph->kind == TPUT_DOWN ?
+	    TPUT_DOWN_REPORT_GRACE_MS : TPUT_ARM_MAX_MS);
 	while (waited < cap) {
 		int done;
 
