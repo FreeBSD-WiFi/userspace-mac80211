@@ -1090,10 +1090,15 @@ runner(void *arg)
 	}
 	hb_start();
 	{
+		/* The monitor formats two long counter lines through newlib's
+		 * vsnprintf every 2 s for the whole boot, and an interrupt may
+		 * land mid-format.  8 KiB left too little margin: a soak boot
+		 * died inside _svfprintf_r with a corrupted va_list after ~3
+		 * minutes of downlink (F8 soak boot1, 2026-12-11). */
 		const osThreadAttr_t mon_attr = {
 			.name = "tput-mon",
 			.priority = osPriorityNormal,
-			.stack_size = 8192u,
+			.stack_size = 16384u,
 		};
 
 		(void)osThreadNew(monitor_task, NULL, &mon_attr);
