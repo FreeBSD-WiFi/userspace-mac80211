@@ -1131,9 +1131,9 @@ run_phase(unsigned n, const struct tput_phase *ph)
 			if (waited <= ph->window_ms) {
 				stall_note(n, &st, ph->kind, &prev, &cur, waited);
 #if WIFI_STALLSNAP
-				if (st->in_stall)
+				if (st.in_stall)
 					stallsnap_tick(n, ph->kind, waited,
-					    st->stalled_ms, &cur);
+					    st.stalled_ms, &cur);
 #endif
 			}
 			skb_hold_tick(n, waited);
