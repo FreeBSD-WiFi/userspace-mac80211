@@ -4,9 +4,11 @@
  * @brief   The 8822BU station bring-up shared by the board cases.
  *
  * One home for the sequence every radio case needs before it can measure or
- * judge anything: log sink, KPI init, firmware registration, CherryUSB/libub
- * bring-up, rtw88 probe and wlan0, the WPA2-PSK/CCMP join (scan -> RSN check ->
- * auth/assoc -> 4-way -> key install -> port authorized) and the static netif.
+ * judge anything: log sink, KPI init, firmware registration, USB bring-up
+ * (the direct CherryUSB backend by default for the throughput/join cases, the
+ * libusb backend when built explicitly), rtw88 probe and wlan0, the
+ * WPA2-PSK/CCMP join (scan -> RSN check -> auth/assoc -> 4-way -> key install
+ * -> port authorized) and the static netif.
  * The S5 join case and the S5 throughput case both call this file; a fix lands
  * once, and each case only owns its own verdicts.
  *

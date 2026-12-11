@@ -24,7 +24,11 @@
 #include "os/cmsis2/cmsis2.h"
 #include "uart.h"
 
+#if WIFI_BACKEND_CHERRYUSB
+#include "lkpi_usb_cherryusb.h"
+#else
 #include "lkpi_usb_libusb.h"
+#endif
 #include "lkpinetif_seam.h"
 #include "wifi_sta.h"
 
@@ -33,7 +37,6 @@ runner(void *arg)
 {
 	struct lkpinetif_ping_report ping;
 	struct lkpinetif_tcp_report tcp;
-	struct lkpi_usb_libusb_stats usb;
 	struct lkpinetif_diag diag;
 	struct lkpinetif_stack_diag sdiag;
 
@@ -78,13 +81,46 @@ runner(void *arg)
 	    tcp.bytes, tcp.ms);
 	uart_early_puts("wifi-join: E8 report (not a T1/T2 verdict)\n");
 
-	lkpi_usb_libusb_stats_get(&usb);
+	unsigned long usb_submit, usb_complete, usb_error, usb_timeout;
+	unsigned long long usb_bytes_out, usb_bytes_in;
+	unsigned long usb_fault;
+
+#if WIFI_BACKEND_CHERRYUSB
+	{
+		struct lkpi_usb_chusb_stats chu;
+
+		lkpi_usb_cherryusb_stats(&chu);
+		usb_submit = chu.submits;
+		usb_complete = chu.completed;
+		usb_error = chu.rx_errors + chu.tx_errors + chu.refused +
+		    chu.complete_dropped;
+		usb_timeout = 0;
+		usb_bytes_out = chu.tx_bytes;
+		usb_bytes_in = chu.rx_bytes;
+		/* E7 on the direct arm: the backend has no libusb timeout counter;
+		 * a refused/errored/dropped transfer is the equivalent fault. */
+		usb_fault = usb_error;
+	}
+#else
+	{
+		struct lkpi_usb_libusb_stats usb;
+
+		lkpi_usb_libusb_stats_get(&usb);
+		usb_submit = usb.submits;
+		usb_complete = usb.completions;
+		usb_error = usb.errors;
+		usb_timeout = usb.timeouts;
+		usb_bytes_out = usb.bytes_out;
+		usb_bytes_in = usb.bytes_in;
+		usb_fault = usb.timeouts;
+	}
+#endif
 	lkpinetif_get_diag(&diag);
 	lkpinetif_get_stack_diag(&sdiag);
 	usb_console_line("wifi-join: counters usb_submit=%lu usb_complete=%lu "
 	    "usb_error=%lu usb_timeout=%lu usb_bytes_out=%llu usb_bytes_in=%llu",
-	    usb.submits, usb.completions, usb.errors, usb.timeouts,
-	    usb.bytes_out, usb.bytes_in);
+	    usb_submit, usb_complete, usb_error, usb_timeout,
+	    usb_bytes_out, usb_bytes_in);
 	usb_console_line("wifi-join: counters seam_rx=%lu seam_tx=%lu "
 	    "eapol_rx=%lu rx_bytes=%lu tx_bytes=%lu rx_fail=%lu tx_fail=%lu",
 	    diag.rx_frames, diag.tx_frames, diag.rx_eapol, diag.rx_bytes,
@@ -94,7 +130,7 @@ runner(void *arg)
 	    "tcp_drop=%lu pbuf_err=%lu tcpseg_err=%lu ip_drop=%lu icmp=%lu/%lu",
 	    sdiag.tcp_recv, sdiag.tcp_xmit, sdiag.tcp_drop, sdiag.pbuf_err,
 	    sdiag.tcpseg_err, sdiag.ip_drop, sdiag.icmp_in, sdiag.icmp_out);
-	if (usb.timeouts != 0) {
+	if (usb_fault != 0) {
 		uart_early_puts("wifi-join: FAIL E7 post-attach USB timeout\n");
 		goto park;
 	}

@@ -1,0 +1,84 @@
+# C0 undefined-symbol allowlist for the direct CherryUSB backend
+# (BACKEND=cherryusb; the legacy libusb arm keeps manifests/undefined.allow).
+#
+# The final image resolves these against:
+#   - libbsp.a / newlib / libgcc: os*, mem*/str*/snprintf/abort, __udivti3,
+#     the board's USB dispatch (usb_board_*), the imported stack's host-core
+#     entry points (usbh_submit_urb/usbh_kill_urb/usbh_control_transfer) and
+#     the linker script's non-cacheable window bounds;
+#   - the BSP linker script (baremetal.ld): __lkpi_init_*/__lkpi_module_*;
+#   - weak zero: chu_seam_async_* (CherryUSB seam optional in the engine) and
+#     lkpi_netdev_rx (registered only by a net egress image).
+#
+# This list is the exact `closure` diff, generated from the build and reviewed
+# once: a new undefined symbol means a new dependency and must be understood
+# before it is allowed. The legacy libusb list is deliberately a separate file
+# because the two arms have different sets (the direct arm has no libusb_* and
+# no os_crit_nest, and adds the three usbh_* entries plus usb_board_*).
+__lkpi_init_end
+__lkpi_init_start
+__lkpi_module_end
+__lkpi_module_start
+__noncacheable_end
+__noncacheable_start
+__udivti3
+abort
+chu_seam_async_rearm
+chu_seam_async_report
+# the image's clock seam: ports/freertos/board_clock.c reads the BSP's generic
+# timer (shared by both backends)
+gtimer_count_get
+gtimer_freq_get
+lkpi_netdev_rx
+memcmp
+memcpy
+memmove
+memset
+osCriticalEnter
+osCriticalExit
+osDelay
+osKernelGetTickCount
+osMemoryAlloc
+osMemoryFree
+osMessageQueueDelete
+osMessageQueueGet
+osMessageQueueGetCount
+osMessageQueueNew
+osMessageQueuePut
+osMutexAcquire
+osMutexDelete
+osMutexNew
+osMutexRelease
+osSemaphoreAcquire
+osSemaphoreDelete
+osSemaphoreNew
+osSemaphoreRelease
+osThreadGetId
+osThreadGetName
+osThreadGetStackSpace
+osThreadGetState
+osThreadNew
+osThreadSetPriority
+osThreadTerminate
+osThreadYield
+osTimerNew
+osTimerStart
+osTimerStop
+pcTaskGetName
+pxCurrentTCB
+# freeze probe's read-only scheduler accessors (ports/freertos/freertos_hooks.c)
+snprintf
+sprintf
+sscanf
+strcmp
+strlen
+ullCriticalNesting
+# the BSP's board glue and the imported host core: the direct adapter's only
+# non-port dependencies. They leave this list at the final link.
+usb_board_bus_ready
+usb_board_irq_dispatch
+usbh_control_transfer
+usbh_kill_urb
+usbh_submit_urb
+vsnprintf
+xTaskGetSchedulerState

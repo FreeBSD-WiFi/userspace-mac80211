@@ -19,6 +19,30 @@ PROFILE="${PROFILE:-rk3568-itx-wifi-bsp}"
 # caller of every queue holding a live skb); LADDER swaps the phase table for
 # the four-rate downlink ladder.
 APP="${APP:-wifi-probe}"
+# Two backend arms, one per image: the throughput/join cases ride the direct
+# CherryUSB backend by default (the path this round is tuning), every other
+# case keeps the libusb legacy path. An explicit BACKEND always wins, and the
+# BSP's LIBUSB arm is derived from it so a half-libusb/half-direct image cannot
+# be built by accident (libusb code in the BSP plus a direct adapter in the
+# stack would link both backends into one image).
+case "$APP" in
+	wifi-tput|wifi-join) DEF_BACKEND=cherryusb ;;
+	*)                   DEF_BACKEND=libusb ;;
+esac
+BACKEND="${BACKEND:-$DEF_BACKEND}"
+case "$BACKEND" in
+	cherryusb) DEF_LIBUSB=0 ;;
+	libusb)    DEF_LIBUSB=1 ;;
+	*) echo "unknown BACKEND '$BACKEND': the arms are libusb and cherryusb" >&2; exit 2 ;;
+esac
+LIBUSB="${LIBUSB:-$DEF_LIBUSB}"
+case "$BACKEND:$LIBUSB" in
+	cherryusb:0|libusb:1) ;;
+	*) echo "BACKEND=$BACKEND conflicts with LIBUSB=$LIBUSB (cherryusb needs LIBUSB=0, libusb needs LIBUSB=1)" >&2; exit 2 ;;
+esac
+STAGE_SIZE="${STAGE_SIZE:-32768}"
+STAGE_SLOTS="${STAGE_SLOTS:-8}"
+CHERRYUSB_SLOTS="${CHERRYUSB_SLOTS:-16}"
 POOL="${POOL:-std}"
 USBPOLL="${USBPOLL:-1}"
 USBRECOVER="${USBRECOVER:-1}"
@@ -50,13 +74,17 @@ else
 fi
 
 make -C "$BSP" PROFILE="$PROFILE" LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" \
-	FREEZE="$FREEZE" lib
+	FREEZE="$FREEZE" LIBUSB="$LIBUSB" lib
 make -C "$ROOT" APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
 	USBRECOVER="$USBRECOVER" SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" \
 	SKBHOLD="$SKBHOLD" FREEZE="$FREEZE" GEOCHK="$GEOCHK" SEAM="$SEAM" \
-	TXAUDIT="$TXAUDIT" USBOBS="$USBOBS" image
-printf 'image: %s (%s bytes) app=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s lwiperf_client=%ss\n' \
+	TXAUDIT="$TXAUDIT" USBOBS="$USBOBS" BACKEND="$BACKEND" \
+	STAGE_SIZE="$STAGE_SIZE" STAGE_SLOTS="$STAGE_SLOTS" \
+	CHERRYUSB_SLOTS="$CHERRYUSB_SLOTS" image
+printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s lwiperf_client=%ss\n' \
 	"$ROOT/build/rtos.bin" "$(stat -c '%s' "$ROOT/build/rtos.bin")" \
-	"$APP" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" "$SKBQ" "$LADDER" \
-	"$SKBHOLD" "$FREEZE" "$GEOCHK" "$SEAM" "$TXAUDIT" "$USBOBS" "$LWIPERF_CLIENT_SEC"
+	"$APP" "$BACKEND" "$LIBUSB" "$STAGE_SIZE" "$STAGE_SLOTS" \
+	"$CHERRYUSB_SLOTS" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" \
+	"$SKBQ" "$LADDER" "$SKBHOLD" "$FREEZE" "$GEOCHK" "$SEAM" \
+	"$TXAUDIT" "$USBOBS" "$LWIPERF_CLIENT_SEC"
 PROFILE="$PROFILE" "$ROOT/tools/check-image.sh"

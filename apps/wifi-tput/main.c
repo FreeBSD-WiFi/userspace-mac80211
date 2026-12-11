@@ -49,7 +49,11 @@
 #include "uart.h"
 #include "generic_timer.h"
 
+#if WIFI_BACKEND_CHERRYUSB
+#include "lkpi_usb_cherryusb.h"
+#else
 #include "lkpi_usb_libusb.h"
+#endif
 #include "linuxkpi_usb.h"
 #include "linuxkpi_core.h"
 #include "skbuff/skbuff_pool.h"
@@ -227,12 +231,27 @@ struct tput_sample {
 	unsigned long	eng_polls, eng_drained, eng_in_flight, eng_qlen;
 	unsigned long	eng_done_pending, eng_idle_queued;
 	unsigned long	irq;
+	/* The direct CherryUSB backend's own census (cumulative; the phase line
+	 * prints deltas except for the compiled geometry, which is absolute).
+	 * Kept alongside the neutral usb_* fields so the libusb arm's line shape
+	 * and the direct arm's stage/slot detail can coexist. */
+	unsigned long	chu_sub, chu_done, chu_refused, chu_kill_trans;
+	unsigned long	chu_stage_ovf, chu_stage_x, chu_slots_x, chu_drop;
+	unsigned long	chu_staged, chu_pass, chu_zlp;
+	unsigned long	chu_rx_c, chu_rx_err, chu_tx_c, chu_tx_err;
+	unsigned long	chu_rx_b, chu_tx_b;
+	unsigned long	chu_active_in, chu_active_out;
+	unsigned long	chu_stage_size, chu_stage_slots;
 };
 
 static void
 sample_take(struct tput_sample *s)
 {
+#if WIFI_BACKEND_CHERRYUSB
+	struct lkpi_usb_chusb_stats chu;
+#else
 	struct lkpi_usb_libusb_stats usb;
+#endif
 	unsigned int i;
 	struct lkpinetif_diag diag;
 	struct lkpinetif_stack_diag sd;
@@ -242,13 +261,53 @@ sample_take(struct tput_sample *s)
 	struct lkpi_timer_stats tim;
 
 	memset(s, 0, sizeof(*s));
-	lkpi_usb_libusb_stats_get(&usb);
-	lkpinetif_get_diag(&diag);
-	lkpinetif_get_stack_diag(&sd);
-	lkpi_skb_pool_stats(&pool);
-	wifi_tx_census_get(&tx);
-	lkpi_usb_engine_stats_get(&eng);
+#if WIFI_BACKEND_CHERRYUSB
+	lkpi_usb_cherryusb_stats(&chu);
+	/* The neutral fields the progress/stall classifier reads are mapped from
+	 * the direct adapter's cumulative counters: completions as done, bulk
+	 * bytes as in/out, the adapter's in-flight bulk counts as active. */
+	s->usb_sub = chu.submits;
+	s->usb_done = chu.completed;
+	s->usb_err = chu.rx_errors + chu.tx_errors + chu.refused +
+	    chu.complete_dropped;
+	s->usb_to = 0;
+	s->usb_in = (unsigned long)chu.rx_bytes;
+	s->usb_out = (unsigned long)chu.tx_bytes;
+	s->usb_active_in = chu.active_in;
+	s->usb_active_out = chu.active_out;
+	/* the stage pool is the direct backend's bounce mechanism; keep the
+	 * libusb line's labels meaningful where they map */
+	s->bounce = chu.stage_staged;
+	s->bounce_bytes = 0;
+	s->aligned = chu.stage_passthrough;
+	s->lat_in_n = 0;
+	s->lat_in_us = 0;
+	s->lat_out_n = 0;
+	s->lat_out_us = 0;
 
+	s->chu_sub = chu.submits;
+	s->chu_done = chu.completed;
+	s->chu_refused = chu.refused;
+	s->chu_kill_trans = chu.kill_translated;
+	s->chu_stage_ovf = chu.stage_overflow;
+	s->chu_stage_x = chu.stage_exhausted;
+	s->chu_slots_x = chu.slots_exhausted;
+	s->chu_drop = chu.complete_dropped;
+	s->chu_staged = chu.stage_staged;
+	s->chu_pass = chu.stage_passthrough;
+	s->chu_zlp = chu.zlp_added;
+	s->chu_rx_c = chu.rx_completes;
+	s->chu_rx_err = chu.rx_errors;
+	s->chu_tx_c = chu.tx_completes;
+	s->chu_tx_err = chu.tx_errors;
+	s->chu_rx_b = (unsigned long)chu.rx_bytes;
+	s->chu_tx_b = (unsigned long)chu.tx_bytes;
+	s->chu_active_in = chu.active_in;
+	s->chu_active_out = chu.active_out;
+	s->chu_stage_size = chu.stage_size;
+	s->chu_stage_slots = chu.stage_slots;
+#else
+	lkpi_usb_libusb_stats_get(&usb);
 	s->usb_sub = usb.submits;
 	s->usb_done = usb.completions;
 	s->usb_err = usb.errors;
@@ -264,6 +323,12 @@ sample_take(struct tput_sample *s)
 	s->lat_in_us = (unsigned long)usb.lat_in.total_us;
 	s->lat_out_n = usb.lat_out.n;
 	s->lat_out_us = (unsigned long)usb.lat_out.total_us;
+#endif
+	lkpinetif_get_diag(&diag);
+	lkpinetif_get_stack_diag(&sd);
+	lkpi_skb_pool_stats(&pool);
+	wifi_tx_census_get(&tx);
+	lkpi_usb_engine_stats_get(&eng);
 
 	s->seam_rx = diag.rx_frames;
 	s->seam_tx = diag.tx_frames;
@@ -299,6 +364,7 @@ sample_take(struct tput_sample *s)
 	s->heap_live = pool.heap_hdr_live;
 	s->heap_cap = pool.heap_hdr_cap;
 
+#if !WIFI_BACKEND_CHERRYUSB
 	s->poll_calls = usb.poll_calls;
 	s->poll_hits = usb.poll_hits;
 	s->poll_age_us = usb.poll_hit_max_age_us;
@@ -315,6 +381,7 @@ sample_take(struct tput_sample *s)
 	s->seam_ctrl_max = usb.ctrl_us_max;
 	s->seam_bounce_max = usb.bounce_us_max;
 	s->seam_dup = usb.dup_callbacks;
+#endif
 
 	lkpi_timer_stats_get(&tim);
 	s->timer_mods = tim.mods;
@@ -540,6 +607,29 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->bounce_bytes - a->bounce_bytes, b->aligned - a->aligned,
 	    b->poll_calls - a->poll_calls, b->poll_hits - a->poll_hits,
 	    b->poll_age_us);
+#if WIFI_BACKEND_CHERRYUSB
+	usb_console_line("wifi-tput: phase %u census chu sub=%lu done=%lu "
+	    "refused=%lu slots_x=%lu stage_x=%lu stage_ovf=%lu staged=%lu "
+	    "pass=%lu drop=%lu zlp=%lu rx_c=%lu rx_err=%lu tx_c=%lu "
+	    "tx_err=%lu rx_b=%lu tx_b=%lu active_in=%lu/%lu "
+	    "active_out=%lu/%lu stage=%lux%lu", phase,
+	    b->chu_sub - a->chu_sub, b->chu_done - a->chu_done,
+	    b->chu_refused - a->chu_refused, b->chu_slots_x - a->chu_slots_x,
+	    b->chu_stage_x - a->chu_stage_x,
+	    b->chu_stage_ovf - a->chu_stage_ovf,
+	    b->chu_staged - a->chu_staged, b->chu_pass - a->chu_pass,
+	    b->chu_drop - a->chu_drop, b->chu_zlp - a->chu_zlp,
+	    b->chu_rx_c - a->chu_rx_c, b->chu_rx_err - a->chu_rx_err,
+	    b->chu_tx_c - a->chu_tx_c, b->chu_tx_err - a->chu_tx_err,
+	    b->chu_rx_b - a->chu_rx_b, b->chu_tx_b - a->chu_tx_b,
+	    b->chu_active_in, st->active_max_in, b->chu_active_out,
+	    st->active_max_out, b->chu_stage_size, b->chu_stage_slots);
+	/* The libusb seam-entry census (P1) is a property of that backend; the
+	 * direct backend keeps the backend-neutral first-site counters. */
+	usb_console_line("wifi-tput: phase %u census seam qtail=%lu "
+	    "spin_long=%lu c2h=%lu", phase, g_seam_qtail_owned,
+	    g_seam_spin_long, g_seam_c2h_bad);
+#else
 	usb_console_line("wifi-tput: phase %u census seam in_crit=%lu/%lu/%lu "
 	    "max_us sub=%lu kill=%lu ctrl=%lu bounce=%lu dup=%lu "
 	    "qtail=%lu spin_long=%lu c2h=%lu", phase,
@@ -549,6 +639,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->seam_submit_max, b->seam_kill_max, b->seam_ctrl_max,
 	    b->seam_bounce_max, b->seam_dup,
 	    g_seam_qtail_owned, g_seam_spin_long, g_seam_c2h_bad);
+#endif
 	usb_console_line("wifi-tput: phase %u census net seam_rx=%lu "
 	    "seam_tx=%lu rx_b=%lu tx_b=%lu fail=%lu tcp_recv=%lu tcp_xmit=%lu "
 	    "tcp_drop=%lu pbuf_err=%lu lat_in=%lu/%lu lat_out=%lu/%lu", phase,
@@ -601,7 +692,10 @@ print_census(unsigned phase, const struct tput_sample *a,
 }
 
 /* The boot-wide staging-age summary: count, mean and the busiest buckets. The
- * harness reads the median's bucket, not a hand-rounded average. */
+ * harness reads the median's bucket, not a hand-rounded average. The direct
+ * backend has no submit-to-completion histogram (its completion is handed over
+ * from the controller context), so this line belongs to the libusb arm only. */
+#if !WIFI_BACKEND_CHERRYUSB
 static void
 print_lat(void)
 {
@@ -617,6 +711,7 @@ print_lat(void)
 	    (unsigned long)(usb.lat_out.total_us / usb.lat_out.n) : 0u,
 	    usb.lat_out.max_us);
 }
+#endif
 
 /* --- data observer -------------------------------------------------------- */
 
@@ -634,15 +729,38 @@ monitor_task(void *arg)
 	(void)arg;
 	for (;;) {
 		struct lkpi_skb_pool_stats pool;
+#if WIFI_BACKEND_CHERRYUSB
+		struct lkpi_usb_chusb_stats chu;
+#else
 		struct lkpi_usb_libusb_stats usb;
+#endif
 		struct wifi_tx_census tx;
 		struct lkpi_usb_engine_stats eng;
 		struct lkpi_timer_stats tim;
+		unsigned long usb_sub, usb_done, usb_err, usb_out;
+		unsigned long usb_act_in, usb_act_out;
 
 		(void)osDelay(2000u);
 		t += 2000u;
 		lkpi_skb_pool_stats(&pool);
+#if WIFI_BACKEND_CHERRYUSB
+		lkpi_usb_cherryusb_stats(&chu);
+		usb_sub = chu.submits;
+		usb_done = chu.completed;
+		usb_err = chu.rx_errors + chu.tx_errors + chu.refused +
+		    chu.complete_dropped;
+		usb_out = (unsigned long)chu.tx_bytes;
+		usb_act_in = chu.active_in;
+		usb_act_out = chu.active_out;
+#else
 		lkpi_usb_libusb_stats_get(&usb);
+		usb_sub = usb.submits;
+		usb_done = usb.completions;
+		usb_err = usb.errors;
+		usb_out = (unsigned long)usb.bytes_out;
+		usb_act_in = usb.active_in;
+		usb_act_out = usb.active_out;
+#endif
 		wifi_tx_census_get(&tx);
 		lkpi_usb_engine_stats_get(&eng);
 		lkpi_timer_stats_get(&tim);
@@ -658,9 +776,8 @@ monitor_task(void *arg)
 		    (unsigned long)pool.heap_hdr_live,
 		    (unsigned long)pool.heap_hdr_cap,
 		    (unsigned long)pool.alloc_fail,
-		    (unsigned long)usb.submits, (unsigned long)usb.completions,
-		    (unsigned long)usb.errors, (unsigned long)usb.bytes_out,
-		    (unsigned long)usb.active_in, (unsigned long)usb.active_out,
+		    usb_sub, usb_done, usb_err, usb_out,
+		    usb_act_in, usb_act_out,
 		    (unsigned long)eng.in_flight, (unsigned long)eng.qlen,
 		    (unsigned long)tx.deq_frames, (unsigned long)tx.tx_irq,
 		    (unsigned long)tx.tx_skb, (unsigned long)tim.mod_fail,
@@ -852,7 +969,9 @@ runner(void *arg)
 	    end.pool_data, end.pool_high_data, end.fail_hdr, end.fail_small,
 	    end.fail_large, end.heap_live, end.heap_cap, end.timer_fail,
 	    end.rec_giveup, end.usb_recovered);
+#if !WIFI_BACKEND_CHERRYUSB
 	print_lat();
+#endif
 	usb_console_line("wifi-tput: END ok=%d reason=%s", ok,
 	    ok != 0 ? "phases" : "phase");
 	park();

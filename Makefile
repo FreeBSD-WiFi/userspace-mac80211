@@ -38,6 +38,50 @@ AR := aarch64-none-elf-ar
 OBJCOPY := aarch64-none-elf-objcopy
 OPT ?= -O2
 
+# --- USB backend arm ---------------------------------------------------------
+#
+# Two implementations of the linuxkpi USB seam live in this repository:
+#   libusb    the BSP's libusb adapter (ports/libusb, the legacy path);
+#   cherryusb the direct CherryUSB adapter + wlan class hook
+#             (ports/usb-cherryusb, the throughput path).
+# The arm decides which port sources are compiled, which include paths are
+# visible and which closure manifest is expected; it rides on COMMON so every
+# KPI/GPL/app TU and the flag stamp agree on it.
+BACKEND ?= libusb
+ifeq ($(BACKEND),cherryusb)
+BACKEND_CHERRYUSB := 1
+BACKEND_INC := \
+	-I$(ROOT)/ports/usb-cherryusb \
+	-I$(BSP)/cherryusb/core \
+	-I$(BSP)/cherryusb/common \
+	-I$(BSP)/cherryusb/class/hub \
+	-I$(BSP)/cherryusb/osal \
+	-I$(BSP)/cherryusb/port/xhci \
+	-I$(BSP)/cherryusb/port/ehci \
+	-I$(BSP)/platform/board/rk3568-itx/usb
+BACKEND_DEFS = -DWIFI_BACKEND_CHERRYUSB=1 -DCONFIG_USBHOST_NO_LIBUSB=1 \
+	-DCONFIG_LKPI_USB_CHERRYUSB_STAGE_SIZE=$(STAGE_SIZE) \
+	-DCONFIG_LKPI_USB_CHERRYUSB_STAGE_SLOTS=$(STAGE_SLOTS) \
+	-DCONFIG_LKPI_USB_CHERRYUSB_SLOTS=$(CHERRYUSB_SLOTS)
+BACKEND_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow.cherryusb
+else ifeq ($(BACKEND),libusb)
+BACKEND_CHERRYUSB := 0
+BACKEND_INC := -I$(ROOT)/ports/libusb -I$(BSP)/cherryusb/platform/libusb
+BACKEND_DEFS := -DWIFI_BACKEND_CHERRYUSB=0 -DCONFIG_USBHOST_LIBUSB=1
+BACKEND_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow
+else
+$(error unknown BACKEND '$(BACKEND)': the arms are libusb and cherryusb)
+endif
+
+# The direct backend's transfer geometry. The ceiling is the driver's widest
+# single transfer (RTW_USB_MAX_RECVBUF_SZ=32768); the adapter refuses anything
+# larger and reports it once, so a geometry mistake cannot silently stall RX.
+# The slots are the adapter's own pools; 16 transfer slots cover the engine's
+# one-deep endpoints plus the synchronous lane.
+STAGE_SIZE ?= 32768
+STAGE_SLOTS ?= 8
+CHERRYUSB_SLOTS ?= 16
+
 KPI_SRCS := \
 	linuxkpi_core.c \
 	linuxkpi_compat.c \
@@ -64,10 +108,17 @@ KPI_SRCS := \
 KPI_OBJS := $(addprefix $(OBJ)/,$(KPI_SRCS:.c=.o))
 
 PORT_SRCS := \
-	ports/libusb/lkpi_usb_libusb.c \
-	ports/libusb/lkpi_usbh_libusb.c \
 	ports/freertos/freertos_hooks.c \
 	ports/freertos/board_clock.c
+ifeq ($(BACKEND),cherryusb)
+PORT_SRCS += \
+	ports/usb-cherryusb/adapter.c \
+	ports/usb-cherryusb/lkpi_usbh_class.c
+else
+PORT_SRCS += \
+	ports/libusb/lkpi_usb_libusb.c \
+	ports/libusb/lkpi_usbh_libusb.c
+endif
 
 PORT_OBJS := $(addprefix $(PORT_OBJ)/,$(PORT_SRCS:ports/%.c=%.o))
 KPI_LIB := $(BUILD)/kpi/liblinuxkpi.a
@@ -227,18 +278,19 @@ COMMON := $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding -fno-builtin -fno-
 	$(KCONTRACT) -march=armv8-a -mgeneral-regs-only -mstrict-align \
 	-mno-outline-atomics -ffunction-sections -fdata-sections \
 	-ffile-prefix-map=$(ROOT)=. -MMD -MP $(POOL_DEFS) $(SKBQ_DEFS) \
+	$(BACKEND_DEFS) \
 	-include $(ROOT)/manifests/build-defs-rtos.h
 
 # The BSD face wins; the GPL used-surface overlay fills the 18 trimmed headers;
 # -idirafter lets LINUX_KERNEL_DIR supply the 58 verbatim GPL headers and the
 # rest of the kernel API only when the face has no answer.
-KPI_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/libusb \
+KPI_INC := -I$(ROOT)/ports/freertos $(BACKEND_INC) \
 	-I$(BSP)/third-party/FreeRTOS-Kernel/include \
 	-I$(BSP)/third-party/FreeRTOS-Kernel/portable/GCC/ARM_AARCH64_SRE \
 	-I$(BSP)/platform/os/freertos \
 	-I$(LINUXKPI_DIR)/include -I$(LINUXKPI_DIR) \
 	-I$(LINUXKPI_DIR)/include/linux80211 -I$(LINUXKPI_DIR)/bus \
-	-I$(LINUXKPI_GPL_DIR)/include -I$(BSP)/cherryusb/platform/libusb \
+	-I$(LINUXKPI_GPL_DIR)/include \
 	-I$(BSP)/platform -I$(BSP)/platform/os/cmsis2 \
 	-I$(BSP)/platform/os/cherryusb \
 	-I$(BSP)/third-party/CMSIS_6/CMSIS/RTOS2/Include \
@@ -258,7 +310,7 @@ KPI_CFLAGS := $(COMMON) $(KPI_INC) -DWIFI_USBPOLL=$(USBPOLL) \
 # header and breaks the stack's VLAN macros). linux/kernel.h is force-included
 # before linux/units.h's abs() macro, because the face's static inline abs()
 # must be parsed before the macro owns the name.
-GPL_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/libusb \
+GPL_INC := -I$(ROOT)/ports/freertos $(BACKEND_INC) \
 	-I$(ROOT)/ports/gpl-shim/include \
 	-I$(LINUXKPI_DIR)/include -I$(LINUXKPI_DIR) \
 	-I$(LINUXKPI_DIR)/include/linux80211 -I$(LINUXKPI_DIR)/bus \
@@ -270,8 +322,7 @@ GPL_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/libusb \
 	-I$(BSP)/platform -I$(BSP)/platform/os/cmsis2 \
 	-I$(BSP)/platform/os/cherryusb \
 	-I$(BSP)/third-party/CMSIS_6/CMSIS/RTOS2/Include \
-	-I$(BSP)/platform/arch/aarch64 -I$(BSP)/platform/board/rk3568-itx \
-	-I$(BSP)/cherryusb/platform/libusb
+	-I$(BSP)/platform/arch/aarch64 -I$(BSP)/platform/board/rk3568-itx
 
 GPL_CFLAGS := $(COMMON) $(GPL_INC) -w \
 	-include $(ROOT)/ports/freertos/kpi_types_compat.h \
@@ -294,7 +345,9 @@ $(FLAG_STAMP): FORCE
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
 		'ladder=$(LADDER)' 'skbhold=$(SKBHOLD)' \
-		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' 'seam=$(SEAM)' 'txaudit=$(TXAUDIT)' 'usbobs=$(USBOBS)' > $(FLAG_STAMP).tmp
+		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' 'seam=$(SEAM)' 'txaudit=$(TXAUDIT)' 'usbobs=$(USBOBS)' \
+		'backend=$(BACKEND)' 'stage_size=$(STAGE_SIZE)' \
+		'stage_slots=$(STAGE_SLOTS)' 'chu_slots=$(CHERRYUSB_SLOTS)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
 		rm -f $(FLAG_STAMP).tmp; \
 	else \
@@ -434,12 +487,12 @@ closure: kpi gpl
 		awk '{print $$2}' | sort -u > $(BUILD)/closure/nm-u.txt
 	@printf 'undefined symbols: %s\n' "$$(wc -l < $(BUILD)/closure/nm-u.txt)"
 	@printf 'defined symbols:   %s\n' "$$(aarch64-none-elf-nm -g --defined-only $(BUILD)/closure/combined.o | wc -l)"
-	@sed -e 's/#.*//' -e 's/[[:space:]]*$$//' $(ROOT)/manifests/undefined.allow | \
+	@sed -e 's/#.*//' -e 's/[[:space:]]*$$//' $(BACKEND_UNDEF_ALLOW) | \
 		grep -v '^$$' | LC_ALL=C sort -u > $(BUILD)/closure/allow.txt
 	@if ! diff -u $(BUILD)/closure/allow.txt $(BUILD)/closure/nm-u.txt; then \
-		echo "C0 undefined set differs from manifests/undefined.allow" >&2; exit 1; \
+		echo "C0 undefined set differs from $(BACKEND_UNDEF_ALLOW)" >&2; exit 1; \
 	fi
-	@echo "C0 undefined set: matches manifests/undefined.allow"
+	@echo "C0 undefined set (backend=$(BACKEND)): matches $(patsubst $(ROOT)/%,%,$(BACKEND_UNDEF_ALLOW))"
 
 check: config
 	@bash $(ROOT)/tools/check-license.sh

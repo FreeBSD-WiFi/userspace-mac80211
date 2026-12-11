@@ -27,7 +27,11 @@
 #include "usbh_core.h"
 
 /* After newlib/BSP: the KPI face defines kernel attribute macros. */
+#if WIFI_BACKEND_CHERRYUSB
+#include "lkpi_usb_cherryusb.h"
+#else
 #include "lkpi_usb_libusb.h"
+#endif
 #include "linuxkpi_usb.h"
 #include "linux80211/stack_config.h"
 #include "linux80211/driver_config.h"
@@ -324,6 +328,12 @@ bring_up_wlan(void)
 {
 	int rc, i;
 
+#if WIFI_BACKEND_CHERRYUSB
+	/* The direct backend must be registered before enumeration starts: the
+	 * class hook builds the Linux view and runs the driver's probe, and the
+	 * probe's first control transfer goes through this be_ops. */
+	lkpi_usb_cherryusb_init();
+#endif
 	if (usb_board_init(PROBE_BUS) != 0)
 		return -1;
 	rc = usbh_initialize((uint8_t)PROBE_BUS, usb_board_reg_base(PROBE_BUS),
@@ -332,6 +342,35 @@ bring_up_wlan(void)
 		return -1;
 	usb_board_after_start((uint8_t)PROBE_BUS);
 
+#if WIFI_BACKEND_CHERRYUSB
+	/* The 8822BU resets its USB after the first firmware boot (Linux GT
+	 * shows the same disconnect and a second probe). The class hook follows
+	 * that reset itself: connect/disconnect fire again and the driver is
+	 * re-probed. Wait for wlan0 to be present across two consecutive polls
+	 * so a brief first registration cannot be mistaken for the stable
+	 * netdev; 30 s covers the firmware boot plus the re-enumeration. */
+	{
+		unsigned int waited_ms = 0u;
+		unsigned int stable = 0u;
+
+		for (i = 0; i < 300; i++) {
+			g_dev = dev_get_by_name(&init_net, "wlan0");
+			if (g_dev != NULL) {
+				stable++;
+				if (stable >= 2u)
+					break;
+			} else {
+				stable = 0u;
+			}
+			(void)osDelay(100u);
+			waited_ms += 100u;
+		}
+		if (g_dev == NULL || stable < 2u)
+			return -1;
+		usb_console_line("wlan0 ready waited_ms=%u", waited_ms);
+		return 0;
+	}
+#else
 	for (int attempt = 0; attempt < 3; attempt++) {
 		/* 8822BU resets its USB after the first firmware boot (Linux GT
 		 * shows the same disconnect and a second probe); wait for wlan0
@@ -357,6 +396,7 @@ bring_up_wlan(void)
 		(void)osDelay(1000u);
 	}
 	return g_dev != NULL ? 0 : -1;
+#endif
 }
 
 /* --- the join ------------------------------------------------------------- */
@@ -559,8 +599,12 @@ wifi_sta_attach(const char *tag)
 
 	/* Post-attach USB window: the first-firmware-boot reset is the known
 	 * device behaviour recorded in runs/stack/2026-12-10-s4-scan; the case's
-	 * USB timeout verdicts are about this window only. */
+	 * USB timeout verdicts are about this window only. The direct backend's
+	 * counters are cumulative and the throughput case reads deltas, so there
+	 * is no reset to perform on that arm. */
+#if !WIFI_BACKEND_CHERRYUSB
 	lkpi_usb_libusb_stats_reset();
+#endif
 
 	g_wiphy = g_dev->ieee80211_ptr != NULL ?
 	    g_dev->ieee80211_ptr->wiphy : NULL;
