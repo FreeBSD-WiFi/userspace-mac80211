@@ -48,6 +48,9 @@ volatile unsigned long g_stab_free_in_crit;
 volatile unsigned long g_stab_portnest0;
 volatile unsigned long g_stab_portnest_ok;
 volatile unsigned long g_stab_daif_open;
+volatile unsigned long g_stab_pool_portnest0;
+volatile unsigned long g_stab_pool_portnest_ok;
+volatile unsigned int g_stab_pool_depth;
 
 #if WIFI_STAB
 
@@ -133,6 +136,7 @@ void *
 __wrap_osMemoryAlloc(size_t size)
 {
 	int in_crit = os_crit_nest != 0u;
+	int in_pool = g_stab_pool_depth != 0u;
 	uint64_t portnest = in_crit ? ullCriticalNesting : 0u;
 	uint64_t before = stab_daif();
 	void *p;
@@ -143,10 +147,14 @@ __wrap_osMemoryAlloc(size_t size)
 		g_stab_alloc_in_crit++;
 		if (portnest == 0u) {
 			g_stab_portnest0++;
+			if (in_pool)
+				g_stab_pool_portnest0++;
 			slot = stab_note(__builtin_return_address(0), in_crit,
 			    portnest, before);
 		} else {
 			g_stab_portnest_ok++;
+			if (in_pool)
+				g_stab_pool_portnest_ok++;
 		}
 	}
 	p = __real_osMemoryAlloc(size);
@@ -162,6 +170,7 @@ void
 __wrap_osMemoryFree(void *ptr)
 {
 	int in_crit = os_crit_nest != 0u;
+	int in_pool = g_stab_pool_depth != 0u;
 	uint64_t portnest = in_crit ? ullCriticalNesting : 0u;
 	uint64_t before = stab_daif();
 	uint64_t after;
@@ -171,10 +180,14 @@ __wrap_osMemoryFree(void *ptr)
 		g_stab_free_in_crit++;
 		if (portnest == 0u) {
 			g_stab_portnest0++;
+			if (in_pool)
+				g_stab_pool_portnest0++;
 			slot = stab_note(__builtin_return_address(0), in_crit,
 			    portnest, before);
 		} else {
 			g_stab_portnest_ok++;
+			if (in_pool)
+				g_stab_pool_portnest_ok++;
 		}
 	}
 	__real_osMemoryFree(ptr);

@@ -26,6 +26,10 @@ extern volatile unsigned long g_stab_free_in_crit;
 extern volatile unsigned long g_stab_portnest0;
 extern volatile unsigned long g_stab_portnest_ok;
 extern volatile unsigned long g_stab_daif_open;
+/* only the calls made from the skb pool's own wrappers (skb_hold.c) */
+extern volatile unsigned long g_stab_pool_portnest0;
+extern volatile unsigned long g_stab_pool_portnest_ok;
+extern volatile unsigned int g_stab_pool_depth;
 
 /* print the first hole events from task context (census/monitor) */
 void stab_flush(void);

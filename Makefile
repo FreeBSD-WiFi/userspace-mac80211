@@ -222,7 +222,8 @@ $(error STAB=1 needs FREEZE=1 (os_crit_nest is the in-section witness))
 endif
 STAB_DEFS := -DWIFI_STAB=1
 STAB_LDFLAGS := -Wl,--wrap=osMemoryAlloc -Wl,--wrap=osMemoryFree \
-	-Wl,--wrap=skb_copy_expand -Wl,--wrap=lkpi_skb_queue_purge
+	-Wl,--wrap=skb_copy_expand -Wl,--wrap=lkpi_skb_queue_purge \
+	-Wl,--wrap=pskb_expand_head
 else
 STAB_DEFS :=
 STAB_LDFLAGS :=

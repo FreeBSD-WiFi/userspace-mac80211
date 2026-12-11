@@ -35,6 +35,7 @@
 #include "linuxkpi_core.h"
 #include "usb_glue.h"
 #include "skb_hold.h"
+#include "stab_probe.h"
 
 void usb_console_line(const char *fmt, ...);
 
@@ -440,9 +441,14 @@ skb_hold_lookup(const void *skb, struct skb_hold_info *out)
 struct sk_buff *
 __wrap_lkpi_skb_alloc(unsigned int size, unsigned int gfp)
 {
-	struct sk_buff *skb = __real_lkpi_skb_alloc(size, gfp);
+	struct sk_buff *skb;
 	const void *ra = __builtin_return_address(0);
-	int reused = hold_add(skb, ra);
+	int reused;
+
+	g_stab_pool_depth++;
+	skb = __real_lkpi_skb_alloc(size, gfp);
+	g_stab_pool_depth--;
+	reused = hold_add(skb, ra);
 
 	hold_watch_alloc(skb, ra, reused, size);
 	return skb;
@@ -451,9 +457,14 @@ __wrap_lkpi_skb_alloc(unsigned int size, unsigned int gfp)
 struct sk_buff *
 __wrap_lkpi_dev_alloc_skb(unsigned int size, unsigned int gfp)
 {
-	struct sk_buff *skb = __real_lkpi_dev_alloc_skb(size, gfp);
+	struct sk_buff *skb;
 	const void *ra = __builtin_return_address(0);
-	int reused = hold_add(skb, ra);
+	int reused;
+
+	g_stab_pool_depth++;
+	skb = __real_lkpi_dev_alloc_skb(size, gfp);
+	g_stab_pool_depth--;
+	reused = hold_add(skb, ra);
 
 	hold_watch_alloc(skb, ra, reused, size);
 	return skb;
@@ -463,9 +474,14 @@ struct sk_buff *
 __wrap___netdev_alloc_skb(struct net_device *dev, unsigned int length,
     gfp_t gfp_mask)
 {
-	struct sk_buff *skb = __real___netdev_alloc_skb(dev, length, gfp_mask);
+	struct sk_buff *skb;
 	const void *ra = __builtin_return_address(0);
-	int reused = hold_add(skb, ra);
+	int reused;
+
+	g_stab_pool_depth++;
+	skb = __real___netdev_alloc_skb(dev, length, gfp_mask);
+	g_stab_pool_depth--;
+	reused = hold_add(skb, ra);
 
 	hold_watch_alloc(skb, ra, reused, length);
 	return skb;
@@ -474,9 +490,14 @@ __wrap___netdev_alloc_skb(struct net_device *dev, unsigned int length,
 struct sk_buff *
 __wrap_skb_clone(const struct sk_buff *skb, gfp_t gfp_mask)
 {
-	struct sk_buff *clone = __real_skb_clone(skb, gfp_mask);
+	struct sk_buff *clone;
 	const void *ra = __builtin_return_address(0);
-	int reused = hold_add(clone, ra);
+	int reused;
+
+	g_stab_pool_depth++;
+	clone = __real_skb_clone(skb, gfp_mask);
+	g_stab_pool_depth--;
+	reused = hold_add(clone, ra);
 
 	hold_watch_alloc(clone, ra, reused, 0u);
 	return clone;
@@ -494,10 +515,14 @@ struct sk_buff *
 __wrap_skb_copy_expand(const struct sk_buff *skb, int newheadroom,
     int newtailroom, gfp_t gfp_mask)
 {
-	struct sk_buff *nskb = __real_skb_copy_expand(skb, newheadroom,
-	    newtailroom, gfp_mask);
+	struct sk_buff *nskb;
 	const void *ra = __builtin_return_address(0);
-	int reused = hold_add(nskb, ra);
+	int reused;
+
+	g_stab_pool_depth++;
+	nskb = __real_skb_copy_expand(skb, newheadroom, newtailroom, gfp_mask);
+	g_stab_pool_depth--;
+	reused = hold_add(nskb, ra);
 
 	hold_watch_alloc(nskb, ra, reused, 0u);
 	return nskb;
@@ -517,6 +542,19 @@ __wrap_lkpi_skb_queue_purge(struct sk_buff_head *q)
 	while ((skb = lkpi_skb_dequeue(q)) != NULL)
 		lkpi_skb_free(skb);
 }
+int __real_pskb_expand_head(struct sk_buff *skb, int nhead, int ntail,
+    gfp_t gfp);
+
+int
+__wrap_pskb_expand_head(struct sk_buff *skb, int nhead, int ntail, gfp_t gfp)
+{
+	int ret;
+
+	g_stab_pool_depth++;
+	ret = __real_pskb_expand_head(skb, nhead, ntail, gfp);
+	g_stab_pool_depth--;
+	return ret;
+}
 #endif /* WIFI_STAB */
 
 void
@@ -526,7 +564,9 @@ __wrap_lkpi_skb_free(struct sk_buff *skb)
 
 	hold_watch_free(skb, ra);
 	hold_del(skb, ra);
+	g_stab_pool_depth++;
 	__real_lkpi_skb_free(skb);
+	g_stab_pool_depth--;
 }
 
 #if WIFI_STAB
