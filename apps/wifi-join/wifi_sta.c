@@ -108,6 +108,15 @@ console_line_write(const char *line)
 		(void)osMutexRelease(g_console_mtx);
 }
 
+/* The KPI log sink must NOT take the line mutex.  It is reached from inside
+ * the linuxkpi engine's own critical sections and from its worker threads, and
+ * a blocking acquire there wedged the very thread that has to produce the
+ * completions being logged about: on the libusb line the tx-report worker
+ * stopped, the firmware report was purged, auth frames never left and the
+ * station could not associate (measured 2026-12-11; the same image without the
+ * lock joins and runs all six windows).  Sink lines are rare and carry no
+ * bench anchors, so they may interleave; the anchors this lock protects are
+ * the case's own usb_console_line lines, which all run in task context. */
 static void
 log_sink(ulog_level_t level, const char *line)
 {
@@ -115,7 +124,8 @@ log_sink(ulog_level_t level, const char *line)
 	if (line != NULL &&
 	    strstr(line, "failed to get tx report from firmware") != NULL)
 		g_tx_report_purges++;
-	console_line_write(line);
+	uart_early_puts(line);
+	uart_early_putc('\n');
 }
 
 unsigned long

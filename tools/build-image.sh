@@ -45,7 +45,20 @@ STAGE_SLOTS="${STAGE_SLOTS:-8}"
 CHERRYUSB_SLOTS="${CHERRYUSB_SLOTS:-16}"
 POOL="${POOL:-std}"
 USBPOLL="${USBPOLL:-1}"
-USBRECOVER="${USBRECOVER:-1}"
+# The stuck-IN recovery arm cancels the eldest in-flight IN urb when nothing has
+# completed for 700 ms.  On the direct backend that only fires for a genuinely
+# stuck transfer; on the libusb line the receive urbs are ALWAYS armed and idle
+# gaps (scan dwell, between TCP segments, the join handshake) exceed 700 ms all
+# the time, so the arm cancels healthy RX urbs and feeds the driver zero-length
+# completions (and discards their bytes): measured 2026-12-11, with the arm on
+# the libusb line joined 1 of 9 cold boots; with it off the same image passed
+# the six-window case on the first try.  Keep it for the direct backend, off by
+# default on libusb; an explicit USBRECOVER always wins.
+case "$BACKEND" in
+	cherryusb) DEF_USBRECOVER=1 ;;
+	libusb)    DEF_USBRECOVER=0 ;;
+esac
+USBRECOVER="${USBRECOVER:-$DEF_USBRECOVER}"
 SOAK="${SOAK:-0}"
 SKBQ="${SKBQ:-0}"
 LADDER="${LADDER:-0}"
