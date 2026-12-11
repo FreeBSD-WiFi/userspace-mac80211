@@ -400,7 +400,7 @@ $(FLAG_STAMP): FORCE
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
 		'ladder=$(LADDER)' 'skbhold=$(SKBHOLD)' \
 		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' 'seam=$(SEAM)' 'txaudit=$(TXAUDIT)' 'usbobs=$(USBOBS)' \
-		'stab=$(STAB)' \
+		'stab=$(STAB)' 'stallsnap=$(STALLSNAP)' 'drainband=$(DRAINBAND)' \
 		'backend=$(BACKEND)' 'stage_size=$(STAGE_SIZE)' \
 		'stage_slots=$(STAGE_SLOTS)' 'chu_slots=$(CHERRYUSB_SLOTS)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
