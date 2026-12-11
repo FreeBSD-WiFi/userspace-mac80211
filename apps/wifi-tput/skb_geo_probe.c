@@ -31,11 +31,15 @@
 
 #include "linuxkpi_core.h"
 #include "skbuff/skbuff_pool.h"
+#include "skb_hold.h"
 
 void usb_console_line(const char *fmt, ...);
 
 #ifndef WIFI_GEOCHK
 #define WIFI_GEOCHK	0
+#endif
+#ifndef WIFI_SKBHOLD
+#define WIFI_SKBHOLD	0
 #endif
 
 /* read by the monitor/probe watch line; always defined so a non-GEOCHK image
@@ -46,6 +50,36 @@ volatile uint32_t g_geo_bad;
 
 extern char __bss_start[];
 extern char __heap_end[];
+
+#if WIFI_SKBHOLD
+static void
+geo_origin(const struct sk_buff *skb)
+{
+	struct skb_hold_info hi;
+	unsigned int st;
+	const char *state;
+
+	st = skb_hold_lookup((const void *)skb, &hi);
+	if (st == SKB_HOLD_LIVE)
+		state = "live";
+	else if (st == SKB_HOLD_FREED)
+		state = "freed";
+	else
+		state = "unknown";
+	usb_console_line("GEO origin skb=%p state=%s ra=0x%lx tick=%lu "
+	    "gen=0x%08x owner=%p head=%p data=%p tail=%lu end=%lu len=%lu",
+	    (void *)skb, state, (unsigned long)(uintptr_t)hi.ra, hi.tick,
+	    (unsigned int)hi.gen, (void *)hi.queue, (void *)hi.head,
+	    (void *)hi.data, (unsigned long)hi.tail,
+	    (unsigned long)hi.end, (unsigned long)hi.len);
+}
+#else
+static void
+geo_origin(const struct sk_buff *skb)
+{
+	(void)skb;
+}
+#endif
 
 static void
 geo_note(struct sk_buff *skb, unsigned int len, const char *op, void *ra)
@@ -103,6 +137,7 @@ geo_note(struct sk_buff *skb, unsigned int len, const char *op, void *ra)
 	    (unsigned long)skb->tail, (unsigned long)skb->end,
 	    (unsigned long)skb->len, (unsigned long)skb->data_len,
 	    (void *)skb->_queue, (unsigned long)(uintptr_t)ra);
+	geo_origin(skb);
 }
 
 extern unsigned char *__real_lkpi_skb_put(struct sk_buff *skb, unsigned int len);

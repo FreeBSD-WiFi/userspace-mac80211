@@ -239,9 +239,10 @@ endif
 # The libusb seam-entry arm: 1 compiles the backend's in-critical-section /
 # call-duration census and duplicate-callback detector, and link-wraps the
 # spinlock pairs (caller RA + wall time, both the plain and irqsave forms), the
-# skb queue tail (double-enqueue pre-state) and the rtw88 C2H handler
-# (skb/offset pre-check).  Diagnostic only; the data path is unchanged and
-# external trees are not modified.
+# skb queue surgery (tail/dequeue/unlink, public and raw, with the caller RA
+# and owner pre-state) and the rtw88 C2H handler (skb/offset pre-check).
+# Diagnostic only; the data path is unchanged and external trees are not
+# modified.
 SEAM ?= 0
 ifeq ($(filter $(SEAM),0 1),)
 $(error unknown SEAM '$(SEAM)': the arms are 0 (off) and 1 (seam census + spin/C2H wraps))
@@ -262,7 +263,10 @@ ifeq ($(SEAM),1)
 SEAM_DEFS := -DWIFI_SEAM=1
 SEAM_LDFLAGS := -Wl,--wrap=lkpi_spin_lock -Wl,--wrap=lkpi_spin_unlock \
 	-Wl,--wrap=lkpi_spin_lock_irqsave -Wl,--wrap=lkpi_spin_unlock_irqrestore \
-	-Wl,--wrap=lkpi_skb_queue_tail -Wl,--wrap=rtw_fw_c2h_cmd_handle
+	-Wl,--wrap=lkpi_skb_queue_tail -Wl,--wrap=lkpi_skb_do_queue_tail \
+	-Wl,--wrap=lkpi_skb_dequeue -Wl,--wrap=lkpi_skb_do_dequeue \
+	-Wl,--wrap=lkpi_skb_unlink -Wl,--wrap=lkpi_skb_do_unlink \
+	-Wl,--wrap=rtw_fw_c2h_cmd_handle
 else
 SEAM_DEFS :=
 SEAM_LDFLAGS :=

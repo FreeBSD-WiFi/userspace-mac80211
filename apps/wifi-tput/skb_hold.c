@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * @file    skb_hold.c
- * @brief   Which call site is holding the pool's live skbs (SKBHOLD=1 arm).
+ * @brief   Which call site holds the pool's live skbs, and where a pointer
+ *          came from (SKBHOLD=1 arm).
  *
  * The pool's own census names the queue a live skb is parked on; a skb that is
  * live but on no queue is invisible to it (skb->_queue == NULL).  The stall
@@ -9,19 +10,22 @@
  * so the remaining question is "who allocated the ones that are not parked
  * anywhere": the allocator's caller, resolved offline with addr2line.
  *
+ * F5 extends the same table into an origin ledger: the queue probes ask
+ * whether the skb they are about to hand out / put was live or already
+ * released, and who allocated/freed it.  A pointer released by this arm is
+ * kept in a small tombstone ring, so the TX aggregation target's
+ * "head=0x0" object can still be named after it left the live table.  A
+ * release that this arm did not see is counted, not guessed; a pointer the
+ * pool hands out again while its old row is still live is `reused`.
+ *
  * This file is an observation, not a behaviour change, and it is built only
  * for the diagnostic arm: the Makefile adds --wrap for the pool's entry points,
  * so every call from the stack and the driver lands here, and the wrapper
- * calls the real allocator.  A small pointer->caller table follows each object
- * from allocation to release.  A release the table does not know (a path that
- * frees through an entry point this arm does not wrap) is counted, not guessed;
- * a slot the pool hands out again after such a release replaces its stale row
- * instead of adding a second one.
- *
- * The pointers are pool slots and are reused, so the table is keyed by
- * pointer: at most one live object per address, which is exactly the pool's
- * contract.  Calls from interrupt and task contexts both reach these wrappers;
- * the table is changed under the board's critical section.
+ * calls the real allocator.  The pointers are pool slots and are reused, so
+ * the table is keyed by pointer: at most one live object per address, which is
+ * exactly the pool's contract.  Calls from interrupt and task contexts both
+ * reach these wrappers; the table is changed under the board's critical
+ * section and the print happens after it is released.
  */
 
 #include <stdint.h>
@@ -30,10 +34,18 @@
 #include "os/cmsis2/cmsis2.h"
 #include "linuxkpi_core.h"
 #include "usb_glue.h"
+#include "skb_hold.h"
+
+void usb_console_line(const char *fmt, ...);
 
 #ifndef WIFI_SKBHOLD
 #define WIFI_SKBHOLD	0
 #endif
+
+/* always defined: main.c's census/watch lines read them even without the arm */
+volatile unsigned long g_hold_free_owned;
+volatile unsigned long g_hold_reused;
+volatile unsigned int g_hold_grave_n;
 
 #if WIFI_SKBHOLD
 
@@ -41,17 +53,34 @@
  * leaves room for a geometry arm without a rebuild. */
 #define SKBHOLD_MAX	192u
 #define SKBHOLD_ROWS	12u
+#define SKBHOLD_GRAVE	32u
+#define SKBHOLD_PRINT	8u
 
 struct skb_hold_ent {
 	const void	*skb;
-	const void	*ra;
-	unsigned long	tick;
+	const void	*ra;		/* allocation caller */
+	unsigned long	tick;		/* lkpi_jiffies() at allocation */
+	uint32_t	gen;
+	const void	*queue;
+	const void	*head;
+	const void	*data;
+	uint32_t	tail;
+	uint32_t	end;
+	uint32_t	len;
+};
+
+struct skb_hold_grave {
+	struct skb_hold_ent	ent;
+	const void		*free_ra;
+	unsigned long		free_tick;
 };
 
 static struct skb_hold_ent g_hold[SKBHOLD_MAX];
 static unsigned int g_hold_n;
 static unsigned long g_hold_alloc, g_hold_free, g_hold_unmatched,
     g_hold_replaced;
+static struct skb_hold_grave g_grave[SKBHOLD_GRAVE];
+static unsigned int g_grave_next;
 
 struct sk_buff *__real_lkpi_skb_alloc(unsigned int size, unsigned int gfp);
 struct sk_buff *__real_lkpi_dev_alloc_skb(unsigned int size, unsigned int gfp);
@@ -60,56 +89,181 @@ struct sk_buff *__real___netdev_alloc_skb(struct net_device *dev,
 struct sk_buff *__real_skb_clone(const struct sk_buff *skb, gfp_t gfp_mask);
 void __real_lkpi_skb_free(struct sk_buff *skb);
 
-static void
-hold_add(struct sk_buff *skb, const void *ra)
+static const char *
+hold_task(void)
 {
-	os_critical_state_t st;
-	unsigned int i;
+	const char *name = osThreadGetName(osThreadGetId());
 
-	if (skb == NULL)
-		return;
-	st = osCriticalEnter();
-	for (i = 0u; i < g_hold_n; i++) {
-		if (g_hold[i].skb == skb) {
-			/* the pool handed the address out again: the previous
-			 * live row belongs to a release this arm did not see */
-			g_hold[i].ra = ra;
-			g_hold[i].tick = lkpi_jiffies();
-			g_hold_replaced++;
-			osCriticalExit(st);
-			return;
-		}
-	}
-	if (g_hold_n < SKBHOLD_MAX) {
-		g_hold[g_hold_n].skb = skb;
-		g_hold[g_hold_n].ra = ra;
-		g_hold[g_hold_n].tick = lkpi_jiffies();
-		g_hold_n++;
-	}
-	g_hold_alloc++;
-	osCriticalExit(st);
+	return name != NULL ? name : "?";
 }
 
 static void
-hold_del(struct sk_buff *skb)
+hold_snapshot(struct skb_hold_ent *e, const struct sk_buff *skb,
+    const void *ra, unsigned long tick)
 {
+	e->skb = skb;
+	e->ra = ra;
+	e->tick = tick;
+	e->gen = skb->_gen;
+	e->queue = skb->_queue;
+	e->head = skb->head;
+	e->data = skb->data;
+	e->tail = skb->tail;
+	e->end = skb->end;
+	e->len = skb->len;
+}
+
+static void
+grave_push(const struct skb_hold_ent *e, const void *free_ra,
+    unsigned long free_tick)
+{
+	struct skb_hold_grave *g = &g_grave[g_grave_next];
+
+	g->ent = *e;
+	g->free_ra = free_ra;
+	g->free_tick = free_tick;
+	g_grave_next = (g_grave_next + 1u) % SKBHOLD_GRAVE;
+	if (g_hold_grave_n < SKBHOLD_GRAVE)
+		g_hold_grave_n++;
+}
+
+static void
+hold_add(struct sk_buff *skb, const void *ra)
+{
+	const void *old_ra = NULL;
+	unsigned long old_tick = 0ul;
+	unsigned long tick;
 	os_critical_state_t st;
 	unsigned int i;
+	int reused = 0;
 
 	if (skb == NULL)
 		return;
+	tick = lkpi_jiffies();
 	st = osCriticalEnter();
 	for (i = 0u; i < g_hold_n; i++) {
 		if (g_hold[i].skb != skb)
 			continue;
+		/* The pool handed the address out again while the old row is
+		 * still live: a release this arm did not see, or a second
+		 * allocation of the same slot.  Keep the old identity for the
+		 * first-site line, then replace the row. */
+		old_ra = g_hold[i].ra;
+		old_tick = g_hold[i].tick;
+		hold_snapshot(&g_hold[i], skb, ra, tick);
+		g_hold_reused++;
+		reused = 1;
+		break;
+	}
+	if (!reused && g_hold_n < SKBHOLD_MAX) {
+		hold_snapshot(&g_hold[g_hold_n], skb, ra, tick);
+		g_hold_n++;
+		g_hold_alloc++;
+	}
+	osCriticalExit(st);
+
+	if (reused && g_hold_reused <= SKBHOLD_PRINT)
+		usb_console_line("HOLD reused skb=%p old_ra=0x%lx old_tick=%lu "
+		    "new_ra=0x%lx tick=%lu gen=0x%08x task=%s",
+		    (void *)skb, (unsigned long)(uintptr_t)old_ra, old_tick,
+		    (unsigned long)(uintptr_t)ra, tick, skb->_gen, hold_task());
+}
+
+static void
+hold_del(struct sk_buff *skb, const void *ra)
+{
+	struct skb_hold_ent e;
+	unsigned long now;
+	os_critical_state_t st;
+	unsigned int i;
+	int found = 0;
+	int owned = 0;
+
+	if (skb == NULL)
+		return;
+	now = lkpi_jiffies();
+	st = osCriticalEnter();
+	for (i = 0u; i < g_hold_n; i++) {
+		if (g_hold[i].skb != skb)
+			continue;
+		hold_snapshot(&e, skb, g_hold[i].ra, g_hold[i].tick);
+		owned = skb->_queue != NULL;
 		g_hold[i] = g_hold[g_hold_n - 1u];
 		g_hold_n--;
 		g_hold_free++;
-		osCriticalExit(st);
-		return;
+		grave_push(&e, ra, now);
+		found = 1;
+		break;
 	}
-	g_hold_unmatched++;
+	if (!found)
+		g_hold_unmatched++;
+	if (found && owned)
+		g_hold_free_owned++;
 	osCriticalExit(st);
+
+	if (found && owned && g_hold_free_owned <= SKBHOLD_PRINT)
+		usb_console_line("HOLD free owned skb=%p owner=%p gen=0x%08x "
+		    "head=%p data=%p tail=%lu end=%lu len=%lu ra=0x%lx task=%s",
+		    (void *)skb, (void *)e.queue, e.gen, (void *)e.head,
+		    (void *)e.data, (unsigned long)e.tail,
+		    (unsigned long)e.end, (unsigned long)e.len,
+		    (unsigned long)(uintptr_t)ra, hold_task());
+}
+
+unsigned int
+skb_hold_lookup(const void *skb, struct skb_hold_info *out)
+{
+	os_critical_state_t st;
+	unsigned int i;
+	unsigned int state = SKB_HOLD_NONE;
+
+	if (out == NULL)
+		return SKB_HOLD_NONE;
+	memset(out, 0, sizeof(*out));
+	if (skb == NULL)
+		return SKB_HOLD_NONE;
+
+	st = osCriticalEnter();
+	for (i = 0u; i < g_hold_n; i++) {
+		const struct skb_hold_ent *e = &g_hold[i];
+
+		if (e->skb != skb)
+			continue;
+		out->state = SKB_HOLD_LIVE;
+		out->ra = e->ra;
+		out->tick = e->tick;
+		out->gen = e->gen;
+		out->queue = e->queue;
+		out->head = e->head;
+		out->data = e->data;
+		out->tail = e->tail;
+		out->end = e->end;
+		out->len = e->len;
+		state = SKB_HOLD_LIVE;
+		break;
+	}
+	if (state == SKB_HOLD_NONE) {
+		for (i = 0u; i < g_hold_grave_n; i++) {
+			const struct skb_hold_grave *g = &g_grave[i];
+
+			if (g->ent.skb != skb)
+				continue;
+			out->state = SKB_HOLD_FREED;
+			out->ra = g->free_ra;
+			out->tick = g->free_tick;
+			out->gen = g->ent.gen;
+			out->queue = g->ent.queue;
+			out->head = g->ent.head;
+			out->data = g->ent.data;
+			out->tail = g->ent.tail;
+			out->end = g->ent.end;
+			out->len = g->ent.len;
+			state = SKB_HOLD_FREED;
+			break;
+		}
+	}
+	osCriticalExit(st);
+	return state;
 }
 
 struct sk_buff *
@@ -152,7 +306,7 @@ __wrap_skb_clone(const struct sk_buff *skb, gfp_t gfp_mask)
 void
 __wrap_lkpi_skb_free(struct sk_buff *skb)
 {
-	hold_del(skb);
+	hold_del(skb, __builtin_return_address(0));
 	__real_lkpi_skb_free(skb);
 }
 
@@ -195,9 +349,11 @@ skb_hold_report(unsigned int phase)
 		}
 	}
 	usb_console_line("wifi-tput: phase %u census hold live=%lu "
-	    "alloc=%lu free=%lu unmatched=%lu replaced=%lu rows=%u",
+	    "alloc=%lu free=%lu unmatched=%lu replaced=%lu free_owned=%lu "
+	    "reused=%lu grave=%u rows=%u",
 	    phase, total, g_hold_alloc, g_hold_free, g_hold_unmatched,
-	    g_hold_replaced, g_hold_n);
+	    g_hold_replaced, g_hold_free_owned, g_hold_reused,
+	    g_hold_grave_n, g_hold_n);
 	for (r = 0u; r < SKBHOLD_ROWS; r++) {
 		unsigned int shown = 0u;
 
@@ -305,8 +461,9 @@ skb_hold_monitor_line(unsigned long t_ms)
 			best = r;
 	if (ra[best] == NULL) {
 		usb_console_line("wifi-tput: mon t=%lums hold live=%u alloc=%lu "
-		    "free=%lu unmatched=%lu", t_ms, n, g_hold_alloc,
-		    g_hold_free, g_hold_unmatched);
+		    "free=%lu unmatched=%lu free_owned=%lu reused=%lu", t_ms, n,
+		    g_hold_alloc, g_hold_free, g_hold_unmatched,
+		    g_hold_free_owned, g_hold_reused);
 		return;
 	}
 	for (i = 0u; i < n; i++) {
@@ -315,11 +472,12 @@ skb_hold_monitor_line(unsigned long t_ms)
 		if (snap[i].ra != ra[best])
 			continue;
 		usb_console_line("wifi-tput: mon t=%lums hold live=%u top=%08lx "
-		    "top_n=%lu alloc=%lu free=%lu unmatched=%lu first skb=%08lx "
-		    "next=%08lx prev=%08lx queue=%08lx len=%u dev=%08lx "
-		    "proto=%04x pkt=%u age_ms=%lu", t_ms, n,
-		    (unsigned long)(uintptr_t)ra[best], cnt[best],
+		    "top_n=%lu alloc=%lu free=%lu unmatched=%lu free_owned=%lu "
+		    "reused=%lu first skb=%08lx next=%08lx prev=%08lx "
+		    "queue=%08lx len=%u dev=%08lx proto=%04x pkt=%u age_ms=%lu",
+		    t_ms, n, (unsigned long)(uintptr_t)ra[best], cnt[best],
 		    g_hold_alloc, g_hold_free, g_hold_unmatched,
+		    g_hold_free_owned, g_hold_reused,
 		    (unsigned long)(uintptr_t)skb,
 		    (unsigned long)(uintptr_t)skb->next,
 		    (unsigned long)(uintptr_t)skb->prev,
@@ -332,6 +490,14 @@ skb_hold_monitor_line(unsigned long t_ms)
 }
 
 #else /* !WIFI_SKBHOLD */
+
+unsigned int
+skb_hold_lookup(const void *skb, struct skb_hold_info *out)
+{
+	(void)skb;
+	(void)out;
+	return SKB_HOLD_NONE;
+}
 
 void
 skb_hold_report(unsigned int phase)

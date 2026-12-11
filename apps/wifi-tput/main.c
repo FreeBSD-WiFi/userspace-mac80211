@@ -63,12 +63,19 @@
 #include "tx_health.h"
 #include "freeze_probe.h"
 #include "freeze_rtos.h"
+#include "skb_hold.h"
 
 #ifndef WIFI_FREEZE
 #define WIFI_FREEZE	0
 #endif
 #ifndef WIFI_GEOCHK
 #define WIFI_GEOCHK	0
+#endif
+#ifndef WIFI_SEAM
+#define WIFI_SEAM	0
+#endif
+#ifndef WIFI_SKBHOLD
+#define WIFI_SKBHOLD	0
 #endif
 
 /* freeze_probe.c: the independent witness and the raw-priority sampler. */
@@ -80,8 +87,12 @@ extern volatile uint32_t g_wit_beat;
 extern volatile uint32_t g_geo_bad;
 /* seam_probe.c (SEAM=1): cumulative observables, one per probe */
 extern volatile unsigned long g_seam_qtail_owned;
+extern volatile unsigned long g_seam_deq_owned;
+extern volatile unsigned long g_seam_unlink_owned;
 extern volatile unsigned long g_seam_spin_long;
 extern volatile unsigned long g_seam_c2h_bad;
+/* seam_probe.c: prints the raw __skb_* first-event snapshots from this task. */
+void qledger_flush(void);
 
 /* skb_hold.c: the allocator-holder table, built only for SKBHOLD=1. */
 void skb_hold_report(unsigned int phase);
@@ -595,6 +606,9 @@ static void
 print_census(unsigned phase, const struct tput_sample *a,
     const struct tput_sample *b, const struct tput_stall *st)
 {
+	/* raw __skb_* probes record a first-event snapshot under q->lock;
+	 * this is the task context that may print it. */
+	qledger_flush();
 	usb_console_line("wifi-tput: phase %u census usb sub=%lu done=%lu "
 	    "err=%lu to=%lu in=%lu out=%lu active_in=%lu/%lu "
 	    "active_out=%lu/%lu bounce=%lu b=%lu aligned=%lu "
@@ -627,18 +641,21 @@ print_census(unsigned phase, const struct tput_sample *a,
 	/* The libusb seam-entry census (P1) is a property of that backend; the
 	 * direct backend keeps the backend-neutral first-site counters. */
 	usb_console_line("wifi-tput: phase %u census seam qtail=%lu "
-	    "spin_long=%lu c2h=%lu", phase, g_seam_qtail_owned,
+	    "deq_owned=%lu unlink_owned=%lu spin_long=%lu c2h=%lu", phase,
+	    g_seam_qtail_owned, g_seam_deq_owned, g_seam_unlink_owned,
 	    g_seam_spin_long, g_seam_c2h_bad);
 #else
 	usb_console_line("wifi-tput: phase %u census seam in_crit=%lu/%lu/%lu "
 	    "max_us sub=%lu kill=%lu ctrl=%lu bounce=%lu dup=%lu "
-	    "qtail=%lu spin_long=%lu c2h=%lu", phase,
+	    "qtail=%lu deq_owned=%lu unlink_owned=%lu spin_long=%lu "
+	    "c2h=%lu", phase,
 	    b->seam_in_crit - a->seam_in_crit,
 	    b->seam_kill_crit - a->seam_kill_crit,
 	    b->seam_ctrl_crit - a->seam_ctrl_crit,
 	    b->seam_submit_max, b->seam_kill_max, b->seam_ctrl_max,
 	    b->seam_bounce_max, b->seam_dup,
-	    g_seam_qtail_owned, g_seam_spin_long, g_seam_c2h_bad);
+	    g_seam_qtail_owned, g_seam_deq_owned, g_seam_unlink_owned,
+	    g_seam_spin_long, g_seam_c2h_bad);
 #endif
 	usb_console_line("wifi-tput: phase %u census net seam_rx=%lu "
 	    "seam_tx=%lu rx_b=%lu tx_b=%lu fail=%lu tcp_recv=%lu tcp_xmit=%lu "
@@ -655,10 +672,11 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    (b->lat_out_us - a->lat_out_us) / (b->lat_out_n - a->lat_out_n) :
 	    0u);
 	usb_console_line("wifi-tput: phase %u census pool skb=%lu/%lu "
-	    "data=%lu/%lu fail=%lu/%lu/%lu heap=%lu/%lu", phase, b->pool_skb,
-	    b->pool_high_skb, b->pool_data, b->pool_high_data,
+	    "data=%lu/%lu fail=%lu/%lu/%lu heap=%lu/%lu scrub=%u", phase,
+	    b->pool_skb, b->pool_high_skb, b->pool_data, b->pool_high_data,
 	    b->fail_hdr - a->fail_hdr, b->fail_small - a->fail_small,
-	    b->fail_large - a->fail_large, b->heap_live, b->heap_cap);
+	    b->fail_large - a->fail_large, b->heap_live, b->heap_cap,
+	    lkpi_skb_scrub_count());
 	usb_console_line("wifi-tput: phase %u txhealth tx_irq=%lu tx_skb=%lu "
 	    "mgmt=%lu data=%lu deq_calls=%lu deq_frames=%lu purged=%lu", phase,
 	    b->tx_irq - a->tx_irq, b->tx_skb - a->tx_skb,
@@ -768,10 +786,11 @@ monitor_task(void *arg)
 		 * expects: a bare uint32_t in a varargs call leaves the upper
 		 * 32 bits undefined, which is how F2's mod_fail=4095 printed
 		 * as 0xa5a5a5a500000fff */
+		qledger_flush();
 		usb_console_line("wifi-tput: mon t=%lums pool=%lu/%lu heap=%lu/%lu "
 		    "fail=%lu usb=%lu/%lu/%lu out=%lu act=%lu/%lu eng=%lu/%lu "
 		    "tx_deq=%lu tx_irq=%lu tx_skb=%lu timer_fail=%lu hb=%lu "
-		    "hold=%lu", t,
+		    "hold=%lu deq_owned=%lu unlink_owned=%lu free_owned=%lu", t,
 		    (unsigned long)pool.skb_used, (unsigned long)pool.skb_high,
 		    (unsigned long)pool.heap_hdr_live,
 		    (unsigned long)pool.heap_hdr_cap,
@@ -782,7 +801,8 @@ monitor_task(void *arg)
 		    (unsigned long)tx.deq_frames, (unsigned long)tx.tx_irq,
 		    (unsigned long)tx.tx_skb, (unsigned long)tim.mod_fail,
 		    (unsigned long)g_hb_fires,
-		    (unsigned long)skb_hold_live());
+		    (unsigned long)skb_hold_live(),
+		    g_seam_deq_owned, g_seam_unlink_owned, g_hold_free_owned);
 		/* lock-free watchdog state: the tick hook's own counter, the
 		 * independent witness, the DAIF section census, the geometry
 		 * probe and the raw-priority sampler.  A frozen mon line next
@@ -914,11 +934,12 @@ runner(void *arg)
 	(void)arg;
 	uart_early_puts("wifi-tput: boot\n");
 	usb_console_line("wifi-tput: boot pool=%d/%d/%d soak=%d ladder=%d "
-	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d",
+	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d "
+	    "seam=%d skbhold=%d",
 	    CONFIG_LKPI_SKB_POOL_NUM, CONFIG_LKPI_SKB_DATA_POOL_NUM,
 	    CONFIG_LKPI_SKB_HEAP_HDR_MAX, WIFI_TPUT_SOAK, WIFI_TPUT_LADDER,
 	    TPUT_SKBQ_ARM, WIFI_USBPOLL, WIFI_USBRECOVER, WIFI_FREEZE,
-	    WIFI_GEOCHK);
+	    WIFI_GEOCHK, WIFI_SEAM, WIFI_SKBHOLD);
 
 	if (wifi_sta_attach("wifi-tput") != 0) {
 		usb_console_line("wifi-tput: END ok=0 reason=attach");

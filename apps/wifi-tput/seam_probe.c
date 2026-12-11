@@ -1,35 +1,28 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * @file    seam_probe.c
- * @brief   The F4 libusb-seam probes: who holds a spinlock for how long, and
- *          what object reaches the rtw88 C2H handler.
+ * @brief   Queue-surgery and lock probes for the F4/F5 diagnostic arms.
  *
- * The F3 round left two questions the KPI's own messages cannot answer:
+ * The F3 round left two questions the KPI's own messages could not answer:
+ * a 16.8 s wall-clock section entered through lkpi_spin_lock, and a C2H data
+ * abort with no record of which skb field was already corrupt.
  *
- *   1. a 16.8 s wall-clock section entered through lkpi_spin_lock() - the
- *      caller of lkpi_spin_lock was not recorded, so we could not tell a
- *      driver lock (with a libusb call inside it) from a benign long path;
- *   2. the C2H data abort was skb->data + pkt_offset, a wild pointer, with no
- *      record of whether the skb, its data pointer or its cb offset was the
- *      corrupted field.
+ * F4 added the spin and C2H probes.  F5 adds the queue ledger: the first
+ * visible damage is an skb that is still owned by a queue but is being handed
+ * to a caller (dequeue), tailed to another queue, or unlinked from a TX list.
+ * The KPI guard only says "refused"; the ledger names the queue, the caller's
+ * return address, the object's pre-state, and - through skb_hold_lookup() -
+ * whether the object was live or already released.
  *
- * Both are link-time wrappers, the same shape as skb_geo_probe.c: the wrapped
- * function still decides the behavior and its return value; this file only
- * samples the state around it and prints a bounded line. external/linuxkpi
- * and the rtw88 tree stay byte-identical.
+ * Both public entry points and raw __skb_* forms are covered.  A public call
+ * does not hold q->lock, so it prints its first-site line immediately.  A raw
+ * call runs with q->lock held (rtw88's TX aggregation unlink is one), so it
+ * only stores a first-event snapshot; qledger_flush() prints it later from the
+ * case's task context.  This keeps console I/O out of the locked caller.
  *
- *   SPIN long ra=0x... lock=... us=... nest=... task=...
- *   C2H bad skb=... data=... off=... len=... gen=0x... q=... head=... end=...
- *
- * The spin sample also gives the libusb seam census (ports/libusb) the
- * DAIF depth of the caller: the backend only counts calls it sees enter with
- * os_crit_nest != 0; this wrapper is how a long one gets named.
- *
- * The C2H wrapper drops a skb whose pointer/offset invariant is broken: the
- * object is already corrupt at that point, and letting the handler dereference
- * it is what turned the fault into a park. Dropping keeps the boot alive so
- * the rest of the run can still be read; the counter and the one-shot line
- * are the finding.
+ * All probes are link-time wrappers: the wrapped function still decides the
+ * behaviour and its return value.  external/linuxkpi and the rtw88 tree stay
+ * byte-identical.
  */
 
 #include <stdint.h>
@@ -39,6 +32,7 @@
 #include "linuxkpi_core.h"
 #include "skbuff/skbuff_pool.h"
 #include "freeze_probe.h"
+#include "skb_hold.h"
 
 /* the image's monotonic clock (ports/freertos/board_clock.c); declared
  * here instead of including lkpi_usb_libusb.h, whose clockid_t rename
@@ -53,6 +47,14 @@ void usb_console_line(const char *fmt, ...);
 #define WIFI_SEAM	0
 #endif
 
+/* read by main.c's census lines even when the arm is off; the counters are
+ * the observation, the one-shot prints are only the first evidence */
+volatile unsigned long g_seam_qtail_owned;
+volatile unsigned long g_seam_deq_owned;
+volatile unsigned long g_seam_unlink_owned;
+volatile unsigned long g_seam_spin_long;
+volatile unsigned long g_seam_c2h_bad;
+
 #if WIFI_SEAM
 
 #define SEAM_SPIN_DEPTH		8u
@@ -66,17 +68,33 @@ struct seam_spin {
 	uint32_t	nest;
 };
 
+/* one first-event snapshot per raw queue primitive; printed by
+ * qledger_flush() from task context, not while the caller holds q->lock */
+struct seam_raw_evt {
+	unsigned int	armed;
+	unsigned int	qlen;
+	const void	*q;
+	const void	*qnext;
+	const void	*qprev;
+	const void	*skb;
+	const void	*owner;
+	const void	*prev;
+	const void	*next;
+	uint32_t	gen;
+	unsigned long	len;
+	const void	*ra;
+};
+
 static struct seam_spin seam_spins[SEAM_SPIN_DEPTH];
 static unsigned int seam_spin_n;
 static unsigned int seam_spin_printed;
 static unsigned int seam_c2h_printed;
 static unsigned int seam_qtail_printed;
-/* read by main.c's census seam line (cumulative; the counters are the
- * observation, the one-shot prints are only the first evidence) */
-volatile unsigned long g_seam_qtail_owned;
-volatile unsigned long g_seam_spin_long;
-volatile unsigned long g_seam_c2h_bad;
-static volatile unsigned long seam_c2h_bad;
+static unsigned int seam_deq_printed;
+static unsigned int seam_unlink_printed;
+static struct seam_raw_evt seam_raw_qtail;
+static struct seam_raw_evt seam_raw_deq;
+static struct seam_raw_evt seam_raw_unlink;
 
 static uint64_t
 seam_now_us(void)
@@ -93,6 +111,86 @@ seam_task(void)
 	const char *name = osThreadGetName(osThreadGetId());
 
 	return name != NULL ? name : "?";
+}
+
+#if WIFI_SKBHOLD
+static void
+seam_origin(const char *tag, const struct sk_buff *skb)
+{
+	struct skb_hold_info hi;
+	unsigned int st;
+	const char *state;
+
+	if (skb == NULL)
+		return;
+	st = skb_hold_lookup((const void *)skb, &hi);
+	if (st == SKB_HOLD_LIVE)
+		state = "live";
+	else if (st == SKB_HOLD_FREED)
+		state = "freed";
+	else
+		state = "unknown";
+	usb_console_line("%s origin skb=%p state=%s ra=0x%lx tick=%lu "
+	    "gen=0x%08x owner=%p head=%p data=%p tail=%lu end=%lu len=%lu",
+	    tag, (void *)skb, state, (unsigned long)(uintptr_t)hi.ra,
+	    hi.tick, (unsigned int)hi.gen, (void *)hi.queue,
+	    (void *)hi.head, (void *)hi.data, (unsigned long)hi.tail,
+	    (unsigned long)hi.end, (unsigned long)hi.len);
+}
+#else
+static void
+seam_origin(const char *tag, const struct sk_buff *skb)
+{
+	(void)tag;
+	(void)skb;
+}
+#endif
+
+static void
+seam_raw_capture(struct seam_raw_evt *e, struct sk_buff_head *q,
+    const struct sk_buff *skb, const void *ra)
+{
+	if (e->armed)
+		return;
+	e->qlen = q != NULL ? (unsigned int)q->qlen : 0u;
+	e->q = q;
+	e->qnext = q != NULL ? q->next : NULL;
+	e->qprev = q != NULL ? q->prev : NULL;
+	e->skb = skb;
+	e->owner = skb != NULL ? skb->_queue : NULL;
+	e->prev = skb != NULL ? skb->prev : NULL;
+	e->next = skb != NULL ? skb->next : NULL;
+	e->gen = skb != NULL ? skb->_gen : 0u;
+	e->len = skb != NULL ? skb->len : 0ul;
+	e->ra = ra;
+	e->armed = 1u;
+}
+
+static int
+seam_raw_take(struct seam_raw_evt *dst, struct seam_raw_evt *src)
+{
+	os_critical_state_t st = osCriticalEnter();
+	int got = 0;
+
+	if (src->armed) {
+		*dst = *src;
+		src->armed = 0u;
+		got = 1;
+	}
+	osCriticalExit(st);
+	return got;
+}
+
+static void
+seam_raw_print(const char *kind, const struct seam_raw_evt *e)
+{
+	usb_console_line("%s owned raw=1 q=%p qlen=%u qnext=%p qprev=%p "
+	    "skb=%p owner=%p prev=%p next=%p gen=0x%08x len=%lu ra=0x%lx",
+	    kind, (void *)e->q, e->qlen, (void *)e->qnext, (void *)e->qprev,
+	    (void *)e->skb, (void *)e->owner, (void *)e->prev,
+	    (void *)e->next, (unsigned int)e->gen, e->len,
+	    (unsigned long)(uintptr_t)e->ra);
+	seam_origin(kind, (const struct sk_buff *)e->skb);
 }
 
 /* --- P2: the spinlock caller and its wall time ---------------------------- */
@@ -208,39 +306,174 @@ __wrap_lkpi_spin_unlock_irqrestore(spinlock_t *l, unsigned long long flags)
 	}
 }
 
-/* --- P3: who hands a skb to a second queue -------------------------------- */
+/* --- P3: queue surgery ledger --------------------------------------------- */
 
 /*
- * The KPI's own guard refuses a double enqueue but only names the class.  The
- * F3 boot's first corruption was exactly that refusal, and the queue that
- * still owned the skb (and the caller) is what says which path handed it out
- * twice.  This wrapper reads the object's public pre-state and the caller RA
- * before the real primitive runs; the real primitive still decides.  It is a
- * link wrap of lkpi_skb_queue_tail rather than CONFIG_LKPI_TXQ_AUDIT because
- * that audit's consumer hooks are not implemented in this tree (the flag
- * alone does not link); the datum is the same one the audit would print.
+ * The KPI guard refuses a double enqueue but only names the class.  The F3
+ * boot's first corruption was exactly that refusal; the queue that still
+ * owned the skb (and the caller) is what says which path handed it out twice.
+ * This wrapper reads the object's public pre-state and the caller RA before
+ * the real primitive runs; the real primitive still decides.  It is a link
+ * wrap rather than CONFIG_LKPI_TXQ_AUDIT because that audit's consumer hooks
+ * are not implemented in this tree (the flag alone does not link).
  */
 extern void __real_lkpi_skb_queue_tail(struct sk_buff_head *q,
     struct sk_buff *skb);
+extern void __real_lkpi_skb_do_queue_tail(struct sk_buff_head *q,
+    struct sk_buff *skb);
+
+static void
+seam_qtail_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
+    unsigned int qlen, const void *qnext, const void *qprev, int raw)
+{
+	if (skb == NULL || skb->_queue == NULL)
+		return;
+	g_seam_qtail_owned++;
+	if (raw) {
+		seam_raw_capture(&seam_raw_qtail, q, skb, ra);
+		return;
+	}
+	if (seam_qtail_printed >= SEAM_PRINT_MAX)
+		return;
+	seam_qtail_printed++;
+	usb_console_line("QTAIL owned skb=%p q=%p owner=%p prev=%p next=%p "
+	    "gen=0x%08x len=%lu ra=0x%lx task=%s",
+	    (void *)skb, (void *)q, (void *)skb->_queue, (void *)skb->prev,
+	    (void *)skb->next, skb->_gen, (unsigned long)skb->len,
+	    (unsigned long)(uintptr_t)ra, seam_task());
+	usb_console_line("QTAIL queue q=%p qlen=%u next=%p prev=%p",
+	    (void *)q, qlen, (void *)qnext, (void *)qprev);
+	seam_origin("QTAIL", skb);
+}
 
 void
 __wrap_lkpi_skb_queue_tail(struct sk_buff_head *q, struct sk_buff *skb)
 {
-	void *ra = __builtin_return_address(0);
+	unsigned int qlen = q != NULL ? (unsigned int)q->qlen : 0u;
+	const void *qnext = q != NULL ? q->next : NULL;
+	const void *qprev = q != NULL ? q->prev : NULL;
 
-	if (skb != NULL && skb->_queue != NULL) {
-		g_seam_qtail_owned++;
-		if (seam_qtail_printed < SEAM_PRINT_MAX) {
-			seam_qtail_printed++;
-			usb_console_line("QTAIL owned skb=%p q=%p owner=%p "
-			    "prev=%p next=%p gen=0x%08x len=%lu ra=0x%lx",
-			    (void *)skb, (void *)q, (void *)skb->_queue,
-			    (void *)skb->prev, (void *)skb->next, skb->_gen,
-			    (unsigned long)skb->len,
-			    (unsigned long)(uintptr_t)ra);
-		}
-	}
+	seam_qtail_note(q, skb, __builtin_return_address(0), qlen, qnext,
+	    qprev, 0);
 	__real_lkpi_skb_queue_tail(q, skb);
+}
+
+void
+__wrap_lkpi_skb_do_queue_tail(struct sk_buff_head *q, struct sk_buff *skb)
+{
+	unsigned int qlen = q != NULL ? (unsigned int)q->qlen : 0u;
+	const void *qnext = q != NULL ? q->next : NULL;
+	const void *qprev = q != NULL ? q->prev : NULL;
+
+	seam_qtail_note(q, skb, __builtin_return_address(0), qlen, qnext,
+	    qprev, 1);
+	__real_lkpi_skb_do_queue_tail(q, skb);
+}
+
+extern struct sk_buff *__real_lkpi_skb_dequeue(struct sk_buff_head *q);
+extern struct sk_buff *__real_lkpi_skb_do_dequeue(struct sk_buff_head *q);
+
+static void
+seam_deq_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
+    unsigned int qlen, const void *qnext, int raw)
+{
+	if (skb == NULL || skb->_queue == NULL)
+		return;
+	g_seam_deq_owned++;
+	if (raw) {
+		seam_raw_capture(&seam_raw_deq, q, skb, ra);
+		return;
+	}
+	if (seam_deq_printed >= SEAM_PRINT_MAX)
+		return;
+	seam_deq_printed++;
+	usb_console_line("DEQ owned fn=deq q=%p qlen=%u qnext=%p skb=%p "
+	    "owner=%p prev=%p next=%p gen=0x%08x len=%lu ra=0x%lx task=%s",
+	    (void *)q, qlen, (void *)qnext, (void *)skb,
+	    (void *)skb->_queue, (void *)skb->prev, (void *)skb->next,
+	    skb->_gen, (unsigned long)skb->len,
+	    (unsigned long)(uintptr_t)ra, seam_task());
+	seam_origin("DEQ", skb);
+}
+
+struct sk_buff *
+__wrap_lkpi_skb_dequeue(struct sk_buff_head *q)
+{
+	struct sk_buff *skb;
+	unsigned int qlen = q != NULL ? (unsigned int)q->qlen : 0u;
+	const void *qnext = q != NULL ? q->next : NULL;
+
+	skb = __real_lkpi_skb_dequeue(q);
+	seam_deq_note(q, skb, __builtin_return_address(0), qlen, qnext, 0);
+	return skb;
+}
+
+struct sk_buff *
+__wrap_lkpi_skb_do_dequeue(struct sk_buff_head *q)
+{
+	struct sk_buff *skb;
+	unsigned int qlen = q != NULL ? (unsigned int)q->qlen : 0u;
+	const void *qnext = q != NULL ? q->next : NULL;
+
+	skb = __real_lkpi_skb_do_dequeue(q);
+	seam_deq_note(q, skb, __builtin_return_address(0), qlen, qnext, 1);
+	return skb;
+}
+
+extern void __real_lkpi_skb_unlink(struct sk_buff *skb,
+    struct sk_buff_head *q);
+extern void __real_lkpi_skb_do_unlink(struct sk_buff *skb,
+    struct sk_buff_head *q);
+
+static void
+seam_unlink_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
+    int raw)
+{
+	if (skb == NULL || skb->_queue == NULL)
+		return;
+	g_seam_unlink_owned++;
+	if (raw) {
+		seam_raw_capture(&seam_raw_unlink, q, skb, ra);
+		return;
+	}
+	if (seam_unlink_printed >= SEAM_PRINT_MAX)
+		return;
+	seam_unlink_printed++;
+	usb_console_line("UNLINK owned fn=unlink q=%p skb=%p owner=%p "
+	    "prev=%p next=%p gen=0x%08x len=%lu ra=0x%lx task=%s",
+	    (void *)q, (void *)skb, (void *)skb->_queue, (void *)skb->prev,
+	    (void *)skb->next, skb->_gen, (unsigned long)skb->len,
+	    (unsigned long)(uintptr_t)ra, seam_task());
+	seam_origin("UNLINK", skb);
+}
+
+void
+__wrap_lkpi_skb_unlink(struct sk_buff *skb, struct sk_buff_head *q)
+{
+	__real_lkpi_skb_unlink(skb, q);
+	seam_unlink_note(q, skb, __builtin_return_address(0), 0);
+}
+
+void
+__wrap_lkpi_skb_do_unlink(struct sk_buff *skb, struct sk_buff_head *q)
+{
+	__real_lkpi_skb_do_unlink(skb, q);
+	seam_unlink_note(q, skb, __builtin_return_address(0), 1);
+}
+
+/* Called from the case thread / monitor: print the raw first-event snapshots
+ * after the caller has released q->lock. */
+void
+qledger_flush(void)
+{
+	struct seam_raw_evt e;
+
+	if (seam_raw_take(&e, &seam_raw_qtail))
+		seam_raw_print("QTAIL", &e);
+	if (seam_raw_take(&e, &seam_raw_deq))
+		seam_raw_print("DEQ", &e);
+	if (seam_raw_take(&e, &seam_raw_unlink))
+		seam_raw_print("UNLINK", &e);
 }
 
 /* --- P4: the C2H object pre-check ----------------------------------------- */
@@ -341,6 +574,11 @@ __wrap_rtw_fw_c2h_cmd_handle(struct rtw_dev *rtwdev, struct sk_buff *skb)
 #else /* !WIFI_SEAM */
 
 /* the wrappers are absent from a non-SEAM image; the app still links */
+void
+qledger_flush(void)
+{
+}
+
 typedef int seam_probe_unused;
 
 #endif /* WIFI_SEAM */
