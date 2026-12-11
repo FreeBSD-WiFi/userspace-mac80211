@@ -41,11 +41,17 @@ void usb_console_line(const char *fmt, ...);
 #ifndef WIFI_SKBHOLD
 #define WIFI_SKBHOLD	0
 #endif
+#ifndef WIFI_STAB
+#define WIFI_STAB	0
+#endif
 
 /* always defined: main.c's census/watch lines read them even without the arm */
 volatile unsigned long g_hold_free_owned;
 volatile unsigned long g_hold_reused;
 volatile unsigned int g_hold_grave_n;
+volatile unsigned long g_watch_set;
+volatile unsigned long g_watch_realloc;
+volatile unsigned long g_watch_free;
 
 #if WIFI_SKBHOLD
 
@@ -86,6 +92,162 @@ static unsigned long g_hold_alloc, g_hold_free, g_hold_unmatched,
 static struct skb_hold_grave g_grave[SKBHOLD_GRAVE];
 static unsigned int g_grave_next;
 
+#if WIFI_STAB
+/*
+ * The TX aggregation head is the one object whose first skb_put was already
+ * illegal in the F5 image.  dev_alloc_skb(20480) is the only allocation of
+ * that size on this path, so the STAB arm watches the pointers it returns:
+ * a later allocation of the same address is `realloc`, a free of it is `free`.
+ * The report is printed from the GEO first site, which is the last task-context
+ * point before the fault; no console I/O is done in the allocator.
+ */
+#define SKB_WATCH_MAX	4u
+#define SKB_WATCH_EV	16u
+#define SKB_WATCH_AGG	16384u
+
+struct skb_watch_ent {
+	const void	*skb;
+	const void	*alloc_ra;
+	unsigned long	tick;
+	uint32_t	gen;
+	const void	*head;
+	const void	*data;
+	uint32_t	tail;
+	uint32_t	end;
+	const void	*queue;
+	uint8_t		rx;
+};
+
+struct skb_watch_ev {
+	uint8_t		kind;		/* 1 = realloc, 2 = free */
+	const void	*skb;
+	const void	*ra;
+	unsigned long	tick;
+	uint32_t	gen;
+	const void	*head;
+	const void	*data;
+	uint32_t	tail;
+	uint32_t	end;
+	const void	*queue;
+};
+
+static struct skb_watch_ent g_watch[SKB_WATCH_MAX];
+static unsigned int g_watch_next;
+static struct skb_watch_ev g_watch_ev[SKB_WATCH_EV];
+static unsigned int g_watch_ev_next;
+
+static struct skb_watch_ent *
+watch_find(const void *skb)
+{
+	unsigned int i;
+
+	for (i = 0u; i < SKB_WATCH_MAX; i++)
+		if (g_watch[i].skb == skb)
+			return &g_watch[i];
+	return NULL;
+}
+
+static void
+watch_ev_add(unsigned int kind, const void *skb, const void *ra)
+{
+	struct skb_watch_ev *e;
+
+	if (g_watch_ev_next >= SKB_WATCH_EV)
+		return;		/* the first events are the evidence */
+	e = &g_watch_ev[g_watch_ev_next++];
+	e->kind = (uint8_t)kind;
+	e->skb = skb;
+	e->ra = ra;
+	e->tick = lkpi_jiffies();
+	if (skb != NULL) {
+		const struct sk_buff *s = skb;
+
+		e->gen = s->_gen;
+		e->head = s->head;
+		e->data = s->data;
+		e->tail = s->tail;
+		e->end = s->end;
+		e->queue = s->_queue;
+	}
+}
+
+static void
+hold_watch_alloc(const void *skb, const void *ra, int reused,
+    unsigned int size)
+{
+	struct skb_watch_ent *e;
+
+	if (skb == NULL)
+		return;
+	e = watch_find(skb);
+	if (e != NULL) {
+		if (reused)
+			g_watch_realloc++;
+		/* the newest allocation's snapshot is the one the put site
+		 * will see; keep the address watched across reuse */
+		e->alloc_ra = ra;
+		e->tick = lkpi_jiffies();
+		{
+			const struct sk_buff *s = skb;
+
+			e->gen = s->_gen;
+			e->head = s->head;
+			e->data = s->data;
+			e->tail = s->tail;
+			e->end = s->end;
+			e->queue = s->_queue;
+			e->rx = s->_rx;
+		}
+		return;
+	}
+	if (size < SKB_WATCH_AGG)
+		return;
+	e = &g_watch[g_watch_next++ % SKB_WATCH_MAX];
+	memset(e, 0, sizeof(*e));
+	e->skb = skb;
+	e->alloc_ra = ra;
+	e->tick = lkpi_jiffies();
+	{
+		const struct sk_buff *s = skb;
+
+		e->gen = s->_gen;
+		e->head = s->head;
+		e->data = s->data;
+		e->tail = s->tail;
+		e->end = s->end;
+		e->queue = s->_queue;
+		e->rx = s->_rx;
+	}
+	g_watch_set++;
+}
+
+static void
+hold_watch_free(const void *skb, const void *ra)
+{
+	if (watch_find(skb) == NULL)
+		return;
+	watch_ev_add(2u, skb, ra);
+	g_watch_free++;
+}
+#else /* !WIFI_STAB */
+static void
+hold_watch_alloc(const void *skb, const void *ra, int reused,
+    unsigned int size)
+{
+	(void)skb;
+	(void)ra;
+	(void)reused;
+	(void)size;
+}
+
+static void
+hold_watch_free(const void *skb, const void *ra)
+{
+	(void)skb;
+	(void)ra;
+}
+#endif /* WIFI_STAB */
+
 struct sk_buff *__real_lkpi_skb_alloc(unsigned int size, unsigned int gfp);
 struct sk_buff *__real_lkpi_dev_alloc_skb(unsigned int size, unsigned int gfp);
 struct sk_buff *__real___netdev_alloc_skb(struct net_device *dev,
@@ -122,7 +284,7 @@ grave_push(const struct sk_buff *skb, const void *free_ra,
 		g_hold_grave_n++;
 }
 
-static void
+static int
 hold_add(struct sk_buff *skb, const void *ra)
 {
 	const void *old_ra = NULL;
@@ -133,7 +295,7 @@ hold_add(struct sk_buff *skb, const void *ra)
 	int reused = 0;
 
 	if (skb == NULL)
-		return;
+		return 0;
 	tick = lkpi_jiffies();
 	st = osCriticalEnter();
 	for (i = 0u; i < g_hold_n; i++) {
@@ -165,6 +327,7 @@ hold_add(struct sk_buff *skb, const void *ra)
 		    "new_ra=0x%lx tick=%lu gen=0x%08x task=%s",
 		    (void *)skb, (unsigned long)(uintptr_t)old_ra, old_tick,
 		    (unsigned long)(uintptr_t)ra, tick, skb->_gen, hold_task());
+	return reused;
 }
 
 static void
@@ -278,8 +441,10 @@ struct sk_buff *
 __wrap_lkpi_skb_alloc(unsigned int size, unsigned int gfp)
 {
 	struct sk_buff *skb = __real_lkpi_skb_alloc(size, gfp);
+	const void *ra = __builtin_return_address(0);
+	int reused = hold_add(skb, ra);
 
-	hold_add(skb, __builtin_return_address(0));
+	hold_watch_alloc(skb, ra, reused, size);
 	return skb;
 }
 
@@ -287,8 +452,10 @@ struct sk_buff *
 __wrap_lkpi_dev_alloc_skb(unsigned int size, unsigned int gfp)
 {
 	struct sk_buff *skb = __real_lkpi_dev_alloc_skb(size, gfp);
+	const void *ra = __builtin_return_address(0);
+	int reused = hold_add(skb, ra);
 
-	hold_add(skb, __builtin_return_address(0));
+	hold_watch_alloc(skb, ra, reused, size);
 	return skb;
 }
 
@@ -297,8 +464,10 @@ __wrap___netdev_alloc_skb(struct net_device *dev, unsigned int length,
     gfp_t gfp_mask)
 {
 	struct sk_buff *skb = __real___netdev_alloc_skb(dev, length, gfp_mask);
+	const void *ra = __builtin_return_address(0);
+	int reused = hold_add(skb, ra);
 
-	hold_add(skb, __builtin_return_address(0));
+	hold_watch_alloc(skb, ra, reused, length);
 	return skb;
 }
 
@@ -306,17 +475,104 @@ struct sk_buff *
 __wrap_skb_clone(const struct sk_buff *skb, gfp_t gfp_mask)
 {
 	struct sk_buff *clone = __real_skb_clone(skb, gfp_mask);
+	const void *ra = __builtin_return_address(0);
+	int reused = hold_add(clone, ra);
 
-	hold_add(clone, __builtin_return_address(0));
+	hold_watch_alloc(clone, ra, reused, 0u);
 	return clone;
 }
+
+#if WIFI_STAB
+/* skb_copy_expand allocates through pool_alloc() directly in the KPI face, so
+ * it is invisible to the holder wrappers.  Registering it keeps `unmatched`
+ * meaningful: a free of an object this ledger never saw would otherwise look
+ * like a ledger gap instead of a missing allocation path. */
+struct sk_buff *__real_skb_copy_expand(const struct sk_buff *skb,
+    int newheadroom, int newtailroom, gfp_t gfp_mask);
+
+struct sk_buff *
+__wrap_skb_copy_expand(const struct sk_buff *skb, int newheadroom,
+    int newtailroom, gfp_t gfp_mask)
+{
+	struct sk_buff *nskb = __real_skb_copy_expand(skb, newheadroom,
+	    newtailroom, gfp_mask);
+	const void *ra = __builtin_return_address(0);
+	int reused = hold_add(nskb, ra);
+
+	hold_watch_alloc(nskb, ra, reused, 0u);
+	return nskb;
+}
+
+/* lkpi_skb_queue_purge() calls lkpi_skb_free() from inside skbuff_pool.c,
+ * where the link-time free wrap cannot see it.  Re-expressing the purge with
+ * the public dequeue and the wrapped free keeps every release in the ledger;
+ * the operation is the same dequeue-then-free loop the real purge runs. */
+void __real_lkpi_skb_queue_purge(struct sk_buff_head *q);
+
+void
+__wrap_lkpi_skb_queue_purge(struct sk_buff_head *q)
+{
+	struct sk_buff *skb;
+
+	while ((skb = lkpi_skb_dequeue(q)) != NULL)
+		lkpi_skb_free(skb);
+}
+#endif /* WIFI_STAB */
 
 void
 __wrap_lkpi_skb_free(struct sk_buff *skb)
 {
-	hold_del(skb, __builtin_return_address(0));
+	const void *ra = __builtin_return_address(0);
+
+	hold_watch_free(skb, ra);
+	hold_del(skb, ra);
 	__real_lkpi_skb_free(skb);
 }
+
+#if WIFI_STAB
+void
+skb_watch_report(const void *skb)
+{
+	struct skb_watch_ent *e = skb != NULL ? watch_find(skb) : NULL;
+	unsigned int i;
+
+	if (e == NULL) {
+		usb_console_line("WATCH report skb=%p watched=0", skb);
+		return;
+	}
+	{
+		const struct sk_buff *s = skb;
+
+		usb_console_line("WATCH report skb=%p watched=1 alloc_ra=0x%lx "
+		    "tick=%lu gen=0x%08x head=%p data=%p tail=%lu end=%lu "
+		    "rx=%u queue=%p now_gen=0x%08x now_head=%p now_end=%lu",
+		    skb, (unsigned long)(uintptr_t)e->alloc_ra, e->tick,
+		    e->gen, (void *)e->head, (void *)e->data,
+		    (unsigned long)e->tail, (unsigned long)e->end,
+		    (unsigned int)e->rx, (void *)e->queue,
+		    s->_gen, (void *)s->head, (unsigned long)s->end);
+	}
+	for (i = 0u; i < SKB_WATCH_EV; i++) {
+		const struct skb_watch_ev *ev = &g_watch_ev[i];
+
+		if (ev->skb != skb)
+			continue;
+		usb_console_line("WATCH ev kind=%s skb=%p ra=0x%lx tick=%lu "
+		    "gen=0x%08x head=%p data=%p tail=%lu end=%lu queue=%p",
+		    ev->kind == 1u ? "realloc" : "free", ev->skb,
+		    (unsigned long)(uintptr_t)ev->ra, ev->tick, ev->gen,
+		    (void *)ev->head, (void *)ev->data,
+		    (unsigned long)ev->tail, (unsigned long)ev->end,
+		    (void *)ev->queue);
+	}
+}
+#else
+void
+skb_watch_report(const void *skb)
+{
+	(void)skb;
+}
+#endif
 
 /* One line per phase: the live count, the bookkeeping edges, then the holder
  * call sites with their live counts (the addresses go through addr2line).
@@ -358,10 +614,11 @@ skb_hold_report(unsigned int phase)
 	}
 	usb_console_line("wifi-tput: phase %u census hold live=%lu "
 	    "alloc=%lu free=%lu unmatched=%lu replaced=%lu free_owned=%lu "
-	    "reused=%lu grave=%u rows=%u",
+	    "reused=%lu grave=%u rows=%u wset=%lu wrealloc=%lu wfree=%lu",
 	    phase, total, g_hold_alloc, g_hold_free, g_hold_unmatched,
 	    g_hold_replaced, g_hold_free_owned, g_hold_reused,
-	    g_hold_grave_n, g_hold_n);
+	    g_hold_grave_n, g_hold_n, g_watch_set, g_watch_realloc,
+	    g_watch_free);
 	for (r = 0u; r < SKBHOLD_ROWS; r++) {
 		unsigned int shown = 0u;
 
@@ -530,6 +787,12 @@ void
 skb_hold_monitor_line(unsigned long t_ms)
 {
 	(void)t_ms;
+}
+
+void
+skb_watch_report(const void *skb)
+{
+	(void)skb;
 }
 
 #endif

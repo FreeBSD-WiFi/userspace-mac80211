@@ -64,6 +64,7 @@
 #include "freeze_probe.h"
 #include "freeze_rtos.h"
 #include "skb_hold.h"
+#include "stab_probe.h"
 
 #ifndef WIFI_FREEZE
 #define WIFI_FREEZE	0
@@ -76,6 +77,9 @@
 #endif
 #ifndef WIFI_SKBHOLD
 #define WIFI_SKBHOLD	0
+#endif
+#ifndef WIFI_STAB
+#define WIFI_STAB	0
 #endif
 
 /* freeze_probe.c: the independent witness and the raw-priority sampler. */
@@ -609,6 +613,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 	/* raw __skb_* probes record a first-event snapshot under q->lock;
 	 * this is the task context that may print it. */
 	qledger_flush();
+	stab_flush();
 	usb_console_line("wifi-tput: phase %u census usb sub=%lu done=%lu "
 	    "err=%lu to=%lu in=%lu out=%lu active_in=%lu/%lu "
 	    "active_out=%lu/%lu bounce=%lu b=%lu aligned=%lu "
@@ -677,6 +682,10 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->fail_hdr - a->fail_hdr, b->fail_small - a->fail_small,
 	    b->fail_large - a->fail_large, b->heap_live, b->heap_cap,
 	    lkpi_skb_scrub_count());
+	usb_console_line("wifi-tput: phase %u census stab alloc_in_crit=%lu "
+	    "free_in_crit=%lu unmask=%lu events=%lu", phase,
+	    g_stab_alloc_in_crit, g_stab_free_in_crit, g_stab_unmask,
+	    g_stab_unmask_events);
 	usb_console_line("wifi-tput: phase %u txhealth tx_irq=%lu tx_skb=%lu "
 	    "mgmt=%lu data=%lu deq_calls=%lu deq_frames=%lu purged=%lu", phase,
 	    b->tx_irq - a->tx_irq, b->tx_skb - a->tx_skb,
@@ -790,7 +799,8 @@ monitor_task(void *arg)
 		usb_console_line("wifi-tput: mon t=%lums pool=%lu/%lu heap=%lu/%lu "
 		    "fail=%lu usb=%lu/%lu/%lu out=%lu act=%lu/%lu eng=%lu/%lu "
 		    "tx_deq=%lu tx_irq=%lu tx_skb=%lu timer_fail=%lu hb=%lu "
-		    "hold=%lu deq_owned=%lu unlink_owned=%lu free_owned=%lu", t,
+		    "hold=%lu deq_owned=%lu unlink_owned=%lu free_owned=%lu "
+		    "stab=%lu/%lu/%lu watch=%lu/%lu/%lu", t,
 		    (unsigned long)pool.skb_used, (unsigned long)pool.skb_high,
 		    (unsigned long)pool.heap_hdr_live,
 		    (unsigned long)pool.heap_hdr_cap,
@@ -802,7 +812,9 @@ monitor_task(void *arg)
 		    (unsigned long)tx.tx_skb, (unsigned long)tim.mod_fail,
 		    (unsigned long)g_hb_fires,
 		    (unsigned long)skb_hold_live(),
-		    g_seam_deq_owned, g_seam_unlink_owned, g_hold_free_owned);
+		    g_seam_deq_owned, g_seam_unlink_owned, g_hold_free_owned,
+		    g_stab_alloc_in_crit, g_stab_free_in_crit, g_stab_unmask,
+		    g_watch_set, g_watch_realloc, g_watch_free);
 		/* lock-free watchdog state: the tick hook's own counter, the
 		 * independent witness, the DAIF section census, the geometry
 		 * probe and the raw-priority sampler.  A frozen mon line next
@@ -935,11 +947,11 @@ runner(void *arg)
 	uart_early_puts("wifi-tput: boot\n");
 	usb_console_line("wifi-tput: boot pool=%d/%d/%d soak=%d ladder=%d "
 	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d "
-	    "seam=%d skbhold=%d",
+	    "seam=%d skbhold=%d stab=%d",
 	    CONFIG_LKPI_SKB_POOL_NUM, CONFIG_LKPI_SKB_DATA_POOL_NUM,
 	    CONFIG_LKPI_SKB_HEAP_HDR_MAX, WIFI_TPUT_SOAK, WIFI_TPUT_LADDER,
 	    TPUT_SKBQ_ARM, WIFI_USBPOLL, WIFI_USBRECOVER, WIFI_FREEZE,
-	    WIFI_GEOCHK, WIFI_SEAM, WIFI_SKBHOLD);
+	    WIFI_GEOCHK, WIFI_SEAM, WIFI_SKBHOLD, WIFI_STAB);
 
 	if (wifi_sta_attach("wifi-tput") != 0) {
 		usb_console_line("wifi-tput: END ok=0 reason=attach");

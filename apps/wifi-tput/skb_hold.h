@@ -50,4 +50,18 @@ extern volatile unsigned long g_hold_free_owned;
 extern volatile unsigned long g_hold_reused;
 extern volatile unsigned int g_hold_grave_n;
 
+/*
+ * STAB arm: the TX aggregation head's ownership chain.  A watched pointer is
+ * one returned by dev_alloc_skb() for the aggregate size; every later
+ * allocation of the same address and every free of it becomes an event, and
+ * the GEO first site prints the chain.  Always defined so a non-STAB image
+ * links the same report surface.
+ */
+extern volatile unsigned long g_watch_set;
+extern volatile unsigned long g_watch_realloc;
+extern volatile unsigned long g_watch_free;
+
+/* Print the watched pointer's snapshot and events (no-op when not watched). */
+void skb_watch_report(const void *skb);
+
 #endif /* WIFI_TPUT_SKB_HOLD_H */

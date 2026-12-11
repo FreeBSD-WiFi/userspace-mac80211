@@ -132,12 +132,17 @@ geo_note(struct sk_buff *skb, unsigned int len, const char *op, void *ra)
 		return;
 
 	usb_console_line("GEO bad op=%s skb=%p gen=0x%08x head=%p data=%p "
-	    "tail=%lu end=%lu len=%lu dlen=%lu q=%p ra=0x%lx",
+	    "tail=%lu end=%lu len=%lu dlen=%lu q=%p rx=%u next=%p prev=%p "
+	    "truesize=%lu ra=0x%lx",
 	    op, (void *)skb, skb->_gen, (void *)skb->head, (void *)skb->data,
 	    (unsigned long)skb->tail, (unsigned long)skb->end,
 	    (unsigned long)skb->len, (unsigned long)skb->data_len,
-	    (void *)skb->_queue, (unsigned long)(uintptr_t)ra);
+	    (void *)skb->_queue, (unsigned int)skb->_rx,
+	    (void *)skb->next, (void *)skb->prev,
+	    (unsigned long)skb->truesize,
+	    (unsigned long)(uintptr_t)ra);
 	geo_origin(skb);
+	skb_watch_report((const void *)skb);
 }
 
 extern unsigned char *__real_lkpi_skb_put(struct sk_buff *skb, unsigned int len);

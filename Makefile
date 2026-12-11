@@ -201,6 +201,32 @@ SKBHOLD_LDFLAGS := -Wl,--wrap=lkpi_skb_alloc -Wl,--wrap=lkpi_dev_alloc_skb \
 else
 SKBHOLD_LDFLAGS :=
 endif
+# The stability witness arm: 1 wraps osMemoryAlloc/osMemoryFree to record a
+# DAIF 1->0 transition inside osCriticalEnter, and completes the holder ledger
+# (skb_copy_expand allocations, queue-purge frees) so the TX head's ownership
+# chain is not missing.  It is an instrument, not a behaviour change, and it
+# needs the holder/geometry arms whose tables it reports into.
+STAB ?= 0
+ifeq ($(filter $(STAB),0 1),)
+$(error unknown STAB '$(STAB)': the arms are 0 (off) and 1 (unmask witness + TX watch))
+endif
+ifeq ($(STAB),1)
+ifeq ($(SKBHOLD),0)
+$(error STAB=1 needs SKBHOLD=1 (the watch reports into the holder ledger))
+endif
+ifeq ($(GEOCHK),0)
+$(error STAB=1 needs GEOCHK=1 (the watch report is printed from the GEO first site))
+endif
+ifeq ($(FREEZE),0)
+$(error STAB=1 needs FREEZE=1 (os_crit_nest is the in-section witness))
+endif
+STAB_DEFS := -DWIFI_STAB=1
+STAB_LDFLAGS := -Wl,--wrap=osMemoryAlloc -Wl,--wrap=osMemoryFree \
+	-Wl,--wrap=skb_copy_expand -Wl,--wrap=lkpi_skb_queue_purge
+else
+STAB_DEFS :=
+STAB_LDFLAGS :=
+endif
 # The freeze-probe arm: 1 starts the independent witness and the raw-priority
 # CNTP/PPI30 sampler, and compiles the BSP's osCriticalEnter/Exit census.  It
 # is diagnostic only; the delivery/soak arm keeps it 0.
@@ -350,6 +376,7 @@ $(FLAG_STAMP): FORCE
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
 		'ladder=$(LADDER)' 'skbhold=$(SKBHOLD)' \
 		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' 'seam=$(SEAM)' 'txaudit=$(TXAUDIT)' 'usbobs=$(USBOBS)' \
+		'stab=$(STAB)' \
 		'backend=$(BACKEND)' 'stage_size=$(STAGE_SIZE)' \
 		'stage_slots=$(STAGE_SLOTS)' 'chu_slots=$(CHERRYUSB_SLOTS)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
@@ -395,7 +422,7 @@ APP_SRCS_REL += $(patsubst $(ROOT)/apps/%,%,$(filter-out \
 endif
 APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
 APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
-	-DWIFI_SKBHOLD=$(SKBHOLD) \
+	-DWIFI_SKBHOLD=$(SKBHOLD) $(STAB_DEFS) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-DWIFI_FREEZE=$(FREEZE) -DWIFI_GEOCHK=$(GEOCHK) \
 	$(SEAM_DEFS) \
@@ -523,7 +550,7 @@ image: kpi gpl app
 		-Wl,--wrap=ieee80211_tx_status_skb \
 		-Wl,--wrap=ieee80211_stop_queue \
 		-Wl,--wrap=ieee80211_wake_queue \
-		$(SKBHOLD_LDFLAGS) $(GEO_LDFLAGS) $(SEAM_LDFLAGS)
+		$(SKBHOLD_LDFLAGS) $(GEO_LDFLAGS) $(SEAM_LDFLAGS) $(STAB_LDFLAGS)
 	@printf '  BIN %s\n' 'build/rtos.bin'
 	@$(OBJCOPY) -O binary $(BUILD)/rtos.elf $(BUILD)/rtos.bin
 
