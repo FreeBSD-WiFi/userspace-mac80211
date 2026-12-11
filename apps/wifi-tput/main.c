@@ -1136,10 +1136,18 @@ run_phase(unsigned n, const struct tput_phase *ph)
 		if (since_sample >= 1000u) {
 			since_sample = 0u;
 			sample_take(&cur);
-			stall_note(n, &st, ph->kind, &prev, &cur, waited);
+			/* The stall is a property of the measured window.  After
+			 * window_ms the case is only waiting for the session's
+			 * report (the downlink grace can be 45 s), and the peer's
+			 * last byte has already been sent: counting that quiet tail
+			 * as a stall would put one on every clean window. */
+			if (waited <= ph->window_ms) {
+				stall_note(n, &st, ph->kind, &prev, &cur, waited);
 #if WIFI_STALLSNAP
-			stallsnap_tick(n, ph->kind, waited, &prev, &cur);
+				stallsnap_tick(n, ph->kind, waited, &prev,
+				    &cur);
 #endif
+			}
 			skb_hold_tick(n, waited);
 			prev = cur;
 		}
