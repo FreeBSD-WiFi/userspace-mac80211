@@ -60,6 +60,16 @@ struct skb_hold_ent {
 	const void	*skb;
 	const void	*ra;		/* allocation caller */
 	unsigned long	tick;		/* lkpi_jiffies() at allocation */
+};
+
+/* A released pointer is kept with the pre-free geometry so a later
+ * skb_put_data on it can still be named.  The live table stays compact: its
+ * snapshot is copied into the monitor task's stack, and a 192-entry copy of a
+ * full record overflowed that task in the first F5 boot. */
+struct skb_hold_grave {
+	const void	*skb;
+	const void	*free_ra;
+	unsigned long	free_tick;
 	uint32_t	gen;
 	const void	*queue;
 	const void	*head;
@@ -67,12 +77,6 @@ struct skb_hold_ent {
 	uint32_t	tail;
 	uint32_t	end;
 	uint32_t	len;
-};
-
-struct skb_hold_grave {
-	struct skb_hold_ent	ent;
-	const void		*free_ra;
-	unsigned long		free_tick;
 };
 
 static struct skb_hold_ent g_hold[SKBHOLD_MAX];
@@ -98,30 +102,21 @@ hold_task(void)
 }
 
 static void
-hold_snapshot(struct skb_hold_ent *e, const struct sk_buff *skb,
-    const void *ra, unsigned long tick)
-{
-	e->skb = skb;
-	e->ra = ra;
-	e->tick = tick;
-	e->gen = skb->_gen;
-	e->queue = skb->_queue;
-	e->head = skb->head;
-	e->data = skb->data;
-	e->tail = skb->tail;
-	e->end = skb->end;
-	e->len = skb->len;
-}
-
-static void
-grave_push(const struct skb_hold_ent *e, const void *free_ra,
+grave_push(const struct sk_buff *skb, const void *free_ra,
     unsigned long free_tick)
 {
 	struct skb_hold_grave *g = &g_grave[g_grave_next];
 
-	g->ent = *e;
+	g->skb = skb;
 	g->free_ra = free_ra;
 	g->free_tick = free_tick;
+	g->gen = skb->_gen;
+	g->queue = skb->_queue;
+	g->head = skb->head;
+	g->data = skb->data;
+	g->tail = skb->tail;
+	g->end = skb->end;
+	g->len = skb->len;
 	g_grave_next = (g_grave_next + 1u) % SKBHOLD_GRAVE;
 	if (g_hold_grave_n < SKBHOLD_GRAVE)
 		g_hold_grave_n++;
@@ -150,13 +145,16 @@ hold_add(struct sk_buff *skb, const void *ra)
 		 * first-site line, then replace the row. */
 		old_ra = g_hold[i].ra;
 		old_tick = g_hold[i].tick;
-		hold_snapshot(&g_hold[i], skb, ra, tick);
+		g_hold[i].ra = ra;
+		g_hold[i].tick = tick;
 		g_hold_reused++;
 		reused = 1;
 		break;
 	}
 	if (!reused && g_hold_n < SKBHOLD_MAX) {
-		hold_snapshot(&g_hold[g_hold_n], skb, ra, tick);
+		g_hold[g_hold_n].skb = skb;
+		g_hold[g_hold_n].ra = ra;
+		g_hold[g_hold_n].tick = tick;
 		g_hold_n++;
 		g_hold_alloc++;
 	}
@@ -172,8 +170,11 @@ hold_add(struct sk_buff *skb, const void *ra)
 static void
 hold_del(struct sk_buff *skb, const void *ra)
 {
-	struct skb_hold_ent e;
+	const void *owner = NULL;
+	const void *head = NULL;
+	const void *data = NULL;
 	unsigned long now;
+	uint32_t gen = 0u, tail = 0u, end = 0u, len = 0u;
 	os_critical_state_t st;
 	unsigned int i;
 	int found = 0;
@@ -186,12 +187,18 @@ hold_del(struct sk_buff *skb, const void *ra)
 	for (i = 0u; i < g_hold_n; i++) {
 		if (g_hold[i].skb != skb)
 			continue;
-		hold_snapshot(&e, skb, g_hold[i].ra, g_hold[i].tick);
-		owned = skb->_queue != NULL;
+		owner = skb->_queue;
+		head = skb->head;
+		data = skb->data;
+		gen = skb->_gen;
+		tail = skb->tail;
+		end = skb->end;
+		len = skb->len;
+		owned = owner != NULL;
 		g_hold[i] = g_hold[g_hold_n - 1u];
 		g_hold_n--;
 		g_hold_free++;
-		grave_push(&e, ra, now);
+		grave_push(skb, ra, now);
 		found = 1;
 		break;
 	}
@@ -204,15 +211,16 @@ hold_del(struct sk_buff *skb, const void *ra)
 	if (found && owned && g_hold_free_owned <= SKBHOLD_PRINT)
 		usb_console_line("HOLD free owned skb=%p owner=%p gen=0x%08x "
 		    "head=%p data=%p tail=%lu end=%lu len=%lu ra=0x%lx task=%s",
-		    (void *)skb, (void *)e.queue, e.gen, (void *)e.head,
-		    (void *)e.data, (unsigned long)e.tail,
-		    (unsigned long)e.end, (unsigned long)e.len,
+		    (void *)skb, (void *)owner, (unsigned int)gen,
+		    (void *)head, (void *)data, (unsigned long)tail,
+		    (unsigned long)end, (unsigned long)len,
 		    (unsigned long)(uintptr_t)ra, hold_task());
 }
 
 unsigned int
 skb_hold_lookup(const void *skb, struct skb_hold_info *out)
 {
+	const struct sk_buff *s = skb;
 	os_critical_state_t st;
 	unsigned int i;
 	unsigned int state = SKB_HOLD_NONE;
@@ -232,13 +240,13 @@ skb_hold_lookup(const void *skb, struct skb_hold_info *out)
 		out->state = SKB_HOLD_LIVE;
 		out->ra = e->ra;
 		out->tick = e->tick;
-		out->gen = e->gen;
-		out->queue = e->queue;
-		out->head = e->head;
-		out->data = e->data;
-		out->tail = e->tail;
-		out->end = e->end;
-		out->len = e->len;
+		out->gen = s->_gen;
+		out->queue = s->_queue;
+		out->head = s->head;
+		out->data = s->data;
+		out->tail = s->tail;
+		out->end = s->end;
+		out->len = s->len;
 		state = SKB_HOLD_LIVE;
 		break;
 	}
@@ -246,18 +254,18 @@ skb_hold_lookup(const void *skb, struct skb_hold_info *out)
 		for (i = 0u; i < g_hold_grave_n; i++) {
 			const struct skb_hold_grave *g = &g_grave[i];
 
-			if (g->ent.skb != skb)
+			if (g->skb != skb)
 				continue;
 			out->state = SKB_HOLD_FREED;
 			out->ra = g->free_ra;
 			out->tick = g->free_tick;
-			out->gen = g->ent.gen;
-			out->queue = g->ent.queue;
-			out->head = g->ent.head;
-			out->data = g->ent.data;
-			out->tail = g->ent.tail;
-			out->end = g->ent.end;
-			out->len = g->ent.len;
+			out->gen = g->gen;
+			out->queue = g->queue;
+			out->head = g->head;
+			out->data = g->data;
+			out->tail = g->tail;
+			out->end = g->end;
+			out->len = g->len;
 			state = SKB_HOLD_FREED;
 			break;
 		}
