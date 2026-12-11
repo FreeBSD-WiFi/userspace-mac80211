@@ -984,26 +984,24 @@ monitor_task(void *arg)
 
 #if WIFI_STALLSNAP
 /*
- * The downlink window's receive counter is the only sample that must advance
- * for the case to have measured anything.  When it stops for three seconds
- * while an IN transfer is still armed, the boot is in the state this arm was
- * built to name: print the engine's per-endpoint handoff bookkeeping and ask
- * the BSP for the controller's own view (armed TD, endpoint context, event
- * ring, interrupt bits).  No register is written and no transfer is touched;
- * the witness only reads.
+ * When the case's own stall detector says the downlink window is stalled,
+ * print the engine's per-endpoint handoff bookkeeping and ask the BSP for the
+ * controller's own view (armed TD, endpoint context, event ring, interrupt
+ * bits).  No register is written and no transfer is touched; the witness only
+ * reads.
  *
- * Flow gate: the witness arms only after the phase has shown at least one
- * 4 KiB receive interval, so the idle moment between "peer connects" and
- * "AP's first A-MPDU" is not reported as a stall.  At most three snapshots
- * per phase, at 3 / 10 / 25 s of continuous park, so a recovery in between
- * restarts the dwell but cannot exhaust the budget.
+ * The trigger is the detector's state, not a second heuristic.  The F7c arm
+ * armed on "usb_in stopped advancing while an IN urb was armed"; the F9 probe
+ * boots stalled in the opposite shape (USB bytes kept arriving while the
+ * wireless seam did not deliver frames), so that gate never fired and the
+ * seam_stuck stalls got no endpoint or controller view (2026-12-11,
+ * boot-soak-probe1).  At most three snapshots per stall, at 3 / 10 / 25 s of
+ * continuous stall; a recovery restarts the dwell and the budget.
  */
 static const unsigned snap_at_ms[3] = { 3000u, 10000u, 25000u };
 
 static unsigned snap_phase;
-static unsigned snap_parked_ms;
 static unsigned snap_shots;
-static int snap_flow_seen;
 
 static void
 stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
@@ -1043,34 +1041,23 @@ stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
 }
 
 static void
-stallsnap_tick(unsigned phase, int kind, unsigned at_ms,
-    const struct tput_sample *a, const struct tput_sample *b)
+stallsnap_tick(unsigned phase, int kind, unsigned at_ms, unsigned stalled_ms,
+    const struct tput_sample *b)
 {
-	unsigned long d;
-
 	if (phase != snap_phase) {
 		snap_phase = phase;
-		snap_parked_ms = 0u;
 		snap_shots = 0u;
-		snap_flow_seen = 0;
 	}
-	if (kind != TPUT_DOWN || snap_shots >= 3u)
+	if (kind != TPUT_DOWN)
 		return;
-	d = b->usb_in - a->usb_in;
-	if (d >= 4096u) {
-		snap_flow_seen = 1;
-		snap_parked_ms = 0u;
+	if (stalled_ms <= 1000u) {
+		snap_shots = 0u;	/* the stall ended: rearm the budget */
 		return;
 	}
-	if (!snap_flow_seen || b->usb_active_in == 0u) {
-		snap_parked_ms = 0u;
-		return;
+	while (snap_shots < 3u && stalled_ms >= snap_at_ms[snap_shots]) {
+		snap_shots++;
+		stallsnap_dump(phase, at_ms, stalled_ms, b);
 	}
-	snap_parked_ms += 1000u;
-	if (snap_parked_ms < snap_at_ms[snap_shots])
-		return;
-	snap_shots++;
-	stallsnap_dump(phase, at_ms, snap_parked_ms, b);
 }
 #endif /* WIFI_STALLSNAP */
 
@@ -1144,8 +1131,9 @@ run_phase(unsigned n, const struct tput_phase *ph)
 			if (waited <= ph->window_ms) {
 				stall_note(n, &st, ph->kind, &prev, &cur, waited);
 #if WIFI_STALLSNAP
-				stallsnap_tick(n, ph->kind, waited, &prev,
-				    &cur);
+				if (st->in_stall)
+					stallsnap_tick(n, ph->kind, waited,
+					    st->stalled_ms, &cur);
 #endif
 			}
 			skb_hold_tick(n, waited);
