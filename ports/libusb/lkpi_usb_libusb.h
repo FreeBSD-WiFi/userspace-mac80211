@@ -111,6 +111,26 @@ struct lkpi_usb_libusb_stats {
 	unsigned long	bounce_fails;
 	unsigned long long bounce_bytes;
 	unsigned long	aligned_runs;	/* handed through with no staging */
+	/* the staging allocation's own wall time (alloc side; the free is not
+	 * measured): a static aligned stage pool is only worth building if this
+	 * is a real fraction of the transfer's cost */
+	unsigned long	bounce_us_total;
+	unsigned long	bounce_us_n;
+	/*
+	 * The D2 cost, always measured: completion handoff -> the next submit of
+	 * the same endpoint, split by direction.  The engine's drain thread is
+	 * between those two points (event thread -> done list -> drain -> driver
+	 * callback -> resubmit), so this number is the whole "re-arm" hop, not a
+	 * guess.  It is the throughput lever's first measurement: if it is a
+	 * small fraction of the transfer time, the wall is the single in-flight
+	 * transfer itself, not the scheduling.
+	 */
+	unsigned long	rearm_in_n;
+	unsigned long long rearm_in_us;
+	unsigned long	rearm_in_max_us;
+	unsigned long	rearm_out_n;
+	unsigned long long rearm_out_us;
+	unsigned long	rearm_out_max_us;
 	/*
 	 * The seam-entry census (WIFI_SEAM): how often a seam call was entered
 	 * with interrupts already masked, and how long the call then took.  A

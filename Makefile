@@ -163,6 +163,12 @@ SOAK ?= 0
 ifeq ($(filter $(SOAK),0 1),)
 $(error unknown SOAK '$(SOAK)': the arms are 0 (six 30 s windows) and 1 (two 360 s windows))
 endif
+# The idle arm: >0 replaces the TCP phase table with that many pings to the AP,
+# one every PING_GAP_MS ms.  600/200 is the board-test-ops "empty link, 120 s"
+# control; 1800/1000 is the T3.1 30 min shape.  It is a case shape, not a data
+# path change, and rides on the flag stamp like SOAK/LADDER.
+PINGSOAK ?= 0
+PING_GAP_MS ?= 200
 # The bounded receive-endpoint recovery that rides on the poll seam: 1 hands a
 # receive urb armed past the recovery window to the HCD's cancel (stop endpoint
 # + set tr dequeue + doorbell) and reports it to the driver as a zero-length
@@ -398,7 +404,8 @@ $(FLAG_STAMP): FORCE
 	@mkdir -p $(BUILD)
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
-		'ladder=$(LADDER)' 'skbhold=$(SKBHOLD)' \
+		'ladder=$(LADDER)' 'pingsoak=$(PINGSOAK)' \
+		'ping_gap_ms=$(PING_GAP_MS)' 'skbhold=$(SKBHOLD)' \
 		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' 'seam=$(SEAM)' 'txaudit=$(TXAUDIT)' 'usbobs=$(USBOBS)' \
 		'stab=$(STAB)' 'stallsnap=$(STALLSNAP)' 'drainband=$(DRAINBAND)' \
 		'backend=$(BACKEND)' 'stage_size=$(STAGE_SIZE)' \
@@ -449,7 +456,9 @@ APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
 	-DWIFI_SKBHOLD=$(SKBHOLD) $(STAB_DEFS) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-DWIFI_FREEZE=$(FREEZE) -DWIFI_GEOCHK=$(GEOCHK) \
-	-DWIFI_STALLSNAP=$(STALLSNAP) $(DRAINBAND_DEFS) \
+	-DWIFI_STALLSNAP=$(STALLSNAP) \
+	-DWIFI_PINGSOAK=$(PINGSOAK) -DWIFI_PING_GAP_MS=$(PING_GAP_MS) \
+	$(DRAINBAND_DEFS) \
 	$(SEAM_DEFS) \
 	-I$(ROOT)/ports/linuxkpi-overlay/include \
 	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \

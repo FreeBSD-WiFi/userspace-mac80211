@@ -7,6 +7,12 @@
 typedef void *osMutexId_t;
 typedef void *osSemaphoreId_t;
 #define osWaitForever UINT32_MAX
+/* The image's critical-section extension (BSP platform/os/cmsis2): the
+ * backend uses it for the few-word re-arm/staging statistics.  The host harness
+ * is single-threaded where those are touched, so the fake is a no-op. */
+typedef uint32_t os_critical_state_t;
+os_critical_state_t osCriticalEnter(void);
+void osCriticalExit(os_critical_state_t state);
 osMutexId_t osMutexNew(const void *attr);
 void osMutexDelete(osMutexId_t id);
 int osMutexAcquire(osMutexId_t id, uint32_t timeout);

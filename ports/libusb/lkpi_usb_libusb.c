@@ -21,6 +21,148 @@
  * join case's census. */
 static struct lkpi_usb_libusb_stats g_stats;
 
+/* --- completion -> re-arm (D2) and staging cost (D3), always measured ----
+ *
+ * The engine hands a completion to its drain thread, which runs the driver's
+ * callback; the callback normally resubmits the same urb, and only then does
+ * the next transfer reach this backend.  That gap is the scheduling hop the
+ * throughput work has to price before changing anything (F9 plan §7).  One
+ * completion per endpoint is outstanding by design, so a single 64-bit stamp
+ * per endpoint is the whole re-arm state; the table is small and touched only
+ * on submit/completion.
+ *
+ * The staging cost is the second measurement: every unaligned buffer is
+ * allocated/copied/freed per transfer, and a static stage pool is only worth
+ * building if that allocation is a real fraction of the transfer (its wall
+ * time is added here; the free is not measured, so the number is a lower
+ * bound).
+ */
+#define LKPI_USB_REARM_EPS	8u
+
+struct lkpi_usb_rearm_obs {
+	uint8_t		addr;
+	uint8_t		used;
+	uint8_t		in;
+	uint64_t	done_ticks;
+	unsigned long	n;
+	unsigned long long total_us;
+	unsigned long	max_us;
+};
+
+static struct lkpi_usb_rearm_obs g_rearm[LKPI_USB_REARM_EPS];
+
+static uint64_t
+obs_now_us(void)
+{
+	uint32_t hz = lkpi_port_ticks_per_sec();
+	uint64_t t = lkpi_port_now_ticks();
+
+	return hz != 0u ? t * 1000000ull / (uint64_t)hz : 0ull;
+}
+
+static struct lkpi_usb_rearm_obs *
+rearm_obs_find(uint8_t addr)
+{
+	unsigned int i;
+
+	for (i = 0; i < LKPI_USB_REARM_EPS; i++) {
+		if (g_rearm[i].used != 0u && g_rearm[i].addr == addr)
+			return &g_rearm[i];
+	}
+	for (i = 0; i < LKPI_USB_REARM_EPS; i++) {
+		if (g_rearm[i].used == 0u) {
+			g_rearm[i].used = 1u;
+			g_rearm[i].addr = addr;
+			g_rearm[i].in = (addr & 0x80u) != 0u;
+			return &g_rearm[i];
+		}
+	}
+	return NULL;
+}
+
+static void
+rearm_note_done(uint8_t addr)
+{
+	os_critical_state_t csr;
+	struct lkpi_usb_rearm_obs *o;
+
+	if (lkpi_port_ticks_per_sec() == 0u)
+		return;
+	csr = osCriticalEnter();
+	o = rearm_obs_find(addr);
+	if (o != NULL)
+		o->done_ticks = lkpi_port_now_ticks();
+	osCriticalExit(csr);
+}
+
+static void
+rearm_note_submit(uint8_t addr)
+{
+	os_critical_state_t csr;
+	struct lkpi_usb_rearm_obs *o;
+	uint32_t hz;
+	uint64_t now, d;
+	unsigned long us;
+
+	hz = lkpi_port_ticks_per_sec();
+	if (hz == 0u)
+		return;
+	csr = osCriticalEnter();
+	o = rearm_obs_find(addr);
+	if (o != NULL) {
+		now = lkpi_port_now_ticks();
+		if (o->done_ticks != 0u && now > o->done_ticks) {
+			d = now - o->done_ticks;
+			us = (unsigned long)(d * 1000000ull / (uint64_t)hz);
+			o->n++;
+			o->total_us += us;
+			if (us > o->max_us)
+				o->max_us = us;
+		}
+		o->done_ticks = 0u;
+	}
+	osCriticalExit(csr);
+}
+
+static void
+rearm_aggregate(struct lkpi_usb_libusb_stats *out)
+{
+	os_critical_state_t csr;
+	unsigned int i;
+
+	csr = osCriticalEnter();
+	for (i = 0; i < LKPI_USB_REARM_EPS; i++) {
+		if (g_rearm[i].used == 0u)
+			continue;
+		if (g_rearm[i].in != 0u) {
+			out->rearm_in_n += g_rearm[i].n;
+			out->rearm_in_us += g_rearm[i].total_us;
+			if (g_rearm[i].max_us > out->rearm_in_max_us)
+				out->rearm_in_max_us = g_rearm[i].max_us;
+		} else {
+			out->rearm_out_n += g_rearm[i].n;
+			out->rearm_out_us += g_rearm[i].total_us;
+			if (g_rearm[i].max_us > out->rearm_out_max_us)
+				out->rearm_out_max_us = g_rearm[i].max_us;
+		}
+	}
+	osCriticalExit(csr);
+}
+
+static void
+bounce_cost_note(uint64_t t0)
+{
+	uint64_t now;
+
+	if (t0 == 0u)
+		return;
+	now = obs_now_us();
+	if (now < t0)
+		return;
+	g_stats.bounce_us_total += (unsigned long)(now - t0);
+	g_stats.bounce_us_n++;
+}
+
 /*
  * The seam-entry census (WIFI_SEAM, the F4 round).  A seam call that is
  * entered while interrupts are already masked and then takes a long time is
@@ -155,15 +297,33 @@ lkpi_usb_libusb_recover_note_data(void)
 void
 lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out)
 {
-	if (out != NULL)
-		*out = g_stats;
+	if (out == NULL)
+		return;
+	*out = g_stats;
+	rearm_aggregate(out);
 }
 
 void
 lkpi_usb_libusb_stats_reset(void)
 {
+	os_critical_state_t csr;
+
+	csr = osCriticalEnter();
 	memset(&g_stats, 0, sizeof(g_stats));
+	memset(g_rearm, 0, sizeof(g_rearm));
+	osCriticalExit(csr);
 	lkpi_usb_libusb_recover_reset();
+}
+
+static uint8_t
+urb_ep_addr(const struct lkpi_usb_be_urb *be)
+{
+	const struct lkpi_usb_libusb_ep *ep;
+
+	if (be == NULL || be->ep == NULL)
+		return 0u;
+	ep = (const struct lkpi_usb_libusb_ep *)be->ep->hcpriv;
+	return ep != NULL ? ep->addr : 0u;
 }
 
 static int
@@ -229,7 +389,7 @@ bounce_alloc(size_t len)
 {
 	void *raw;
 	uintptr_t p;
-	uint64_t t0 = seam_now_us();
+	uint64_t t0 = obs_now_us();
 
 	raw = osMemoryAlloc(len + LKPI_USB_BOUNCE_ALIGN + sizeof(void *));
 	if (raw == NULL) {
@@ -239,6 +399,7 @@ bounce_alloc(size_t len)
 	p = ((uintptr_t)raw + sizeof(void *) + LKPI_USB_BOUNCE_ALIGN - 1U) &
 	    ~(uintptr_t)(LKPI_USB_BOUNCE_ALIGN - 1U);
 	((void **)p)[-1] = raw;
+	bounce_cost_note(t0);
 	seam_max(&g_stats.bounce_us_max, t0);
 	return (void *)p;
 }
@@ -382,6 +543,10 @@ slot_finish(struct lkpi_usb_libusb *ctx, struct lkpi_usb_libusb_slot *slot,
 	}
 	lat_note(slot->t0_ticks, urb_is_in(be));
 	slot->t0_ticks = 0u;
+	/* The re-arm clock starts here: the driver callback below is what
+	 * resubmits the urb, so the gap this stamps is the whole
+	 * completion->next-submit hop the D2 question asks about. */
+	rearm_note_done(urb_ep_addr(be));
 	if (be->complete != NULL)
 		be->complete(be->arg, actual);
 
@@ -543,6 +708,8 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	 * how long the controller and the device hold the buffer. */
 	slot->t0_ticks = lkpi_port_now_ticks();
 	rc = libusb_submit_transfer(slot->xfer);
+	if (rc == 0)
+		rearm_note_submit(ep->addr);
 	if (rc != 0) {
 		slot->t0_ticks = 0u;
 		if (slot->bounce != NULL) {

@@ -40,6 +40,16 @@ void osMutexDelete(osMutexId_t id)
 	}
 }
 
+os_critical_state_t osCriticalEnter(void)
+{
+	return 0u;
+}
+
+void osCriticalExit(os_critical_state_t state)
+{
+	(void)state;
+}
+
 int osMutexAcquire(osMutexId_t id, uint32_t timeout)
 {
 	(void)timeout;

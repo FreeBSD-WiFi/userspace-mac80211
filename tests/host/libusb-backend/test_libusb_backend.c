@@ -603,6 +603,65 @@ test_kill_race(void)
 	teardown();
 }
 
+/* The two always-measured prices the F9 plan needs before it changes any
+ * scheduling: (1) the completion->next-submit gap of one endpoint (the engine
+ * drain + driver callback + resubmit hop) and (2) the staging allocation's own
+ * wall time for an unaligned transfer.  The fake clock is real monotonic time
+ * at 1 tick = 1 us, so a sleep between the completion and the resubmit is a
+ * lower bound the test can assert. */
+static void
+test_rearm_bounce(void)
+{
+	struct lkpi_usb_libusb_stats st;
+	struct lkpi_usb_be_urb be;
+	struct libusb_transfer *t;
+	unsigned char raw[192];
+	int rc;
+
+	setup();
+	lkpi_usb_libusb_stats_reset();
+
+	/* first transfer, deliberately unaligned: the staging block runs */
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = raw + 1;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	rc = lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be);
+	assert(rc == 0);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 64);
+	assert(completions == 1);
+
+	usleep(3000);
+
+	/* the driver resubmits: this closes the re-arm gap */
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = raw + 1;
+	be.transfer_buffer_length = 64;
+	be.complete = done;
+	rc = lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be);
+	assert(rc == 0);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 64);
+	assert(completions == 2);
+
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.rearm_in_n == 1u);
+	assert(st.rearm_in_us >= 3000u);
+	assert(st.rearm_in_max_us >= 3000u);
+	assert(st.rearm_out_n == 0u);
+	assert(st.bounce_allocs == 2u);
+	assert(st.bounce_us_n == 2u);
+	assert(st.bounce_us_total <= st.bounce_us_max * st.bounce_us_n);
+	teardown();
+}
+
 /* A kill with no submitted transfer is an invalid request, not a completion. */
 static void
 test_kill_unsubmitted(void)
@@ -635,6 +694,7 @@ main(void)
 	test_kill_deferred();
 	test_kill_race();
 	test_kill_unsubmitted();
-	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll/recover/backoff/seam/kill-contract)\n");
+	test_rearm_bounce();
+	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll/recover/backoff/seam/kill-contract/rearm-bounce)\n");
 	return 0;
 }

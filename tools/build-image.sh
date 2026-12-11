@@ -61,6 +61,10 @@ case "$BACKEND" in
 esac
 USBRECOVER="${USBRECOVER:-$DEF_USBRECOVER}"
 SOAK="${SOAK:-0}"
+# The idle arm: >0 runs that many pings to the AP (PING_GAP_MS apart) instead
+# of the TCP phase table.  600/200 is the empty-link control, 1800/1000 T3.1.
+PINGSOAK="${PINGSOAK:-0}"
+PING_GAP_MS="${PING_GAP_MS:-200}"
 SKBQ="${SKBQ:-0}"
 LADDER="${LADDER:-0}"
 SKBHOLD="${SKBHOLD:-0}"
@@ -99,15 +103,17 @@ make -C "$BSP" PROFILE="$PROFILE" LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" \
 	FREEZE="$FREEZE" LIBUSB="$LIBUSB" lib
 make -C "$ROOT" APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
 	USBRECOVER="$USBRECOVER" SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" \
+	PINGSOAK="$PINGSOAK" PING_GAP_MS="$PING_GAP_MS" \
 	SKBHOLD="$SKBHOLD" FREEZE="$FREEZE" GEOCHK="$GEOCHK" SEAM="$SEAM" \
 	STALLSNAP="$STALLSNAP" DRAINBAND="$DRAINBAND" \
 	TXAUDIT="$TXAUDIT" USBOBS="$USBOBS" BACKEND="$BACKEND" \
 	STAGE_SIZE="$STAGE_SIZE" STAGE_SLOTS="$STAGE_SLOTS" \
 	CHERRYUSB_SLOTS="$CHERRYUSB_SLOTS" image
-printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s lwiperf_client=%ss\n' \
+printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s lwiperf_client=%ss\n' \
 	"$ROOT/build/rtos.bin" "$(stat -c '%s' "$ROOT/build/rtos.bin")" \
 	"$APP" "$BACKEND" "$LIBUSB" "$STAGE_SIZE" "$STAGE_SLOTS" \
 	"$CHERRYUSB_SLOTS" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" \
-	"$SKBQ" "$LADDER" "$SKBHOLD" "$FREEZE" "$GEOCHK" "$SEAM" \
-	"$TXAUDIT" "$USBOBS" "$LWIPERF_CLIENT_SEC"
+	"$SKBQ" "$LADDER" "$PINGSOAK" "$PING_GAP_MS" "$SKBHOLD" "$FREEZE" \
+	"$GEOCHK" "$SEAM" "$TXAUDIT" "$USBOBS" "$STALLSNAP" "$DRAINBAND" \
+	"$LWIPERF_CLIENT_SEC"
 PROFILE="$PROFILE" "$ROOT/tools/check-image.sh"
