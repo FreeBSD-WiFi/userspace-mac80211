@@ -148,14 +148,15 @@ seam_origin(const char *tag, const struct sk_buff *skb)
 
 static void
 seam_raw_capture(struct seam_raw_evt *e, struct sk_buff_head *q,
-    const struct sk_buff *skb, const void *ra)
+    const struct sk_buff *skb, const void *ra, unsigned int qlen,
+    const void *qnext, const void *qprev)
 {
 	if (e->armed)
 		return;
-	e->qlen = q != NULL ? (unsigned int)q->qlen : 0u;
+	e->qlen = qlen;
 	e->q = q;
-	e->qnext = q != NULL ? q->next : NULL;
-	e->qprev = q != NULL ? q->prev : NULL;
+	e->qnext = qnext;
+	e->qprev = qprev;
 	e->skb = skb;
 	e->owner = skb != NULL ? skb->_queue : NULL;
 	e->prev = skb != NULL ? skb->prev : NULL;
@@ -330,7 +331,8 @@ seam_qtail_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
 		return;
 	g_seam_qtail_owned++;
 	if (raw) {
-		seam_raw_capture(&seam_raw_qtail, q, skb, ra);
+		seam_raw_capture(&seam_raw_qtail, q, skb, ra, qlen, qnext,
+		    qprev);
 		return;
 	}
 	if (seam_qtail_printed >= SEAM_PRINT_MAX)
@@ -375,13 +377,13 @@ extern struct sk_buff *__real_lkpi_skb_do_dequeue(struct sk_buff_head *q);
 
 static void
 seam_deq_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
-    unsigned int qlen, const void *qnext, int raw)
+    unsigned int qlen, const void *qnext, const void *qprev, int raw)
 {
 	if (skb == NULL || skb->_queue == NULL)
 		return;
 	g_seam_deq_owned++;
 	if (raw) {
-		seam_raw_capture(&seam_raw_deq, q, skb, ra);
+		seam_raw_capture(&seam_raw_deq, q, skb, ra, qlen, qnext, qprev);
 		return;
 	}
 	if (seam_deq_printed >= SEAM_PRINT_MAX)
@@ -402,9 +404,11 @@ __wrap_lkpi_skb_dequeue(struct sk_buff_head *q)
 	struct sk_buff *skb;
 	unsigned int qlen = q != NULL ? (unsigned int)q->qlen : 0u;
 	const void *qnext = q != NULL ? q->next : NULL;
+	const void *qprev = q != NULL ? q->prev : NULL;
 
 	skb = __real_lkpi_skb_dequeue(q);
-	seam_deq_note(q, skb, __builtin_return_address(0), qlen, qnext, 0);
+	seam_deq_note(q, skb, __builtin_return_address(0), qlen, qnext,
+	    qprev, 0);
 	return skb;
 }
 
@@ -414,9 +418,11 @@ __wrap_lkpi_skb_do_dequeue(struct sk_buff_head *q)
 	struct sk_buff *skb;
 	unsigned int qlen = q != NULL ? (unsigned int)q->qlen : 0u;
 	const void *qnext = q != NULL ? q->next : NULL;
+	const void *qprev = q != NULL ? q->prev : NULL;
 
 	skb = __real_lkpi_skb_do_dequeue(q);
-	seam_deq_note(q, skb, __builtin_return_address(0), qlen, qnext, 1);
+	seam_deq_note(q, skb, __builtin_return_address(0), qlen, qnext,
+	    qprev, 1);
 	return skb;
 }
 
@@ -433,7 +439,10 @@ seam_unlink_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
 		return;
 	g_seam_unlink_owned++;
 	if (raw) {
-		seam_raw_capture(&seam_raw_unlink, q, skb, ra);
+		seam_raw_capture(&seam_raw_unlink, q, skb, ra,
+		    q != NULL ? (unsigned int)q->qlen : 0u,
+		    q != NULL ? q->next : NULL,
+		    q != NULL ? q->prev : NULL);
 		return;
 	}
 	if (seam_unlink_printed >= SEAM_PRINT_MAX)
