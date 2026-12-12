@@ -174,6 +174,11 @@ ifeq ($(filter $(USBPOLL),0 1),)
 $(error unknown USBPOLL '$(USBPOLL)': the arms are 0 (seam off) and 1 (seam on))
 endif
 SOAK ?= 0
+# The uplink lwiperf client's own duration (seconds).  The BSP passes its copy
+# as -DLWIPERF_CLIENT_DURATION_S for its own net build, but the app's TU is
+# built here: without this the 360 s soak uplink client still stopped at the
+# lwipopts.h default of 30 s (2026-12-13 final5 n1 INVALID).
+LWIPERF_CLIENT_SEC ?= 30
 ifeq ($(filter $(SOAK),0 1),)
 $(error unknown SOAK '$(SOAK)': the arms are 0 (six 30 s windows) and 1 (two 360 s windows))
 endif
@@ -598,6 +603,7 @@ APP_SRCS_REL += $(patsubst $(ROOT)/apps/%,%,$(filter-out \
 endif
 APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
 APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
+	-DLWIPERF_CLIENT_DURATION_S=$(LWIPERF_CLIENT_SEC) \
 	-DWIFI_CPU_HZ=$(WIFI_CPU_HZ)u -DWIFI_USBINFLIGHT=$(USBINFLIGHT) \
 	-DWIFI_BITE=$(BSP_USB_BITE) $(AIR_DEFS) \
 	-DWIFI_SKBHOLD=$(SKBHOLD) $(STAB_DEFS) \
