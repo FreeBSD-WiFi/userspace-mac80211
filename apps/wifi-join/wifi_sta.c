@@ -94,18 +94,21 @@ console_line_init(void)
 		g_console_mtx = osMutexNew(NULL);
 }
 
-static void
-console_line_write(const char *line)
+/* Format AND write under one lock.  The 2026-12-11 fix serialised the UART
+ * writes (two tasks' lines used to split a bench anchor), but the newlib
+ * vsnprintf still ran outside the lock.  It keeps its state in one shared
+ * reent block, so two task-context callers formatting at the same time
+ * corrupted it: the F10 keepalive boot died in _svfprintf_r with a
+ * 0xffffffc8 reent pointer from the tput-mon task.  The KPI log sink writes
+ * the UART directly and never comes through here, so holding this mutex
+ * across the format cannot wedge the engine (the 2026-12-11 wedge was the
+ * sink taking it). */
+static int
+console_line_acquire(void)
 {
-	int locked = 0;
-
-	if (g_console_mtx != NULL && osThreadGetId() != NULL) {
-		locked = osMutexAcquire(g_console_mtx, osWaitForever) == osOK;
-	}
-	uart_early_puts(line);
-	uart_early_putc('\n');
-	if (locked)
-		(void)osMutexRelease(g_console_mtx);
+	if (g_console_mtx != NULL && osThreadGetId() != NULL)
+		return osMutexAcquire(g_console_mtx, osWaitForever) == osOK;
+	return 0;
 }
 
 /* The KPI log sink must NOT take the line mutex.  It is reached from inside
@@ -139,13 +142,18 @@ usb_console_line(const char *fmt, ...)
 {
 	char line[256];
 	va_list ap;
+	int locked;
 
 	if (fmt == NULL)
 		return;
+	locked = console_line_acquire();
 	va_start(ap, fmt);
 	(void)vsnprintf(line, sizeof(line), fmt, ap);
 	va_end(ap);
-	console_line_write(line);
+	uart_early_puts(line);
+	uart_early_putc('\n');
+	if (locked)
+		(void)osMutexRelease(g_console_mtx);
 }
 
 static void
