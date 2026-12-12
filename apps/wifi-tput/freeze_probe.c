@@ -54,6 +54,103 @@ extern volatile uint32_t g_geo_bad;
 
 volatile uint32_t g_wit_beat;
 
+/*
+ * Scheduler witness (WIFI_SCHEDOBS, F10): the 100 Hz PPI sampler records
+ * *which task* is current every tick while the throughput case is inside a
+ * detected stall.  The stall tokens can say the engine holds the receive
+ * urb and the controller has not produced a completion; they cannot say
+ * whether the drain thread was ever scheduled during those 6-11 s.  The F10
+ * L1 Linux run starved its userspace iperf server for 7 s while the data
+ * plane kept flowing, so "the receive path is fine, the process was not
+ * scheduled" is a shape this line must be able to tell from "the endpoint
+ * has no completion".  Reads only scheduler state; no FreeRTOS API call
+ * (the sampler is above the API ceiling).
+ */
+#ifndef WIFI_SCHEDOBS
+#define WIFI_SCHEDOBS	0
+#endif
+#if WIFI_SCHEDOBS
+#include "schedobs.h"
+static struct schedobs_row schedobs[SCHEDOBS_SLOTS];
+static volatile uint32_t schedobs_other;
+static volatile uint32_t schedobs_on;
+static volatile uint32_t schedobs_total;
+
+static void
+schedobs_sample(void)
+{
+	const char *name;
+	uint32_t i;
+
+	if (schedobs_on == 0u)
+		return;
+	name = freeze_task_name();
+	schedobs_total++;
+	for (i = 0u; i < SCHEDOBS_SLOTS; i++) {
+		if (schedobs[i].name == name) {
+			schedobs[i].n++;
+			return;
+		}
+		if (schedobs[i].name == NULL) {
+			schedobs[i].name = name;
+			schedobs[i].n = 1u;
+			return;
+		}
+	}
+	schedobs_other++;
+}
+
+void
+schedobs_start(void)
+{
+	uint32_t i;
+
+	schedobs_on = 0u;
+	for (i = 0u; i < SCHEDOBS_SLOTS; i++) {
+		schedobs[i].name = NULL;
+		schedobs[i].n = 0u;
+	}
+	schedobs_other = 0u;
+	schedobs_total = 0u;
+	schedobs_on = 1u;
+}
+
+void
+schedobs_stop(void)
+{
+	schedobs_on = 0u;
+}
+
+unsigned int
+schedobs_dump(struct schedobs_row *out, unsigned int max)
+{
+	unsigned int i, n = 0u;
+
+	if (out == NULL)
+		return 0u;
+	for (i = 0u; i < SCHEDOBS_SLOTS && n < max; i++) {
+		if (schedobs[i].name == NULL || schedobs[i].n == 0u)
+			continue;
+		out[n].name = schedobs[i].name;
+		out[n].n = schedobs[i].n;
+		n++;
+	}
+	return n;
+}
+
+unsigned int
+schedobs_other_count(void)
+{
+	return (unsigned int)schedobs_other;
+}
+
+unsigned int
+schedobs_total_count(void)
+{
+	return (unsigned int)schedobs_total;
+}
+#endif /* WIFI_SCHEDOBS */
+
 #define PROBE_HZ		100u
 #define PROBE_GRACE		300u	/* 3 s: let the monitor/witness start */
 #define PROBE_HB_FIRES		1000u	/* 10 s */
@@ -163,6 +260,9 @@ probe_irq(void *arg)
 	pc_ring[pc_head++ & 7u] = pc;
 
 	probe_n++;
+#if WIFI_SCHEDOBS
+	schedobs_sample();
+#endif
 	tick = g_freeze_tick_hb;
 	wit = g_wit_beat;
 	mon = g_mon_beat;

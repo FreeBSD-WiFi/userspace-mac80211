@@ -91,6 +91,9 @@ void fake_libusb_complete(struct libusb_transfer *transfer,
     enum libusb_transfer_status status, int actual);
 void fake_libusb_set_control_rc(int rc);
 void fake_libusb_set_bulk_rc(int rc);
+/* force the next libusb_submit_transfer() calls to fail with rc (the failed
+ * submit's slot release is what the ledger's RELEASE transition records) */
+void fake_libusb_set_submit_rc(int rc);
 void fake_libusb_poll_arm(struct libusb_transfer *transfer);
 /* 1 = cancel returns 0 and leaves the completion for the test to
  * deliver later (the real adapter's event-thread handoff shape) */

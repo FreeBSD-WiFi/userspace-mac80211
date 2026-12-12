@@ -662,6 +662,215 @@ test_rearm_bounce(void)
 	teardown();
 }
 
+/*
+ * The per-slot ledger's first question (F9, 2026-12-11): the engine said an IN
+ * urb was in flight while the backend said active_in=0. This test arms one
+ * receive transfer and reads the table before any completion, so it can show
+ * what "armed" looks like when it is real: exactly one slot in state 1 with
+ * the IN direction, the urb pointer and a nonzero submit age, and a scan side
+ * that agrees with the historical counter.
+ */
+static void
+test_slot_rows_lost_completion(void)
+{
+	struct lkpi_usb_libusb_slot_row rows[LKPI_USB_LIBUSB_SLOTS];
+	struct lkpi_usb_libusb_stats st;
+	struct lkpi_usb_be_urb be;
+	uint8_t buf[64];
+	unsigned int active = 0;
+	int n, i;
+
+	setup();
+	lkpi_usb_libusb_stats_reset();
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = sizeof(buf);
+	be.complete = done;
+	assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) == 0);
+	assert(fake_libusb_active() != NULL);
+
+	/* the fake clock is real monotonic time: one sleep makes age nonzero */
+	usleep(2000);
+
+	n = lkpi_usb_libusb_slot_rows(rows,
+	    (int)(sizeof(rows) / sizeof(rows[0])));
+	assert(n == LKPI_USB_LIBUSB_SLOTS);
+	for (i = 0; i < n; i++) {
+		if (rows[i].state == 0)
+			continue;
+		active++;
+		assert(rows[i].state == 1);
+		assert(rows[i].dir_in == 1);
+		assert(rows[i].ep == 0x84);
+		assert(rows[i].len == sizeof(buf));
+		assert(rows[i].be == &be);
+		assert(rows[i].submit_seq == 1ul);
+		assert(rows[i].cb_seq == 0ul);
+		assert(rows[i].age_us > 0ul);
+	}
+	assert(active == 1u);
+
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.active_in == 1u);
+	assert(st.active_in_scan == 1u);
+	assert(st.active_out == 0u);
+	assert(st.active_out_scan == 0u);
+	assert(st.active_mismatch_in == 0u);
+	assert(st.active_mismatch_out == 0u);
+	assert(st.slot_state_count[0] == LKPI_USB_LIBUSB_SLOTS - 1u);
+	assert(st.slot_state_count[1] == 1u);
+	assert(st.slot_state_count[2] == 0u);
+
+	/* kill the armed transfer so fini has nothing to abandon */
+	assert(lkpi_usb_libusb_be_ops()->kill_urb(&ctx, &be) == 0);
+	teardown();
+}
+
+/*
+ * The second ledger shape: a slot handed out and given back without a
+ * completion (a failed submit). The depth counters must come back to zero, the
+ * table must show every slot free again, and the transcript must carry the
+ * RELEASE transition that explains why no completion will arrive.
+ */
+static void
+test_slot_rows_release(void)
+{
+	struct lkpi_usb_libusb_slot_row rows[LKPI_USB_LIBUSB_SLOTS];
+	struct lkpi_usb_be_ev evs[LKPI_USB_EV_RING];
+	struct lkpi_usb_libusb_stats st;
+	struct lkpi_usb_be_urb be;
+	uint8_t buf[64];
+	int n, i;
+
+	setup();
+	lkpi_usb_libusb_stats_reset();
+	fake_libusb_set_submit_rc(LIBUSB_ERROR_NO_MEM);
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = sizeof(buf);
+	be.complete = done;
+	assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) ==
+	    -LKPI_USB_BE_ERR_NOMEM);
+	fake_libusb_set_submit_rc(0);
+
+	n = lkpi_usb_libusb_slot_rows(rows,
+	    (int)(sizeof(rows) / sizeof(rows[0])));
+	assert(n == LKPI_USB_LIBUSB_SLOTS);
+	for (i = 0; i < n; i++)
+		assert(rows[i].state == 0);
+
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.submits == 1u);
+	assert(st.completions == 0u);
+	assert(st.active_in == 0u);
+	assert(st.active_in_scan == 0u);
+	assert(st.active_mismatch_in == 0u);
+	assert(st.slot_state_count[0] == LKPI_USB_LIBUSB_SLOTS);
+	assert(st.slot_state_count[1] == 0u);
+
+	n = lkpi_usb_libusb_ev_dump(evs,
+	    (int)(sizeof(evs) / sizeof(evs[0])));
+	assert(n == 1);
+	assert(evs[0].kind == LKPI_USB_EV_RELEASE);
+	assert(evs[0].dir == 1u);
+	assert(evs[0].ep == 0x84);
+	assert(evs[0].len == sizeof(buf));
+	assert(evs[0].be == &be);
+	teardown();
+}
+
+/*
+ * The duplicate/stale-callback shape and the ring's wrap. The fake delivers the
+ * same transfer's callback a second time after the slot was freed; the backend
+ * already counts that as a duplicate (dup_callbacks), and the ledger must name
+ * it too. Then 30 submit/complete cycles (90 transitions) prove the ring keeps
+ * the newest 64 in chronological order.
+ */
+static void
+test_ev_ring_dup(void)
+{
+	struct lkpi_usb_be_ev evs[LKPI_USB_EV_RING];
+	struct lkpi_usb_libusb_stats st;
+	struct lkpi_usb_be_urb be;
+	struct libusb_transfer *t;
+	uint8_t buf[64];
+	unsigned int i, dup = 0, j;
+	int n;
+
+	setup();
+	lkpi_usb_libusb_stats_reset();
+	memset(&be, 0, sizeof(be));
+	be.hport = &port;
+	be.ep = &ep;
+	be.transfer_buffer = buf;
+	be.transfer_buffer_length = sizeof(buf);
+	be.complete = done;
+	assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) == 0);
+	t = fake_libusb_active();
+	assert(t != NULL);
+	fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED, 64);
+	assert(completions == 1);
+
+	/* the same libusb transfer object delivered once more: a stale/duplicate
+	 * completion after the slot was freed */
+	fake_libusb_complete(t, LIBUSB_TRANSFER_CANCELLED, 0);
+	assert(completions == 1);
+	lkpi_usb_libusb_stats_get(&st);
+	assert(st.dup_callbacks == 1u);
+	n = lkpi_usb_libusb_ev_dump(evs,
+	    (int)(sizeof(evs) / sizeof(evs[0])));
+	assert(n >= 4);		/* SUBMIT, CB, FINISH, second CB, DUP */
+	for (j = 0; j < (unsigned int)n; j++)
+		if (evs[j].kind == LKPI_USB_EV_DUP)
+			dup++;
+	assert(dup == 1u);
+
+	/* wrap: 30 transfers = 90 transitions, the ring keeps the newest 64 in
+	 * oldest-first order. Event 26 (0-based) of the 90 is the FINISH of
+	 * transfer 8 (len 9), then transfer 9..29 follow as SUBMIT/CB/FINISH.
+	 * A fresh backend instance restarts the per-slot submit/cb sequence
+	 * counters; the duplicate above deliberately left them out of phase. */
+	teardown();
+	setup();
+	lkpi_usb_libusb_stats_reset();
+	for (i = 0; i < 30u; i++) {
+		memset(&be, 0, sizeof(be));
+		be.hport = &port;
+		be.ep = &ep;
+		be.transfer_buffer = buf;
+		be.transfer_buffer_length = i + 1u;
+		be.complete = done;
+		assert(lkpi_usb_libusb_be_ops()->submit_urb(&ctx, &be) == 0);
+		t = fake_libusb_active();
+		assert(t != NULL);
+		fake_libusb_complete(t, LIBUSB_TRANSFER_COMPLETED,
+		    (int)(i + 1u));
+	}
+	n = lkpi_usb_libusb_ev_dump(evs,
+	    (int)(sizeof(evs) / sizeof(evs[0])));
+	assert(n == LKPI_USB_EV_RING);
+	assert(evs[0].kind == LKPI_USB_EV_FINISH);
+	assert(evs[0].len == 9u);
+	for (i = 1u; i < LKPI_USB_EV_RING; i += 3u) {
+		unsigned int len = 10u + (i - 1u) / 3u;
+
+		assert(evs[i].kind == LKPI_USB_EV_SUBMIT);
+		assert(evs[i].len == len);
+		assert(evs[i + 1u].kind == LKPI_USB_EV_CB);
+		assert(evs[i + 1u].len == len);
+		assert(evs[i + 2u].kind == LKPI_USB_EV_FINISH);
+		assert(evs[i + 2u].len == len);
+	}
+	/* oldest first: the clock never runs backwards across the copy */
+	for (i = 1u; i < LKPI_USB_EV_RING; i++)
+		assert(evs[i - 1u].tick <= evs[i].tick);
+	teardown();
+}
+
 /* A kill with no submitted transfer is an invalid request, not a completion. */
 static void
 test_kill_unsubmitted(void)
@@ -695,6 +904,9 @@ main(void)
 	test_kill_race();
 	test_kill_unsubmitted();
 	test_rearm_bounce();
-	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll/recover/backoff/seam/kill-contract/rearm-bounce)\n");
+	test_slot_rows_lost_completion();
+	test_slot_rows_release();
+	test_ev_ring_dup();
+	printf("libusb-backend: PASS (control/async/sync/kill/zlp/census/poll/recover/backoff/seam/kill-contract/rearm-bounce/urb-ledger)\n");
 	return 0;
 }

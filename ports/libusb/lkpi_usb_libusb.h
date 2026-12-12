@@ -22,6 +22,36 @@ extern "C" {
 
 #define LKPI_USB_LIBUSB_SLOTS	32
 
+/*
+ * The URB ledger arm (WIFI_URBLEDGER): a per-slot transition transcript for
+ * the receive stall the depth counters could not explain.
+ *
+ * Why it exists: on 2026-12-11 (F9, runs/rtw88/2026-12-11-s5-stab/f9-libusb)
+ * one snapshot said the engine held an in-flight receive urb (in_flight=1,
+ * qlen=3) while this backend reported active_in=0, and the controller view
+ * said the TD was armed with the endpoint running. Three counters read at
+ * three instants cannot say which shape is true: (a) a slot is active and the
+ * completion was lost, (b) a slot was released while the engine still holds
+ * the urb, or (c) a slot was released and a stale callback arrived later. A
+ * depth counter is one number; this ledger keeps the transitions, so the
+ * state machine is auditable after the fact instead of re-sampled and guessed.
+ *
+ * 0 (delivery default) compiles every recorder call to nothing: no clock
+ * stamp, no ring store, no print. 1 turns on a 64-entry ring; each event
+ * writer stays a handful of stores inside the same short critical section the
+ * always-measured counters use. Observations only - no data-path decision
+ * reads the ring, and recording never changes a return value or the ordering
+ * of completions. Only the asynchronous slot state machine is recorded;
+ * synchronous bulk/interrupt (timeout != 0) and control transfers never take
+ * a slot and therefore produce no events.
+ */
+#ifndef WIFI_URBLEDGER
+#define WIFI_URBLEDGER	0
+#endif
+
+/* one transition ring slot (see lkpi_usb_libusb_ev_dump()) */
+#define LKPI_USB_EV_RING	64
+
 struct usb_device;
 struct usb_interface;
 
@@ -50,6 +80,80 @@ struct lkpi_usb_libusb_slot {
 	uint64_t			t0_ticks;	/* submit stamp, see the seam below */
 	unsigned long			submit_seq;	/* slots handed out for this slot */
 	unsigned long			cb_seq;		/* data callbacks run */
+	int				last_status;	/* be errorcode of the last completion */
+};
+
+/*
+ * One recorded transition of a slot's state machine. tick is the image's
+ * monotonic clock (lkpi_port_now_ticks()); slot is the table index; dir is 1
+ * for IN (the urb reads the device) and 0 for OUT; ep is the endpoint address
+ * the urb targeted; len and status mean what the kind says (see the enum); be
+ * is the engine urb pointer, so a slot row and an event can be correlated
+ * without guessing which transfer they describe.
+ */
+struct lkpi_usb_be_ev {
+	uint64_t	tick;
+	uint8_t		slot;
+	uint8_t		kind;
+	uint8_t		dir;
+	uint8_t		ep;
+	uint32_t	len;
+	int		status;
+	const void	*be;
+};
+
+/*
+ * The transition kinds, in the order one completion cycle normally produces
+ * them (the ring keeps oldest first, see lkpi_usb_libusb_ev_dump()):
+ *   SUBMIT  libusb_submit_transfer() accepted the data transfer (status 0,
+ *           len = the requested length)
+ *   CB      the data transfer's libusb callback entered (status = the raw
+ *           libusb_transfer_status value, len = actual_length)
+ *   FINISH  slot_finish(): the completion is about to be handed to the driver
+ *           (status = be->errorcode, 0 or negative, len = be->actual_length)
+ *   RELEASE the slot was given back without a completion (a failed submit or
+ *           a failed staging allocation; status 0, len = requested length)
+ *   KILL    kill_urb() found the slot and started the cancel (status 0)
+ *   DUP     a data callback arrived for a slot whose cb_seq has caught up with
+ *           submit_seq: the libusb transfer object was delivered twice, or a
+ *           stale completion arrived after the slot was reused (status = raw
+ *           libusb status, len = xfer->length)
+ *   ZLP     the zero-length-packet stage was re-submitted (status = the
+ *           libusb_submit_transfer() return code, len 0)
+ */
+enum lkpi_usb_be_ev_kind {
+	LKPI_USB_EV_SUBMIT = 0,
+	LKPI_USB_EV_CB,
+	LKPI_USB_EV_FINISH,
+	LKPI_USB_EV_RELEASE,
+	LKPI_USB_EV_KILL,
+	LKPI_USB_EV_DUP,
+	LKPI_USB_EV_ZLP,
+};
+
+/*
+ * One slot-table row, as read by lkpi_usb_libusb_slot_rows(). This is the
+ * "is anything really armed" side of the F9 contradiction: state/be/dir_in
+ * say what the backend owns at the sampling instant, while the depth counters
+ * say what it believes it owns. len is the armed urb's requested length (0
+ * when free); last_status is the be errorcode of the last completion that ran
+ * on this slot and deliberately survives slot reuse (the history is the
+ * point); bounce/zlp are the staging and zero-length-packet stages of the
+ * armed transfer.
+ */
+struct lkpi_usb_libusb_slot_row {
+	unsigned int	slot;		/* table index 0..LKPI_USB_LIBUSB_SLOTS-1 */
+	int		state;		/* 0 free, 1 active, 2 completing */
+	uint8_t		ep;		/* endpoint address of the armed urb */
+	int		dir_in;		/* the armed urb reads the device */
+	uint32_t	len;		/* be->transfer_buffer_length, 0 if free */
+	unsigned int	bounce;		/* a private staging block is armed */
+	unsigned int	zlp;		/* the ZLP stage is pending/armed */
+	unsigned long	age_us;		/* submit -> now, 0 when free/no clock */
+	const void	*be;		/* the engine urb, NULL when free */
+	unsigned long	submit_seq;	/* slots handed out for this slot */
+	unsigned long	cb_seq;		/* data callbacks run */
+	int		last_status;	/* be->errorcode of the last completion */
 };
 
 struct lkpi_usb_libusb {
@@ -158,6 +262,23 @@ struct lkpi_usb_libusb_stats {
 	unsigned long	active_out;
 	unsigned long	active_high_in;
 	unsigned long	active_high_out;
+	/*
+	 * The scan side of the depth census. active_in/active_out above stay the
+	 * historical counters (incremented when a slot is handed out, decremented
+	 * when it is released or finished); the _scan values are recomputed by
+	 * walking the slot table at read time, under the same backend lock, and
+	 * the mismatch is the absolute difference between the two. They exist
+	 * because the F9 stall (2026-12-11) left "engine: in_flight=1" and
+	 * "backend: active_in=0" in the same snapshot: when the counter and the
+	 * table disagree, that drift is itself the observation, and a reader must
+	 * be able to see it instead of trusting one number. slot_state_count is
+	 * the table walk's 0/1/2 histogram.
+	 */
+	unsigned long	active_in_scan;
+	unsigned long	active_out_scan;
+	unsigned long	active_mismatch_in;
+	unsigned long	active_mismatch_out;
+	unsigned long	slot_state_count[3];
 	struct lkpi_usb_lat lat_in;
 	struct lkpi_usb_lat lat_out;
 	/*
@@ -201,6 +322,28 @@ struct lkpi_usb_libusb_stats {
 
 void lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out);
 void lkpi_usb_libusb_stats_reset(void);
+
+/*
+ * The URB ledger readers (see the WIFI_URBLEDGER block at the top and the
+ * ring/type comments above). Both are safe from task context, bounded by the
+ * caller's buffer and never allocate.
+ *
+ * slot_rows() fills one row per slot in slot-index order and returns the
+ * number of rows written; 0 when no backend is attached or its mutex is not
+ * available. It takes the backend's mutex the same way the rest of this file
+ * does, so a snapshot task may call it while transfers are in flight.
+ *
+ * ev_dump() copies the newest min(recorded, max) transition records in
+ * chronological order, oldest first, and returns the number copied; 0 when
+ * the WIFI_URBLEDGER arm is off or nothing has been recorded. The copy is
+ * taken under the same short critical section the writers use. A census
+ * phase boundary that calls lkpi_usb_libusb_stats_reset() empties the ring
+ * too, so a dump after a reset covers only transitions since that reset.
+ */
+int lkpi_usb_libusb_slot_rows(struct lkpi_usb_libusb_slot_row *out, int max);
+/* the no-mutex variant for the fault reporter (see the .c comment) */
+int lkpi_usb_libusb_slot_rows_raw(struct lkpi_usb_libusb_slot_row *out, int max);
+int lkpi_usb_libusb_ev_dump(struct lkpi_usb_be_ev *out, int max);
 
 /*
  * The image's monotonic clock seam, in hardware ticks (24 MHz on this board:

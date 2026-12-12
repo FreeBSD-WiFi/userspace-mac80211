@@ -21,6 +21,60 @@
  * join case's census. */
 static struct lkpi_usb_libusb_stats g_stats;
 
+/*
+ * The attached backend instance. stats_get()/slot_rows()/ev_dump() take no
+ * ctx argument (the app snapshot task calls them from a census), so
+ * lkpi_usb_libusb_init()/fini() publish and clear the one live instance here.
+ * On the board this is the same context the class hook owns as
+ * g_lkpi_usb_libusb in ports/libusb/lkpi_usbh_libusb.c (that static is not
+ * visible from this translation unit); the host test registers its own
+ * context through init() the same way.
+ */
+static struct lkpi_usb_libusb *g_backend;
+
+/*
+ * The URB ledger (WIFI_URBLEDGER, see lkpi_usb_libusb.h): a per-slot
+ * transition ring. The writers sit in the submit callback/kill paths and take
+ * one short critical section, which is the same synchronization the
+ * always-measured counters use; the dump copies under the same section. Off
+ * builds see only the empty macro below, so no store or clock read remains.
+ */
+#if WIFI_URBLEDGER
+static struct lkpi_usb_be_ev g_ev[LKPI_USB_EV_RING];
+static unsigned int g_ev_head;		/* next write index */
+static unsigned long g_ev_n;		/* total recorded (saturating) */
+
+static void
+ledger_ev(uint8_t kind, unsigned int slot, int dir, uint8_t ep, uint32_t len,
+    int status, const void *be)
+{
+	os_critical_state_t csr;
+	struct lkpi_usb_be_ev *ev;
+
+	csr = osCriticalEnter();
+	ev = &g_ev[g_ev_head];
+	ev->tick = lkpi_port_now_ticks();
+	ev->slot = (uint8_t)slot;
+	ev->kind = kind;
+	ev->dir = (uint8_t)(dir != 0);
+	ev->ep = ep;
+	ev->len = len;
+	ev->status = status;
+	ev->be = be;
+	if (++g_ev_head == LKPI_USB_EV_RING)
+		g_ev_head = 0u;
+	if (g_ev_n < 0xFFFFFFFFul)
+		g_ev_n++;
+	osCriticalExit(csr);
+}
+
+#define usb_ledger(kind, slot, dir, ep, len, status, be) \
+	ledger_ev((kind), (slot), (dir), (ep), (len), (status), (be))
+#else
+/* arm off: every recorder call above compiles to nothing */
+#define usb_ledger(kind, slot, dir, ep, len, status, be)	do { } while (0)
+#endif
+
 /* --- completion -> re-arm (D2) and staging cost (D3), always measured ----
  *
  * The engine hands a completion to its drain thread, which runs the driver's
@@ -294,13 +348,68 @@ lkpi_usb_libusb_recover_note_data(void)
 }
 
 
+/* One walk of the slot table, called with ctx->lock held. It is the scan side
+ * of the depth census: the slot table is the authority, g_stats.active_* is
+ * what the counter machine believes, and the mismatch is their difference,
+ * so a drifting counter is visible instead of silently trusted. The
+ * historical counters are re-read under the same lock as the walk: the F9
+ * snapshot compared numbers taken seconds apart and could not name the drift,
+ * so a reader must not pair a scan from one instant with a counter from
+ * another. */
+static void
+stats_scan_locked(struct lkpi_usb_libusb *ctx,
+    struct lkpi_usb_libusb_stats *out)
+{
+	unsigned long state[3] = { 0ul, 0ul, 0ul };
+	unsigned long in = 0ul, out_n = 0ul;
+	unsigned int i;
+
+	for (i = 0; i < LKPI_USB_LIBUSB_SLOTS; i++) {
+		const struct lkpi_usb_libusb_slot *slot = &ctx->slots[i];
+		int st = slot->state;
+
+		if (st < 0 || st > 2)
+			st = 0;
+		state[st]++;
+		if (st == 0)
+			continue;
+		if (slot->dir_in)
+			in++;
+		else
+			out_n++;
+	}
+
+	out->active_in_scan = in;
+	out->active_out_scan = out_n;
+	out->slot_state_count[0] = state[0];
+	out->slot_state_count[1] = state[1];
+	out->slot_state_count[2] = state[2];
+	/* these counters only move under this lock (slot_alloc/release/finish) */
+	out->active_in = g_stats.active_in;
+	out->active_out = g_stats.active_out;
+	out->active_high_in = g_stats.active_high_in;
+	out->active_high_out = g_stats.active_high_out;
+	out->active_mismatch_in = in > out->active_in ?
+	    in - out->active_in : out->active_in - in;
+	out->active_mismatch_out = out_n > out->active_out ?
+	    out_n - out->active_out : out->active_out - out_n;
+}
+
 void
 lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out)
 {
+	struct lkpi_usb_libusb *ctx;
+
 	if (out == NULL)
 		return;
 	*out = g_stats;
 	rearm_aggregate(out);
+	ctx = g_backend;
+	if (ctx == NULL || ctx->lock == NULL)
+		return;		/* not attached: the scan counters stay 0 */
+	osMutexAcquire(ctx->lock, osWaitForever);
+	stats_scan_locked(ctx, out);
+	osMutexRelease(ctx->lock);
 }
 
 void
@@ -311,6 +420,11 @@ lkpi_usb_libusb_stats_reset(void)
 	csr = osCriticalEnter();
 	memset(&g_stats, 0, sizeof(g_stats));
 	memset(g_rearm, 0, sizeof(g_rearm));
+#if WIFI_URBLEDGER
+	memset(g_ev, 0, sizeof(g_ev));
+	g_ev_head = 0u;
+	g_ev_n = 0ul;
+#endif
 	osCriticalExit(csr);
 	lkpi_usb_libusb_recover_reset();
 }
@@ -337,6 +451,111 @@ urb_is_in(const struct lkpi_usb_be_urb *be)
 		return (((const unsigned char *)be->setup)[0] & 0x80u) != 0u;
 	ep = (const struct lkpi_usb_libusb_ep *)be->ep->hcpriv;
 	return ep != NULL && (ep->addr & 0x80u) != 0u;
+}
+
+/* --- the per-slot ledger readers (see lkpi_usb_libusb.h) ------------------ */
+
+int
+lkpi_usb_libusb_slot_rows(struct lkpi_usb_libusb_slot_row *out, int max)
+{
+	struct lkpi_usb_libusb *ctx = g_backend;
+	uint64_t now = 0u;
+	uint32_t hz;
+	unsigned int i, n = 0u;
+
+	if (out == NULL || max <= 0 || ctx == NULL || ctx->lock == NULL)
+		return 0;
+	hz = lkpi_port_ticks_per_sec();
+	if (hz != 0u)
+		now = lkpi_port_now_ticks();
+
+	osMutexAcquire(ctx->lock, osWaitForever);
+	for (i = 0u; i < LKPI_USB_LIBUSB_SLOTS && n < (unsigned int)max; i++) {
+		const struct lkpi_usb_libusb_slot *slot = &ctx->slots[i];
+		struct lkpi_usb_libusb_slot_row *row = &out[n++];
+
+		row->slot = i;
+		row->state = slot->state;
+		row->dir_in = slot->dir_in;
+		row->ep = urb_ep_addr(slot->be);
+		row->len = slot->be != NULL ?
+		    slot->be->transfer_buffer_length : 0u;
+		row->bounce = slot->bounce != NULL;
+		row->zlp = slot->zlp_pending != 0;
+		row->age_us = 0ul;
+		if (slot->state != 0 && slot->t0_ticks != 0u && hz != 0u &&
+		    now > slot->t0_ticks)
+			row->age_us = (unsigned long)
+			    ((now - slot->t0_ticks) * 1000000ull /
+			     (uint64_t)hz);
+		row->be = slot->be;
+		row->submit_seq = slot->submit_seq;
+		row->cb_seq = slot->cb_seq;
+		row->last_status = slot->last_status;
+	}
+	osMutexRelease(ctx->lock);
+	return (int)n;
+}
+
+int
+lkpi_usb_libusb_ev_dump(struct lkpi_usb_be_ev *out, int max)
+{
+#if WIFI_URBLEDGER
+	os_critical_state_t csr;
+	unsigned int n, start, i;
+
+	if (out == NULL || max <= 0)
+		return 0;
+	csr = osCriticalEnter();
+	n = g_ev_n < (unsigned long)LKPI_USB_EV_RING ?
+	    (unsigned int)g_ev_n : LKPI_USB_EV_RING;
+	if (n > (unsigned int)max)
+		n = (unsigned int)max;	/* keep the newest max, in order */
+	start = (g_ev_head + LKPI_USB_EV_RING - n) % LKPI_USB_EV_RING;
+	for (i = 0u; i < n; i++)
+		out[i] = g_ev[(start + i) % LKPI_USB_EV_RING];
+	osCriticalExit(csr);
+	return (int)n;
+#else
+	(void)out;
+	(void)max;
+	return 0;
+#endif
+}
+
+/*
+ * Fault-context slot read: the fault handler runs with interrupts masked and
+ * the scheduler stopped, so it must not take the backend mutex (the faulting
+ * task may hold it).  The raw variant copies the slot's own fields only and
+ * never dereferences the engine urb: a stale be would fault again inside the
+ * fault reporter.  Racy by design.
+ */
+int
+lkpi_usb_libusb_slot_rows_raw(struct lkpi_usb_libusb_slot_row *out, int max)
+{
+	struct lkpi_usb_libusb *ctx = g_backend;
+	unsigned int i, n = 0u;
+
+	if (out == NULL || max <= 0 || ctx == NULL)
+		return 0;
+	for (i = 0u; i < LKPI_USB_LIBUSB_SLOTS && n < (unsigned int)max; i++) {
+		const struct lkpi_usb_libusb_slot *slot = &ctx->slots[i];
+		struct lkpi_usb_libusb_slot_row *row = &out[n++];
+
+		row->slot = i;
+		row->state = slot->state;
+		row->dir_in = slot->dir_in;
+		row->ep = 0u;
+		row->len = 0u;
+		row->bounce = slot->bounce != NULL;
+		row->zlp = slot->zlp_pending != 0;
+		row->age_us = 0ul;
+		row->be = slot->be;
+		row->submit_seq = slot->submit_seq;
+		row->cb_seq = slot->cb_seq;
+		row->last_status = slot->last_status;
+	}
+	return (int)n;
 }
 
 /* --- transfer age --------------------------------------------------------- */
@@ -382,7 +601,32 @@ static int lkpi_usb_libusb_control_transfer(void *arg,
 /* The BSP xHCI port asserts that setup and transfer buffers are 64-byte
  * aligned.  rtw88's kmalloc'd firmware/efuse buffers are not, so the backend
  * bounces unaligned bulk/interrupt data through a private aligned block. */
+/*
+ * Staging alignment.  The BSP xHCI port chunks one TD at 64 KB TRB
+ * boundaries (TRB_MAX_BUFF_SIZE); a 32 KB receive buffer that crosses such
+ * a boundary becomes a two-TRB TD.  The device ends most receives with a
+ * short packet inside the first TRB, the port reaps the TD, and the
+ * controller then executes the leftover TRB as a phantom TD whose data is
+ * dropped as an event with no in-flight TD (F10 I1c: multitrb == short_multi
+ * == drop_urb within one count, ~20% of receive completions).  Those lost
+ * bytes open holes in mac80211's block-ack reorder window, which is the
+ * observed data-plane stall shape.  A 32 KB-aligned staging block starts at
+ * 0 or 32 KB modulo 64 KB, so a 32 KB transfer can never cross the boundary
+ * and the receive TD stays one TRB.  64 B is the controller's cache/DMA
+ * requirement; 32 KB is a multiple of it.  The extra alignment slack is one
+ * block per active transfer (the backend holds few).
+ */
 #define LKPI_USB_BOUNCE_ALIGN	64U
+/* The staging block's alignment is a named build arm (TDALIGN): 64 keeps
+ * the historical behaviour, 32768 makes a 32 KB staging transfer start at
+ * 0 or 32 KB modulo 64 KB so it cannot cross a 64 KB TRB boundary and the
+ * receive TD stays one TRB (the F10 multi-TRB phantom-TD fix).  Separate
+ * from the caller-buffer requirement above: a caller buffer only needs 64 B
+ * to be handed through, but one that would cross the boundary is bounced
+ * too, otherwise its TD would split. */
+#ifndef LKPI_USB_TD_ALIGN
+#define LKPI_USB_TD_ALIGN	64U
+#endif
 
 static void *
 bounce_alloc(size_t len)
@@ -391,13 +635,13 @@ bounce_alloc(size_t len)
 	uintptr_t p;
 	uint64_t t0 = obs_now_us();
 
-	raw = osMemoryAlloc(len + LKPI_USB_BOUNCE_ALIGN + sizeof(void *));
+	raw = osMemoryAlloc(len + LKPI_USB_TD_ALIGN + sizeof(void *));
 	if (raw == NULL) {
 		seam_max(&g_stats.bounce_us_max, t0);
 		return NULL;
 	}
-	p = ((uintptr_t)raw + sizeof(void *) + LKPI_USB_BOUNCE_ALIGN - 1U) &
-	    ~(uintptr_t)(LKPI_USB_BOUNCE_ALIGN - 1U);
+	p = ((uintptr_t)raw + sizeof(void *) + LKPI_USB_TD_ALIGN - 1U) &
+	    ~(uintptr_t)(LKPI_USB_TD_ALIGN - 1U);
 	((void **)p)[-1] = raw;
 	bounce_cost_note(t0);
 	seam_max(&g_stats.bounce_us_max, t0);
@@ -414,7 +658,14 @@ bounce_free(void *p)
 static bool
 needs_bounce(const void *p, size_t len)
 {
-	return len != 0 && ((uintptr_t)p & (LKPI_USB_BOUNCE_ALIGN - 1U)) != 0;
+	if (len == 0)
+		return false;
+	if (((uintptr_t)p & (LKPI_USB_BOUNCE_ALIGN - 1U)) != 0)
+		return true;
+	/* a 64 B-aligned buffer that crosses a 64 KB boundary would make the
+	 * port split the TD in two; bounce it so the staging block's 32 KB
+	 * alignment can keep the receive TD a single TRB */
+	return (((uintptr_t)p & 0xFFFFU) + len) > 0x10000U;
 }
 
 static int
@@ -509,6 +760,10 @@ static void
 slot_release(struct lkpi_usb_libusb *ctx, struct lkpi_usb_libusb_slot *slot)
 {
 	osMutexAcquire(ctx->lock, osWaitForever);
+	usb_ledger(LKPI_USB_EV_RELEASE, (unsigned int)(slot - ctx->slots),
+	    slot->dir_in, urb_ep_addr(slot->be),
+	    slot->be != NULL ? slot->be->transfer_buffer_length : 0u, 0,
+	    slot->be);
 	slot->be = NULL;
 	slot->state = 0;
 	if (slot->dir_in) {
@@ -543,6 +798,10 @@ slot_finish(struct lkpi_usb_libusb *ctx, struct lkpi_usb_libusb_slot *slot,
 	}
 	lat_note(slot->t0_ticks, urb_is_in(be));
 	slot->t0_ticks = 0u;
+	slot->last_status = be->errorcode;
+	usb_ledger(LKPI_USB_EV_FINISH, (unsigned int)(slot - ctx->slots),
+	    slot->dir_in, urb_ep_addr(be), (uint32_t)be->actual_length,
+	    be->errorcode, be);
 	/* The re-arm clock starts here: the driver callback below is what
 	 * resubmits the urb, so the gap this stamps is the whole
 	 * completion->next-submit hop the D2 question asks about. */
@@ -587,8 +846,16 @@ xfer_cb(struct libusb_transfer *xfer)
 	struct lkpi_usb_libusb_ep *ep = urb_ep(slot->be);
 
 	if (xfer != slot->zlp) {
+		usb_ledger(LKPI_USB_EV_CB,
+		    (unsigned int)(slot - ctx->slots), slot->dir_in,
+		    ep != NULL ? ep->addr : 0u, (uint32_t)xfer->length,
+		    (int)xfer->status, slot->be);
 		if (slot->cb_seq >= slot->submit_seq) {
 			g_stats.dup_callbacks++;
+			usb_ledger(LKPI_USB_EV_DUP,
+			    (unsigned int)(slot - ctx->slots), slot->dir_in,
+			    ep != NULL ? ep->addr : 0u, (uint32_t)xfer->length,
+			    (int)xfer->status, slot->be);
 			if (g_stats.dup_callbacks == 1u)
 				lkpi_printf(ULOG_ERROR_LEVEL,
 				    "lkpiu: duplicate completion slot=%u "
@@ -651,12 +918,17 @@ xfer_cb(struct libusb_transfer *xfer)
 		memcpy(slot->be->transfer_buffer, slot->bounce, n);
 	}
 	if (slot->zlp_pending && ep != NULL && xfer->status == LIBUSB_TRANSFER_COMPLETED) {
+		int zrc;
+
 		slot->data_actual = xfer->actual_length;
 		slot->data_status = xfer->status;
 		slot->zlp_pending = 0;
 		libusb_fill_bulk_transfer(slot->zlp, ctx->handle, ep->addr, NULL,
 		    0, xfer_cb, slot, 0);
-		if (libusb_submit_transfer(slot->zlp) == 0)
+		zrc = libusb_submit_transfer(slot->zlp);
+		usb_ledger(LKPI_USB_EV_ZLP, (unsigned int)(slot - ctx->slots),
+		    slot->dir_in, ep->addr, 0u, zrc, slot->be);
+		if (zrc == 0)
 			return;
 	}
 	slot_finish(ctx, slot, xfer->status, xfer->actual_length);
@@ -708,8 +980,12 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	 * how long the controller and the device hold the buffer. */
 	slot->t0_ticks = lkpi_port_now_ticks();
 	rc = libusb_submit_transfer(slot->xfer);
-	if (rc == 0)
+	if (rc == 0) {
+		usb_ledger(LKPI_USB_EV_SUBMIT,
+		    (unsigned int)(slot - ctx->slots), in, ep->addr,
+		    be->transfer_buffer_length, 0, be);
 		rearm_note_submit(ep->addr);
+	}
 	if (rc != 0) {
 		slot->t0_ticks = 0u;
 		if (slot->bounce != NULL) {
@@ -862,6 +1138,10 @@ lkpi_usb_libusb_kill_urb_inner(void *arg, struct lkpi_usb_be_urb *be)
 		return -LKPI_USB_BE_ERR_INVAL;
 	}
 	slot->kill_wait = 1;
+	usb_ledger(LKPI_USB_EV_KILL, (unsigned int)(slot - ctx->slots),
+	    slot->dir_in, urb_ep_addr(slot->be),
+	    slot->be != NULL ? slot->be->transfer_buffer_length : 0u, 0,
+	    slot->be);
 	osMutexRelease(ctx->lock);
 
 	if (slot->xfer != NULL)
@@ -1090,6 +1370,7 @@ lkpi_usb_libusb_init(struct lkpi_usb_libusb *ctx, libusb_device_handle *handle)
 			return -1;
 		}
 	}
+	g_backend = ctx;
 	return 0;
 }
 
@@ -1115,6 +1396,8 @@ lkpi_usb_libusb_fini(struct lkpi_usb_libusb *ctx)
 
 	if (ctx == NULL)
 		return;
+	if (g_backend == ctx)
+		g_backend = NULL;
 	for (i = 0; i < LKPI_USB_LIBUSB_SLOTS; i++) {
 		/* A transfer still in flight on a vanished device may not be
 		 * cancellable: the BSP cancel waits for a completion that will

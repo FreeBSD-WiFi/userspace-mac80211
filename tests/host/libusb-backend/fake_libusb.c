@@ -8,6 +8,7 @@ static struct libusb_transfer *active[FAKE_MAX_ACTIVE];
 static int n_active;
 static int control_rc;
 static int bulk_rc;
+static int submit_rc;
 /* the completion the "controller" has produced but no interrupt carried:
  * armed by the test, delivered by libusb_poll_device() */
 static struct libusb_transfer *poll_target;
@@ -21,6 +22,7 @@ void fake_libusb_reset(void)
 	n_active = 0;
 	control_rc = 0;
 	bulk_rc = 0;
+	submit_rc = 0;
 	poll_target = NULL;
 	poll_calls = 0;
 	poll_hits = 0;
@@ -35,6 +37,7 @@ void fake_libusb_poll_arm(struct libusb_transfer *transfer)
 void fake_libusb_set_cancel_deferred(int on) { cancel_deferred = on; }
 void fake_libusb_set_control_rc(int rc) { control_rc = rc; }
 void fake_libusb_set_bulk_rc(int rc) { bulk_rc = rc; }
+void fake_libusb_set_submit_rc(int rc) { submit_rc = rc; }
 
 struct libusb_transfer *fake_libusb_active(void)
 {
@@ -109,6 +112,8 @@ void libusb_fill_interrupt_transfer(struct libusb_transfer *t,
 
 int libusb_submit_transfer(struct libusb_transfer *transfer)
 {
+	if (submit_rc != 0)
+		return submit_rc;
 	if (n_active >= FAKE_MAX_ACTIVE)
 		return LIBUSB_ERROR_BUSY;
 	active[n_active++] = transfer;

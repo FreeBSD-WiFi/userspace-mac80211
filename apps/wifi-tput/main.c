@@ -65,6 +65,7 @@
 #include "freeze_rtos.h"
 #include "skb_hold.h"
 #include "stab_probe.h"
+#include "schedobs.h"
 
 #ifndef WIFI_FREEZE
 #define WIFI_FREEZE	0
@@ -80,6 +81,12 @@
 #endif
 #ifndef WIFI_STALLSNAP
 #define WIFI_STALLSNAP	0
+#endif
+#ifndef WIFI_URBLEDGER
+#define WIFI_URBLEDGER	0
+#endif
+#ifndef WIFI_STOPPROBE
+#define WIFI_STOPPROBE	0
 #endif
 #ifndef WIFI_STAB
 #define WIFI_STAB	0
@@ -276,6 +283,11 @@ struct tput_sample {
 	unsigned long	usb_sub, usb_done, usb_err, usb_to;
 	unsigned long	usb_in, usb_out;
 	unsigned long	usb_active_in, usb_active_out;
+	/* the URB ledger's read-time table scan (libusb only): the active_*
+	 * counters above stay as history, these are what the slot table holds
+	 * at the same instant; the mismatch is the F9 contradiction's home */
+	unsigned long	active_in_scan, active_out_scan;
+	unsigned long	active_mismatch_in, active_mismatch_out;
 	unsigned long	bounce, bounce_bytes, aligned;
 	unsigned long	lat_in_n, lat_in_us, lat_out_n, lat_out_us;
 	/* the D2/D3 measurements: completion->next-submit per direction and the
@@ -411,6 +423,10 @@ sample_take(struct tput_sample *s)
 	s->rearm_out_max_us = usb.rearm_out_max_us;
 	s->bounce_us_total = usb.bounce_us_total;
 	s->bounce_us_n = usb.bounce_us_n;
+	s->active_in_scan = usb.active_in_scan;
+	s->active_out_scan = usb.active_out_scan;
+	s->active_mismatch_in = usb.active_mismatch_in;
+	s->active_mismatch_out = usb.active_mismatch_out;
 #endif
 	lkpinetif_get_diag(&diag);
 	lkpinetif_get_stack_diag(&sd);
@@ -611,6 +627,9 @@ stall_note(unsigned phase, struct tput_stall *st, int kind,
 	}
 	if (sample_progress(kind, a, b)) {
 		if (st->in_stall) {
+#if WIFI_SCHEDOBS
+			schedobs_stop();
+#endif
 			usb_console_line("wifi-tput: phase %u stall end "
 			    "at_ms=%u dur_ms=%lu", phase, at_ms,
 			    st->stalled_ms);
@@ -627,6 +646,9 @@ stall_note(unsigned phase, struct tput_stall *st, int kind,
 		st->in_stall = 1;
 		st->n++;
 		st->total_ms += st->stalled_ms;
+#if WIFI_SCHEDOBS
+		schedobs_start();
+#endif
 		st->frontier = stall_classify(kind, a, b);
 		usb_console_line("wifi-tput: phase %u stall begin at_ms=%u "
 		    "frontier=%s usb_active_in=%lu usb_active_out=%lu "
@@ -645,6 +667,9 @@ stall_close(unsigned phase, struct tput_stall *st, unsigned at_ms)
 {
 	if (!st->in_stall)
 		return;
+#if WIFI_SCHEDOBS
+	schedobs_stop();
+#endif
 	usb_console_line("wifi-tput: phase %u stall end at_ms=%u dur_ms=%lu",
 	    phase, at_ms, st->stalled_ms);
 	if (st->stalled_ms > st->max_ms)
@@ -709,7 +734,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    "active_out=%lu/%lu bounce=%lu b=%lu aligned=%lu "
 	    "poll=%lu/%lu age=%lu "
 	    "rearm_in=%lu/%lu/%lu rearm_out=%lu/%lu/%lu "
-	    "bounce_us=%lu/%lu", phase,
+	    "bounce_us=%lu/%lu scan=%lu/%lu mismatch=%lu/%lu", phase,
 	    b->usb_sub - a->usb_sub, b->usb_done - a->usb_done,
 	    b->usb_err - a->usb_err, b->usb_to - a->usb_to,
 	    b->usb_in - a->usb_in, b->usb_out - a->usb_out,
@@ -731,7 +756,9 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->bounce_us_n - a->bounce_us_n != 0u ?
 	    (b->bounce_us_total - a->bounce_us_total) /
 	    (b->bounce_us_n - a->bounce_us_n) : 0u,
-	    b->bounce_us_total - a->bounce_us_total);
+	    b->bounce_us_total - a->bounce_us_total,
+	    b->active_in_scan, b->active_out_scan,
+	    b->active_mismatch_in, b->active_mismatch_out);
 #if WIFI_BACKEND_CHERRYUSB
 	usb_console_line("wifi-tput: phase %u census chu sub=%lu done=%lu "
 	    "refused=%lu slots_x=%lu stage_x=%lu stage_ovf=%lu staged=%lu "
@@ -982,6 +1009,231 @@ monitor_task(void *arg)
 
 /* --- RX-park witness (F7c) ------------------------------------------------ */
 
+/* --- the F9 three-view contradiction (libusb only) ------------------------ */
+#if !WIFI_BACKEND_CHERRYUSB
+#define WITNESS_RX_EP	0x84u
+
+/*
+ * The F9 stall snapshot said "engine: in_flight=1 qlen=3 done=0/0" and
+ * "backend: active_in=0" in the same breath.  The two reads happened at
+ * different instants, the depth counter is one number, and the per-slot table
+ * was invisible.  This reader asks both sides at the snapshot instant: the
+ * engine's receive endpoint row and the backend's slot table.  The token is
+ * the shape that survives both:
+ *
+ *   usb_armed      engine has the RX urb in flight and a backend slot owns it:
+ *                  the host side is consistent, the stall is below (xHCI TD or
+ *                  the device) - the Stop Endpoint probe I2 splits those.
+ *   usb_lost       engine holds the RX urb, no backend slot is active or
+ *                  completing: the completion was lost in the backend/handoff.
+ *   slot_orphan    a backend slot owns an RX transfer the engine does not know:
+ *                  a stale/reused slot or a completion delivered twice.
+ *   drain_stall    the RX completion sits in the engine's done slot and has not
+ *                  been delivered: the drain thread is not running.
+ *   engine_idle_queued  nothing in flight while urbs wait in the engine FIFO:
+ *                  the kick/submit path is stuck.
+ *   usb_idle       nothing armed at all (the driver stopped submitting).
+ *
+ * Read-only, task context, at most a handful of rows. */
+static const char *g_witness_token = "none";
+
+struct witness_counts {
+	unsigned long	slot_active;
+	unsigned long	slot_completing;
+};
+
+static const char *
+witness_token(struct lkpi_usb_ep_stats *rx, struct witness_counts *wc)
+{
+	struct lkpi_usb_libusb_slot_row rows[LKPI_USB_LIBUSB_SLOTS];
+	struct lkpi_usb_ep_stats ep;
+	unsigned int i, j, n, neps;
+	unsigned long slot_active = 0u, slot_completing = 0u, orphan = 0u;
+	unsigned long eng_qlen = 0u;
+	const char *token;
+
+	memset(rx, 0, sizeof(*rx));
+	neps = lkpi_usb_ep_count();
+	for (j = 0u; j < neps; j++) {
+		if (lkpi_usb_ep_stats_get(j, &ep) != 0)
+			continue;
+		eng_qlen += ep.qlen;
+		if (ep.ep_addr == WITNESS_RX_EP)
+			*rx = ep;
+	}
+
+	n = (unsigned int)lkpi_usb_libusb_slot_rows(rows,
+	    LKPI_USB_LIBUSB_SLOTS);
+	for (i = 0u; i < n; i++) {
+		int armed = 0;
+
+		if (rows[i].state == 0)
+			continue;
+		if (rows[i].ep == WITNESS_RX_EP) {
+			if (rows[i].state == 1)
+				slot_active++;
+			else
+				slot_completing++;
+		}
+		for (j = 0u; j < neps; j++) {
+			if (lkpi_usb_ep_stats_get(j, &ep) != 0)
+				continue;
+			if ((ep.ep_addr == rows[i].ep) && (ep.in_flight != 0u)) {
+				armed = 1;
+				break;
+			}
+		}
+		if (armed == 0 && rows[i].state == 1)
+			orphan++;
+	}
+
+	wc->slot_active = slot_active;
+	wc->slot_completing = slot_completing;
+	if (rx->in_flight != 0u) {
+		token = (slot_active == 0u && slot_completing == 0u) ?
+		    "usb_lost" : "usb_armed";
+	} else if (slot_active != 0u) {
+		token = "slot_orphan";
+	} else if (rx->done_pending != 0u || rx->done_listed != 0u) {
+		token = "drain_stall";
+	} else if (eng_qlen != 0u) {
+		token = "engine_idle_queued";
+	} else {
+		token = "usb_idle";
+	}
+	g_witness_token = token;
+	return token;
+}
+
+/* Print the RX engine row, the non-free backend slot rows and (URBLEDGER=1)
+ * the transition ring's tail.  One call per snapshot; no allocation, no
+ * mutex held longer than the two readers. */
+/*
+ * The fault-context witness (FATALHOOK=1): the F10 baseline boot died in
+ * lkpi_usb_deliver_batch() with __list_del over 0xb4b4b4b4 (the KPI list
+ * poison) while the console still worked.  That path must print the backend
+ * ledger from the fault handler, through the raw polled UART: no mutex, no
+ * FreeRTOS call, no formatting beyond hex.  The slot read is the raw variant
+ * (the faulting task may hold the backend mutex); the ledger read already runs
+ * inside osCriticalEnter(), which is a plain DAIF save/mask here.
+ */
+#ifndef WIFI_FATAL_WITNESS
+#define WIFI_FATAL_WITNESS	0
+#endif
+#if WIFI_FATAL_WITNESS && !WIFI_BACKEND_CHERRYUSB
+extern void uart_early_puts(const char *s);
+extern void uart_early_put_hex32(uint32_t v);
+
+void
+board_fatal_witness(void)
+{
+	struct lkpi_usb_libusb_slot_row rows[LKPI_USB_LIBUSB_SLOTS];
+	struct lkpi_usb_be_ev evs[16];
+	unsigned int i, n;
+
+	uart_early_puts("wifi-tput: fw slots\n");
+	n = (unsigned int)lkpi_usb_libusb_slot_rows_raw(rows,
+	    LKPI_USB_LIBUSB_SLOTS);
+	for (i = 0u; i < n; i++) {
+		uart_early_puts("wifi-tput: fw slot=");
+		uart_early_put_hex32(rows[i].slot);
+		uart_early_puts(" st=");
+		uart_early_put_hex32((uint32_t)rows[i].state);
+		uart_early_puts(" be=");
+		uart_early_put_hex32((uint32_t)(uintptr_t)rows[i].be);
+		uart_early_puts(" sub=");
+		uart_early_put_hex32((uint32_t)rows[i].submit_seq);
+		uart_early_puts(" cb=");
+		uart_early_put_hex32((uint32_t)rows[i].cb_seq);
+		uart_early_puts("\n");
+	}
+	n = (unsigned int)lkpi_usb_libusb_ev_dump(evs, 16);
+	uart_early_puts("wifi-tput: fw ev n=");
+	uart_early_put_hex32(n);
+	uart_early_puts("\n");
+	for (i = 0u; i < n; i++) {
+		uart_early_puts("wifi-tput: fw ev k=");
+		uart_early_put_hex32(evs[i].kind);
+		uart_early_puts(" s=");
+		uart_early_put_hex32(evs[i].slot);
+		uart_early_puts(" ep=");
+		uart_early_put_hex32(evs[i].ep);
+		uart_early_puts(" dir=");
+		uart_early_put_hex32(evs[i].dir);
+		uart_early_puts(" len=");
+		uart_early_put_hex32(evs[i].len);
+		uart_early_puts(" st=");
+		uart_early_put_hex32((uint32_t)evs[i].status);
+		uart_early_puts(" be=");
+		uart_early_put_hex32((uint32_t)(uintptr_t)evs[i].be);
+		uart_early_puts("\n");
+	}
+}
+#endif /* WIFI_FATAL_WITNESS && !WIFI_BACKEND_CHERRYUSB */
+
+static void
+witness_print(unsigned phase, unsigned at_ms, int full)
+{
+	struct lkpi_usb_libusb_slot_row rows[LKPI_USB_LIBUSB_SLOTS];
+	struct lkpi_usb_ep_stats rx;
+	struct witness_counts wc;
+	unsigned int i, n;
+	const char *token;
+
+	memset(&wc, 0, sizeof(wc));
+	token = witness_token(&rx, &wc);
+	usb_console_line("wifi-tput: witness phase=%u at_ms=%u full=%d "
+	    "token=%s rx flight=%u qlen=%u done=%u/%u parked=%u err=%u "
+	    "comp=%u slot_active=%lu slot_completing=%lu", phase, at_ms,
+	    full, token, rx.in_flight, rx.qlen, rx.done_pending,
+	    rx.done_listed, rx.parked, rx.errors, rx.completions,
+	    wc.slot_active, wc.slot_completing);
+	if (full == 0)
+		return;
+
+	n = (unsigned int)lkpi_usb_libusb_slot_rows(rows,
+	    LKPI_USB_LIBUSB_SLOTS);
+	for (i = 0u; i < n; i++) {
+		if (rows[i].state == 0)
+			continue;
+		usb_console_line("wifi-tput: witness slot=%u state=%d ep=%02x "
+		    "dir_in=%d len=%u age_us=%lu be=%08lx sub=%lu cb=%lu "
+		    "st=%d", rows[i].slot, rows[i].state, rows[i].ep,
+		    rows[i].dir_in, rows[i].len, rows[i].age_us,
+		    (unsigned long)(uintptr_t)rows[i].be, rows[i].submit_seq,
+		    rows[i].cb_seq, rows[i].last_status);
+	}
+#if WIFI_SCHEDOBS
+	{
+		struct schedobs_row srows[SCHEDOBS_SLOTS];
+		unsigned int sn = schedobs_dump(srows, SCHEDOBS_SLOTS);
+		unsigned int si;
+
+		usb_console_line("wifi-tput: witness sched n=%u total=%u other=%u",
+		    sn, schedobs_total_count(), schedobs_other_count());
+		for (si = 0u; si < sn; si++)
+			usb_console_line("wifi-tput: witness sched %s=%u",
+			    srows[si].name != NULL ? srows[si].name : "?",
+			    srows[si].n);
+	}
+#endif
+#if WIFI_URBLEDGER
+	{
+		struct lkpi_usb_be_ev evs[16];
+		int ne = lkpi_usb_libusb_ev_dump(evs, 16);
+
+		for (i = 0u; i < (unsigned int)ne; i++) {
+			usb_console_line("wifi-tput: witness ev kind=%u slot=%u "
+			    "ep=%02x dir=%u len=%u status=%d be=%08lx",
+			    evs[i].kind, evs[i].slot, evs[i].ep, evs[i].dir,
+			    evs[i].len, evs[i].status,
+			    (unsigned long)(uintptr_t)evs[i].be);
+		}
+	}
+#endif
+}
+#endif /* !WIFI_BACKEND_CHERRYUSB */
+
 #if WIFI_STALLSNAP
 /*
  * When the case's own stall detector says the downlink window is stalled,
@@ -995,27 +1247,51 @@ monitor_task(void *arg)
  * boots stalled in the opposite shape (USB bytes kept arriving while the
  * wireless seam did not deliver frames), so that gate never fired and the
  * seam_stuck stalls got no endpoint or controller view (2026-12-11,
- * boot-soak-probe1).  At most three snapshots per stall, at 3 / 10 / 25 s of
+ * boot-soak-probe1).  At most three snapshots per stall, at 2 / 4 / 8 s of
  * continuous stall; a recovery restarts the dwell and the budget.
+ *
+ * The budget reset branch below is dead unless the tick is called while NOT
+ * in a stall: the F9 code called it only under `if (st.in_stall)`, so after
+ * a phase's first stall snap_shots stayed at 1 and the 186 s / 311 s / 341 s
+ * stalls got no endpoint, controller or ledger view at all (the serial log
+ * has exactly one `stall snap phase=1` line for that boot).  The tick is
+ * now called on every 1 s sample with the detector's state.
  */
-static const unsigned snap_at_ms[3] = { 3000u, 10000u, 25000u };
+static const unsigned snap_at_ms[3] = { 2000u, 4000u, 8000u };
 
 static unsigned snap_phase;
 static unsigned snap_shots;
+/* F10: the full witness (slot rows, sched rows, 16 ledger rows, controller
+ * dump) is ~70 console lines.  Printing that for every stall made the
+ * instrument the dominant event: the first I1c boot measured 31 stalls /
+ * 3.28 Mbit/s against F9's 5 stalls / 37 Mbit/s, i.e. the observer changed
+ * the object.  The phase gets two full dumps (the first stalls, where the
+ * mechanism lives) and thereafter one token line per stall. */
+static unsigned witness_full_left;
+static unsigned stop_probe_phase = 0xFFFFFFFFu;
 
 static void
 stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
-    const struct tput_sample *b)
+    const struct tput_sample *b, struct tput_stall *st, int full)
 {
 	struct lkpi_usb_ep_stats ep;
 	unsigned int i;
 
+#if !WIFI_BACKEND_CHERRYUSB
+	/* The three-view adjudication first: the token is what the phase census
+	 * reports as the stall's frontier (F9 printed seam_stuck instead, which
+	 * was the aggregate-completion rule's artifact). */
+	witness_print(phase, at_ms, full);
+	st->frontier = g_witness_token;
+#endif
 	usb_console_line("wifi-tput: stall snap phase=%u at_ms=%u "
 	    "parked_ms=%u usb_in=%lu seam_rx=%lu tcp_recv=%lu active_in=%lu "
 	    "eng=%lu/%lu irq=%lu timer_fail=%lu hb=%lu drain=%u",
 	    phase, at_ms, parked_ms, b->usb_in, b->seam_rx, b->tcp_recv,
 	    b->usb_active_in, b->eng_in_flight, b->eng_qlen, b->irq,
 	    b->timer_fail, b->timer_hb, lkpi_usb_drain_state());
+	if (full == 0)
+		return;
 	for (i = 0u; i < lkpi_usb_ep_count(); i++) {
 		if (lkpi_usb_ep_stats_get(i, &ep) != 0)
 			continue;
@@ -1038,15 +1314,29 @@ stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
 	 * usbh_xhci_stall_dump() writes no register. */
 	usb_console_line("wifi-tput: stall snap xhci phase=%u", phase);
 	usb_board_xhci_stall_dump(WIFI_STA_BUS);
+#if WIFI_STOPPROBE
+	/* One active probe per phase, after the passive witness (the stop writes
+	 * a controller command and aborts the armed TD, so it must not run before
+	 * the read-only view).  Two independent witnesses then agree or not:
+	 * event after the stop = the TD WAS fetched (device not draining);
+	 * silence = the TD never reached the fetch stage (port/doorbell side). */
+	if ((snap_shots == 2u) && (stop_probe_phase != phase)) {
+		stop_probe_phase = phase;
+		usb_console_line("wifi-tput: stop probe phase=%u at_ms=%u", phase,
+		    at_ms);
+		usb_board_xhci_stop_probe(WIFI_STA_BUS);
+	}
+#endif
 }
 
 static void
 stallsnap_tick(unsigned phase, int kind, unsigned at_ms, unsigned stalled_ms,
-    const struct tput_sample *b)
+    const struct tput_sample *b, struct tput_stall *st)
 {
 	if (phase != snap_phase) {
 		snap_phase = phase;
 		snap_shots = 0u;
+		witness_full_left = 2u;
 	}
 	if (kind != TPUT_DOWN)
 		return;
@@ -1056,7 +1346,10 @@ stallsnap_tick(unsigned phase, int kind, unsigned at_ms, unsigned stalled_ms,
 	}
 	while (snap_shots < 3u && stalled_ms >= snap_at_ms[snap_shots]) {
 		snap_shots++;
-		stallsnap_dump(phase, at_ms, stalled_ms, b);
+		stallsnap_dump(phase, at_ms, stalled_ms, b, st,
+		    witness_full_left != 0u);
+		if (witness_full_left != 0u)
+			witness_full_left--;
 	}
 }
 #endif /* WIFI_STALLSNAP */
@@ -1131,9 +1424,10 @@ run_phase(unsigned n, const struct tput_phase *ph)
 			if (waited <= ph->window_ms) {
 				stall_note(n, &st, ph->kind, &prev, &cur, waited);
 #if WIFI_STALLSNAP
-				if (st.in_stall)
-					stallsnap_tick(n, ph->kind, waited,
-					    st.stalled_ms, &cur);
+				/* always, not only in_stall: the tick's reset branch is what
+				 * re-arms the per-stall snapshot budget. */
+				stallsnap_tick(n, ph->kind, waited,
+				    st.stalled_ms, &cur, &st);
 #endif
 			}
 			skb_hold_tick(n, waited);
@@ -1176,12 +1470,14 @@ runner(void *arg)
 	uart_early_puts("wifi-tput: boot\n");
 	usb_console_line("wifi-tput: boot pool=%d/%d/%d soak=%d ladder=%d "
 	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d "
-	    "seam=%d skbhold=%d stab=%d stallsnap=%d pingsoak=%d",
+	    "seam=%d skbhold=%d stab=%d stallsnap=%d urblebger=%d "
+	    "stopprobe=%d schedobs=%d pingsoak=%d",
 	    CONFIG_LKPI_SKB_POOL_NUM, CONFIG_LKPI_SKB_DATA_POOL_NUM,
 	    CONFIG_LKPI_SKB_HEAP_HDR_MAX, WIFI_TPUT_SOAK, WIFI_TPUT_LADDER,
 	    TPUT_SKBQ_ARM, WIFI_USBPOLL, WIFI_USBRECOVER, WIFI_FREEZE,
 	    WIFI_GEOCHK, WIFI_SEAM, WIFI_SKBHOLD, WIFI_STAB,
-	    WIFI_STALLSNAP, WIFI_PINGSOAK);
+	    WIFI_STALLSNAP, WIFI_URBLEDGER, WIFI_STOPPROBE, WIFI_SCHEDOBS,
+	    WIFI_PINGSOAK);
 
 	if (wifi_sta_attach("wifi-tput") != 0) {
 		usb_console_line("wifi-tput: END ok=0 reason=attach");

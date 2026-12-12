@@ -250,6 +250,79 @@ STALLSNAP ?= 0
 ifeq ($(filter $(STALLSNAP),0 1),)
 $(error unknown STALLSNAP '$(STALLSNAP)': the arms are 0 (off) and 1 (RX-park witness))
 endif
+# The libusb URB ledger arm: 1 compiles the backend's 64-entry per-slot
+# transition ring (SUBMIT/CB/FINISH/RELEASE/KILL/DUP/ZLP) that makes the F9
+# contradiction - engine says in_flight=1 while the backend says active_in=0 -
+# auditable from the transcript instead of from counters sampled seconds
+# apart.  It is an observation arm: no data-path decision reads it, and 0 (the
+# delivery default) compiles every recorder call to nothing.
+URBLEDGER ?= 0
+ifeq ($(filter $(URBLEDGER),0 1),)
+$(error unknown URBLEDGER '$(URBLEDGER)': the arms are 0 (recorders compile out) and 1 (64-entry slot transition ring))
+endif
+ifeq ($(URBLEDGER),1)
+URBLEDGER_DEFS := -DWIFI_URBLEDGER=1
+else
+URBLEDGER_DEFS :=
+endif
+# The active controller discriminator (F10): at one stall per phase the case
+# asks the xHCI port to issue Stop Endpoint on the armed TD.  A transfer event
+# after the command means the controller had fetched the TD (the device is not
+# draining it); silence means the TD never reached the fetch stage.  It writes
+# a controller command, so it is a probe arm with its own image, never part of
+# the passive witness.
+STOPPROBE ?= 0
+ifeq ($(filter $(STOPPROBE),0 1),)
+$(error unknown STOPPROBE '$(STOPPROBE)': the arms are 0 (passive witness) and 1 (one Stop Endpoint probe per stall))
+endif
+ifeq ($(STOPPROBE),1)
+STOPPROBE_DEFS := -DWIFI_STOPPROBE=1
+else
+STOPPROBE_DEFS :=
+endif
+# The scheduler witness (F10): the case starts the 100 Hz PPI30 sampler's
+# current-task histogram for the duration of each detected stall, so "the
+# drain thread never ran" can be told from "the endpoint had no completion".
+# Needs FREEZE=1 (the sampler is the freeze probe's PPI timer); the F10 I0/I1
+# images set FREEZE=1 SCHEDOBS=1.
+SCHEDOBS ?= 0
+ifeq ($(filter $(SCHEDOBS),0 1),)
+$(error unknown SCHEDOBS '$(SCHEDOBS)': the arms are 0 (off) and 1 (per-stall current-task histogram))
+endif
+ifeq ($(SCHEDOBS),1)
+ifeq ($(FREEZE),0)
+$(error SCHEDOBS=1 needs FREEZE=1 (the sampler runs on the freeze probe's PPI timer))
+endif
+SCHEDOBS_DEFS := -DWIFI_SCHEDOBS=1
+else
+SCHEDOBS_DEFS :=
+endif
+# The staging-block alignment arm (F10): the xHCI port chunks one TD at 64 KB
+# TRB boundaries, so a 32 KB receive staging block that crosses one becomes a
+# two-TRB TD; the device's short packet ends the TD in the first TRB and the
+# leftover TRB is fetched as a phantom TD whose completion is dropped.  32768
+# removes that shape (a 32 KB block at 0/32K modulo 64K cannot cross); 64 is
+# the historical behaviour and the A/B baseline.
+TDALIGN ?= 64
+ifeq ($(filter $(TDALIGN),64 32768),)
+$(error unknown TDALIGN '$(TDALIGN)': the arms are 64 (historical staging alignment) and 32768 (never cross a 64 KB TD boundary))
+endif
+TDALIGN_DEFS := -DLKPI_USB_TD_ALIGN=$(TDALIGN)U
+# The fault-context witness (F10): apps/wifi-tput/main.c defines the strong
+# board_fatal_witness() the BSP's fatal reporter calls weakly.  It prints the
+# libusb slot table (raw, no mutex) and the last 16 ledger transitions through
+# the raw polled UART, so the KPI list-poison fatal has a first site on the
+# console instead of a parked board.  libusb backend only (the CHU ledger is a
+# separate future hook).
+FATALHOOK ?= 0
+ifeq ($(filter $(FATALHOOK),0 1),)
+$(error unknown FATALHOOK '$(FATALHOOK)': the arms are 0 (off) and 1 (fault-context witness dump))
+endif
+ifeq ($(FATALHOOK),1)
+FATALHOOK_DEFS := -DWIFI_FATAL_WITNESS=1
+else
+FATALHOOK_DEFS :=
+endif
 # The drain-priority arm (F7d): the linuxkpi USB engine delivers driver
 # completions (including rtw88's receive re-arm) from its drain thread.  That
 # thread's band is a runtime knob; this arm sets it before the engine starts
@@ -338,6 +411,7 @@ COMMON := $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding -fno-builtin -fno-
 	$(KCONTRACT) -march=armv8-a -mgeneral-regs-only -mstrict-align \
 	-mno-outline-atomics -ffunction-sections -fdata-sections \
 	-ffile-prefix-map=$(ROOT)=. -MMD -MP $(POOL_DEFS) $(SKBQ_DEFS) \
+	$(URBLEDGER_DEFS) $(STOPPROBE_DEFS) $(TDALIGN_DEFS) \
 	$(BACKEND_DEFS) \
 	-include $(ROOT)/manifests/build-defs-rtos.h
 
@@ -407,7 +481,8 @@ $(FLAG_STAMP): FORCE
 		'ladder=$(LADDER)' 'pingsoak=$(PINGSOAK)' \
 		'ping_gap_ms=$(PING_GAP_MS)' 'skbhold=$(SKBHOLD)' \
 		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' 'seam=$(SEAM)' 'txaudit=$(TXAUDIT)' 'usbobs=$(USBOBS)' \
-		'stab=$(STAB)' 'stallsnap=$(STALLSNAP)' 'drainband=$(DRAINBAND)' \
+		'stab=$(STAB)' 'stallsnap=$(STALLSNAP)' 'drainband=$(DRAINBAND)' 'schedobs=$(SCHEDOBS)' \
+		'urbledger=$(URBLEDGER)' 'stopprobe=$(STOPPROBE)' 'tdalign=$(TDALIGN)' 'fatalhook=$(FATALHOOK)' \
 		'backend=$(BACKEND)' 'stage_size=$(STAGE_SIZE)' \
 		'stage_slots=$(STAGE_SLOTS)' 'chu_slots=$(CHERRYUSB_SLOTS)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
@@ -456,7 +531,7 @@ APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
 	-DWIFI_SKBHOLD=$(SKBHOLD) $(STAB_DEFS) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-DWIFI_FREEZE=$(FREEZE) -DWIFI_GEOCHK=$(GEOCHK) \
-	-DWIFI_STALLSNAP=$(STALLSNAP) \
+	-DWIFI_STALLSNAP=$(STALLSNAP) $(SCHEDOBS_DEFS) $(FATALHOOK_DEFS) \
 	-DWIFI_PINGSOAK=$(PINGSOAK) -DWIFI_PING_GAP_MS=$(PING_GAP_MS) \
 	$(DRAINBAND_DEFS) \
 	$(SEAM_DEFS) \
