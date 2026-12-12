@@ -1171,6 +1171,7 @@ board_fatal_witness(void)
 }
 #endif /* WIFI_FATAL_WITNESS && !WIFI_BACKEND_CHERRYUSB */
 
+
 static void
 witness_print(unsigned phase, unsigned at_ms, int full)
 {
@@ -1233,6 +1234,68 @@ witness_print(unsigned phase, unsigned at_ms, int full)
 #endif
 }
 #endif /* !WIFI_BACKEND_CHERRYUSB */
+
+#if WIFI_FATAL_WITNESS && WIFI_BACKEND_CHERRYUSB && WIFI_URBPROBE
+extern void uart_early_puts(const char *s);
+extern void uart_early_put_hex32(uint32_t v);
+
+/*
+ * The direct backend's fault witness: the CHU fatal was a KPI list poison in
+ * usb_unanchor_urb/__list_del.  Print the slot table (lock-free, no be
+ * dereference) and the newest URB transitions through the raw polled UART.
+ */
+void
+board_fatal_witness(void)
+{
+	struct lkpi_chu_slot_row rows[CONFIG_LKPI_USB_CHERRYUSB_SLOTS];
+	struct lkpi_chu_urb_ev evs[16];
+	unsigned int i, n;
+
+	uart_early_puts("wifi-tput: fwc slots\n");
+	n = (unsigned int)lkpi_chu_slot_rows_raw(rows,
+	    CONFIG_LKPI_USB_CHERRYUSB_SLOTS);
+	for (i = 0u; i < n; i++) {
+		uart_early_puts("wifi-tput: fwc slot=");
+		uart_early_put_hex32(rows[i].slot);
+		uart_early_puts(" use=");
+		uart_early_put_hex32((uint32_t)rows[i].in_use);
+		uart_early_puts(" dl=");
+		uart_early_put_hex32((uint32_t)rows[i].delivered);
+		uart_early_puts(" kil=");
+		uart_early_put_hex32((uint32_t)rows[i].kill_in_flight);
+		uart_early_puts(" in=");
+		uart_early_put_hex32((uint32_t)rows[i].is_in);
+		uart_early_puts(" len=");
+		uart_early_put_hex32(rows[i].user_len);
+		uart_early_puts(" be=");
+		uart_early_put_hex32((uint32_t)(uintptr_t)rows[i].be);
+		uart_early_puts("\n");
+	}
+	n = (unsigned int)lkpi_chu_urb_ev_dump(evs, 16);
+	uart_early_puts("wifi-tput: fwc ev n=");
+	uart_early_put_hex32(n);
+	uart_early_puts("\n");
+	for (i = 0u; i < n; i++) {
+		uart_early_puts("wifi-tput: fwc ev s=");
+		uart_early_put_hex32(evs[i].seq);
+		uart_early_puts(" k=");
+		uart_early_put_hex32(evs[i].kind);
+		uart_early_puts(" sl=");
+		uart_early_put_hex32(evs[i].slot);
+		uart_early_puts(" ep=");
+		uart_early_put_hex32(evs[i].ep);
+		uart_early_puts(" d=");
+		uart_early_put_hex32(evs[i].dir);
+		uart_early_puts(" l=");
+		uart_early_put_hex32(evs[i].len);
+		uart_early_puts(" st=");
+		uart_early_put_hex32((uint32_t)evs[i].status);
+		uart_early_puts(" be=");
+		uart_early_put_hex32((uint32_t)(uintptr_t)evs[i].be);
+		uart_early_puts("\n");
+	}
+}
+#endif /* WIFI_FATAL_WITNESS && WIFI_BACKEND_CHERRYUSB && WIFI_URBPROBE */
 
 #if WIFI_STALLSNAP
 /*
@@ -1471,12 +1534,12 @@ runner(void *arg)
 	usb_console_line("wifi-tput: boot pool=%d/%d/%d soak=%d ladder=%d "
 	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d "
 	    "seam=%d skbhold=%d stab=%d stallsnap=%d urblebger=%d "
-	    "stopprobe=%d schedobs=%d pingsoak=%d",
+	    "stopprobe=%d schedobs=%d urbprobe=%d pingsoak=%d",
 	    CONFIG_LKPI_SKB_POOL_NUM, CONFIG_LKPI_SKB_DATA_POOL_NUM,
 	    CONFIG_LKPI_SKB_HEAP_HDR_MAX, WIFI_TPUT_SOAK, WIFI_TPUT_LADDER,
 	    TPUT_SKBQ_ARM, WIFI_USBPOLL, WIFI_USBRECOVER, WIFI_FREEZE,
 	    WIFI_GEOCHK, WIFI_SEAM, WIFI_SKBHOLD, WIFI_STAB,
-	    WIFI_STALLSNAP, WIFI_URBLEDGER, WIFI_STOPPROBE, WIFI_SCHEDOBS,
+	    WIFI_STALLSNAP, WIFI_URBLEDGER, WIFI_STOPPROBE, WIFI_SCHEDOBS, WIFI_URBPROBE,
 	    WIFI_PINGSOAK);
 
 	if (wifi_sta_attach("wifi-tput") != 0) {

@@ -314,6 +314,20 @@ TDALIGN_DEFS := -DLKPI_USB_TD_ALIGN=$(TDALIGN)U
 # the raw polled UART, so the KPI list-poison fatal has a first site on the
 # console instead of a parked board.  libusb backend only (the CHU ledger is a
 # separate future hook).
+# The direct backend's URB transition ledger (F10 fatal first site): the
+# CHU adapter records slot ALLOC/SUBMIT/CB/DELIVER/KILL/REFUSE/DUP/RELEASE
+# transitions into a 128-event ring, and the fatal hook prints the newest
+# ones plus a lock-free slot read from the fault context.  The libusb
+# backend has its own URBLEDGER ring.
+URBPROBE ?= 0
+ifeq ($(filter $(URBPROBE),0 1),)
+$(error unknown URBPROBE '$(URBPROBE)': the arms are 0 (off) and 1 (CHU URB transition ring))
+endif
+ifeq ($(URBPROBE),1)
+URBPROBE_DEFS := -DWIFI_URBPROBE=1
+else
+URBPROBE_DEFS :=
+endif
 FATALHOOK ?= 0
 ifeq ($(filter $(FATALHOOK),0 1),)
 $(error unknown FATALHOOK '$(FATALHOOK)': the arms are 0 (off) and 1 (fault-context witness dump))
@@ -411,7 +425,7 @@ COMMON := $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding -fno-builtin -fno-
 	$(KCONTRACT) -march=armv8-a -mgeneral-regs-only -mstrict-align \
 	-mno-outline-atomics -ffunction-sections -fdata-sections \
 	-ffile-prefix-map=$(ROOT)=. -MMD -MP $(POOL_DEFS) $(SKBQ_DEFS) \
-	$(URBLEDGER_DEFS) $(STOPPROBE_DEFS) $(TDALIGN_DEFS) \
+	$(URBLEDGER_DEFS) $(STOPPROBE_DEFS) $(TDALIGN_DEFS) $(URBPROBE_DEFS) \
 	$(BACKEND_DEFS) \
 	-include $(ROOT)/manifests/build-defs-rtos.h
 
@@ -482,7 +496,7 @@ $(FLAG_STAMP): FORCE
 		'ping_gap_ms=$(PING_GAP_MS)' 'skbhold=$(SKBHOLD)' \
 		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' 'seam=$(SEAM)' 'txaudit=$(TXAUDIT)' 'usbobs=$(USBOBS)' \
 		'stab=$(STAB)' 'stallsnap=$(STALLSNAP)' 'drainband=$(DRAINBAND)' 'schedobs=$(SCHEDOBS)' \
-		'urbledger=$(URBLEDGER)' 'stopprobe=$(STOPPROBE)' 'tdalign=$(TDALIGN)' 'fatalhook=$(FATALHOOK)' \
+		'urbledger=$(URBLEDGER)' 'stopprobe=$(STOPPROBE)' 'tdalign=$(TDALIGN)' 'fatalhook=$(FATALHOOK)' 'urbprobe=$(URBPROBE)' \
 		'backend=$(BACKEND)' 'stage_size=$(STAGE_SIZE)' \
 		'stage_slots=$(STAGE_SLOTS)' 'chu_slots=$(CHERRYUSB_SLOTS)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \

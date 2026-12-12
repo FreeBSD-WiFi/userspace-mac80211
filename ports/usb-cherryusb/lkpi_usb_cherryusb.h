@@ -83,6 +83,52 @@ struct lkpi_usb_chusb_stats {
 
 void lkpi_usb_cherryusb_stats(struct lkpi_usb_chusb_stats *out);
 
+/*
+ * The F10 URB transition ledger (WIFI_URBPROBE). The direct backend's fatal was
+ * a KPI list poison inside usb_unanchor_urb/__list_del, so the last transitions
+ * of each slot are the only first site. Records are written from the completion
+ * context and the submit/kill tasks; the dump is deliberately lock-free (the
+ * fault context must not take a mutex) and reads the newest max events.
+ *
+ * Kinds, in one completion cycle's order:
+ *   ALLOC(0)    a transfer slot was handed out
+ *   SUBMIT(1)   usbh_submit_urb() returned; status = its return code
+ *   CB(2)       the completion wrapper entered (status = raw nbytes)
+ *   DELIVER(3)  the engine completion was called (status = final error)
+ *   KILL(4)     a kill was requested (status = usbh_kill_urb return, second
+ *               event for the same transfer when it returns)
+ *   REFUSE(5)   a submit was refused before/at the stack
+ *   DUP(6)      a completion for an already-delivered slot was dropped
+ *   RELEASE(7)  a slot was put back (status = 0)
+ */
+struct lkpi_chu_urb_ev {
+	uint32_t	seq;
+	uint8_t		kind;
+	uint8_t		slot;
+	uint8_t		dir;
+	uint8_t		ep;
+	uint32_t	len;
+	int		status;
+	const void	*be;
+};
+
+/* A fault-context slot read: no lock, no dereference of be. */
+struct lkpi_chu_slot_row {
+	unsigned int	slot;
+	int		in_use;
+	int		delivered;
+	int		kill_in_flight;
+	int		active_counted;
+	int		is_in;
+	uint32_t	user_len;
+	const void	*be;
+};
+
+/* Both return the number copied (newest max, oldest first); 0 when the arm is
+ * off or the adapter is not initialised. */
+int lkpi_chu_urb_ev_dump(struct lkpi_chu_urb_ev *out, int max);
+int lkpi_chu_slot_rows_raw(struct lkpi_chu_slot_row *out, int max);
+
 /* Install the adapter's be_ops and validate the stage layout. Call once, after
  * the engine is initialised and before the first transfer/enumeration. */
 void lkpi_usb_cherryusb_init(void);

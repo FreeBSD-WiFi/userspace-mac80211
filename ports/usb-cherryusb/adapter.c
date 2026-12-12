@@ -182,6 +182,123 @@ static unsigned char
     __attribute__((section(".noncacheable"), aligned(LKPI_CHU_CACHE_LINE)));
 static unsigned int chu_stage_busy[CONFIG_LKPI_USB_CHERRYUSB_STAGE_SLOTS];
 
+/* ------------------------------------------------------------------ */
+/* the F10 URB transition ledger (WIFI_URBPROBE)                       */
+/* ------------------------------------------------------------------ */
+
+#ifndef WIFI_URBPROBE
+#define WIFI_URBPROBE	0
+#endif
+
+enum {
+	CHU_EV_ALLOC = 0,
+	CHU_EV_SUBMIT = 1,
+	CHU_EV_CB = 2,
+	CHU_EV_DELIVER = 3,
+	CHU_EV_KILL = 4,
+	CHU_EV_REFUSE = 5,
+	CHU_EV_DUP = 6,
+	CHU_EV_RELEASE = 7,
+};
+
+#if WIFI_URBPROBE
+#define CHU_EV_RING	128u
+
+static struct lkpi_chu_urb_ev chu_ev[CHU_EV_RING];
+static unsigned int chu_ev_head;
+static unsigned long chu_ev_n;
+static uint32_t chu_ev_seq;
+
+/* One transition, recorded under the adapter's IRQ-off section (the same lock
+ * the slot table uses).  Callable from the completion context and from the
+ * submit/kill tasks; the fault dump takes the section too (osCriticalEnter is
+ * a DAIF save/mask, no scheduler call). */
+static void
+chu_ev_record(unsigned int kind, const struct lkpi_chu_slot *slot,
+    const struct lkpi_usb_be_urb *be, unsigned int len, int status)
+{
+	unsigned long flags = chu_lock();
+	struct lkpi_chu_urb_ev *ev = &chu_ev[chu_ev_head];
+	unsigned int ep = 0u;
+
+	if (slot != NULL && slot->urb.ep != NULL)
+		ep = slot->urb.ep->ep_desc.bEndpointAddress;
+	ev->seq = chu_ev_seq++;
+	ev->kind = (uint8_t)kind;
+	ev->slot = slot != NULL ? (uint8_t)slot->idx : 0xffu;
+	ev->dir = (slot != NULL && slot->is_in) ? 1u : 0u;
+	ev->ep = (uint8_t)ep;
+	ev->len = len;
+	ev->status = status;
+	ev->be = be;
+	if (++chu_ev_head == CHU_EV_RING)
+		chu_ev_head = 0u;
+	if (chu_ev_n < 0xFFFFFFFFul)
+		chu_ev_n++;
+	chu_unlock(flags);
+}
+
+int
+lkpi_chu_urb_ev_dump(struct lkpi_chu_urb_ev *out, int max)
+{
+	unsigned long flags = chu_lock();
+	unsigned int n, start, i;
+
+	if (out == NULL || max <= 0) {
+		chu_unlock(flags);
+		return 0;
+	}
+	n = chu_ev_n < (unsigned long)CHU_EV_RING ?
+	    (unsigned int)chu_ev_n : CHU_EV_RING;
+	if (n > (unsigned int)max)
+		n = (unsigned int)max;
+	start = (chu_ev_head + CHU_EV_RING - n) % CHU_EV_RING;
+	for (i = 0u; i < n; i++)
+		out[i] = chu_ev[(start + i) % CHU_EV_RING];
+	chu_unlock(flags);
+	return (int)n;
+}
+#else
+static void
+chu_ev_record(unsigned int kind, const struct lkpi_chu_slot *slot,
+    const struct lkpi_usb_be_urb *be, unsigned int len, int status)
+{
+	(void)kind; (void)slot; (void)be; (void)len; (void)status;
+}
+
+int
+lkpi_chu_urb_ev_dump(struct lkpi_chu_urb_ev *out, int max)
+{
+	(void)out; (void)max;
+	return 0;
+}
+#endif /* WIFI_URBPROBE */
+
+/* The fault-context slot read: no lock, no be dereference. */
+int
+lkpi_chu_slot_rows_raw(struct lkpi_chu_slot_row *out, int max)
+{
+	unsigned int i, n = 0u;
+
+	if (out == NULL || max <= 0)
+		return 0;
+	for (i = 0u; i < CONFIG_LKPI_USB_CHERRYUSB_SLOTS &&
+	    n < (unsigned int)max; i++) {
+		const struct lkpi_chu_slot *slot = &chu_slots[i];
+		struct lkpi_chu_slot_row *row = &out[n++];
+
+		row->slot = i;
+		row->in_use = slot->in_use;
+		row->delivered = slot->delivered;
+		row->kill_in_flight = slot->kill_in_flight;
+		row->active_counted = slot->active_counted;
+		row->is_in = slot->is_in;
+		row->user_len = slot->user_len;
+		row->be = slot->be;
+	}
+	return (int)n;
+}
+
 static struct lkpi_chu_slot *
 chu_slot_get(void)
 {
@@ -207,13 +324,17 @@ chu_slot_get(void)
 		}
 	}
 	chu_unlock(flags);
+	chu_ev_record(CHU_EV_ALLOC, slot, NULL, 0u, 0);
 	return slot;
 }
 
 static void
 chu_slot_put(struct lkpi_chu_slot *slot)
 {
-	unsigned long flags = chu_lock();
+	unsigned long flags;
+
+	chu_ev_record(CHU_EV_RELEASE, slot, slot->be, 0u, 0);
+	flags = chu_lock();
 
 	slot->be = NULL;
 	slot->in_use = 0;
@@ -361,6 +482,9 @@ chu_complete(void *arg, int nbytes)
 	struct usbh_endpoint *ep = slot->urb.ep;
 	int err = nbytes < 0 ? nbytes : 0;
 
+	chu_ev_record(CHU_EV_CB, slot, be, nbytes > 0 ? (unsigned int)nbytes : 0u,
+	    nbytes);
+
 	/*
 	 * The exactly-once guard. It catches a second completion arriving for
 	 * the same transfer while the slot is still marked delivered. A
@@ -371,6 +495,7 @@ chu_complete(void *arg, int nbytes)
 	 */
 	if (be == NULL || slot->delivered) {
 		chu_stats.complete_dropped++;
+		chu_ev_record(CHU_EV_DUP, slot, be, 0u, nbytes);
 		return;
 	}
 	slot->delivered = 1;
@@ -432,6 +557,8 @@ chu_complete(void *arg, int nbytes)
 	slot->be = NULL;
 	slot->in_use = 0;
 
+	chu_ev_record(CHU_EV_DELIVER, slot, be, be->actual_length,
+	    err == 0 ? (int)be->actual_length : err);
 	if (be->complete != NULL)
 		be->complete(be->arg, err == 0 ? (int)be->actual_length : err);
 }
@@ -456,17 +583,24 @@ chu_seam_submit(void *ctx, struct lkpi_usb_be_urb *be)
 	(void)ctx;
 	if (be == NULL || be->hport == NULL || be->ep == NULL) {
 		chu_stats.refused++;
+		chu_ev_record(CHU_EV_REFUSE, NULL, be, 0u,
+		    -LKPI_USB_BE_ERR_INVAL);
 		return -LKPI_USB_BE_ERR_INVAL;
 	}
 	hport = (struct usbh_hubport *)be->hport->hcpriv;
-	if (hport == NULL)
+	if (hport == NULL) {
+		chu_ev_record(CHU_EV_REFUSE, NULL, be, 0u,
+		    -LKPI_USB_BE_ERR_NOTCONN);
 		return -LKPI_USB_BE_ERR_NOTCONN;
+	}
 
 	len = be->transfer_buffer_length;
 	if (be->ep == &be->hport->ep0) {
 		type = USB_ENDPOINT_TYPE_CONTROL;
 		if (be->setup == NULL) {
 			chu_stats.refused++;
+			chu_ev_record(CHU_EV_REFUSE, NULL, be, 0u,
+			    -LKPI_USB_BE_ERR_INVAL);
 			return -LKPI_USB_BE_ERR_INVAL;
 		}
 		is_in = (((const struct lkpi_usb_setup_packet *)be->setup)
@@ -475,6 +609,8 @@ chu_seam_submit(void *ctx, struct lkpi_usb_be_urb *be)
 		ep = (struct usbh_endpoint *)be->ep->hcpriv;
 		if (ep == NULL) {
 			chu_stats.refused++;
+			chu_ev_record(CHU_EV_REFUSE, NULL, be, 0u,
+			    -LKPI_USB_BE_ERR_INVAL);
 			return -LKPI_USB_BE_ERR_INVAL;
 		}
 		type = USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes);
@@ -512,10 +648,13 @@ chu_seam_submit(void *ctx, struct lkpi_usb_be_urb *be)
 	slot = chu_slot_get();
 	if (slot == NULL) {
 		chu_stats.slots_exhausted++;
+		chu_ev_record(CHU_EV_REFUSE, NULL, be, len,
+		    -LKPI_USB_BE_ERR_NOMEM);
 		return -LKPI_USB_BE_ERR_NOMEM;
 	}
 	ret = chu_slot_prepare(slot, be, is_in);
 	if (ret != 0) {
+		chu_ev_record(CHU_EV_REFUSE, slot, be, len, ret);
 		chu_slot_put(slot);
 		return ret;
 	}
@@ -564,6 +703,8 @@ chu_seam_submit(void *ctx, struct lkpi_usb_be_urb *be)
 
 	chu_stats.submits++;
 	ret = usbh_submit_urb(&slot->urb);
+	chu_ev_record(ret < 0 ? CHU_EV_REFUSE : CHU_EV_SUBMIT, slot, be, len,
+	    ret);
 	if (mode_timeout == 0) {
 		/* asynchronous: accepted here, completed from the controller's
 		 * context through the wrapper */
@@ -606,8 +747,10 @@ chu_seam_kill(void *ctx, struct lkpi_usb_be_urb *be)
 	slot = (struct lkpi_chu_slot *)be->hcpriv;
 
 	chu_stats.kills++;
+	chu_ev_record(CHU_EV_KILL, slot, be, 0u, 0);
 	slot->kill_in_flight = 1;
 	ret = usbh_kill_urb(&slot->urb);
+	chu_ev_record(CHU_EV_KILL, slot, be, 0u, ret);
 	slot->kill_in_flight = 0;
 
 	/*
