@@ -169,6 +169,44 @@ endif
 # path change, and rides on the flag stamp like SOAK/LADDER.
 PINGSOAK ?= 0
 PING_GAP_MS ?= 200
+# The CPU-scenario arm (T2 round): boot keeps the SoC's 816 MHz boot OPP, top
+# asks the board firmware for the 1992 MHz OPP (the network image's E0_cpu
+# recipe; measured ~1.70 GHz).  The T2 ratio is only judged against the Linux
+# GT in the same CPU scenario, so this is part of the measurement identity and
+# rides on the flag stamp.  The app requests the clock itself through the BSP
+# cpu_freq driver and prints boot/request/readback/measured before any radio
+# work starts.
+CPUOPP ?= boot
+ifeq ($(CPUOPP),boot)
+WIFI_CPU_HZ := 0
+else ifeq ($(CPUOPP),top)
+WIFI_CPU_HZ := 1992000000
+else
+$(error unknown CPUOPP '$(CPUOPP)': the arms are boot (816 MHz OPP) and top (1992 MHz request))
+endif
+# The KPI USB engine's per-endpoint software depth arm (T2 tail-bite):
+# 1 = the old single-be path, 2 = one active TD + one pending URB.  The KPI
+# engine patch reads the same number (LKPI_USB_EP_DEPTH); the app prints it in
+# the boot identity line.
+USBINFLIGHT ?= 1
+ifeq ($(filter $(USBINFLIGHT),1 2),)
+$(error unknown USBINFLIGHT '$(USBINFLIGHT)': the arms are 1 (single be) and 2 (active + pending))
+endif
+# The external linuxkpi face carries this repository's recorded patch series
+# (patches/linuxkpi/, applied to the pinned extraction by
+# tools/apply-linuxkpi-patches.sh).  The tree is gitignored and materialized
+# from the pin, so the series is applied before any KPI translation unit
+# compiles: `make fetch` + `make image` is reproducible on a fresh tree.  The
+# script is idempotent, so an already-patched tree costs one dry-run check.
+LINUXKPI_PATCHES := $(wildcard $(ROOT)/patches/linuxkpi/*.patch)
+ifneq ($(strip $(LINUXKPI_PATCHES)),)
+KPI_PATCH_ORDER := | linuxkpi-patches
+.PHONY: linuxkpi-patches
+linuxkpi-patches:
+	@$(ROOT)/tools/apply-linuxkpi-patches.sh apply
+else
+KPI_PATCH_ORDER :=
+endif
 # The bounded receive-endpoint recovery that rides on the poll seam: 1 hands a
 # receive urb armed past the recovery window to the HCD's cancel (stop endpoint
 # + set tr dequeue + doorbell) and reports it to the driver as a zero-length
@@ -448,6 +486,7 @@ KPI_INC := -I$(ROOT)/ports/freertos $(BACKEND_INC) \
 
 KPI_CFLAGS := $(COMMON) $(KPI_INC) -DWIFI_USBPOLL=$(USBPOLL) \
 	-DWIFI_USBRECOVER=$(USBRECOVER) \
+	-DLKPI_USB_EP_DEPTH=$(USBINFLIGHT) \
 	$(SEAM_DEFS) $(TXAUDIT_DEFS) $(USBOBS_DEFS) \
 	-Wall -Wextra -Wno-unused-parameter \
 	-Wno-sign-compare -Wno-missing-field-initializers \
@@ -492,6 +531,8 @@ $(FLAG_STAMP): FORCE
 	@mkdir -p $(BUILD)
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
+		'cpuopp=$(CPUOPP)' 'wifi_cpu_hz=$(WIFI_CPU_HZ)' 'usbinflight=$(USBINFLIGHT)' \
+		'bsp_netbuf=$(BSP_NETBUF_DEFS)' \
 		'ladder=$(LADDER)' 'pingsoak=$(PINGSOAK)' \
 		'ping_gap_ms=$(PING_GAP_MS)' 'skbhold=$(SKBHOLD)' \
 		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' 'seam=$(SEAM)' 'txaudit=$(TXAUDIT)' 'usbobs=$(USBOBS)' \
@@ -509,7 +550,7 @@ FORCE:
 config: $(CONFIG_H)
 
 # --- targets -----------------------------------------------------------------
-$(OBJ)/%.o: $(LINUXKPI_DIR)/%.c $(FLAG_STAMP)
+$(OBJ)/%.o: $(LINUXKPI_DIR)/%.c $(FLAG_STAMP) $(KPI_PATCH_ORDER)
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(KPI_CFLAGS) -c $< -o $@
@@ -525,7 +566,7 @@ $(KPI_LIB): $(KPI_OBJS) $(PORT_OBJS)
 	@$(AR) rcs $@ $^
 	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(KPI_OBJS) $(PORT_OBJS))'
 
-kpi: $(KPI_LIB)
+kpi: $(KPI_LIB) $(KPI_PATCH_ORDER)
 
 APP ?= wifi-probe
 APP_DIR := $(ROOT)/apps/$(APP)
@@ -542,6 +583,7 @@ APP_SRCS_REL += $(patsubst $(ROOT)/apps/%,%,$(filter-out \
 endif
 APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
 APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
+	-DWIFI_CPU_HZ=$(WIFI_CPU_HZ)u -DWIFI_USBINFLIGHT=$(USBINFLIGHT) \
 	-DWIFI_SKBHOLD=$(SKBHOLD) $(STAB_DEFS) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-DWIFI_FREEZE=$(FREEZE) -DWIFI_GEOCHK=$(GEOCHK) \
@@ -567,7 +609,7 @@ NETIF_NETDEV_OBJ := $(BUILD)/netdev/lkpinetif.o
 NETIF_LWIP_OBJS := $(BUILD)/netdev/lkpinetif_lwip.o \
 	$(BUILD)/netdev/lkpinetif_case.o
 NETIF_OBJS := $(NETIF_NETDEV_OBJ) $(NETIF_LWIP_OBJS)
-LWIP_WORLD_CFLAGS := $(COMMON) $(BSP_INC) \
+LWIP_WORLD_CFLAGS := $(COMMON) $(BSP_INC) $(BSP_NETBUF_DEFS) \
 	-I$(BSP)/third-party/lwip/src/include -I$(BSP)/platform/net \
 	-I$(ROOT)/ports/netdev -I$(LINUXKPI_DIR)/include \
 	-Wall -Wextra -Wno-unused-parameter -Wno-sign-compare
@@ -628,7 +670,7 @@ $(GPL_LIB): $(GPL_OBJS)
 	@$(AR) rcs $@ $^
 	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(GPL_OBJS))'
 
-gpl: $(GPL_LIB)
+gpl: $(GPL_LIB) $(KPI_PATCH_ORDER)
 
 # C0 closure: fold both archives and list the remaining undefined symbols.
 # The final link (Phase 4) resolves these against libbsp.a/newlib/libgcc and

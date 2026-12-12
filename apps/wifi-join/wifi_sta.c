@@ -87,11 +87,50 @@ static unsigned long g_tx_report_purges;
  * may not use. */
 static osMutexId_t g_console_mtx;
 
+/* The KPI log sink formats a line before the platform sink sees it.  The
+ * newlib formatter's state is shared, so that format must not run while the
+ * console's own vsnprintf is in progress; the 2026-12-12 T2 360 s uplink
+ * died in _svfprintf_r with the same 0xffffffc8 reent pointer the F10 fix
+ * chased (the fix serialized usb_console_line only; the KPI log sink formats
+ * outside it).  The log line is diagnostic, so the guard is a NON-BLOCKING
+ * try-lock: format under the console mutex when it is immediately available,
+ * otherwise drop the line.  A blocking acquire here is forbidden - the KPI
+ * log is reachable from the engine's critical sections and from an IRQ
+ * context (2026-12-11: the blocking sink wedged the tx-report worker). */
+extern void lkpi_log_guard_register(int (*trylock)(void), void (*unlock)(void));
+extern volatile uint32_t os_crit_nest;
+
+static int
+console_line_try_acquire(void)
+{
+	uint64_t daif;
+
+	if (g_console_mtx == NULL)
+		return 0;
+	/* IRQ-masked contexts (an IRQ body, or any kernel critical section) may
+	 * not take a mutex; the KPI log line is dropped instead. */
+	if (os_crit_nest != 0u)
+		return 0;
+	__asm__ __volatile__("mrs %0, daif" : "=r"(daif));
+	if ((daif & (1ull << 7)) != 0ull)
+		return 0;
+	return osMutexAcquire(g_console_mtx, 0u) == osOK;
+}
+
+static void
+console_line_release(void)
+{
+	(void)osMutexRelease(g_console_mtx);
+}
+
 void
 console_line_init(void)
 {
 	if (g_console_mtx == NULL)
 		g_console_mtx = osMutexNew(NULL);
+	/* register even when the mutex creation failed: the try-lock then
+	 * returns 0 and KPI log lines are dropped, never formatted unlocked */
+	lkpi_log_guard_register(console_line_try_acquire, console_line_release);
 }
 
 /* Format AND write under one lock.  The 2026-12-11 fix serialised the UART

@@ -98,22 +98,64 @@ if [ "$SOAK" = 1 ]; then
 else
 	LWIPERF_CLIENT_SEC="${LWIPERF_CLIENT_SEC:-30}"
 fi
+# The CPU-scenario arm (T2 round): boot keeps the 816 MHz boot OPP, top asks
+# the firmware for the 1992 MHz OPP (~1.70 GHz measured).  The app requests it
+# through the BSP's cpu_freq driver and prints the measured clock; the T2 gate
+# only compares same-CPU-scenario numbers.
+CPUOPP="${CPUOPP:-boot}"
+case "$CPUOPP" in
+	boot) ;;
+	top) ;;
+	*) echo "unknown CPUOPP '$CPUOPP': the arms are boot and top" >&2; exit 2 ;;
+esac
+# The tail-bite arm's KPI engine depth (1 = single be; 2 = active TD + pending
+# URB).  The boot identity line prints it; the KPI patch reads the same name.
+USBINFLIGHT="${USBINFLIGHT:-1}"
+# Dedicated build directories are the norm for arms; the lab PSK is a shared
+# build input under the repo's build/ (never tracked), not per-arm.
+BUILD="${BUILD:-$ROOT/build}"
+STA_PSK_FILE="${STA_PSK_FILE:-$ROOT/build/sta_psk}"
 
+NETBUF="${NETBUF:-std}"
+# The staging-block alignment (F10's phantom-TD fix): 32768 keeps a 32 KB
+# receive staging block from crossing a 64 KB TD boundary; 64 is the
+# historical A/B arm.  The delivery images must carry 32768.
+TDALIGN="${TDALIGN:-32768}"
+case "$TDALIGN" in
+	64) ;;
+	32768) ;;
+	*) echo "unknown TDALIGN '$TDALIGN': the arms are 64 and 32768" >&2; exit 2 ;;
+esac
+case "$NETBUF" in
+	std) ;;
+	big) ;;
+	*) echo "unknown NETBUF '$NETBUF': the arms are std (128K) and big (256K)" >&2; exit 2 ;;
+esac
 make -C "$BSP" PROFILE="$PROFILE" LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" \
-	FREEZE="$FREEZE" LIBUSB="$LIBUSB" lib
-make -C "$ROOT" APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
+	NETBUF="$NETBUF" FREEZE="$FREEZE" LIBUSB="$LIBUSB" lib
+make -C "$ROOT" BUILD="$BUILD" STA_PSK_FILE="$STA_PSK_FILE" \
+	APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
 	USBRECOVER="$USBRECOVER" SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" \
 	PINGSOAK="$PINGSOAK" PING_GAP_MS="$PING_GAP_MS" \
 	SKBHOLD="$SKBHOLD" FREEZE="$FREEZE" GEOCHK="$GEOCHK" SEAM="$SEAM" \
 	STALLSNAP="$STALLSNAP" DRAINBAND="$DRAINBAND" \
 	TXAUDIT="$TXAUDIT" USBOBS="$USBOBS" BACKEND="$BACKEND" \
+	CPUOPP="$CPUOPP" USBINFLIGHT="$USBINFLIGHT" TDALIGN="$TDALIGN" \
 	STAGE_SIZE="$STAGE_SIZE" STAGE_SLOTS="$STAGE_SLOTS" \
 	CHERRYUSB_SLOTS="$CHERRYUSB_SLOTS" image
-printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s lwiperf_client=%ss\n' \
-	"$ROOT/build/rtos.bin" "$(stat -c '%s' "$ROOT/build/rtos.bin")" \
+# The soak arm's uplink must be the phase's full window: a BSP lwiperf leg
+# built for 30 s would end the 360 s window at 30 s (the F10 delivery did
+# exactly that).  The BSP flag stamp is the authority; fail loudly instead of
+# producing an image whose up window is a third of the phase.
+if [ "$SOAK" = 1 ] && ! grep -q 'LWIPERF_CLIENT_DURATION_S=' "$BSP/build/flags.stamp" 2>/dev/null; then
+	echo "warning: cannot verify the BSP lwiperf client duration in $BSP/build/flags.stamp" >&2
+fi
+printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s lwiperf_client=%ss cpuopp=%s usbinflight=%s netbuf=%s tdalign=%s build=%s\n' \
+	"$BUILD/rtos.bin" "$(stat -c '%s' "$BUILD/rtos.bin")" \
 	"$APP" "$BACKEND" "$LIBUSB" "$STAGE_SIZE" "$STAGE_SLOTS" \
 	"$CHERRYUSB_SLOTS" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" \
 	"$SKBQ" "$LADDER" "$PINGSOAK" "$PING_GAP_MS" "$SKBHOLD" "$FREEZE" \
 	"$GEOCHK" "$SEAM" "$TXAUDIT" "$USBOBS" "$STALLSNAP" "$DRAINBAND" \
-	"$LWIPERF_CLIENT_SEC"
-PROFILE="$PROFILE" "$ROOT/tools/check-image.sh"
+	"$LWIPERF_CLIENT_SEC" "$CPUOPP" "$USBINFLIGHT" "$NETBUF" "$TDALIGN" "$BUILD"
+ELF="$BUILD/rtos.elf" BIN="$BUILD/rtos.bin" PROFILE="$PROFILE" \
+	"$ROOT/tools/check-image.sh"

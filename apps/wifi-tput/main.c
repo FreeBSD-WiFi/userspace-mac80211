@@ -43,11 +43,13 @@
  */
 
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "os/cmsis2/cmsis2.h"
 #include "uart.h"
 #include "generic_timer.h"
+#include "cpu_freq.h"
 
 #if WIFI_BACKEND_CHERRYUSB
 #include "lkpi_usb_cherryusb.h"
@@ -93,6 +95,31 @@
 #endif
 #ifndef WIFI_STAB
 #define WIFI_STAB	0
+#endif
+
+/* BSP xHCI port: one active TD + one pending URB per bulk/int ring (T2
+ * tail-bite).  The counters are the mechanism's evidence; see print_lat(). */
+extern void usbh_xhci_pending_stats(uint32_t *hit, uint32_t *miss,
+    uint32_t *kill);
+
+/* The CPU-scenario arm (T2 round): 0 keeps the boot OPP (816 MHz), a nonzero
+ * value asks the board firmware for that clock and records what it actually
+ * delivered.  The T2 gate only compares the DUT with the Linux GT in the same
+ * CPU scenario, so the image has to state and measure the requested clock. */
+#ifndef WIFI_CPU_HZ
+#define WIFI_CPU_HZ	0u
+#endif
+#ifndef WIFI_CPU_SPIN_MS
+#define WIFI_CPU_SPIN_MS	50u
+#endif
+#ifndef WIFI_CPU_MIN_MHZ_X100
+#define WIFI_CPU_MIN_MHZ_X100	150000u	/* 1.5 GHz: only for a nonzero request */
+#endif
+/* The KPI USB engine's per-endpoint software depth arm (T2 tail-bite): 1 is
+ * the old single-be path, 2 is active-TD + pending-URB.  The boot prints it so
+ * an image cannot be mistaken for another arm. */
+#ifndef WIFI_USBINFLIGHT
+#define WIFI_USBINFLIGHT	1
 #endif
 
 /* freeze_probe.c: the independent witness and the raw-priority sampler. */
@@ -762,6 +789,24 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->bounce_us_total - a->bounce_us_total,
 	    b->active_in_scan, b->active_out_scan,
 	    b->active_mismatch_in, b->active_mismatch_out);
+#if !WIFI_BACKEND_CHERRYUSB
+	/* The per-direction transfer account, split at the source: the libusb
+	 * backend's latencies are only recorded for asynchronous transfers, so
+	 * this line and the lat line below are the pair that gives the RX
+	 * completion rate and bytes per completion without hand arithmetic
+	 * over the combined sub/done counters (the T2 single-flight account). */
+	usb_console_line("wifi-tput: phase %u census iopath "
+	    "in_n=%lu in_b=%lu in_avg_us=%lu out_n=%lu out_b=%lu "
+	    "out_avg_us=%lu", phase,
+	    b->lat_in_n - a->lat_in_n, b->usb_in - a->usb_in,
+	    b->lat_in_n != a->lat_in_n ?
+	    (b->lat_in_us - a->lat_in_us) /
+	    (b->lat_in_n - a->lat_in_n) : 0u,
+	    b->lat_out_n - a->lat_out_n, b->usb_out - a->usb_out,
+	    b->lat_out_n != a->lat_out_n ?
+	    (b->lat_out_us - a->lat_out_us) /
+	    (b->lat_out_n - a->lat_out_n) : 0u);
+#endif
 #if WIFI_BACKEND_CHERRYUSB
 	usb_console_line("wifi-tput: phase %u census chu sub=%lu done=%lu "
 	    "refused=%lu slots_x=%lu stage_x=%lu stage_ovf=%lu staged=%lu "
@@ -863,6 +908,29 @@ print_census(unsigned phase, const struct tput_sample *a,
  * from the controller context), so this line belongs to the libusb arm only. */
 #if !WIFI_BACKEND_CHERRYUSB
 static void
+print_lat_hot(const char *dir, const struct lkpi_usb_lat *lat)
+{
+	char buf[256];
+	unsigned int i, pos = 0u;
+
+	/* bucket i is the population of [2^i, 2^(i+1)) microseconds (bucket 0
+	 * is 0-1 us).  One line per direction so the mode (a few hundred us vs
+	 * a multi-ms tail) is readable without re-running the boot. */
+	for (i = 0u; i < LKPI_USB_LAT_BUCKETS; i++) {
+		if (lat->bucket[i] == 0u)
+			continue;
+		pos += (unsigned)snprintf(buf + pos, sizeof(buf) - pos,
+		    " b%u=%u", i, lat->bucket[i]);
+		if (pos >= sizeof(buf) - 24u)
+			break;
+	}
+	if (pos == 0u)
+		return;
+	buf[pos] = '\0';
+	usb_console_line("wifi-tput: lat hot %s%s", dir, buf);
+}
+
+static void
 print_lat(void)
 {
 	struct lkpi_usb_libusb_stats usb;
@@ -876,6 +944,21 @@ print_lat(void)
 	    usb.lat_out.n, usb.lat_out.n != 0u ?
 	    (unsigned long)(usb.lat_out.total_us / usb.lat_out.n) : 0u,
 	    usb.lat_out.max_us);
+	print_lat_hot("in", &usb.lat_in);
+	print_lat_hot("out", &usb.lat_out);
+	/* T2 tail-bite: the xHCI port's one-active-TD + one-pending-URB
+	 * counters.  A high hit rate is the mechanism's direct evidence: the
+	 * next TD was already on the ring when the previous transfer
+	 * completed.  The symbol lives in the BSP's xHCI port (this image's
+	 * controller); a port without it would fail the link, which is the
+	 * honest signal that the arm is xHCI-specific. */
+	{
+		uint32_t hit = 0u, miss = 0u, kill = 0u;
+
+		usbh_xhci_pending_stats(&hit, &miss, &kill);
+		usb_console_line("wifi-tput: pending hit=%u miss=%u kill=%u",
+		    hit, miss, kill);
+	}
 	/* the D2/D3 boot-wide summary: completion->next-submit, and the staging
 	 * allocation's own cost.  Both are read-only observations. */
 	usb_console_line("wifi-tput: rearm in n=%lu avg_us=%lu max_us=%lu "
@@ -1631,6 +1714,86 @@ run_phase(unsigned n, const struct tput_phase *ph)
 	return rep.done != 0 ? 0 : -1;
 }
 
+/* --- CPU scenario --------------------------------------------------------- */
+
+/* PMCCNTR_EL0 is the only cycle counter that tracks the core clock; it is off
+ * at reset.  It stops while the core is clock-gated, so the value is only used
+ * inside a pure busy spin (the network image's E0_cpu measurement, precedence
+ * fdceccb9).  The SCMI readback reports the request, not the delivery; the
+ * cycle counter is the measured number. */
+static int g_pmccntr_ok;
+
+static inline uint64_t
+read_pmccntr(void)
+{
+	uint64_t v;
+
+	__asm__ volatile("mrs %0, pmccntr_el0" : "=r"(v));
+	return v;
+}
+
+static void
+pmccntr_init(void)
+{
+	uint64_t v = 0u;
+
+	__asm__ volatile("mrs %0, pmcr_el0" : "=r"(v));
+	v |= (1ull << 0) | (1ull << 2) | (1ull << 6);
+	__asm__ volatile("msr pmcr_el0, %0" : : "r"(v));
+	__asm__ volatile("msr pmcntenset_el0, %0" : : "r"(1ull << 31));
+	__asm__ volatile("isb");
+	__asm__ volatile("mrs %0, pmcr_el0" : "=r"(v));
+	g_pmccntr_ok = ((v & 1ull) != 0ull) ? 1 : 0;
+}
+
+static uint32_t
+spin_mhz_x100(uint32_t ms)
+{
+	uint64_t t0, want, c0, t1, c1, hz;
+
+	if (!g_pmccntr_ok || gtimer_freq_get() == 0u)
+		return 0u;
+	t0 = gtimer_count_get();
+	want = ((uint64_t)gtimer_freq_get() * ms) / 1000u;
+	c0 = read_pmccntr();
+	while ((gtimer_count_get() - t0) < want) {
+	}
+	t1 = gtimer_count_get();
+	c1 = read_pmccntr();
+	if (t1 == t0)
+		return 0u;
+	hz = ((c1 - c0) * (uint64_t)gtimer_freq_get()) / (t1 - t0);
+	return (uint32_t)((hz * 100u) / 1000000u);
+}
+
+/* Ask the firmware for the arm's clock and report the three numbers: the boot
+ * OPP, the SCMI readback and the cycle-counter measurement.  A nonzero request
+ * that the firmware refuses (or a measured clock below the floor) fails the
+ * arm; the boot-OPP arm only records the numbers. */
+static int
+wifi_cpu_setup(void)
+{
+	uint32_t boot_hz, readback_hz, mhz_x100;
+	int probe, set_ret = -1, pass;
+
+	pmccntr_init();
+	probe = cpu_freq_probe();
+	boot_hz = cpu_freq_get_hz();
+	if (WIFI_CPU_HZ != 0u)
+		set_ret = cpu_freq_set_hz(WIFI_CPU_HZ);
+	readback_hz = cpu_freq_get_hz();
+	mhz_x100 = spin_mhz_x100(WIFI_CPU_SPIN_MS);
+	pass = readback_hz != 0u;
+	if (WIFI_CPU_HZ != 0u &&
+	    (set_ret != 0 || mhz_x100 < WIFI_CPU_MIN_MHZ_X100))
+		pass = 0;
+	usb_console_line("wifi-tput: cpu boot_hz=%u req_hz=%u "
+	    "readback_hz=%u mhz_x100=%u probe=%d set=%d pass=%d",
+	    boot_hz, (unsigned)WIFI_CPU_HZ, readback_hz, mhz_x100,
+	    probe, set_ret, pass);
+	return pass ? 0 : -1;
+}
+
 /* --- runner --------------------------------------------------------------- */
 
 static void
@@ -1655,13 +1818,21 @@ runner(void *arg)
 	usb_console_line("wifi-tput: boot pool=%d/%d/%d soak=%d ladder=%d "
 	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d "
 	    "seam=%d skbhold=%d stab=%d stallsnap=%d urblebger=%d "
-	    "stopprobe=%d schedobs=%d urbprobe=%d pingsoak=%d",
+	    "stopprobe=%d schedobs=%d urbprobe=%d pingsoak=%d "
+	    "usbinflight=%d cpu_hz=%u",
 	    CONFIG_LKPI_SKB_POOL_NUM, CONFIG_LKPI_SKB_DATA_POOL_NUM,
 	    CONFIG_LKPI_SKB_HEAP_HDR_MAX, WIFI_TPUT_SOAK, WIFI_TPUT_LADDER,
 	    TPUT_SKBQ_ARM, WIFI_USBPOLL, WIFI_USBRECOVER, WIFI_FREEZE,
 	    WIFI_GEOCHK, WIFI_SEAM, WIFI_SKBHOLD, WIFI_STAB,
 	    WIFI_STALLSNAP, WIFI_URBLEDGER, WIFI_STOPPROBE, WIFI_SCHEDOBS, WIFI_URBPROBE,
-	    WIFI_PINGSOAK);
+	    WIFI_PINGSOAK, WIFI_USBINFLIGHT, (unsigned)WIFI_CPU_HZ);
+
+	/* The CPU scenario is part of the measurement identity: record what the
+	 * firmware delivered before any radio/stack work can hide it. */
+	if (wifi_cpu_setup() != 0) {
+		usb_console_line("wifi-tput: END ok=0 reason=cpu");
+		park();
+	}
 
 	if (wifi_sta_attach("wifi-tput") != 0) {
 		usb_console_line("wifi-tput: END ok=0 reason=attach");

@@ -57,9 +57,18 @@ if [ -d "$ROOT/external/linuxkpi" ]; then
 		note "ok: external/linuxkpi has no GPL file"
 	fi
 	rm -f /tmp/wifi-gpl-linuxkpi.$$
+	# A tree that carries this repository's recorded patches is verified as
+	# "pin + patches" (the clean-pin check would reject the patched files);
+	# the patches/linuxkpi/ record is then the manifest of the delta.  With
+	# no patches the tree must equal the clean pin manifest exactly.
 	if [ -x "$ROOT/tools/fetch-linuxkpi.sh" ]; then
-		"$ROOT/tools/fetch-linuxkpi.sh" --check ||
-			bad "external/linuxkpi does not match manifests/linuxkpi.tsv"
+		if compgen -G "$ROOT/patches/linuxkpi/*.patch" > /dev/null; then
+			"$ROOT/tools/apply-linuxkpi-patches.sh" --check ||
+				bad "external/linuxkpi is not the pin plus patches/linuxkpi"
+		else
+			"$ROOT/tools/fetch-linuxkpi.sh" --check ||
+				bad "external/linuxkpi does not match manifests/linuxkpi.tsv"
+		fi
 	fi
 elif [ ! -f "$ROOT/manifests/linuxkpi.tsv" ]; then
 	bad "neither external/linuxkpi nor manifests/linuxkpi.tsv exists"
