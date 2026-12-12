@@ -242,6 +242,7 @@ say_tag_mac(const char *tag, const char *label, const unsigned char *m)
 /* --- state the fops and the join use ------------------------------------- */
 
 static struct net_device *g_dev;
+static uint8_t g_bssid[6];
 static struct wiphy *g_wiphy;
 static uint8_t g_ap[6];
 static uint8_t g_sta[6];
@@ -567,6 +568,8 @@ join_ap(const char *tag)
 		usb_console_line("%s: FAIL E1 no BSS", tag);
 		return -1;
 	}
+	memcpy(g_bssid, bssid, sizeof(g_bssid));
+
 	if ((capability & WLAN_CAPABILITY_PRIVACY) == 0 ||
 	    find_ie(ies, ie_len, WLAN_EID_RSN, g_rsn, sizeof(g_rsn),
 	    &rsn_len) != 0) {
@@ -778,4 +781,16 @@ wifi_sta_ping(const char *tag, unsigned count, unsigned payload_len,
 	usb_console_line("%s: ping tx=%u rx=%u rtt_ms=%u/%u/%u", tag, out->tx,
 	    out->rx, out->rtt_min_ms, out->rtt_avg_ms, out->rtt_max_ms);
 	return rc;
+}
+
+struct net_device *
+wifi_sta_netdev(void)
+{
+	return g_dev;
+}
+
+const uint8_t *
+wifi_sta_bssid(void)
+{
+	return g_bssid;
 }

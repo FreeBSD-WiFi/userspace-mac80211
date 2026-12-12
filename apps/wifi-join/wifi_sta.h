@@ -40,6 +40,11 @@
  * stack's own log calls resolve to this symbol, so it must stay non-static and
  * be linked exactly once (this file supplies it for every radio case). */
 void usb_console_line(const char *fmt, ...);
+/* The wlan0 netdev and the joined AP's BSSID (for the cfg80211 station view,
+ * i.e. the driver's rate-adaptation txrate and the mac80211's rxrate). */
+struct net_device;
+struct net_device *wifi_sta_netdev(void);
+const uint8_t *wifi_sta_bssid(void);
 /* Console lock for callers that must format AND write under one lock (the
  * hot-histogram builder).  Returns 0 in a restricted/pre-scheduler context. */
 int wifi_console_lock(void);

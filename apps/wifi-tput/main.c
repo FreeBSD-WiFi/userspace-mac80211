@@ -58,6 +58,7 @@
 #endif
 #include "linuxkpi_usb.h"
 #include "linuxkpi_core.h"
+#include <net/cfg80211.h>
 #include "skbuff/skbuff_pool.h"
 #include "lkpinetif_seam.h"
 #include "usb_glue.h"
@@ -775,6 +776,54 @@ print_skbq(unsigned phase, const char *when)
 		    o->first_head[2], o->first_head[3], o->first_head[4],
 		    o->first_head[5], o->first_head[6], o->first_head[7]);
 	}
+}
+
+/* The DUT's own air view at the phase boundary: cfg80211's station view
+ * reaches the rtw88's sta_statistics, which fills txrate from the driver's
+ * rate-adaptation report (the rate the up data actually leaves at), and the
+ * mac80211's rxrate from the last rx status (the AP->DUT data rate).  This is
+ * the observation the tx status cannot provide: rtw88's tx status path calls
+ * ieee80211_tx_info_clear_status(), so the HT MCS/AMPDU flags read through
+ * the status are always zero (measured 2026-12-12). */
+static const char *
+sta_rate_mode(u16 flags)
+{
+	if ((flags & RATE_INFO_FLAGS_HE_MCS) != 0u)
+		return "he";
+	if ((flags & RATE_INFO_FLAGS_VHT_MCS) != 0u)
+		return "vht";
+	if ((flags & RATE_INFO_FLAGS_MCS) != 0u)
+		return "ht";
+	return "legacy";
+}
+
+static void
+print_station_rates(unsigned phase)
+{
+	struct station_info sinfo;
+	struct net_device *dev = wifi_sta_netdev();
+	const uint8_t *bssid = wifi_sta_bssid();
+	int rc;
+
+	if (dev == NULL || bssid == NULL)
+		return;
+	memset(&sinfo, 0, sizeof(sinfo));
+	rc = cfg80211_get_station(dev, bssid, &sinfo);
+	if (rc != 0) {
+		usb_console_line("wifi-tput: phase %u census sta rc=%d",
+		    phase, rc);
+		return;
+	}
+	usb_console_line("wifi-tput: phase %u census sta tx=%s mcs=%u nss=%u "
+	    "bw=%u rx=%s mcs=%u nss=%u bw=%u tx_filled=%u rx_filled=%u",
+	    phase, sta_rate_mode(sinfo.txrate.flags), sinfo.txrate.mcs,
+	    sinfo.txrate.nss, sinfo.txrate.bw,
+	    sta_rate_mode(sinfo.rxrate.flags), sinfo.rxrate.mcs,
+	    sinfo.rxrate.nss, sinfo.rxrate.bw,
+	    (unsigned)((sinfo.filled & BIT_ULL(NL80211_STA_INFO_TX_BITRATE))
+		!= 0u),
+	    (unsigned)((sinfo.filled & BIT_ULL(NL80211_STA_INFO_RX_BITRATE))
+		!= 0u));
 }
 
 static void
@@ -1781,6 +1830,7 @@ run_phase(unsigned n, const struct tput_phase *ph)
 	    "kbit=%u type=%d", n, rep.bytes, rep.ms, rep.kbit,
 	    rep.done != 0 ? rep.type : -1);
 	print_census(n, &before, &cur, &st);
+	print_station_rates(n);
 	usb_console_line("wifi-tput: phase %u done ok=%d", n,
 	    rep.done != 0 ? 1 : 0);
 	return rep.done != 0 ? 0 : -1;
