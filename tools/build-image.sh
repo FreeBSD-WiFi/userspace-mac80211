@@ -114,6 +114,12 @@ USBINFLIGHT="${USBINFLIGHT:-1}"
 # T2 BITE completion-context census (measurement arm): the BSP stamps the
 # xHCI waitup entry and the libusb callback with CNTPCT; 0 keeps the delivery
 # builds byte-clean of the two reads.
+AIR="${AIR:-0}"
+case "$AIR" in
+	0) ;;
+	1) ;;
+	*) echo "unknown AIR '$AIR': the arms are 0 and 1" >&2; exit 2 ;;
+esac
 BITE="${BITE:-0}"
 case "$BITE" in
 	0) ;;
@@ -149,7 +155,7 @@ make -C "$ROOT" BUILD="$BUILD" STA_PSK_FILE="$STA_PSK_FILE" \
 	SKBHOLD="$SKBHOLD" FREEZE="$FREEZE" GEOCHK="$GEOCHK" SEAM="$SEAM" \
 	STALLSNAP="$STALLSNAP" DRAINBAND="$DRAINBAND" \
 	TXAUDIT="$TXAUDIT" USBOBS="$USBOBS" BACKEND="$BACKEND" \
-	CPUOPP="$CPUOPP" USBINFLIGHT="$USBINFLIGHT" TDALIGN="$TDALIGN" BITE="$BITE" \
+	CPUOPP="$CPUOPP" USBINFLIGHT="$USBINFLIGHT" TDALIGN="$TDALIGN" BITE="$BITE" AIR="$AIR" \
 	STAGE_SIZE="$STAGE_SIZE" STAGE_SLOTS="$STAGE_SLOTS" \
 	CHERRYUSB_SLOTS="$CHERRYUSB_SLOTS" image
 # The soak arm's uplink must be the phase's full window: a BSP lwiperf leg
@@ -159,12 +165,12 @@ make -C "$ROOT" BUILD="$BUILD" STA_PSK_FILE="$STA_PSK_FILE" \
 if [ "$SOAK" = 1 ] && ! grep -q 'LWIPERF_CLIENT_DURATION_S=' "$BSP/build/flags.stamp" 2>/dev/null; then
 	echo "warning: cannot verify the BSP lwiperf client duration in $BSP/build/flags.stamp" >&2
 fi
-printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s lwiperf_client=%ss cpuopp=%s usbinflight=%s netbuf=%s tdalign=%s bite=%s build=%s\n' \
+printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s lwiperf_client=%ss cpuopp=%s usbinflight=%s netbuf=%s tdalign=%s bite=%s air=%s build=%s\n' \
 	"$BUILD/rtos.bin" "$(stat -c '%s' "$BUILD/rtos.bin")" \
 	"$APP" "$BACKEND" "$LIBUSB" "$STAGE_SIZE" "$STAGE_SLOTS" \
 	"$CHERRYUSB_SLOTS" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" \
 	"$SKBQ" "$LADDER" "$PINGSOAK" "$PING_GAP_MS" "$SKBHOLD" "$FREEZE" \
 	"$GEOCHK" "$SEAM" "$TXAUDIT" "$USBOBS" "$STALLSNAP" "$DRAINBAND" \
-	"$LWIPERF_CLIENT_SEC" "$CPUOPP" "$USBINFLIGHT" "$NETBUF" "$TDALIGN" "$BITE" "$BUILD"
+	"$LWIPERF_CLIENT_SEC" "$CPUOPP" "$USBINFLIGHT" "$NETBUF" "$TDALIGN" "$BITE" "$AIR" "$BUILD"
 ELF="$BUILD/rtos.elf" BIN="$BUILD/rtos.bin" PROFILE="$PROFILE" \
 	"$ROOT/tools/check-image.sh"

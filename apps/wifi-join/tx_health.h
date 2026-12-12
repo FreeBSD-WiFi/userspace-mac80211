@@ -24,6 +24,21 @@ struct wifi_tx_census {
 	unsigned long	deq_frames;	/* ... that returned a frame */
 	unsigned long	stop_queue;	/* public ieee80211_stop_queue calls */
 	unsigned long	wake_queue;	/* public ieee80211_wake_queue calls */
+	/*
+	 * T2 air census (AIR=1 arm): the rate/aggregation shape the stack sees.
+	 * tx side from the tx status, rx side from the rx status (the rx seam is
+	 * only wrapped in an AIR=1 build; zero otherwise).  MCS index histogram:
+	 * HT/VHT index 0..31; legacy frames counted separately.  Observation
+	 * only, no data-path decision reads them.
+	 */
+	unsigned long	air_tx_n;
+	unsigned long	air_tx_ampdu;
+	unsigned long	air_tx_legacy;
+	unsigned long	air_tx_mcs[32];
+	unsigned long	air_rx_n;
+	unsigned long	air_rx_ampdu;
+	unsigned long	air_rx_legacy;
+	unsigned long	air_rx_mcs[32];
 };
 
 void wifi_tx_census_get(struct wifi_tx_census *out);

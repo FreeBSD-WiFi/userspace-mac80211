@@ -47,6 +47,70 @@ extern void __real_ieee80211_tx_status_irqsafe(struct ieee80211_hw *hw,
     struct sk_buff *skb);
 extern void __real_ieee80211_tx_status_skb(struct ieee80211_hw *hw,
     struct sk_buff *skb);
+extern void __real_ieee80211_rx_irqsafe(struct ieee80211_hw *hw,
+    struct sk_buff *skb);
+
+/* T2 air census: the tx status carries the driver's report (the MCS it used,
+ * whether the frame left as part of an A-MPDU); the rx status carries what
+ * the device reported for the received frame.  Both are read, never changed. */
+static void
+wifi_air_tx_note(struct sk_buff *skb)
+{
+	const struct ieee80211_tx_info *info;
+	unsigned int i;
+
+	if (skb == NULL)
+		return;
+	info = IEEE80211_SKB_CB(skb);
+	g_tx.air_tx_n++;
+	if ((info->flags & IEEE80211_TX_STAT_AMPDU) != 0U)
+		g_tx.air_tx_ampdu++;
+	for (i = 0; i < IEEE80211_TX_MAX_RATES; i++) {
+		if (info->status.rates[i].idx < 0)
+			break;
+		if ((info->status.rates[i].flags & IEEE80211_TX_RC_MCS) != 0U) {
+			unsigned int m = (unsigned int)info->status.rates[i].idx;
+
+			if (m < 32U)
+				g_tx.air_tx_mcs[m]++;
+			return;
+		}
+	}
+	if (info->status.rates[0].idx >= 0)
+		g_tx.air_tx_legacy++;
+}
+
+static void
+wifi_air_rx_note(struct sk_buff *skb)
+{
+	const struct ieee80211_rx_status *rx;
+
+	if (skb == NULL)
+		return;
+	rx = IEEE80211_SKB_RXCB(skb);
+	g_tx.air_rx_n++;
+	if ((rx->flag & RX_FLAG_AMPDU_DETAILS) != 0U)
+		g_tx.air_rx_ampdu++;
+	if (rx->encoding == RX_ENC_HT || rx->encoding == RX_ENC_VHT) {
+		unsigned int m = rx->rate_idx;
+
+		if (m < 32U)
+			g_tx.air_rx_mcs[m]++;
+		else
+			g_tx.air_rx_legacy++;
+	} else {
+		g_tx.air_rx_legacy++;
+	}
+}
+
+/* AIR=1 seam: the GPL world's rx entry.  The wrapper is only linked when the
+ * build adds --wrap=ieee80211_rx_irqsafe, so a delivery image pays nothing. */
+void
+__wrap_ieee80211_rx_irqsafe(struct ieee80211_hw *hw, struct sk_buff *skb)
+{
+	wifi_air_rx_note(skb);
+	__real_ieee80211_rx_irqsafe(hw, skb);
+}
 extern void __real_ieee80211_stop_queue(struct ieee80211_hw *hw, int queue);
 extern void __real_ieee80211_wake_queue(struct ieee80211_hw *hw, int queue);
 extern struct sk_buff *__real_ieee80211_tx_dequeue(struct ieee80211_hw *hw,
@@ -58,6 +122,7 @@ void
 __wrap_ieee80211_tx_status_irqsafe(struct ieee80211_hw *hw, struct sk_buff *skb)
 {
 	g_tx.tx_irq++;
+	wifi_air_tx_note(skb);
 	__real_ieee80211_tx_status_irqsafe(hw, skb);
 }
 
@@ -68,6 +133,7 @@ __wrap_ieee80211_tx_status_skb(struct ieee80211_hw *hw, struct sk_buff *skb)
 	const struct ieee80211_hdr *hdr;
 
 	g_tx.tx_skb++;
+	wifi_air_tx_note(skb);
 	if (skb != NULL && skb->data != NULL) {
 		hdr = (const struct ieee80211_hdr *)skb->data;
 		if (ieee80211_is_mgmt(hdr->frame_control))

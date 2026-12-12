@@ -134,6 +134,20 @@ GPL_LIB := $(BUILD)/gpl/libwifi-gpl.a
 # used). Every KPI/GPL/app TU must see the same values, so they ride on COMMON;
 # the throughput case prints them at boot, which puts the arm's identity in the
 # transcript instead of in a shell history.
+# T2 AIR=1 arm: the tx/rx status MCS/A-MPDU census.  The tx seam is a counter
+# read in the existing wrapper; the rx seam adds --wrap=ieee80211_rx_irqsafe
+# (a call per received frame), so it is an observation arm only.
+AIR ?= 0
+ifeq ($(AIR),1)
+AIR_DEFS := -DWIFI_AIR=1
+AIR_LDFLAGS := -Wl,--wrap=ieee80211_rx_irqsafe
+else ifeq ($(AIR),0)
+AIR_DEFS := -DWIFI_AIR=0
+AIR_LDFLAGS :=
+else
+$(error unknown AIR '$(AIR)': the arms are 0 and 1)
+endif
+
 POOL ?= std
 ifeq ($(POOL),std)
 POOL_DEFS := -DCONFIG_LKPI_SKB_POOL_NUM=48 \
@@ -532,7 +546,7 @@ $(FLAG_STAMP): FORCE
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
 		'cpuopp=$(CPUOPP)' 'wifi_cpu_hz=$(WIFI_CPU_HZ)' 'usbinflight=$(USBINFLIGHT)' \
-		'bsp_bite=$(BSP_USB_BITE)' \
+		'bsp_bite=$(BSP_USB_BITE)' 'air=$(AIR)' \
 		'bsp_netbuf=$(BSP_NETBUF_DEFS)' \
 		'ladder=$(LADDER)' 'pingsoak=$(PINGSOAK)' \
 		'ping_gap_ms=$(PING_GAP_MS)' 'skbhold=$(SKBHOLD)' \
@@ -585,7 +599,7 @@ endif
 APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
 APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
 	-DWIFI_CPU_HZ=$(WIFI_CPU_HZ)u -DWIFI_USBINFLIGHT=$(USBINFLIGHT) \
-	-DWIFI_BITE=$(BSP_USB_BITE) \
+	-DWIFI_BITE=$(BSP_USB_BITE) $(AIR_DEFS) \
 	-DWIFI_SKBHOLD=$(SKBHOLD) $(STAB_DEFS) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-DWIFI_FREEZE=$(FREEZE) -DWIFI_GEOCHK=$(GEOCHK) \
@@ -717,6 +731,7 @@ image: kpi gpl app
 		-Wl,--wrap=ieee80211_tx_status_skb \
 		-Wl,--wrap=ieee80211_stop_queue \
 		-Wl,--wrap=ieee80211_wake_queue \
+		$(AIR_LDFLAGS) \
 		$(SKBHOLD_LDFLAGS) $(GEO_LDFLAGS) $(SEAM_LDFLAGS) $(STAB_LDFLAGS)
 	@printf '  BIN %s\n' 'build/rtos.bin'
 	@$(OBJCOPY) -O binary $(BUILD)/rtos.elf $(BUILD)/rtos.bin

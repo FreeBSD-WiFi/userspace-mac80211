@@ -127,6 +127,11 @@ extern void usbh_xhci_pending_stats(uint32_t *hit, uint32_t *miss,
 #ifndef WIFI_BITE
 #define WIFI_BITE	0
 #endif
+/* T2 AIR=1 arm: the tx/rx status MCS/A-MPDU census (the rx seam is only
+ * wrapped in that build; the tx counters are always collected). */
+#ifndef WIFI_AIR
+#define WIFI_AIR	0
+#endif
 
 /* freeze_probe.c: the independent witness and the raw-priority sampler. */
 void freeze_witness_start(void);
@@ -334,6 +339,11 @@ struct tput_sample {
 	unsigned long	seam_rx, seam_tx, seam_rxb, seam_txb, seam_fail;
 	unsigned long	tcp_recv, tcp_xmit, tcp_drop, pbuf_err;
 	unsigned long	tx_irq, tx_skb, tx_mgmt, tx_data;
+	/* air census deltas (see tx_health.h) */
+	unsigned long	air_tx_n, air_tx_ampdu, air_tx_legacy;
+	unsigned long	air_rx_n, air_rx_ampdu, air_rx_legacy;
+	unsigned long	air_tx_mcs[32];
+	unsigned long	air_rx_mcs[32];
 	unsigned long	deq_calls, deq_frames, stop, wake;
 	unsigned long	purges;
 	unsigned long	pool_skb, pool_data, pool_high_skb, pool_high_data;
@@ -493,6 +503,16 @@ sample_take(struct tput_sample *s)
 	s->tx_data = tx.status_data;
 	s->deq_calls = tx.deq_calls;
 	s->deq_frames = tx.deq_frames;
+	s->air_tx_n = tx.air_tx_n;
+	s->air_tx_ampdu = tx.air_tx_ampdu;
+	s->air_tx_legacy = tx.air_tx_legacy;
+	s->air_rx_n = tx.air_rx_n;
+	s->air_rx_ampdu = tx.air_rx_ampdu;
+	s->air_rx_legacy = tx.air_rx_legacy;
+	for (i = 0; i < 32u; i++) {
+		s->air_tx_mcs[i] = tx.air_tx_mcs[i];
+		s->air_rx_mcs[i] = tx.air_rx_mcs[i];
+	}
 	s->stop = tx.stop_queue;
 	s->wake = tx.wake_queue;
 	s->purges = wifi_sta_tx_report_purges();
@@ -882,6 +902,25 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->tx_mgmt - a->tx_mgmt, b->tx_data - a->tx_data,
 	    b->deq_calls - a->deq_calls, b->deq_frames - a->deq_frames,
 	    b->purges - a->purges);
+	{
+		unsigned long i, txn = b->air_tx_n - a->air_tx_n;
+		unsigned long rxn = b->air_rx_n - a->air_rx_n;
+		unsigned long txs = 0ul, rxs = 0ul;
+
+		for (i = 0ul; i < 32ul; i++) {
+			txs += i * (b->air_tx_mcs[i] - a->air_tx_mcs[i]);
+			rxs += i * (b->air_rx_mcs[i] - a->air_rx_mcs[i]);
+		}
+		usb_console_line("wifi-tput: phase %u census air tx_n=%lu "
+		    "tx_ampdu=%lu tx_legacy=%lu tx_mcs=%lu rx_n=%lu "
+		    "rx_ampdu=%lu rx_legacy=%lu rx_mcs=%lu", phase, txn,
+		    b->air_tx_ampdu - a->air_tx_ampdu,
+		    b->air_tx_legacy - a->air_tx_legacy,
+		    txn != 0ul ? txs / txn : 0ul, rxn,
+		    b->air_rx_ampdu - a->air_rx_ampdu,
+		    b->air_rx_legacy - a->air_rx_legacy,
+		    rxn != 0ul ? rxs / rxn : 0ul);
+	}
 	usb_console_line("wifi-tput: phase %u census timer mods=%lu "
 	    "fail=%lu fires=%lu new_fail=%lu hb=%lu hb_d=%lu fn0=%08lx "
 	    "n0=%lu fn1=%08lx n1=%lu", phase, b->timer_mods - a->timer_mods,
@@ -1837,13 +1876,14 @@ runner(void *arg)
 	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d "
 	    "seam=%d skbhold=%d stab=%d stallsnap=%d urblebger=%d "
 	    "stopprobe=%d schedobs=%d urbprobe=%d pingsoak=%d "
-	    "usbinflight=%d bite=%d cpu_hz=%u",
+	    "usbinflight=%d bite=%d air=%d cpu_hz=%u",
 	    CONFIG_LKPI_SKB_POOL_NUM, CONFIG_LKPI_SKB_DATA_POOL_NUM,
 	    CONFIG_LKPI_SKB_HEAP_HDR_MAX, WIFI_TPUT_SOAK, WIFI_TPUT_LADDER,
 	    TPUT_SKBQ_ARM, WIFI_USBPOLL, WIFI_USBRECOVER, WIFI_FREEZE,
 	    WIFI_GEOCHK, WIFI_SEAM, WIFI_SKBHOLD, WIFI_STAB,
 	    WIFI_STALLSNAP, WIFI_URBLEDGER, WIFI_STOPPROBE, WIFI_SCHEDOBS, WIFI_URBPROBE,
-	    WIFI_PINGSOAK, WIFI_USBINFLIGHT, WIFI_BITE, (unsigned)WIFI_CPU_HZ);
+	    WIFI_PINGSOAK, WIFI_USBINFLIGHT, WIFI_BITE, WIFI_AIR,
+	    (unsigned)WIFI_CPU_HZ);
 
 	/* The CPU scenario is part of the measurement identity: record what the
 	 * firmware delivered before any radio/stack work can hide it. */
