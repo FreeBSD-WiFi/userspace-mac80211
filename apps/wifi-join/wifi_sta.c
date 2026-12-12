@@ -146,12 +146,37 @@ console_line_init(void)
  * the UART directly and never comes through here, so holding this mutex
  * across the format cannot wedge the engine (the 2026-12-11 wedge was the
  * sink taking it). */
+/* Return: 1 = mutex acquired (release it); 0 = pre-scheduler/early boot
+ * (single-threaded, write without the lock); -1 = restricted context (IRQ or
+ * a task with interrupts masked: the newlib reent must not be touched, the
+ * caller drops the line).  The two 2026-12-12 console-race fixes left this
+ * path formatting unlocked from an ISR whenever osMutexAcquire returned
+ * osErrorISR; the DAIF/nest check closes that hole. */
 static int
 console_line_acquire(void)
 {
-	if (g_console_mtx != NULL && osThreadGetId() != NULL)
-		return osMutexAcquire(g_console_mtx, osWaitForever) == osOK;
-	return 0;
+	uint64_t daif;
+
+	if (g_console_mtx == NULL || osThreadGetId() == NULL)
+		return 0;
+	if (os_crit_nest != 0u)
+		return -1;
+	__asm__ __volatile__("mrs %0, daif" : "=r"(daif));
+	if ((daif & (1ull << 7)) != 0ull)
+		return -1;
+	return osMutexAcquire(g_console_mtx, osWaitForever) == osOK ? 1 : -1;
+}
+
+int
+wifi_console_lock(void)
+{
+	return console_line_acquire() == 1 ? 1 : 0;
+}
+
+void
+wifi_console_unlock(void)
+{
+	(void)osMutexRelease(g_console_mtx);
 }
 
 /* The KPI log sink must NOT take the line mutex.  It is reached from inside
@@ -190,12 +215,14 @@ usb_console_line(const char *fmt, ...)
 	if (fmt == NULL)
 		return;
 	locked = console_line_acquire();
+	if (locked < 0)
+		return;	/* IRQ/critical section: never format on the shared reent */
 	va_start(ap, fmt);
 	(void)vsnprintf(line, sizeof(line), fmt, ap);
 	va_end(ap);
 	uart_early_puts(line);
 	uart_early_putc('\n');
-	if (locked)
+	if (locked == 1)
 		(void)osMutexRelease(g_console_mtx);
 }
 

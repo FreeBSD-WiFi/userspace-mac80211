@@ -40,6 +40,10 @@
  * stack's own log calls resolve to this symbol, so it must stay non-static and
  * be linked exactly once (this file supplies it for every radio case). */
 void usb_console_line(const char *fmt, ...);
+/* Console lock for callers that must format AND write under one lock (the
+ * hot-histogram builder).  Returns 0 in a restricted/pre-scheduler context. */
+int wifi_console_lock(void);
+void wifi_console_unlock(void);
 
 /* Create the console's line mutex.  Call once from the case's main() after
  * osKernelInitialize() and before the first task starts: the anchors this

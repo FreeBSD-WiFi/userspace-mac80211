@@ -952,12 +952,21 @@ print_census(unsigned phase, const struct tput_sample *a,
  * backend has no submit-to-completion histogram (its completion is handed over
  * from the controller context), so this line belongs to the libusb arm only. */
 #if !WIFI_BACKEND_CHERRYUSB
+extern void uart_early_puts(const char *s);
+extern void uart_early_putc(char c);
+
 static void
 print_lat_hot(const char *dir, const struct lkpi_usb_lat *lat)
 {
 	char buf[256];
 	unsigned int i, pos = 0u;
 
+	/* Format AND write under the one console lock: the histogram is built
+	 * with a stack snprintf, and the monitor's line formatting shares the
+	 * newlib reent (a 2026-12-12 fatal class).  This runs at the end of a
+	 * boot, task context, so the lock is available. */
+	if (!wifi_console_lock())
+		return;
 	/* bucket i is the population of [2^i, 2^(i+1)) microseconds (bucket 0
 	 * is 0-1 us).  One line per direction so the mode (a few hundred us vs
 	 * a multi-ms tail) is readable without re-running the boot. */
@@ -969,10 +978,16 @@ print_lat_hot(const char *dir, const struct lkpi_usb_lat *lat)
 		if (pos >= sizeof(buf) - 24u)
 			break;
 	}
-	if (pos == 0u)
+	if (pos == 0u) {
+		wifi_console_unlock();
 		return;
+	}
 	buf[pos] = '\0';
-	usb_console_line("wifi-tput: lat hot %s%s", dir, buf);
+	uart_early_puts("wifi-tput: lat hot ");
+	uart_early_puts(dir);
+	uart_early_puts(buf);
+	uart_early_putc('\n');
+	wifi_console_unlock();
 }
 
 static void
