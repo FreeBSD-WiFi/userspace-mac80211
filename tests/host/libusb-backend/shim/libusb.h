@@ -98,4 +98,15 @@ void fake_libusb_poll_arm(struct libusb_transfer *transfer);
 /* 1 = cancel returns 0 and leaves the completion for the test to
  * deliver later (the real adapter's event-thread handoff shape) */
 void fake_libusb_set_cancel_deferred(int on);
+/* T2 BITE: the target adapter's completion-context census; the host fake
+ * reports zeros (the measurements are a board-only arm). */
+struct libusb_bite_stats {
+    unsigned long n;
+    unsigned long long waitup_to_cb_us;
+    unsigned long waitup_to_cb_max_us;
+    unsigned long long cb_to_evt_us;
+    unsigned long cb_to_evt_max_us;
+};
+void libusb_get_bite_stats(struct libusb_bite_stats *out);
+
 #endif

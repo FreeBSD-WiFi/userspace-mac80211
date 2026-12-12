@@ -236,6 +236,17 @@ struct lkpi_usb_libusb_stats {
 	unsigned long long rearm_out_us;
 	unsigned long	rearm_out_max_us;
 	/*
+	 * T2 BITE: the completion context's two segments, cumulative for the
+	 * boot (the adapter's USB_BITE build only; zero otherwise):
+	 * waitup_to_cb = HCD interrupt waitup -> adapter completion callback;
+	 * cb_to_evt = that callback -> event-thread dispatch.  Diagnostic only.
+	 */
+	unsigned long	bite_n;
+	unsigned long long bite_waitup_to_cb_us;
+	unsigned long	bite_waitup_to_cb_max_us;
+	unsigned long long bite_cb_to_evt_us;
+	unsigned long	bite_cb_to_evt_max_us;
+	/*
 	 * The seam-entry census (WIFI_SEAM): how often a seam call was entered
 	 * with interrupts already masked, and how long the call then took.  A
 	 * long submit/kill/control entered with os_crit_nest != 0 is the

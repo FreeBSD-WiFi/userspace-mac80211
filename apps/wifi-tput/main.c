@@ -121,6 +121,12 @@ extern void usbh_xhci_pending_stats(uint32_t *hit, uint32_t *miss,
 #ifndef WIFI_USBINFLIGHT
 #define WIFI_USBINFLIGHT	1
 #endif
+/* T2 BITE measurement arm: the BSP stamps the xHCI waitup entry and the
+ * libusb completion callback with CNTPCT, so the completion-context tail is
+ * readable in microseconds.  0 in every delivery build. */
+#ifndef WIFI_BITE
+#define WIFI_BITE	0
+#endif
 
 /* freeze_probe.c: the independent witness and the raw-priority sampler. */
 void freeze_witness_start(void);
@@ -959,6 +965,18 @@ print_lat(void)
 		usb_console_line("wifi-tput: pending hit=%u miss=%u kill=%u",
 		    hit, miss, kill);
 	}
+	/* T2 BITE: the completion-context segments (BSP USB_BITE build only).
+	 * waitup_to_cb = HCD interrupt waitup entry -> adapter completion
+	 * callback; cb_to_evt = that callback -> event-thread dispatch.  Both
+	 * are cumulative for the boot; a zero n is the delivery build. */
+	usb_console_line("wifi-tput: bite n=%lu waitup_to_cb=%llu/%lu avg=%lu "
+	    "cb_to_evt=%llu/%lu avg=%lu",
+	    usb.bite_n, usb.bite_waitup_to_cb_us, usb.bite_waitup_to_cb_max_us,
+	    usb.bite_n != 0ul ?
+	    (unsigned long)(usb.bite_waitup_to_cb_us / usb.bite_n) : 0ul,
+	    usb.bite_cb_to_evt_us, usb.bite_cb_to_evt_max_us,
+	    usb.bite_n != 0ul ?
+	    (unsigned long)(usb.bite_cb_to_evt_us / usb.bite_n) : 0ul);
 	/* the D2/D3 boot-wide summary: completion->next-submit, and the staging
 	 * allocation's own cost.  Both are read-only observations. */
 	usb_console_line("wifi-tput: rearm in n=%lu avg_us=%lu max_us=%lu "
@@ -1819,13 +1837,13 @@ runner(void *arg)
 	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d "
 	    "seam=%d skbhold=%d stab=%d stallsnap=%d urblebger=%d "
 	    "stopprobe=%d schedobs=%d urbprobe=%d pingsoak=%d "
-	    "usbinflight=%d cpu_hz=%u",
+	    "usbinflight=%d bite=%d cpu_hz=%u",
 	    CONFIG_LKPI_SKB_POOL_NUM, CONFIG_LKPI_SKB_DATA_POOL_NUM,
 	    CONFIG_LKPI_SKB_HEAP_HDR_MAX, WIFI_TPUT_SOAK, WIFI_TPUT_LADDER,
 	    TPUT_SKBQ_ARM, WIFI_USBPOLL, WIFI_USBRECOVER, WIFI_FREEZE,
 	    WIFI_GEOCHK, WIFI_SEAM, WIFI_SKBHOLD, WIFI_STAB,
 	    WIFI_STALLSNAP, WIFI_URBLEDGER, WIFI_STOPPROBE, WIFI_SCHEDOBS, WIFI_URBPROBE,
-	    WIFI_PINGSOAK, WIFI_USBINFLIGHT, (unsigned)WIFI_CPU_HZ);
+	    WIFI_PINGSOAK, WIFI_USBINFLIGHT, WIFI_BITE, (unsigned)WIFI_CPU_HZ);
 
 	/* The CPU scenario is part of the measurement identity: record what the
 	 * firmware delivered before any radio/stack work can hide it. */

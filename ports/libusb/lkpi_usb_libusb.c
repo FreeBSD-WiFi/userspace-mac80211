@@ -410,6 +410,17 @@ lkpi_usb_libusb_stats_get(struct lkpi_usb_libusb_stats *out)
 	osMutexAcquire(ctx->lock, osWaitForever);
 	stats_scan_locked(ctx, out);
 	osMutexRelease(ctx->lock);
+	{
+		struct libusb_bite_stats b;
+
+		memset(&b, 0, sizeof(b));
+		libusb_get_bite_stats(&b);
+		out->bite_n = b.n;
+		out->bite_waitup_to_cb_us = b.waitup_to_cb_us;
+		out->bite_waitup_to_cb_max_us = b.waitup_to_cb_max_us;
+		out->bite_cb_to_evt_us = b.cb_to_evt_us;
+		out->bite_cb_to_evt_max_us = b.cb_to_evt_max_us;
+	}
 }
 
 void

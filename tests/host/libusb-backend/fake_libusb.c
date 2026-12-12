@@ -16,6 +16,12 @@ static int cancel_deferred;
 static unsigned int poll_calls;
 static unsigned int poll_hits;
 
+void libusb_get_bite_stats(struct libusb_bite_stats *out)
+{
+    if (out != NULL)
+        memset(out, 0, sizeof(*out));
+}
+
 void fake_libusb_reset(void)
 {
 	memset(active, 0, sizeof(active));

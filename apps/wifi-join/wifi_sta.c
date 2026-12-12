@@ -98,6 +98,7 @@ static osMutexId_t g_console_mtx;
  * log is reachable from the engine's critical sections and from an IRQ
  * context (2026-12-11: the blocking sink wedged the tx-report worker). */
 extern void lkpi_log_guard_register(int (*trylock)(void), void (*unlock)(void));
+extern void usbh_console_guard_register(int (*trylock)(void), void (*unlock)(void));
 extern volatile uint32_t os_crit_nest;
 
 static int
@@ -131,6 +132,9 @@ console_line_init(void)
 	/* register even when the mutex creation failed: the try-lock then
 	 * returns 0 and KPI log lines are dropped, never formatted unlocked */
 	lkpi_log_guard_register(console_line_try_acquire, console_line_release);
+	/* the BSP stack console (usbh_console_printf) formats with the same
+	 * newlib reent: serialize it with the application's console lines too */
+	usbh_console_guard_register(console_line_try_acquire, console_line_release);
 }
 
 /* Format AND write under one lock.  The 2026-12-11 fix serialised the UART
