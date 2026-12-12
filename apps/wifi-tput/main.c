@@ -88,6 +88,9 @@
 #ifndef WIFI_STOPPROBE
 #define WIFI_STOPPROBE	0
 #endif
+#ifndef WIFI_URBPROBE
+#define WIFI_URBPROBE	0
+#endif
 #ifndef WIFI_STAB
 #define WIFI_STAB	0
 #endif
@@ -1010,6 +1013,26 @@ monitor_task(void *arg)
 /* --- RX-park witness (F7c) ------------------------------------------------ */
 
 /* --- the F9 three-view contradiction (libusb only) ------------------------ */
+#if WIFI_SCHEDOBS
+/* The per-stall current-task histogram, shared by both backends' witnesses:
+ * "the drain thread was never scheduled" and "the endpoint had no completion"
+ * are different first causes and the same 100 Hz PPI sampler answers both. */
+static void
+schedobs_print(void)
+{
+	struct schedobs_row srows[SCHEDOBS_SLOTS];
+	unsigned int sn = schedobs_dump(srows, SCHEDOBS_SLOTS);
+	unsigned int si;
+
+	usb_console_line("wifi-tput: witness sched n=%u total=%u other=%u",
+	    sn, schedobs_total_count(), schedobs_other_count());
+	for (si = 0u; si < sn; si++)
+		usb_console_line("wifi-tput: witness sched %s=%u",
+		    srows[si].name != NULL ? srows[si].name : "?",
+		    srows[si].n);
+}
+#endif /* WIFI_SCHEDOBS */
+
 #if !WIFI_BACKEND_CHERRYUSB
 #define WITNESS_RX_EP	0x84u
 
@@ -1205,18 +1228,7 @@ witness_print(unsigned phase, unsigned at_ms, int full)
 		    rows[i].cb_seq, rows[i].last_status);
 	}
 #if WIFI_SCHEDOBS
-	{
-		struct schedobs_row srows[SCHEDOBS_SLOTS];
-		unsigned int sn = schedobs_dump(srows, SCHEDOBS_SLOTS);
-		unsigned int si;
-
-		usb_console_line("wifi-tput: witness sched n=%u total=%u other=%u",
-		    sn, schedobs_total_count(), schedobs_other_count());
-		for (si = 0u; si < sn; si++)
-			usb_console_line("wifi-tput: witness sched %s=%u",
-			    srows[si].name != NULL ? srows[si].name : "?",
-			    srows[si].n);
-	}
+	schedobs_print();
 #endif
 #if WIFI_URBLEDGER
 	{
@@ -1234,6 +1246,112 @@ witness_print(unsigned phase, unsigned at_ms, int full)
 #endif
 }
 #endif /* !WIFI_BACKEND_CHERRYUSB */
+
+#if WIFI_BACKEND_CHERRYUSB && WIFI_STALLSNAP
+#define WITNESS_RX_EP	0x84u
+
+static const char *g_witness_token_chu = "none";
+
+/* The same token as the libusb witness, with the direct backend's slot table
+ * as the backend view.  The CHU adapter has no separate "completing" state:
+ * the completion is delivered inline, so a slot is armed until the wrapper
+ * finishes (in_use), and delivered marks the window inside the wrapper. */
+static const char *
+witness_token_chu(struct lkpi_usb_ep_stats *rx, unsigned long *slot_active,
+    unsigned long *slot_completing)
+{
+	struct lkpi_chu_slot_row rows[CONFIG_LKPI_USB_CHERRYUSB_SLOTS];
+	struct lkpi_usb_ep_stats ep;
+	unsigned int i, j, n, neps;
+	unsigned long active = 0u, completing = 0u;
+	unsigned long eng_qlen = 0u;
+	const char *token;
+
+	memset(rx, 0, sizeof(*rx));
+	neps = lkpi_usb_ep_count();
+	for (j = 0u; j < neps; j++) {
+		if (lkpi_usb_ep_stats_get(j, &ep) != 0)
+			continue;
+		eng_qlen += ep.qlen;
+		if (ep.ep_addr == WITNESS_RX_EP)
+			*rx = ep;
+	}
+	n = (unsigned int)lkpi_chu_slot_rows_raw(rows,
+	    CONFIG_LKPI_USB_CHERRYUSB_SLOTS);
+	for (i = 0u; i < n; i++) {
+		if (rows[i].in_use == 0 || rows[i].ep != WITNESS_RX_EP)
+			continue;
+		if (rows[i].delivered != 0)
+			completing++;
+		else
+			active++;
+	}
+	*slot_active = active;
+	*slot_completing = completing;
+	if (rx->in_flight != 0u)
+		token = (active == 0u && completing == 0u) ?
+		    "usb_lost" : "usb_armed";
+	else if (active != 0u)
+		token = "slot_orphan";
+	else if (rx->done_pending != 0u || rx->done_listed != 0u)
+		token = "drain_stall";
+	else if (eng_qlen != 0u)
+		token = "engine_idle_queued";
+	else
+		token = "usb_idle";
+	g_witness_token_chu = token;
+	return token;
+}
+
+static void
+witness_print_chu(unsigned phase, unsigned at_ms, int full)
+{
+	struct lkpi_usb_ep_stats rx;
+	struct lkpi_chu_slot_row rows[CONFIG_LKPI_USB_CHERRYUSB_SLOTS];
+	unsigned long active = 0u, completing = 0u;
+	const char *token;
+	unsigned int i, n;
+
+	memset(&rx, 0, sizeof(rx));
+	token = witness_token_chu(&rx, &active, &completing);
+	usb_console_line("wifi-tput: witness phase=%u at_ms=%u full=%d "
+	    "token=%s rx flight=%u qlen=%u done=%u/%u "
+	    "slot_active=%lu slot_completing=%lu", phase, at_ms, full,
+	    token, rx.in_flight, rx.qlen, rx.done_pending, rx.done_listed,
+	    active, completing);
+	if (full == 0)
+		return;
+#if WIFI_SCHEDOBS
+	schedobs_print();
+#endif
+#if WIFI_URBPROBE
+	n = (unsigned int)lkpi_chu_slot_rows_raw(rows,
+	    CONFIG_LKPI_USB_CHERRYUSB_SLOTS);
+	for (i = 0u; i < n; i++) {
+		if (rows[i].in_use == 0)
+			continue;
+		usb_console_line("wifi-tput: witness chuslot=%u in_use=%d "
+		    "delivered=%d kill=%d in=%d ep=%02x len=%u be=%08lx",
+		    rows[i].slot, rows[i].in_use, rows[i].delivered,
+		    rows[i].kill_in_flight, rows[i].is_in, rows[i].ep,
+		    rows[i].user_len,
+		    (unsigned long)(uintptr_t)rows[i].be);
+	}
+	{
+		struct lkpi_chu_urb_ev evs[16];
+		int ne = lkpi_chu_urb_ev_dump(evs, 16);
+
+		for (i = 0u; i < (unsigned int)ne; i++)
+			usb_console_line("wifi-tput: witness chuev s=%lu k=%u "
+			    "sl=%u ep=%02x d=%u l=%u st=%d be=%08lx",
+			    (unsigned long)evs[i].seq, evs[i].kind,
+			    evs[i].slot, evs[i].ep, evs[i].dir,
+			    evs[i].len, evs[i].status,
+			    (unsigned long)(uintptr_t)evs[i].be);
+	}
+#endif
+}
+#endif /* WIFI_BACKEND_CHERRYUSB && WIFI_STALLSNAP */
 
 #if WIFI_FATAL_WITNESS && WIFI_BACKEND_CHERRYUSB && WIFI_URBPROBE
 extern void uart_early_puts(const char *s);
@@ -1346,6 +1464,9 @@ stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
 	 * was the aggregate-completion rule's artifact). */
 	witness_print(phase, at_ms, full);
 	st->frontier = g_witness_token;
+#else
+	witness_print_chu(phase, at_ms, full);
+	st->frontier = g_witness_token_chu;
 #endif
 	usb_console_line("wifi-tput: stall snap phase=%u at_ms=%u "
 	    "parked_ms=%u usb_in=%lu seam_rx=%lu tcp_recv=%lu active_in=%lu "

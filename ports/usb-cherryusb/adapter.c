@@ -173,13 +173,30 @@ static struct lkpi_chu_slot chu_slots[CONFIG_LKPI_USB_CHERRYUSB_SLOTS];
 static unsigned char chu_setup[CONFIG_LKPI_USB_CHERRYUSB_SLOTS][LKPI_CHU_CACHE_LINE]
     __attribute__((aligned(LKPI_CHU_CACHE_LINE)));
 
-/* The transfer stage: static, cache-line aligned, in the non-cacheable window.
- * A staged transfer needs no cache maintenance at all, which is why only
- * buffers already in this region pass through. */
+/* The transfer stage: static, TD-aligned, in the non-cacheable window.  A
+ * staged transfer needs no cache maintenance at all, which is why only buffers
+ * already in this region pass through.
+ *
+ * The alignment is 32 KB, not just the cache line, for the same reason the
+ * libusb staging block uses it: the xHCI port splits a TD at 64 KB TRB
+ * boundaries, and a 32 KB receive buffer that crosses one becomes a two-TRB
+ * TD.  The device ends most receives with a short packet inside the first
+ * TRB; the port reaps the TD and the controller then fetches the leftover TRB
+ * as a phantom TD whose completion arrives with no in-flight TD and is
+ * dropped - a data frame the block-ack already ACKed, so the AP never
+ * retransmits it and mac80211's reorder window stalls.  A 32 KB-aligned stage
+ * starts at 0 or 32 KB modulo 64 KB, so a 32 KB transfer cannot cross.  The
+ * F10 CHU baseline showed exactly this at a low rate (short_multi == multitrb
+ * == drop_urb 29) with 6 s receive stalls; the libusb line's identical change
+ * removed its stalls.  64 B (LKPI_CHU_CACHE_LINE) is the controller's cache
+ * requirement and 32 KB is a multiple of it. */
+#define LKPI_CHU_TD_ALIGN	0x8000
+_Static_assert(CONFIG_LKPI_USB_CHERRYUSB_STAGE_SIZE <= LKPI_CHU_TD_ALIGN,
+    "a stage slot larger than the TD alignment could still cross a 64 KB boundary");
 static unsigned char
     chu_stage[CONFIG_LKPI_USB_CHERRYUSB_STAGE_SLOTS]
 	     [CONFIG_LKPI_USB_CHERRYUSB_STAGE_SIZE]
-    __attribute__((section(".noncacheable"), aligned(LKPI_CHU_CACHE_LINE)));
+    __attribute__((section(".noncacheable"), aligned(LKPI_CHU_TD_ALIGN)));
 static unsigned int chu_stage_busy[CONFIG_LKPI_USB_CHERRYUSB_STAGE_SLOTS];
 
 /* ------------------------------------------------------------------ */
@@ -293,6 +310,8 @@ lkpi_chu_slot_rows_raw(struct lkpi_chu_slot_row *out, int max)
 		row->kill_in_flight = slot->kill_in_flight;
 		row->active_counted = slot->active_counted;
 		row->is_in = slot->is_in;
+		row->ep = slot->urb.ep != NULL ?
+		    slot->urb.ep->ep_desc.bEndpointAddress : 0u;
 		row->user_len = slot->user_len;
 		row->be = slot->be;
 	}

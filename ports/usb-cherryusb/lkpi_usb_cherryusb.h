@@ -120,6 +120,7 @@ struct lkpi_chu_slot_row {
 	int		kill_in_flight;
 	int		active_counted;
 	int		is_in;
+	unsigned int	ep;
 	uint32_t	user_len;
 	const void	*be;
 };
