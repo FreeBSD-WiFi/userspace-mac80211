@@ -91,6 +91,8 @@ wifi_air_rx_note(struct sk_buff *skb)
 	g_tx.air_rx_n++;
 	if ((rx->flag & RX_FLAG_AMPDU_DETAILS) != 0U)
 		g_tx.air_rx_ampdu++;
+	if ((rx->enc_flags & RX_ENC_FLAG_SHORT_GI) != 0U)
+		g_tx.air_rx_sgi++;
 	if (rx->encoding == RX_ENC_HT || rx->encoding == RX_ENC_VHT) {
 		unsigned int m = rx->rate_idx;
 

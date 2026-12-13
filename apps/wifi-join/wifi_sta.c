@@ -48,6 +48,7 @@
 #include <linux/netdevice.h>
 #include <linux/random.h>
 #include <net/cfg80211.h>
+#include <net/mac80211.h>
 #include <net/net_namespace.h>
 
 #define PROBE_VID	0x0bdaU
@@ -687,6 +688,103 @@ join_ap(const char *tag)
 
 /* --- the case face -------------------------------------------------------- */
 
+#ifndef WIFI_BA
+#define WIFI_BA	1
+#endif
+
+#if WIFI_BA
+/*
+ * T2 downlink lever, moved out of the throughput case into the station
+ * bring-up (ADR-0010, 2026-12-13).  rtw88's own trigger chain
+ * (rtw_txq_check_agg -> ba_work -> ieee80211_start_tx_ba_session) never
+ * establishes a session (deq_ampdu stayed 0 and the AP showed enable=0), while
+ * this same entry called by hand from the case returned rc=0 for TIDs 0..7 and
+ * lifted the AP->DUT downlink from 44 to 70-76 Mbit/s.  The BA must be part of
+ * the delivery image, not of a case, so it lives here; the per-TID return codes
+ * stay in the transcript as the first scene (a -EINVAL here means the station's
+ * HT/WME state is not ready yet, which is what the rtw88 trigger hits).
+ */
+/* Phase policy for the throughput case: the uplink phase must not run with
+ * always-on TX BA.  The 2026-12-13 T2 air round measured 2/2 up-phase
+ * tx_stuck (>=2000 ms) when BA stayed on across the down/up transition, and
+ * its delivery candidate tore the sessions down after the downlink; that
+ * image ran 2/2 clean, and this round's n5 reproduced the stall (75 s /
+ * 140 s).  The mechanism (the mac80211 calls) lives here in the first-party
+ * station layer; the CASE decides when its phases need it.  Reopening the
+ * always-on question needs the up-phase stall root-caused (2026-12-13-t2-fix
+ * RUN section 5). */
+void
+wifi_sta_ba_stop(const char *tag)
+{
+	struct net_device *dev = g_dev;
+	struct ieee80211_vif *vif;
+	struct ieee80211_sta *sta;
+	unsigned tid, stopped = 0u;
+
+	if (dev == NULL || dev->ieee80211_ptr == NULL)
+		return;
+	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
+	if (vif == NULL) {
+		usb_console_line("%s: ba stop vif=absent", tag);
+		return;
+	}
+	sta = ieee80211_find_sta(vif, g_bssid);
+	if (sta == NULL) {
+		usb_console_line("%s: ba stop sta=absent", tag);
+		return;
+	}
+	for (tid = 0u; tid < 8u; tid++) {
+		int rc = ieee80211_stop_tx_ba_session(sta, (u16)tid);
+
+		if (rc == 0)
+			stopped++;
+		usb_console_line("%s: ba stop tid=%u rc=%d", tag, tid, rc);
+	}
+	usb_console_line("%s: ba stopped n=%u", tag, stopped);
+}
+
+static void
+wifi_sta_ba_start(const char *tag)
+{
+	struct net_device *dev = g_dev;
+	struct ieee80211_vif *vif;
+	struct ieee80211_sta *sta;
+	unsigned tid, started = 0u;
+
+	if (dev == NULL || dev->ieee80211_ptr == NULL)
+		return;
+	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
+	if (vif == NULL) {
+		usb_console_line("%s: ba vif=absent", tag);
+		return;
+	}
+	sta = ieee80211_find_sta(vif, g_bssid);
+	if (sta == NULL) {
+		usb_console_line("%s: ba sta=absent", tag);
+		return;
+	}
+	for (tid = 0u; tid < 8u; tid++) {
+		int rc = ieee80211_start_tx_ba_session(sta, (u16)tid, 0);
+
+		if (rc == 0)
+			started++;
+		usb_console_line("%s: ba start tid=%u rc=%d", tag, tid, rc);
+	}
+	usb_console_line("%s: ba started n=%u", tag, started);
+}
+#else
+static void
+wifi_sta_ba_start(const char *tag)
+{
+	(void)tag;
+}
+void
+wifi_sta_ba_stop(const char *tag)
+{
+	(void)tag;
+}
+#endif
+
 int
 wifi_sta_attach(const char *tag)
 {
@@ -746,7 +844,10 @@ wifi_sta_attach(const char *tag)
 		usb_console_line("%s: FAIL no wiphy", tag);
 		return -1;
 	}
-	return join_ap(tag);
+	rc = join_ap(tag);
+	if (rc != 0)
+		return rc;
+	return 0;
 }
 
 int
@@ -765,6 +866,13 @@ wifi_sta_netif_up(const char *tag)
 	usb_console_line("%s: netif up ip=" WIFI_STA_IP " mask=" WIFI_STA_MASK,
 	    tag);
 	usb_console_line("%s: PASS E3", tag);
+	/* BA after the netdev is up: the 2026-12-13 T2 air round's working
+	 * kick ran at this point (attach + netif up, then the first data),
+	 * and this round measured a TID-0 ADDBA that stayed unaggregated
+	 * (42.016 Mbit/s, AP tid0 enable=0) when the start ran inside the
+	 * attach instead (D1 n6).  Keeping it here is still the first-party
+	 * station layer's job; the case only owns its phase policy. */
+	wifi_sta_ba_start(tag);
 	return 0;
 }
 

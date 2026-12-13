@@ -148,12 +148,8 @@ else
 $(error unknown AIR '$(AIR)': the arms are 0 and 1)
 endif
 
-# 2026-12-13 diagnostic arms (T2 air attribution), off in delivery builds:
-# STAD=1 prints the cfg80211 station-view first scene (the -2 probe);
-# BASTART=1 prints the DUT's advertised HT caps and calls
-# ieee80211_start_tx_ba_session() for TIDs 0..7 after the join (the BA
-# first-scene: rtw88's own trigger is rtw_txq_check_agg -> ba_work -> that
-# same entry).  Neither changes the data path unless the flag is 1.
+# 2026-12-13 diagnostic arm (T2 air attribution), off in delivery builds:
+# STAD=1 prints the cfg80211 station-view first scene (the -2 probe).
 STAD ?= 0
 ifeq ($(STAD),1)
 STAD_DEFS := -DWIFI_STAD=1
@@ -162,13 +158,47 @@ STAD_DEFS := -DWIFI_STAD=0
 else
 $(error unknown STAD '$(STAD)': the arms are 0 and 1)
 endif
-BASTART ?= 0
-ifeq ($(BASTART),1)
-BASTART_DEFS := -DWIFI_BASTART=1
-else ifeq ($(BASTART),0)
-BASTART_DEFS := -DWIFI_BASTART=0
+
+# BA=1 (the delivery default, ADR-0010): the station bring-up in
+# apps/wifi-join/wifi_sta.c starts the TX BA sessions for TIDs 0..7 right
+# after the join.  The lever was measured in the case first (2026-12-13:
+# downlink 44.10 -> 70-76 Mbit/s, AP per-TID enable=1); it now lives in the
+# delivery layer.  BA=0 is the A/B control arm and must show the downlink
+# fall back to the single-frame shape.
+BA ?= 1
+ifeq ($(BA),1)
+BA_DEFS := -DWIFI_BA=1
+else ifeq ($(BA),0)
+BA_DEFS := -DWIFI_BA=0
 else
-$(error unknown BASTART '$(BASTART)': the arms are 0 and 1)
+$(error unknown BA '$(BA)': the arms are 0 and 1)
+endif
+
+# TCPOBS=1 (T2 up-gap arm, 2026-12-13, off in delivery builds): the throughput
+# case snapshots the active lwIP TCP PCBs at the phase boundaries and every
+# 10 s, and runs a 1 Hz ICMP RTT probe on the same air path.  Observation
+# only; 0 keeps the delivery image free of the tcpip core lock and the probe
+# traffic.
+TCPOBS ?= 0
+ifeq ($(TCPOBS),1)
+TCPOBS_DEFS := -DWIFI_TCPOBS=1
+else ifeq ($(TCPOBS),0)
+TCPOBS_DEFS := -DWIFI_TCPOBS=0
+else
+$(error unknown TCPOBS '$(TCPOBS)': the arms are 0 and 1)
+endif
+
+# MON=1 keeps the 2 s periodic observer task (diagnostic timelines); MON=0 is
+# the delivery default after the 2026-12-13 delivery arm lost 2 of 3 boots to
+# the observer's _svfprintf_r crash.  The verdict data (phase censuses) is
+# printed by the case's own thread in both arms.
+MON ?= 1
+ifeq ($(MON),1)
+MON_DEFS := -DWIFI_MON=1
+else ifeq ($(MON),0)
+MON_DEFS := -DWIFI_MON=0
+else
+$(error unknown MON '$(MON)': the arms are 0 and 1)
 endif
 
 POOL ?= std
@@ -568,19 +598,24 @@ $(CONFIG_H): $(ROOT)/manifests/config-mac80211.h
 # object built under one arm would otherwise certify the bytes of another (the
 # BSP carries the same stamp for its own flags). The stamp is rewritten only
 # when its content changes, so an unchanged tree keeps its object mtimes.
-FLAG_STAMP := $(BUILD)/flags.stamp
+# Deliberately NOT $(BUILD)/flags.stamp: the BSP's own make uses that name for
+# its flag set in the same build directory, and the two writing one file meant
+# the BSP's stamp (which carries -DLWIPERF_CLIENT_DURATION_S) was clobbered by
+# this one - every BSP object looked stale on the next arm, and the image's
+# lwIP could silently carry the 30 s default (2026-12-13 D0 boot).
+FLAG_STAMP := $(BUILD)/stack-flags.stamp
 $(FLAG_STAMP): FORCE
 	@mkdir -p $(BUILD)
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
 		'cpuopp=$(CPUOPP)' 'wifi_cpu_hz=$(WIFI_CPU_HZ)' 'usbinflight=$(USBINFLIGHT)' \
-		'bsp_bite=$(BSP_USB_BITE)' 'air=$(AIR)' 'stad=$(STAD)' 'bastart=$(BASTART)' \
+		'bsp_bite=$(BSP_USB_BITE)' 'air=$(AIR)' 'stad=$(STAD)' 'ba=$(BA)' 'tcpoobs=$(TCPOBS)' \
 		'bsp_netbuf=$(BSP_NETBUF_DEFS)' \
 		'ladder=$(LADDER)' 'pingsoak=$(PINGSOAK)' \
 		'ping_gap_ms=$(PING_GAP_MS)' 'skbhold=$(SKBHOLD)' \
 		'freeze=$(FREEZE)' 'geochk=$(GEOCHK)' 'seam=$(SEAM)' 'txaudit=$(TXAUDIT)' 'usbobs=$(USBOBS)' \
 		'stab=$(STAB)' 'stallsnap=$(STALLSNAP)' 'drainband=$(DRAINBAND)' 'schedobs=$(SCHEDOBS)' \
-		'urbledger=$(URBLEDGER)' 'stopprobe=$(STOPPROBE)' 'tdalign=$(TDALIGN)' 'fatalhook=$(FATALHOOK)' 'urbprobe=$(URBPROBE)' \
+		'urbledger=$(URBLEDGER)' 'stopprobe=$(STOPPROBE)' 'tdalign=$(TDALIGN)' 'fatalhook=$(FATALHOOK)' 'urbprobe=$(URBPROBE)' 'mon=$(MON)' \
 		'backend=$(BACKEND)' 'stage_size=$(STAGE_SIZE)' \
 		'stage_slots=$(STAGE_SLOTS)' 'chu_slots=$(CHERRYUSB_SLOTS)' > $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
@@ -628,7 +663,8 @@ APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
 APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
 	-DLWIPERF_CLIENT_DURATION_S=$(LWIPERF_CLIENT_SEC) \
 	-DWIFI_CPU_HZ=$(WIFI_CPU_HZ)u -DWIFI_USBINFLIGHT=$(USBINFLIGHT) \
-	-DWIFI_BITE=$(BSP_USB_BITE) $(AIR_DEFS) $(STAD_DEFS) $(BASTART_DEFS) \
+	-DWIFI_BITE=$(BSP_USB_BITE) $(AIR_DEFS) $(STAD_DEFS) $(BA_DEFS) \
+	$(TCPOBS_DEFS) $(MON_DEFS) \
 	-DWIFI_SKBHOLD=$(SKBHOLD) $(STAB_DEFS) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-DWIFI_FREEZE=$(FREEZE) -DWIFI_GEOCHK=$(GEOCHK) \

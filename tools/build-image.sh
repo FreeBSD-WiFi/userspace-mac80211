@@ -126,20 +126,39 @@ case "$BITE" in
 	1) ;;
 	*) echo "unknown BITE '$BITE': the arms are 0 and 1" >&2; exit 2 ;;
 esac
-# 2026-12-13 diagnostic arms: STAD=1 (cfg80211 station-view first scene) and
-# BASTART=1 (print HT caps + start TX BA sessions after the join).  Off by
-# default; the delivery image reports both as 0 in its stamp.
+# 2026-12-13 diagnostic arm: STAD=1 (cfg80211 station-view first scene).
+# Off by default; the delivery image reports it as 0 in its stamp.
 STAD="${STAD:-0}"
 case "$STAD" in
 	0) ;;
 	1) ;;
 	*) echo "unknown STAD '$STAD': the arms are 0 and 1" >&2; exit 2 ;;
 esac
-BASTART="${BASTART:-0}"
-case "$BASTART" in
+# BA=1 (delivery default, ADR-0010): the station bring-up starts the TX BA
+# sessions after the join.  BA=0 is the A/B control arm (single-frame
+# downlink).  The lever was measured in the case in 2026-12-13 and moved into
+# apps/wifi-join/wifi_sta.c for the delivery image.
+BA="${BA:-1}"
+case "$BA" in
 	0) ;;
 	1) ;;
-	*) echo "unknown BASTART '$BASTART': the arms are 0 and 1" >&2; exit 2 ;;
+	*) echo "unknown BA '$BA': the arms are 0 and 1" >&2; exit 2 ;;
+esac
+# TCPOBS=1 (T2 up-gap arm): the throughput case prints the lwIP TCP sender
+# state and runs a 1 Hz RTT probe.  Off in delivery builds.
+TCPOBS="${TCPOBS:-0}"
+case "$TCPOBS" in
+	0) ;;
+	1) ;;
+	*) echo "unknown TCPOBS '$TCPOBS': the arms are 0 and 1" >&2; exit 2 ;;
+esac
+# MON=1 keeps the 2 s observer task (diagnostic); MON=0 is the delivery default
+# (the observer crashed 2 of 3 delivery boots in _svfprintf_r, 2026-12-13).
+MON="${MON:-1}"
+case "$MON" in
+	0) ;;
+	1) ;;
+	*) echo "unknown MON '$MON': the arms are 0 and 1" >&2; exit 2 ;;
 esac
 # Dedicated build directories are the norm for arms; the lab PSK is a shared
 # build input under the repo's build/ (never tracked), not per-arm.
@@ -159,11 +178,16 @@ esac
 case "$NETBUF" in
 	std) ;;
 	big) ;;
-	*) echo "unknown NETBUF '$NETBUF': the arms are std (128K) and big (256K)" >&2; exit 2 ;;
+	xl) ;;
+	*) echo "unknown NETBUF '$NETBUF': the arms are std (128K), big (256K) and xl (snd 512K)" >&2; exit 2 ;;
 esac
 make -C "$BSP" PROFILE="$PROFILE" LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" \
 	NETBUF="$NETBUF" FREEZE="$FREEZE" LIBUSB="$LIBUSB" BITE="$BITE" lib
-make -C "$ROOT" BUILD="$BUILD" STA_PSK_FILE="$STA_PSK_FILE" \
+# The BSP make above built itself into this arm's BUILD directory (BUILD is in
+# the environment), so link THAT lib and its flag file: the stack Makefile's
+# default points at the BSP's shared build/, which is a stale arm's bytes.
+make -C "$ROOT" BUILD="$BUILD" BSP_FLAGS="$BUILD/bsp-flags.mk" \
+	STA_PSK_FILE="$STA_PSK_FILE" \
 	LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" \
 	APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
 	USBRECOVER="$USBRECOVER" SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" \
@@ -172,22 +196,22 @@ make -C "$ROOT" BUILD="$BUILD" STA_PSK_FILE="$STA_PSK_FILE" \
 	STALLSNAP="$STALLSNAP" DRAINBAND="$DRAINBAND" \
 	TXAUDIT="$TXAUDIT" USBOBS="$USBOBS" BACKEND="$BACKEND" \
 	CPUOPP="$CPUOPP" USBINFLIGHT="$USBINFLIGHT" TDALIGN="$TDALIGN" BITE="$BITE" AIR="$AIR" \
-	STAD="$STAD" BASTART="$BASTART" \
+	STAD="$STAD" BA="$BA" TCPOBS="$TCPOBS" MON="$MON" \
 	STAGE_SIZE="$STAGE_SIZE" STAGE_SLOTS="$STAGE_SLOTS" \
 	CHERRYUSB_SLOTS="$CHERRYUSB_SLOTS" image
 # The soak arm's uplink must be the phase's full window: a BSP lwiperf leg
 # built for 30 s would end the 360 s window at 30 s (the F10 delivery did
 # exactly that).  The BSP flag stamp is the authority; fail loudly instead of
 # producing an image whose up window is a third of the phase.
-if [ "$SOAK" = 1 ] && ! grep -q 'LWIPERF_CLIENT_DURATION_S=' "$BSP/build/flags.stamp" 2>/dev/null; then
-	echo "warning: cannot verify the BSP lwiperf client duration in $BSP/build/flags.stamp" >&2
+if [ "$SOAK" = 1 ] && ! grep -q 'LWIPERF_CLIENT_DURATION_S=' "$BUILD/flags.stamp" 2>/dev/null; then
+	echo "warning: cannot verify the BSP lwiperf client duration in $BUILD/flags.stamp" >&2
 fi
-printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s lwiperf_client=%ss cpuopp=%s usbinflight=%s netbuf=%s tdalign=%s bite=%s air=%s stad=%s bastart=%s build=%s\n' \
+printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s lwiperf_client=%ss cpuopp=%s usbinflight=%s netbuf=%s tdalign=%s bite=%s air=%s stad=%s ba=%s tcpoobs=%s mon=%s build=%s\n' \
 	"$BUILD/rtos.bin" "$(stat -c '%s' "$BUILD/rtos.bin")" \
 	"$APP" "$BACKEND" "$LIBUSB" "$STAGE_SIZE" "$STAGE_SLOTS" \
 	"$CHERRYUSB_SLOTS" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" \
 	"$SKBQ" "$LADDER" "$PINGSOAK" "$PING_GAP_MS" "$SKBHOLD" "$FREEZE" \
 	"$GEOCHK" "$SEAM" "$TXAUDIT" "$USBOBS" "$STALLSNAP" "$DRAINBAND" \
-	"$LWIPERF_CLIENT_SEC" "$CPUOPP" "$USBINFLIGHT" "$NETBUF" "$TDALIGN" "$BITE" "$AIR" "$STAD" "$BASTART" "$BUILD"
+	"$LWIPERF_CLIENT_SEC" "$CPUOPP" "$USBINFLIGHT" "$NETBUF" "$TDALIGN" "$BITE" "$AIR" "$STAD" "$BA" "$TCPOBS" "$MON" "$BUILD"
 ELF="$BUILD/rtos.elf" BIN="$BUILD/rtos.bin" PROFILE="$PROFILE" \
 	"$ROOT/tools/check-image.sh"

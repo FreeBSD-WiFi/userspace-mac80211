@@ -29,8 +29,10 @@
 #include "lwip/netif.h"
 #include "lwip/pbuf.h"
 #include "lwip/etharp.h"
+#include "lwip/tcp.h"
 #include "lwip/tcpip.h"
 #include "lwip/stats.h"
+#include "lwip/priv/tcp_priv.h"
 #include "netif/ethernet.h"
 
 #include "lkpinetif_seam.h"
@@ -186,4 +188,49 @@ lkpinetif_get_stack_diag(struct lkpinetif_stack_diag *out)
 	for (n = netif_list; n != NULL; n = n->next)
 		i++;
 	out->netif_n = i;
+}
+
+/*
+ * The TCP sender's own view (T2 up-gap arm, 2026-12-13).  The uplink window
+ * of the throughput case is sender-limited: the phase census shows
+ * deq_frames == tcp_xmit while the USB OUT pipeline is only ~20% busy, so
+ * "which wall holds the sender" cannot be answered from the USB counters.
+ * This snapshot reads the active TCP PCBs under the lwIP core lock: cwnd and
+ * snd_wnd price the window, snd_buf/snd_queuelen show how much the stack is
+ * holding, nrtx/rterr separate loss from a pure ACK-clock/RTT limit.
+ *
+ * Observation only: no field is read by a data-path decision, and the caller
+ * (a Normal-priority case task) takes the core lock for the duration of one
+ * list walk, never from the tcpip thread or a critical section.
+ */
+int
+lkpinetif_get_tcp_state(struct lkpinetif_tcp_state *out, unsigned max)
+{
+	struct tcp_pcb *pcb;
+	unsigned n = 0;
+
+	if (out == NULL || max == 0u)
+		return -1;
+	memset(out, 0, sizeof(*out) * max);
+	LOCK_TCPIP_CORE();
+	for (pcb = tcp_active_pcbs; pcb != NULL && n < max; pcb = pcb->next) {
+		struct lkpinetif_tcp_state *s = &out[n];
+
+		s->valid = 1;
+		s->state = (int)pcb->state;
+		s->local_port = pcb->local_port;
+		s->remote_port = pcb->remote_port;
+		s->cwnd = (unsigned long)pcb->cwnd;
+		s->snd_wnd = (unsigned long)pcb->snd_wnd;
+		s->snd_buf = (unsigned long)pcb->snd_buf;
+		s->snd_queuelen = (unsigned long)pcb->snd_queuelen;
+		s->mss = (unsigned long)pcb->mss;
+		s->rttest = (unsigned long)pcb->rttest;
+		s->nrtx = (unsigned long)pcb->nrtx;
+		s->rterr = (unsigned long)lwip_stats.tcp.rterr;
+		s->rcv_wnd = (unsigned long)pcb->rcv_wnd;
+		n++;
+	}
+	UNLOCK_TCPIP_CORE();
+	return (int)n;
 }

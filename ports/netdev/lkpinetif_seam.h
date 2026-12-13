@@ -94,6 +94,34 @@ struct lkpinetif_stack_diag {
 
 void lkpinetif_get_stack_diag(struct lkpinetif_stack_diag *out);
 
+/* The TCP sender's own view (T2 up-gap arm, 2026-12-13).  The throughput
+ * case's uplink window is sender-limited, not USB-limited: the phase census
+ * showed deq_frames == tcp_xmit while the USB OUT pipeline was only ~20%
+ * busy, so the classifier needs the sender's own state.  cwnd/snd_wnd answer
+ * "window or ACK clock", nrtx/rterr answer "loss", snd_queuelen answers "the
+ * stack is holding frames", mss/rttest give the window's unit.  Observation
+ * only; no field feeds a data-path decision. */
+struct lkpinetif_tcp_state {
+	int		valid;
+	int		state;		/* lwIP tcp_state (ESTABLISHED = 4) */
+	unsigned	local_port;
+	unsigned	remote_port;
+	unsigned long	cwnd;		/* bytes */
+	unsigned long	snd_wnd;	/* peer's advertised window, bytes */
+	unsigned long	snd_buf;	/* send window still available */
+	unsigned long	snd_queuelen;	/* queued segments */
+	unsigned long	mss;
+	unsigned long	rttest;		/* lwIP's coarse RTT ticks (500 ms) */
+	unsigned long	nrtx;		/* retransmissions on this pcb */
+	unsigned long	rterr;		/* retransmission-timeout MIB */
+	unsigned long	rcv_wnd;
+};
+
+/* Fill up to `max` active PCBs; returns the number filled, negative on a
+ * caller error.  Takes the lwIP core lock (LWIP_TCPIP_CORE_LOCKING=1), so it
+ * must not be called from the tcpip thread itself. */
+int lkpinetif_get_tcp_state(struct lkpinetif_tcp_state *out, unsigned max);
+
 /* --- case face (lkpinetif_case.c), called from the GPL app -------------- */
 
 /* Start lwIP's TCP/IP thread once. Returns 0 when it is running. */

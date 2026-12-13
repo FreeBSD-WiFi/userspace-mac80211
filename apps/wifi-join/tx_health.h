@@ -39,6 +39,12 @@ struct wifi_tx_census {
 	unsigned long	air_rx_ampdu;
 	unsigned long	air_rx_legacy;
 	unsigned long	air_rx_mcs[32];
+	/* RX GI census (T2 down-residual arm, 2026-12-13): how many of the
+	 * received frames carried RX_FLAG_SHORT_GI.  The 8.2% downlink residual
+	 * is priced as MCS14 vs MCS15; whether the AP's rate to the DUT also
+	 * differs in GI is the other half of the same rate question, and the
+	 * driver's rx status is the only place it can be read. */
+	unsigned long	air_rx_sgi;
 	/* TX BA state seen at the dequeue handoff: mac80211 sets
 	 * IEEE80211_TX_CTL_AMPDU on a frame only when the TID's BA session is
 	 * operational, so a nonzero delta is first-party proof that TX BA is

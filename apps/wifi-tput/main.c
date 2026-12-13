@@ -141,14 +141,30 @@ extern void usbh_xhci_pending_stats(uint32_t *hit, uint32_t *miss,
 #define WIFI_AIR	0
 #endif
 /* 2026-12-13 diagnostic arms (off in delivery builds):
- * STAD=1    print the cfg80211 station-view first scene (the -2 probe);
- * BASTART=1 print the DUT's advertised HT capabilities and ask mac80211 to
- *           start a TX BA session on TIDs 0..7 right after the join. */
+ * STAD=1    print the cfg80211 station-view first scene (the -2 probe).
+ * 2026-12-13: the BA kick moved into the station bring-up (wifi_sta.c,
+ * ADR-0010); this case no longer starts or stops a BA session. */
 #ifndef WIFI_STAD
 #define WIFI_STAD	0
 #endif
-#ifndef WIFI_BASTART
-#define WIFI_BASTART	0
+#ifndef WIFI_BA
+#define WIFI_BA		1
+#endif
+/* T2 up-gap arm (2026-12-13): a 1 Hz TCP-state snapshot of the uplink
+ * window's sender (cwnd/snd_wnd/nrtx/rttest) plus a 1 Hz ping RTT sample on
+ * the same air path.  Observation only; 0 keeps a delivery build free of the
+ * tcpip core lock and of the probe traffic. */
+#ifndef WIFI_TCPOBS
+#define WIFI_TCPOBS	0
+#endif
+/* The periodic observer task (two long counter lines every 2 s).  It is an
+ * instrument, not verdict data (the phase-boundary censuses carry those), and
+ * it was the crash victim of the 2026-12-13 delivery arm: 2 of 3 boots died in
+ * _svfprintf_r from tput-mon (the F10-class reent corruption; the per-task
+ * reent and the console lock did not remove it).  Delivery builds run with it
+ * off; diagnostic builds keep it for the 10 s progress timeline. */
+#ifndef WIFI_MON
+#define WIFI_MON	1
 #endif
 
 /* freeze_probe.c: the independent witness and the raw-priority sampler. */
@@ -285,6 +301,9 @@ hb_fn(struct timer_list *t)
 	mod_timer(t, lkpi_jiffies() + 1000u);
 }
 
+/* wifi_sta.c: the delivery station layer's BA teardown (see ADR-0010). */
+void wifi_sta_ba_stop(const char *tag);
+
 static void
 hb_start(void)
 {
@@ -360,6 +379,7 @@ struct tput_sample {
 	/* air census deltas (see tx_health.h) */
 	unsigned long	air_tx_n, air_tx_ampdu, air_tx_legacy;
 	unsigned long	air_rx_n, air_rx_ampdu, air_rx_legacy;
+	unsigned long	air_rx_sgi;
 	unsigned long	air_deq_ampdu;
 	unsigned long	air_tx_mcs[32];
 	unsigned long	air_rx_mcs[32];
@@ -528,6 +548,7 @@ sample_take(struct tput_sample *s)
 	s->air_rx_n = tx.air_rx_n;
 	s->air_rx_ampdu = tx.air_rx_ampdu;
 	s->air_rx_legacy = tx.air_rx_legacy;
+	s->air_rx_sgi = tx.air_rx_sgi;
 	s->air_deq_ampdu = tx.deq_ampdu;
 	for (i = 0; i < 32u; i++) {
 		s->air_tx_mcs[i] = tx.air_tx_mcs[i];
@@ -900,6 +921,91 @@ print_station_rates(unsigned phase)
 		!= 0u));
 }
 
+#if WIFI_TCPOBS
+/*
+ * T2 up-gap arm (2026-12-13): the sender's own view at a phase boundary.  The
+ * uplink window is TCP-sender-limited (deq_frames == tcp_xmit while the USB
+ * OUT pipeline is only ~20% busy), so the wall has to be read out of the
+ * sender: a small cwnd with nrtx growing is loss, a small cwnd with nrtx flat
+ * is an ACK-clock/RTT limit, and a large cwnd/snd_wnd with a slow dequeue
+ * would move the question into the netif/mac80211 TXQ.  Read-only snapshot.
+ */
+static void
+tcp_state_print(unsigned phase)
+{
+	struct lkpinetif_tcp_state st[2];
+	int n, i;
+
+	n = lkpinetif_get_tcp_state(st, 2u);
+	if (n <= 0) {
+		usb_console_line("wifi-tput: phase %u census tcp valid=0 rc=%d",
+		    phase, n);
+		return;
+	}
+	for (i = 0; i < n; i++) {
+		usb_console_line("wifi-tput: phase %u census tcp i=%d "
+		    "valid=%d state=%d lport=%u rport=%u cwnd=%lu snd_wnd=%lu "
+		    "snd_buf=%lu sndq=%lu mss=%lu rttest=%lu nrtx=%lu "
+		    "rterr=%lu rcv_wnd=%lu", phase, i, st[i].valid,
+		    st[i].state, st[i].local_port, st[i].remote_port,
+		    st[i].cwnd, st[i].snd_wnd, st[i].snd_buf,
+		    st[i].snd_queuelen, st[i].mss, st[i].rttest, st[i].nrtx,
+		    st[i].rterr, st[i].rcv_wnd);
+	}
+}
+
+/* The loaded RTT, measured on the same air path with 1 ICMP echo per second
+ * (56 B: 0.02% of the uplink and one small frame per direction).  Thirty
+ * seconds per window, printed and reset; a ping timeout is counted, not
+ * dropped, so a starved ACK path shows up as loss here too. */
+#define RTT_WIN_MS	30000u
+
+static void
+rtt_probe_task(void *arg)
+{
+	struct lkpinetif_ping_report rep;
+	unsigned long n = 0ul, loss = 0ul, min_ms = 0ul, max_ms = 0ul;
+	unsigned long sum_ms = 0ul;
+
+	(void)arg;
+	for (;;) {
+		int rc;
+
+		memset(&rep, 0, sizeof(rep));
+		/* the seam call, not wifi_sta_ping: the latter prints one
+		 * anchor line per ping and would spend the console budget */
+		rc = lkpinetif_net_ping(WIFI_STA_GW, 1u, 56u, 900u, &rep);
+		if (rc == 0 && rep.rx == 1u) {
+			if (n == 0ul || rep.rtt_min_ms < min_ms)
+				min_ms = rep.rtt_min_ms;
+			if (rep.rtt_max_ms > max_ms)
+				max_ms = rep.rtt_max_ms;
+			sum_ms += rep.rtt_avg_ms;
+			n++;
+		} else {
+			loss++;
+		}
+		if ((n + loss) % (RTT_WIN_MS / 1000u) == 0u) {
+			usb_console_line("wifi-tput: rtt win n=%lu loss=%lu "
+			    "min_ms=%lu avg_ms=%lu max_ms=%lu", n, loss,
+			    min_ms, n != 0ul ? sum_ms / n : 0ul, max_ms);
+			n = 0ul;
+			loss = 0ul;
+			min_ms = 0ul;
+			max_ms = 0ul;
+			sum_ms = 0ul;
+		}
+		(void)osDelay(1000u);
+	}
+}
+#else
+static void
+tcp_state_print(unsigned phase)
+{
+	(void)phase;
+}
+#endif /* WIFI_TCPOBS */
+
 static void
 print_census(unsigned phase, const struct tput_sample *a,
     const struct tput_sample *b, const struct tput_stall *st)
@@ -1052,6 +1158,34 @@ print_census(unsigned phase, const struct tput_sample *a,
 			if (rc != 0ul)
 				rx_max = i;
 		}
+		/* 2026-12-13 T2 down-residual arm: the compact HT-only rx
+		 * histogram and the SGI count are the first scene the
+		 * "MCS14 vs MCS15" question needs (the earlier note that the
+		 * full histogram would come from the air capture was wrong:
+		 * the Pi monitors deliver no other-station unicast data, see
+		 * 2026-12-13 RUN §0). */
+		usb_console_line("wifi-tput: phase %u census airhist "
+		    "rx_h0=%lu h1=%lu h2=%lu h3=%lu h4=%lu h5=%lu h6=%lu "
+		    "h7=%lu h8=%lu h9=%lu h10=%lu h11=%lu h12=%lu h13=%lu "
+		    "h14=%lu h15=%lu rx_sgi=%lu rx_legacy=%lu", phase,
+		    b->air_rx_mcs[0] - a->air_rx_mcs[0],
+		    b->air_rx_mcs[1] - a->air_rx_mcs[1],
+		    b->air_rx_mcs[2] - a->air_rx_mcs[2],
+		    b->air_rx_mcs[3] - a->air_rx_mcs[3],
+		    b->air_rx_mcs[4] - a->air_rx_mcs[4],
+		    b->air_rx_mcs[5] - a->air_rx_mcs[5],
+		    b->air_rx_mcs[6] - a->air_rx_mcs[6],
+		    b->air_rx_mcs[7] - a->air_rx_mcs[7],
+		    b->air_rx_mcs[8] - a->air_rx_mcs[8],
+		    b->air_rx_mcs[9] - a->air_rx_mcs[9],
+		    b->air_rx_mcs[10] - a->air_rx_mcs[10],
+		    b->air_rx_mcs[11] - a->air_rx_mcs[11],
+		    b->air_rx_mcs[12] - a->air_rx_mcs[12],
+		    b->air_rx_mcs[13] - a->air_rx_mcs[13],
+		    b->air_rx_mcs[14] - a->air_rx_mcs[14],
+		    b->air_rx_mcs[15] - a->air_rx_mcs[15],
+		    b->air_rx_sgi - a->air_rx_sgi,
+		    b->air_rx_legacy - a->air_rx_legacy);
 		usb_console_line("wifi-tput: phase %u census air tx_n=%lu "
 		    "tx_ht_n=%lu tx_mcs_ht=%lu tx_max=%lu tx_ampdu=%lu "
 		    "tx_legacy=%lu deq_ampdu=%lu rx_n=%lu rx_ht_n=%lu "
@@ -1087,6 +1221,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 	usb_console_line("wifi-tput: phase %u stall n=%lu max_ms=%lu "
 	    "total_ms=%lu frontier=%s", phase, st->n, st->max_ms,
 	    st->total_ms, st->frontier);
+	tcp_state_print(phase);
 	skb_hold_report(phase);
 }
 
@@ -1196,7 +1331,7 @@ print_lat(void)
  * observer rather than a dead board; tput-wit (freeze_probe.c) is the
  * independent witness.  This task still provides the data-plane counters and
  * the first leaked object's linkage. */
-static void
+static void __attribute__((unused))
 monitor_task(void *arg)
 {
 	unsigned long t = 0u;
@@ -1288,6 +1423,22 @@ monitor_task(void *arg)
 		    (unsigned long)(uintptr_t)os_crit_last_ra,
 		    (unsigned long)g_geo_bad,
 		    (unsigned long)freeze_probe_count());
+#if WIFI_TCPOBS
+		/* the uplink sender's state, one line per 10 s (see
+		 * tcp_state_print for the classifier) */
+		if ((t % 10000u) == 0u) {
+			struct lkpinetif_tcp_state tst[2];
+			int tn = lkpinetif_get_tcp_state(tst, 2u);
+
+			if (tn > 0)
+				usb_console_line("wifi-tput: mon tcp t=%lums "
+				    "cwnd=%lu snd_wnd=%lu snd_buf=%lu "
+				    "sndq=%lu rttest=%lu nrtx=%lu rterr=%lu",
+				    t, tst[0].cwnd, tst[0].snd_wnd,
+				    tst[0].snd_buf, tst[0].snd_queuelen,
+				    tst[0].rttest, tst[0].nrtx, tst[0].rterr);
+		}
+#endif
 		/* The PPI30 sampler must not print from its 0x60 ISR: that
 		 * masks the xHCI line (0xd0) for the console write.  Its
 		 * liveness anchor is this task-context line, one per 10 s. */
@@ -2010,100 +2161,6 @@ wifi_cpu_setup(void)
 	return pass ? 0 : -1;
 }
 
-#if WIFI_BASTART
-/* T2 BA first-scene arm (2026-12-13).  rtw88's own trigger is
- * rtw_txq_check_agg() -> rtwdev->ba_work -> ieee80211_start_tx_ba_session();
- * this arm prints what the DUT advertises (the wiphy HT MCS mask is what the
- * assoc request carries, i.e. what bounds the AP's rate to us) and then calls
- * the same entry by hand.  The return codes separate "trigger never runs"
- * from "the call is refused"; the air capture and deq_ampdu then show whether
- * the session actually went up.  Diagnostic only; not in delivery builds. */
-static void
-print_ht_caps(void)
-{
-	struct net_device *dev = wifi_sta_netdev();
-	struct ieee80211_supported_band *band;
-
-	if (dev == NULL || dev->ieee80211_ptr == NULL ||
-	    dev->ieee80211_ptr->wiphy == NULL)
-		return;
-	band = dev->ieee80211_ptr->wiphy->bands[NL80211_BAND_2GHZ];
-	if (band == NULL) {
-		usb_console_line("wifi-tput: bastart wiphy 2ghz=absent");
-		return;
-	}
-	usb_console_line("wifi-tput: bastart wiphy ht=%u "
-	    "rx_mask=%02x%02x%02x%02x ampdu_factor=%u ampdu_density=%u",
-	    (unsigned)band->ht_cap.ht_supported,
-	    band->ht_cap.mcs.rx_mask[0], band->ht_cap.mcs.rx_mask[1],
-	    band->ht_cap.mcs.rx_mask[2], band->ht_cap.mcs.rx_mask[3],
-	    band->ht_cap.ampdu_factor, band->ht_cap.ampdu_density);
-}
-
-static void
-try_ba_start(void)
-{
-	struct net_device *dev = wifi_sta_netdev();
-	const uint8_t *bssid = wifi_sta_bssid();
-	struct ieee80211_vif *vif;
-	struct ieee80211_sta *sta;
-	unsigned tid;
-
-	print_ht_caps();
-	if (dev == NULL || bssid == NULL || dev->ieee80211_ptr == NULL)
-		return;
-	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
-	if (vif == NULL) {
-		usb_console_line("wifi-tput: bastart vif=absent");
-		return;
-	}
-	sta = ieee80211_find_sta(vif, bssid);
-	if (sta == NULL) {
-		usb_console_line("wifi-tput: bastart sta=absent");
-		return;
-	}
-	usb_console_line("wifi-tput: bastart sta ht=%u wme=%u nss=%u "
-	    "max_rx_agg=%u",
-	    (unsigned)sta->deflink.ht_cap.ht_supported, (unsigned)sta->wme,
-	    (unsigned)sta->deflink.rx_nss,
-	    (unsigned)sta->max_rx_aggregation_subframes);
-	for (tid = 0u; tid < 8u; tid++) {
-		int rc = ieee80211_start_tx_ba_session(sta, (u16)tid, 0);
-
-		usb_console_line("wifi-tput: bastart tid=%u rc=%d", tid, rc);
-	}
-}
-
-/* Phase-aware BA lever (2026-12-13): the BA kick lifts the AP->DUT downlink
- * from 44 to 70-76 Mbit/s, but with TX BA left operational the 360 s uplink
- * phase hit a 2000 ms tx_stuck in 2/2 boots.  The up phase's wall is not the
- * BA flag (deq_ampdu was already nonzero and up stayed ~28), so tear the BA
- * sessions down after the downlink phase: the down win stays, the up phase
- * runs in the known-stable single-frame shape.  Diagnostic arm only. */
-static void
-try_ba_stop(void)
-{
-	struct net_device *dev = wifi_sta_netdev();
-	const uint8_t *bssid = wifi_sta_bssid();
-	struct ieee80211_vif *vif;
-	struct ieee80211_sta *sta;
-	unsigned tid;
-
-	if (dev == NULL || bssid == NULL || dev->ieee80211_ptr == NULL)
-		return;
-	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
-	if (vif == NULL)
-		return;
-	sta = ieee80211_find_sta(vif, bssid);
-	if (sta == NULL)
-		return;
-	for (tid = 0u; tid < 8u; tid++) {
-		int rc = ieee80211_stop_tx_ba_session(sta, (u16)tid);
-
-		usb_console_line("wifi-tput: bastop tid=%u rc=%d", tid, rc);
-	}
-}
-#endif /* WIFI_BASTART */
 
 /* --- runner --------------------------------------------------------------- */
 
@@ -2130,14 +2187,14 @@ runner(void *arg)
 	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d "
 	    "seam=%d skbhold=%d stab=%d stallsnap=%d urblebger=%d "
 	    "stopprobe=%d schedobs=%d urbprobe=%d pingsoak=%d "
-	    "usbinflight=%d bite=%d air=%d cpu_hz=%u",
+	    "usbinflight=%d bite=%d air=%d ba=%d tcpo=%d mon=%d cpu_hz=%u",
 	    CONFIG_LKPI_SKB_POOL_NUM, CONFIG_LKPI_SKB_DATA_POOL_NUM,
 	    CONFIG_LKPI_SKB_HEAP_HDR_MAX, WIFI_TPUT_SOAK, WIFI_TPUT_LADDER,
 	    TPUT_SKBQ_ARM, WIFI_USBPOLL, WIFI_USBRECOVER, WIFI_FREEZE,
 	    WIFI_GEOCHK, WIFI_SEAM, WIFI_SKBHOLD, WIFI_STAB,
 	    WIFI_STALLSNAP, WIFI_URBLEDGER, WIFI_STOPPROBE, WIFI_SCHEDOBS, WIFI_URBPROBE,
 	    WIFI_PINGSOAK, WIFI_USBINFLIGHT, WIFI_BITE, WIFI_AIR,
-	    (unsigned)WIFI_CPU_HZ);
+	    WIFI_BA, WIFI_TCPOBS, WIFI_MON, (unsigned)WIFI_CPU_HZ);
 
 	/* The CPU scenario is part of the measurement identity: record what the
 	 * firmware delivered before any radio/stack work can hide it. */
@@ -2150,9 +2207,6 @@ runner(void *arg)
 		usb_console_line("wifi-tput: END ok=0 reason=attach");
 		park();
 	}
-#if WIFI_BASTART
-	try_ba_start();
-#endif
 	if (wifi_sta_netif_up("wifi-tput") != 0) {
 		usb_console_line("wifi-tput: END ok=0 reason=netif");
 		park();
@@ -2171,6 +2225,7 @@ runner(void *arg)
 		park();
 	}
 	hb_start();
+#if WIFI_MON
 	{
 		/* The monitor formats two long counter lines through newlib's
 		 * vsnprintf every 2 s for the whole boot, and an interrupt may
@@ -2185,6 +2240,18 @@ runner(void *arg)
 
 		(void)osThreadNew(monitor_task, NULL, &mon_attr);
 	}
+#endif
+#if WIFI_TCPOBS
+	{
+		const osThreadAttr_t rtt_attr = {
+			.name = "tput-rtt",
+			.priority = osPriorityLow,
+			.stack_size = 4096u,
+		};
+
+		(void)osThreadNew(rtt_probe_task, NULL, &rtt_attr);
+	}
+#endif
 #if WIFI_FREEZE
 	/* The raw-priority sampler starts after the monitor so its first
 	 * heartbeat already has a live monitor counter to compare against. */
@@ -2198,12 +2265,14 @@ runner(void *arg)
 	for (i = 0u; i < sizeof(g_phases) / sizeof(g_phases[0]); i++) {
 		if (run_phase(i + 1u, &g_phases[i]) != 0)
 			ok = 0;
-#if WIFI_BASTART
-		/* T2 air arm: keep the down-phase BA win, drop the sessions before
-		 * the uplink phase (the TX BA path stalls the 360 s up phase). */
-		if (i == 0u && sizeof(g_phases) / sizeof(g_phases[0]) > 1u)
-			try_ba_stop();
-#endif
+		/* The uplink phase runs without TX BA: with the sessions left on,
+		 * the 2026-12-13 t2-air round measured 2/2 up-phase tx_stuck and
+		 * this round's n5 reproduced it (75 s / 140 s).  The case owns its
+		 * phase policy; the teardown call itself is in wifi_sta. */
+		if (strncmp(g_phases[i].name, "tcpdn", 5) == 0 &&
+		    i + 1u < sizeof(g_phases) / sizeof(g_phases[0]) &&
+		    strncmp(g_phases[i + 1u].name, "tcpup", 5) == 0)
+			wifi_sta_ba_stop("wifi-tput");
 	}
 #endif
 
