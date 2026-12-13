@@ -155,8 +155,14 @@ __wrap_ieee80211_tx_dequeue(struct ieee80211_hw *hw, struct ieee80211_txq *txq)
 	g_tx.deq_calls++;
 	skb = __real_ieee80211_tx_dequeue(hw, txq);
 	lkpi_tx_dequeue_depth--;
-	if (skb != NULL)
+	if (skb != NULL) {
 		g_tx.deq_frames++;
+		/* BA-operational marker, set by mac80211 only inside an
+		 * A-MPDU session (see tx_health.h). */
+		if ((IEEE80211_SKB_CB(skb)->flags &
+		     IEEE80211_TX_CTL_AMPDU) != 0u)
+			g_tx.deq_ampdu++;
+	}
 	return skb;
 }
 

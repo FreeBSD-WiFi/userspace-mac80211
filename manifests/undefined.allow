@@ -31,6 +31,7 @@ libusb_fill_interrupt_transfer
 libusb_free_config_descriptor
 libusb_free_device_list
 libusb_free_transfer
+libusb_get_bite_stats
 libusb_get_config_descriptor
 libusb_get_device_descriptor
 libusb_get_device_list

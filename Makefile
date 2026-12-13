@@ -148,6 +148,29 @@ else
 $(error unknown AIR '$(AIR)': the arms are 0 and 1)
 endif
 
+# 2026-12-13 diagnostic arms (T2 air attribution), off in delivery builds:
+# STAD=1 prints the cfg80211 station-view first scene (the -2 probe);
+# BASTART=1 prints the DUT's advertised HT caps and calls
+# ieee80211_start_tx_ba_session() for TIDs 0..7 after the join (the BA
+# first-scene: rtw88's own trigger is rtw_txq_check_agg -> ba_work -> that
+# same entry).  Neither changes the data path unless the flag is 1.
+STAD ?= 0
+ifeq ($(STAD),1)
+STAD_DEFS := -DWIFI_STAD=1
+else ifeq ($(STAD),0)
+STAD_DEFS := -DWIFI_STAD=0
+else
+$(error unknown STAD '$(STAD)': the arms are 0 and 1)
+endif
+BASTART ?= 0
+ifeq ($(BASTART),1)
+BASTART_DEFS := -DWIFI_BASTART=1
+else ifeq ($(BASTART),0)
+BASTART_DEFS := -DWIFI_BASTART=0
+else
+$(error unknown BASTART '$(BASTART)': the arms are 0 and 1)
+endif
+
 POOL ?= std
 ifeq ($(POOL),std)
 POOL_DEFS := -DCONFIG_LKPI_SKB_POOL_NUM=48 \
@@ -551,7 +574,7 @@ $(FLAG_STAMP): FORCE
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
 		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
 		'cpuopp=$(CPUOPP)' 'wifi_cpu_hz=$(WIFI_CPU_HZ)' 'usbinflight=$(USBINFLIGHT)' \
-		'bsp_bite=$(BSP_USB_BITE)' 'air=$(AIR)' \
+		'bsp_bite=$(BSP_USB_BITE)' 'air=$(AIR)' 'stad=$(STAD)' 'bastart=$(BASTART)' \
 		'bsp_netbuf=$(BSP_NETBUF_DEFS)' \
 		'ladder=$(LADDER)' 'pingsoak=$(PINGSOAK)' \
 		'ping_gap_ms=$(PING_GAP_MS)' 'skbhold=$(SKBHOLD)' \
@@ -605,7 +628,7 @@ APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
 APP_CFLAGS := $(COMMON) -DWIFI_TPUT_SOAK=$(SOAK) -DWIFI_TPUT_LADDER=$(LADDER) \
 	-DLWIPERF_CLIENT_DURATION_S=$(LWIPERF_CLIENT_SEC) \
 	-DWIFI_CPU_HZ=$(WIFI_CPU_HZ)u -DWIFI_USBINFLIGHT=$(USBINFLIGHT) \
-	-DWIFI_BITE=$(BSP_USB_BITE) $(AIR_DEFS) \
+	-DWIFI_BITE=$(BSP_USB_BITE) $(AIR_DEFS) $(STAD_DEFS) $(BASTART_DEFS) \
 	-DWIFI_SKBHOLD=$(SKBHOLD) $(STAB_DEFS) \
 	-DWIFI_USBPOLL=$(USBPOLL) -DWIFI_USBRECOVER=$(USBRECOVER) \
 	-DWIFI_FREEZE=$(FREEZE) -DWIFI_GEOCHK=$(GEOCHK) \

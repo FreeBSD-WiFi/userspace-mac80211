@@ -59,6 +59,13 @@
 #include "linuxkpi_usb.h"
 #include "linuxkpi_core.h"
 #include <net/cfg80211.h>
+#include <net/mac80211.h>
+/* temporary diagnostic (AIR arm only): rtw88 firmware TX rate report;
+ * defined by the recorded GPL helper patch, never by a delivery tree. */
+/* Weak: an AIR=1 build against the pinned tree links with this symbol NULL
+ * (prints nothing); the recorded temporary GPL helper patch makes it real. */
+extern void lkpi_rtw_txrate(struct ieee80211_sta *sta,
+    struct rate_info *out) __attribute__((weak));
 #include "skbuff/skbuff_pool.h"
 #include "lkpinetif_seam.h"
 #include "usb_glue.h"
@@ -132,6 +139,16 @@ extern void usbh_xhci_pending_stats(uint32_t *hit, uint32_t *miss,
  * wrapped in that build; the tx counters are always collected). */
 #ifndef WIFI_AIR
 #define WIFI_AIR	0
+#endif
+/* 2026-12-13 diagnostic arms (off in delivery builds):
+ * STAD=1    print the cfg80211 station-view first scene (the -2 probe);
+ * BASTART=1 print the DUT's advertised HT capabilities and ask mac80211 to
+ *           start a TX BA session on TIDs 0..7 right after the join. */
+#ifndef WIFI_STAD
+#define WIFI_STAD	0
+#endif
+#ifndef WIFI_BASTART
+#define WIFI_BASTART	0
 #endif
 
 /* freeze_probe.c: the independent witness and the raw-priority sampler. */
@@ -343,6 +360,7 @@ struct tput_sample {
 	/* air census deltas (see tx_health.h) */
 	unsigned long	air_tx_n, air_tx_ampdu, air_tx_legacy;
 	unsigned long	air_rx_n, air_rx_ampdu, air_rx_legacy;
+	unsigned long	air_deq_ampdu;
 	unsigned long	air_tx_mcs[32];
 	unsigned long	air_rx_mcs[32];
 	unsigned long	deq_calls, deq_frames, stop, wake;
@@ -510,6 +528,7 @@ sample_take(struct tput_sample *s)
 	s->air_rx_n = tx.air_rx_n;
 	s->air_rx_ampdu = tx.air_rx_ampdu;
 	s->air_rx_legacy = tx.air_rx_legacy;
+	s->air_deq_ampdu = tx.deq_ampdu;
 	for (i = 0; i < 32u; i++) {
 		s->air_tx_mcs[i] = tx.air_tx_mcs[i];
 		s->air_rx_mcs[i] = tx.air_rx_mcs[i];
@@ -809,6 +828,61 @@ print_station_rates(unsigned phase)
 		return;
 	memset(&sinfo, 0, sizeof(sinfo));
 	rc = cfg80211_get_station(dev, bssid, &sinfo);
+#if WIFI_STAD
+	{
+		/* First-scene of the -2 (ENOENT): is the wireless_dev/sdata or the
+		 * station entry missing?  wdev_to_ieee80211_vif + ieee80211_find_sta
+		 * separate the two: vif!=NULL but sta==NULL => the AP's sta_info is
+		 * not in mac80211; vif==NULL => g_dev is not a mac80211 netdev. */
+		struct ieee80211_vif *vif = NULL;
+		struct ieee80211_sta *sta = NULL;
+
+		if (dev->ieee80211_ptr != NULL)
+			vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
+		if (vif != NULL)
+			sta = ieee80211_find_sta(vif, bssid);
+		usb_console_line("wifi-tput: phase %u census stad diag dev=%p "
+		    "wdev=%p vif=%p sta=%p rc=%d sdata=%p vif_wdev=%p "
+		    "sta_addr=%02x:%02x:%02x:%02x:%02x:%02x "
+		    "bssid=%02x:%02x:%02x:%02x:%02x:%02x",
+		    phase, (void *)dev, (void *)dev->ieee80211_ptr,
+		    (void *)vif, (void *)sta, rc,
+		    (vif != NULL) ? netdev_priv(dev) : NULL,
+		    (vif != NULL) ? (void *)ieee80211_vif_to_wdev(vif) : NULL,
+		    (sta != NULL) ? sta->addr[0] : 0, (sta != NULL) ? sta->addr[1] : 0,
+		    (sta != NULL) ? sta->addr[2] : 0, (sta != NULL) ? sta->addr[3] : 0,
+		    (sta != NULL) ? sta->addr[4] : 0, (sta != NULL) ? sta->addr[5] : 0,
+		    bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5]);
+	}
+#endif /* WIFI_STAD */
+#if WIFI_AIR
+	/* 2026-12-13: the cfg80211_get_station path returns -2 on this port, and
+	 * 7.3's struct ieee80211_hw no longer exposes the driver ops, so the AIR
+	 * arm reads rtw88's firmware rate-adaptation report through the temporary
+	 * GPL helper `lkpi_rtw_txrate(sta, &rate_info)` (patch recorded under
+	 * runs/rtw88/2026-12-13-t2-air/gpl-tmp/, not committed).  That report is
+	 * the uplink TX rate the cleared tx status cannot give.  AIR=0 delivery
+	 * builds neither call nor link it. */
+	if (dev->ieee80211_ptr != NULL) {
+		struct ieee80211_vif *vif =
+		    wdev_to_ieee80211_vif(dev->ieee80211_ptr);
+		struct ieee80211_sta *rtwsta = vif != NULL ?
+		    ieee80211_find_sta(vif, bssid) : NULL;
+
+		if (rtwsta != NULL && lkpi_rtw_txrate != NULL) {
+			struct rate_info rinfo;
+
+			memset(&rinfo, 0, sizeof(rinfo));
+			lkpi_rtw_txrate(rtwsta, &rinfo);
+			usb_console_line("wifi-tput: phase %u census rtw "
+			    "tx=%s mcs=%u nss=%u bw=%u sgi=%u",
+			    phase, sta_rate_mode(rinfo.flags), rinfo.mcs,
+			    rinfo.nss, rinfo.bw,
+			    (unsigned)((rinfo.flags &
+				RATE_INFO_FLAGS_SHORT_GI) != 0u));
+		}
+	}
+#endif /* WIFI_AIR */
 	if (rc != 0) {
 		usb_console_line("wifi-tput: phase %u census sta rc=%d",
 		    phase, rc);
@@ -952,23 +1026,43 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->deq_calls - a->deq_calls, b->deq_frames - a->deq_frames,
 	    b->purges - a->purges);
 	{
-		unsigned long i, txn = b->air_tx_n - a->air_tx_n;
+		/* 2026-12-13 correction: the old mean divided the MCS sum by ALL
+		 * rx frames, so legacy/management frames (ACK/beacon) dragged a
+		 * real ~13.5 HT mean down to the reported 9.  The mean here is
+		 * over HT frames only, and the MAX bin is printed so a single
+		 * low-MCS tail cannot hide a high-MCS head.  The full histogram
+		 * comes from the air capture, not from this line. */
+		unsigned long i;
+		unsigned long txn = b->air_tx_n - a->air_tx_n;
 		unsigned long rxn = b->air_rx_n - a->air_rx_n;
 		unsigned long txs = 0ul, rxs = 0ul;
+		unsigned long tx_ht = 0ul, rx_ht = 0ul;
+		unsigned long tx_max = 0ul, rx_max = 0ul;
 
 		for (i = 0ul; i < 32ul; i++) {
-			txs += i * (b->air_tx_mcs[i] - a->air_tx_mcs[i]);
-			rxs += i * (b->air_rx_mcs[i] - a->air_rx_mcs[i]);
+			unsigned long tc = b->air_tx_mcs[i] - a->air_tx_mcs[i];
+			unsigned long rc = b->air_rx_mcs[i] - a->air_rx_mcs[i];
+
+			txs += i * tc;
+			rxs += i * rc;
+			tx_ht += tc;
+			rx_ht += rc;
+			if (tc != 0ul)
+				tx_max = i;
+			if (rc != 0ul)
+				rx_max = i;
 		}
 		usb_console_line("wifi-tput: phase %u census air tx_n=%lu "
-		    "tx_ampdu=%lu tx_legacy=%lu tx_mcs=%lu rx_n=%lu "
-		    "rx_ampdu=%lu rx_legacy=%lu rx_mcs=%lu", phase, txn,
-		    b->air_tx_ampdu - a->air_tx_ampdu,
+		    "tx_ht_n=%lu tx_mcs_ht=%lu tx_max=%lu tx_ampdu=%lu "
+		    "tx_legacy=%lu deq_ampdu=%lu rx_n=%lu rx_ht_n=%lu "
+		    "rx_mcs_ht=%lu rx_max=%lu rx_ampdu=%lu rx_legacy=%lu",
+		    phase, txn, tx_ht, tx_ht != 0ul ? txs / tx_ht : 0ul,
+		    tx_max, b->air_tx_ampdu - a->air_tx_ampdu,
 		    b->air_tx_legacy - a->air_tx_legacy,
-		    txn != 0ul ? txs / txn : 0ul, rxn,
+		    b->air_deq_ampdu - a->air_deq_ampdu,
+		    rxn, rx_ht, rx_ht != 0ul ? rxs / rx_ht : 0ul, rx_max,
 		    b->air_rx_ampdu - a->air_rx_ampdu,
-		    b->air_rx_legacy - a->air_rx_legacy,
-		    rxn != 0ul ? rxs / rxn : 0ul);
+		    b->air_rx_legacy - a->air_rx_legacy);
 	}
 	usb_console_line("wifi-tput: phase %u census timer mods=%lu "
 	    "fail=%lu fires=%lu new_fail=%lu hb=%lu hb_d=%lu fn0=%08lx "
@@ -1916,6 +2010,101 @@ wifi_cpu_setup(void)
 	return pass ? 0 : -1;
 }
 
+#if WIFI_BASTART
+/* T2 BA first-scene arm (2026-12-13).  rtw88's own trigger is
+ * rtw_txq_check_agg() -> rtwdev->ba_work -> ieee80211_start_tx_ba_session();
+ * this arm prints what the DUT advertises (the wiphy HT MCS mask is what the
+ * assoc request carries, i.e. what bounds the AP's rate to us) and then calls
+ * the same entry by hand.  The return codes separate "trigger never runs"
+ * from "the call is refused"; the air capture and deq_ampdu then show whether
+ * the session actually went up.  Diagnostic only; not in delivery builds. */
+static void
+print_ht_caps(void)
+{
+	struct net_device *dev = wifi_sta_netdev();
+	struct ieee80211_supported_band *band;
+
+	if (dev == NULL || dev->ieee80211_ptr == NULL ||
+	    dev->ieee80211_ptr->wiphy == NULL)
+		return;
+	band = dev->ieee80211_ptr->wiphy->bands[NL80211_BAND_2GHZ];
+	if (band == NULL) {
+		usb_console_line("wifi-tput: bastart wiphy 2ghz=absent");
+		return;
+	}
+	usb_console_line("wifi-tput: bastart wiphy ht=%u "
+	    "rx_mask=%02x%02x%02x%02x ampdu_factor=%u ampdu_density=%u",
+	    (unsigned)band->ht_cap.ht_supported,
+	    band->ht_cap.mcs.rx_mask[0], band->ht_cap.mcs.rx_mask[1],
+	    band->ht_cap.mcs.rx_mask[2], band->ht_cap.mcs.rx_mask[3],
+	    band->ht_cap.ampdu_factor, band->ht_cap.ampdu_density);
+}
+
+static void
+try_ba_start(void)
+{
+	struct net_device *dev = wifi_sta_netdev();
+	const uint8_t *bssid = wifi_sta_bssid();
+	struct ieee80211_vif *vif;
+	struct ieee80211_sta *sta;
+	unsigned tid;
+
+	print_ht_caps();
+	if (dev == NULL || bssid == NULL || dev->ieee80211_ptr == NULL)
+		return;
+	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
+	if (vif == NULL) {
+		usb_console_line("wifi-tput: bastart vif=absent");
+		return;
+	}
+	sta = ieee80211_find_sta(vif, bssid);
+	if (sta == NULL) {
+		usb_console_line("wifi-tput: bastart sta=absent");
+		return;
+	}
+	usb_console_line("wifi-tput: bastart sta ht=%u wme=%u nss=%u "
+	    "max_rx_agg=%u",
+	    (unsigned)sta->deflink.ht_cap.ht_supported, (unsigned)sta->wme,
+	    (unsigned)sta->deflink.rx_nss,
+	    (unsigned)sta->max_rx_aggregation_subframes);
+	for (tid = 0u; tid < 8u; tid++) {
+		int rc = ieee80211_start_tx_ba_session(sta, (u16)tid, 0);
+
+		usb_console_line("wifi-tput: bastart tid=%u rc=%d", tid, rc);
+	}
+}
+
+/* Phase-aware BA lever (2026-12-13): the BA kick lifts the AP->DUT downlink
+ * from 44 to 70-76 Mbit/s, but with TX BA left operational the 360 s uplink
+ * phase hit a 2000 ms tx_stuck in 2/2 boots.  The up phase's wall is not the
+ * BA flag (deq_ampdu was already nonzero and up stayed ~28), so tear the BA
+ * sessions down after the downlink phase: the down win stays, the up phase
+ * runs in the known-stable single-frame shape.  Diagnostic arm only. */
+static void
+try_ba_stop(void)
+{
+	struct net_device *dev = wifi_sta_netdev();
+	const uint8_t *bssid = wifi_sta_bssid();
+	struct ieee80211_vif *vif;
+	struct ieee80211_sta *sta;
+	unsigned tid;
+
+	if (dev == NULL || bssid == NULL || dev->ieee80211_ptr == NULL)
+		return;
+	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
+	if (vif == NULL)
+		return;
+	sta = ieee80211_find_sta(vif, bssid);
+	if (sta == NULL)
+		return;
+	for (tid = 0u; tid < 8u; tid++) {
+		int rc = ieee80211_stop_tx_ba_session(sta, (u16)tid);
+
+		usb_console_line("wifi-tput: bastop tid=%u rc=%d", tid, rc);
+	}
+}
+#endif /* WIFI_BASTART */
+
 /* --- runner --------------------------------------------------------------- */
 
 static void
@@ -1961,6 +2150,9 @@ runner(void *arg)
 		usb_console_line("wifi-tput: END ok=0 reason=attach");
 		park();
 	}
+#if WIFI_BASTART
+	try_ba_start();
+#endif
 	if (wifi_sta_netif_up("wifi-tput") != 0) {
 		usb_console_line("wifi-tput: END ok=0 reason=netif");
 		park();
@@ -2006,6 +2198,12 @@ runner(void *arg)
 	for (i = 0u; i < sizeof(g_phases) / sizeof(g_phases[0]); i++) {
 		if (run_phase(i + 1u, &g_phases[i]) != 0)
 			ok = 0;
+#if WIFI_BASTART
+		/* T2 air arm: keep the down-phase BA win, drop the sessions before
+		 * the uplink phase (the TX BA path stalls the 360 s up phase). */
+		if (i == 0u && sizeof(g_phases) / sizeof(g_phases[0]) > 1u)
+			try_ba_stop();
+#endif
 	}
 #endif
 

@@ -39,6 +39,11 @@ struct wifi_tx_census {
 	unsigned long	air_rx_ampdu;
 	unsigned long	air_rx_legacy;
 	unsigned long	air_rx_mcs[32];
+	/* TX BA state seen at the dequeue handoff: mac80211 sets
+	 * IEEE80211_TX_CTL_AMPDU on a frame only when the TID's BA session is
+	 * operational, so a nonzero delta is first-party proof that TX BA is
+	 * up (rtw88's own tx status clears that flag). */
+	unsigned long	deq_ampdu;
 };
 
 void wifi_tx_census_get(struct wifi_tx_census *out);
