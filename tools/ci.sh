@@ -57,7 +57,7 @@ matrix="$(awk -F'\t' '$2 == "first-class" {print $1}' configs/profiles.tsv)"
 
 say "image matrix: $(echo "$matrix" | tr '\n' ' ')"
 for profile in $matrix; do
-	build="build/ci/$profile"
+	build="$ROOT/build/ci/$profile"
 	rm -rf "$build"
 	say "build $profile"
 	if ! BUILD="$build" ./tools/build-image.sh --profile "$profile" \

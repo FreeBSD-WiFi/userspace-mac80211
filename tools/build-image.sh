@@ -49,6 +49,14 @@ done
 	echo "build-image: --profile is required (./make.rtos list)" >&2
 	exit 2
 }
+
+# The build directory is handed to both make processes (the BSP resolves it
+# from its own directory, the stack from this one), so a relative path would
+# land in two different trees.  Make it absolute once, here.
+case "$BUILD" in
+	/*) ;;
+	*) BUILD="$(pwd)/$BUILD" ;;
+esac
 [ -f "$ROOT/configs/$PROFILE.defconfig" ] || {
 	echo "build-image: no configs/$PROFILE.defconfig; run ./make.rtos list" >&2
 	exit 2
