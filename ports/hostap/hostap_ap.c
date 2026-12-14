@@ -42,6 +42,7 @@
 #if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
 #include "hostap_rx_census.h"
 #endif
+#include "hostap_sta_view.h"
 #include "lkpinetif_seam.h"
 
 /* supp_api.c owns these in the NXP build; this image does not compile that
@@ -331,6 +332,19 @@ lkpi_hostap_sta_count(void)
 	struct hostapd_data *hapd = hostapd_get_hapd();
 
 	return hapd != NULL ? hapd->num_sta : 0;
+}
+
+int
+lkpi_hostap_first_sta_mac(unsigned char mac[6])
+{
+	struct hostapd_data *hapd = hostapd_get_hapd();
+	struct sta_info *sta;
+
+	if (hapd == NULL || hapd->sta_list == NULL || mac == NULL)
+		return 0;
+	sta = hapd->sta_list;
+	os_memcpy(mac, sta->addr, ETH_ALEN);
+	return 1;
 }
 
 int

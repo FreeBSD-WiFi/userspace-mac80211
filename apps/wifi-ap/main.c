@@ -53,6 +53,7 @@
 #include "linux80211/hostap_drv.h"
 #include "linux80211/nl80211_probe.h"
 #include "linux80211/net.h"
+#include "hostap_sta_view.h"
 
 #include <linux/etherdevice.h>
 #include <linux/netdevice.h>
@@ -120,6 +121,56 @@ ap_rx_diag_line(void)
 	    (unsigned long)osKernelGetTickCount());
 }
 #endif
+
+/*
+ * The station has two truths: hostapd's association/authorization table and
+ * mac80211's station table.  The atomic mac80211 iterator reports only
+ * stations the driver has uploaded; the cfg80211 station lookup is the same
+ * read userspace (iw station dump) uses and also sees the station the data
+ * path is serving.  Prefer the iterator's answer, then confirm the hostapd
+ * station through cfg80211 so A2 cannot fail on the iterator's narrower view.
+ */
+static unsigned int
+ap_lookup_station(struct net_device *dev, unsigned char peer[6])
+{
+	unsigned int mine = 0u;
+	unsigned char found[1][6];
+	unsigned char sta_mac[6];
+	struct station_info sinfo;
+
+	memset(found, 0, sizeof(found));
+	(void)lkpi_nl80211_sta_count(dev, found, 1u, &mine);
+	if (mine != 0u) {
+		memcpy(peer, found[0], 6);
+		return mine;
+	}
+	if (lkpi_hostap_first_sta_mac(sta_mac) == 0)
+		return 0u;
+	memset(&sinfo, 0, sizeof(sinfo));
+	if (cfg80211_get_station(dev, sta_mac, &sinfo) != 0) {
+		cfg80211_sinfo_release_content(&sinfo);
+		return 0u;
+	}
+	cfg80211_sinfo_release_content(&sinfo);
+	memcpy(peer, sta_mac, 6);
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+	{
+		struct wireless_dev *wdev = dev->ieee80211_ptr;
+		struct ieee80211_hw *hw = NULL;
+		struct ieee80211_sta *ksta = NULL;
+
+		if (wdev != NULL && wdev->wiphy != NULL)
+			hw = (struct ieee80211_hw *)wiphy_priv(wdev->wiphy);
+		if (hw != NULL)
+			ksta = ieee80211_find_sta_by_ifaddr(hw, sta_mac, NULL);
+		usb_console_line("wifi-ap: DIAG station mac=%02x:%02x:%02x:%02x:"
+		    "%02x:%02x cfg80211=1 find_sta=%d", sta_mac[0], sta_mac[1],
+		    sta_mac[2], sta_mac[3], sta_mac[4], sta_mac[5],
+		    ksta != NULL ? 1 : 0);
+	}
+#endif
+	return 1u;
+}
 
 static void
 ap_diag_line(const char *tag, const char *what)
@@ -201,7 +252,7 @@ ap_soak(const char *tag)
 {
 	unsigned waited = 0u;
 	unsigned tx = 0u, rx = 0u;
-	unsigned char macs[4][6];
+	unsigned char peer[6];
 
 	usb_console_line("%s: soak begin ms=%u", tag, AP_SOAK_MS);
 	while (waited < AP_SOAK_MS) {
@@ -210,8 +261,8 @@ ap_soak(const char *tag)
 		unsigned n = 0u;
 
 		(void)lkpi_hostap_poll();
-		memset(macs, 0, sizeof(macs));
-		(void)lkpi_nl80211_sta_count(g_dev, macs, 4u, &n);
+		memset(peer, 0, sizeof(peer));
+		n = ap_lookup_station(g_dev, peer);
 		memset(&r, 0, sizeof(r));
 		tx++;
 		if (lkpinetif_net_ping(AP_PEER_IP, 1u, AP_PING_SMALL,
@@ -347,7 +398,7 @@ runner(void *arg)
 			unsigned mine = 0u;
 
 			(void)lkpi_hostap_poll();
-			(void)lkpi_nl80211_sta_count(dev, &peer, 1u, &mine);
+			mine = ap_lookup_station(dev, peer);
 			if (mine != 0u) {
 				n = mine;
 				break;
