@@ -200,7 +200,9 @@ void skb_hold_monitor_line(unsigned long t_ms);
 /* The phase table: A/B/A/B interleaved, so a thermal or airtime drift over the
  * boot lands on both directions instead of on one. `arm_ms` is the settle time
  * the uplink phases give the AP side to start its iperf2 server after the
- * begin anchor; the downlink server is already listening. */
+ * begin anchor; the downlink server is already listening.  The runner arms the
+ * station's TX BA before phase 1 (via wifi_sta_netif_up), tears it down before
+ * every uplink phase, and re-arms it before any later downlink phase. */
 struct tput_phase {
 	int		 kind;
 	const char	*name;
@@ -289,6 +291,10 @@ static const struct tput_phase g_phases[] = {
  * declaring the window done; this is test-case timing, not the data path.
  */
 #define TPUT_DOWN_REPORT_GRACE_MS	45000u
+/* A re-armed TX BA session needs a moment to become operational; let it settle
+ * outside the measured window, before the listener and the begin anchor.  It is
+ * an observation guard, not a throughput parameter. */
+#define TPUT_BA_REARM_SETTLE_MS		2000u
 
 /* --- timer-daemon heartbeat ---------------------------------------------- */
 
@@ -308,9 +314,6 @@ hb_fn(struct timer_list *t)
 	g_hb_fires++;
 	mod_timer(t, lkpi_jiffies() + 1000u);
 }
-
-/* wifi_sta.c: the delivery station layer's BA teardown (see ADR-0010). */
-void wifi_sta_ba_stop(const char *tag);
 
 static void
 hb_start(void)
@@ -2336,15 +2339,28 @@ runner(void *arg)
 		ok = 0;
 #else
 	for (i = 0u; i < sizeof(g_phases) / sizeof(g_phases[0]); i++) {
+		/* A downlink phase that follows an uplink phase must re-arm the
+		 * station's TX BA: the teardown before that uplink phase left
+		 * the AP's TID-0 session off, and the first downlink's session
+		 * (armed by wifi_sta_netif_up) is gone.  The settle is before
+		 * the listener/begin anchor, so it is not part of the window. */
+		if (g_phases[i].kind == TPUT_DOWN && i > 0u &&
+		    g_phases[i - 1u].kind == TPUT_UP) {
+			wifi_sta_ba_start("wifi-tput");
+			usb_console_line("wifi-tput: ba rearm phase=%u "
+			    "settle_ms=%u", i + 1u,
+			    TPUT_BA_REARM_SETTLE_MS);
+			delay_ms(TPUT_BA_REARM_SETTLE_MS);
+		}
 		if (run_phase(i + 1u, &g_phases[i]) != 0)
 			ok = 0;
 		/* The uplink phase runs without TX BA: with the sessions left on,
 		 * the 2026-12-13 t2-air round measured 2/2 up-phase tx_stuck and
 		 * this round's n5 reproduced it (75 s / 140 s).  The case owns its
 		 * phase policy; the teardown call itself is in wifi_sta. */
-		if (strncmp(g_phases[i].name, "tcpdn", 5) == 0 &&
+		if (g_phases[i].kind == TPUT_DOWN &&
 		    i + 1u < sizeof(g_phases) / sizeof(g_phases[0]) &&
-		    strncmp(g_phases[i + 1u].name, "tcpup", 5) == 0)
+		    g_phases[i + 1u].kind == TPUT_UP)
 			wifi_sta_ba_stop("wifi-tput");
 	}
 #endif

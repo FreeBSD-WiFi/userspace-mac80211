@@ -115,7 +115,14 @@ static unsigned g_rsn_len;
  * 140 s).  The mechanism (the mac80211 calls) lives here in the first-party
  * station layer; the CASE decides when its phases need it.  Reopening the
  * always-on question needs the up-phase stall root-caused (2026-12-13-t2-fix
- * RUN section 5). */
+ * RUN section 5).
+ *
+ * The start is armed by wifi_sta_netif_up before the case's first phase.  A
+ * case that interleaves down/up/down must call wifi_sta_ba_start() again before
+ * each later downlink phase: after the stop that precedes an uplink phase the
+ * AP's TID-0 session is gone and a later downlink window would otherwise run
+ * without the BA lever (the 2026-12-15 T1 boot measured 77/44/44 Mbit/s with
+ * the AP's tid0 enable states 1/0/0).  The caller owns that phase policy. */
 void
 wifi_sta_ba_stop(const char *tag)
 {
@@ -146,7 +153,7 @@ wifi_sta_ba_stop(const char *tag)
 	usb_console_line("%s: ba stopped n=%u", tag, stopped);
 }
 
-static void
+void
 wifi_sta_ba_start(const char *tag)
 {
 	struct net_device *dev = g_dev;
@@ -176,7 +183,7 @@ wifi_sta_ba_start(const char *tag)
 	usb_console_line("%s: ba started n=%u", tag, started);
 }
 #else
-static void
+void
 wifi_sta_ba_start(const char *tag)
 {
 	(void)tag;

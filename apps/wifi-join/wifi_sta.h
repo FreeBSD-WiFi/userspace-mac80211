@@ -73,6 +73,13 @@ int wifi_sta_attach(const char *tag);
 /* Static address on mac80211's netdev carried by the lwIP egress. */
 int wifi_sta_netif_up(const char *tag);
 
+/* The TX BA mechanism (ADR-0010): the station layer owns the mac80211 calls,
+ * the throughput case owns its phase policy and calls these before an uplink
+ * phase and again before a later downlink phase.  With the profile built
+ * without STATION_BA both are harmless no-ops. */
+void wifi_sta_ba_start(const char *tag);
+void wifi_sta_ba_stop(const char *tag);
+
 /* One ICMP echo arm at the AP, with the report anchor under `tag`. */
 int wifi_sta_ping(const char *tag, unsigned count, unsigned payload_len,
     unsigned timeout_ms, struct lkpinetif_ping_report *out);
