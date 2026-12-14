@@ -82,7 +82,15 @@
 #define AP_PEER_IP	"192.168.99.2"
 #define AP_TCP_PORT	5001u
 
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+/* The Pi mt7921u takes tens of seconds to scan and send its first auth frame;
+ * the delivery case's 45 s station wait ends just before that.  The
+ * diagnostic arm therefore gives the client a 120 s observation window and
+ * parks after A2, so it never enters the 30 min soak. */
+#define AP_WAIT_MS	120000u
+#else
 #define AP_WAIT_MS	45000u
+#endif
 #define AP_POLL_MS	100u
 #define AP_PEER_WINDOW_MS 12000u
 #define AP_SETTLE_MS	3000u
@@ -388,6 +396,10 @@ runner(void *arg)
 	}
 #endif
 	usb_console_line("wifi-ap: PASS A2");
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+	usb_console_line("wifi-ap: DIAG stop after A2");
+	goto park;
+#endif
 
 	usb_console_line("wifi-ap: peer window ms=%u", AP_PEER_WINDOW_MS);
 	(void)osDelay(AP_PEER_WINDOW_MS);

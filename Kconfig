@@ -684,8 +684,10 @@ config DIAG_HOSTAP_RX_CENSUS
 	  The S6 AP auth localization arm: link-wraps ieee80211_rx_irqsafe and
 	  counts management frames per subtype at the mac80211 entry, the
 	  cfg80211 userspace-mgmt seam, the hostapd delivery queue and the
-	  hostapd event enqueue.  Observation only; the delivery AP images do not
-	  select it.
+	  hostapd event enqueue.  The arm also extends the station wait to 120 s
+	  and parks after PASS A2 so the diagnostic image does not enter the
+	  30 min soak.  Observation only; the delivery AP images do not select
+	  it and keep the 45 s wait.
 
 config DIAG_TCP_OBSERVER
 	bool "TCP sender snapshot and 1 Hz RTT probe"
