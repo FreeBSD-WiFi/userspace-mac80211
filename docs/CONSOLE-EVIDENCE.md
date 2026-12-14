@@ -66,20 +66,27 @@ arm answers 20 of 20.
 
 ## Throughput: two 360 s windows
 
-Image: libusb backend, throughput case, two 360 s TCP windows (downlink then
-uplink).  The excerpt is from a diagnostic build of the same case; the `phase`
-reports are the acceptance numbers and `END ok=1` closes the boot.  Reported
-rates are the receiving side's, as the harness judges them.
+Image: `rk3568-8822bu-tput` (libusb backend, WPA2 station, two 360 s TCP windows;
+downlink then uplink).  This excerpt is from the configuration-refactor round's
+delivery build: the first line names the profile and the configuration hash, and
+the phase reports are the acceptance numbers.  Rates are the receiving side's,
+as the harness judges them.
 
 ```
- wifi-tput: phase 1 report bytes=2017329176 ms=359968 kbit=44832 type=0
- wifi-tput: phase 2 report bytes=1337887814 ms=360000 kbit=29728 type=1
+ image: fingerprint profile=rk3568-itx-wifi-bsp sha=6bc97bcbe981 compiler='aarch64-none-elf-gcc (xPack GNU AArch64 Embedded GCC x86_64) 13.2.1 20231009' freertos=V11.3.1 wifi=rk3568-8822bu-tput+d0b20e68
+ lkpiu: Firmware version 30.20.0, H2C version 14
+ lkpi-usb: probe rc=0
+ lkpi netdev: registered wlan0
+ wlan0: associated
+ wifi-tput: eapol msg1=1 msg3=1 state=3 mic_fail=0 key_fail=0 replay_drop=0
+ wifi-tput: netif up ip=192.168.99.2 mask=255.255.255.0
+ wifi-tput: ping tx=10 rx=10 rtt_ms=1/54/486
+ wifi-tput: phase 1 report bytes=2030567448 ms=359959 kbit=45128 type=0
+ wifi-tput: phase 2 report bytes=1383386524 ms=360001 kbit=30736 type=1
  wifi-tput: END ok=1 reason=phases
 ```
 
-The current build prints its configuration identity in the first console line,
-so a transcript says which profile and configuration hash produced the bytes:
-
-```
- image: fingerprint profile=rk3568-itx-wifi-bsp sha=... compiler=... freertos=... lwip=... wifi=rk3568-8822bu-tput+<config-hash>
-```
+The fingerprint's `wifi=` token is the image identity: profile name plus the
+first eight hex digits of the generated configuration's hash.  A boot whose
+first line does not name the profile and hash you built is not evidence for
+that image.
