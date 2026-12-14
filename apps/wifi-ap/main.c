@@ -59,6 +59,10 @@
 #include <net/cfg80211.h>
 #include <net/mac80211.h>
 
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+#include "hostap_rx_census.h"
+#endif
+
 #if CONFIG_AP_WPA2
 #include "sta_psk.h"
 #define AP_PASSPHRASE	STA_PSK_VALUE
@@ -89,6 +93,25 @@
 #define AP_SOAK_MS	1800000u
 #define AP_SOAK_STEP_MS	5000u
 #define AP_TPUT_TIMEOUT_MS 60000u
+
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+static void
+ap_rx_diag_line(void)
+{
+	struct hostap_rx_census c;
+
+	hostap_rx_census_get(&c);
+	usb_console_line("wifi-ap: rxdiag entry_4=%lu entry_11=%lu "
+	    "entry_11_ap=%lu cfg_4=%lu cfg_11=%lu seam_q_4=%lu "
+	    "seam_q_11=%lu seam_d_4=%lu seam_d_11=%lu seam_drop_4=%lu "
+	    "seam_drop_11=%lu seam_qmax=%lu evt_ok=%lu evt_fail=%lu "
+	    "t_ms=%lu", c.entry[4], c.entry[11], c.entry_auth_ap,
+	    c.cfg_seen[4], c.cfg_seen[11], c.queued[4], c.queued[11],
+	    c.delivered[4], c.delivered[11], c.dropped[4],
+	    c.dropped[11], c.queue_max, c.event_ok, c.event_fail,
+	    (unsigned long)osKernelGetTickCount());
+}
+#endif
 
 static void
 ap_diag_line(const char *tag, const char *what)
@@ -226,6 +249,9 @@ runner(void *arg)
 		goto park;
 	}
 	memcpy(mac, dev->dev_addr, 6);
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+	hostap_rx_census_set_ap_mac(mac);
+#endif
 	usb_console_line("wifi-ap: wlan0 present=1 ifindex=%d "
 	    "mac=%02x:%02x:%02x:%02x:%02x:%02x iftype=%d", dev->ifindex,
 	    mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
@@ -302,18 +328,34 @@ runner(void *arg)
 	usb_console_line("wifi-ap: PASS A1");
 
 	usb_console_line("wifi-ap: waiting station ms=%u", AP_WAIT_MS);
-	memset(peer, 0, sizeof(peer));
-	while (waited < AP_WAIT_MS) {
-		unsigned mine = 0u;
+	{
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+		unsigned last_diag = 0u;
 
-		(void)lkpi_hostap_poll();
-		(void)lkpi_nl80211_sta_count(dev, &peer, 1u, &mine);
-		if (mine != 0u) {
-			n = mine;
-			break;
+		ap_rx_diag_line();
+#endif
+		memset(peer, 0, sizeof(peer));
+		while (waited < AP_WAIT_MS) {
+			unsigned mine = 0u;
+
+			(void)lkpi_hostap_poll();
+			(void)lkpi_nl80211_sta_count(dev, &peer, 1u, &mine);
+			if (mine != 0u) {
+				n = mine;
+				break;
+			}
+			(void)osDelay(AP_POLL_MS);
+			waited += AP_POLL_MS;
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+			if (waited - last_diag >= 5000u) {
+				last_diag = waited;
+				ap_rx_diag_line();
+			}
+#endif
 		}
-		(void)osDelay(AP_POLL_MS);
-		waited += AP_POLL_MS;
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+		ap_rx_diag_line();
+#endif
 	}
 	hostap_n = (unsigned)lkpi_hostap_sta_count();
 	usb_console_line("wifi-ap: sta n=%u hostap=%u mac=%02x:%02x:%02x:%02x:"

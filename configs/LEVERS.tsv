@@ -47,6 +47,7 @@ LADDER	make+env	0|1	0	CASE_TPUT_RATE_LADDER	WIFI_TPUT_LADDER	archived	four-rate 
 PINGSOAK	make+env	int	0	CASE_PING_SOAK	WIFI_PINGSOAK	archived	empty-link control; rebuild by hand
 PING_GAP_MS	make+env	int	200	CASE_PING_GAP_MS	WIFI_PING_GAP_MS	profile	gap for the ping soak (0/off keeps 200 in every image)
 WIFI_DIAG	make+env	0|1	0	WIFI_DIAG	-	new	diagnostic master gate: the old diag levers were unguarded; delivery defconfigs leave it off
+DIAG_HOSTAP_RX_CENSUS	make	0|1	0	DIAG_HOSTAP_RX_CENSUS (inside WIFI_DIAG)	-	profile	S6 AP auth-localization arm: mac80211 entry + AP seam + hostapd event census; rk3568-8822bu-ap-diag
 AIR	make+env	0|1	0	DIAG_AIR_CENSUS (inside WIFI_DIAG)	WIFI_AIR	archived	T2 air census; observation arm
 STAD	make+env	0|1	0	DIAG_STAD	WIFI_STAD	archived	cfg80211 station-view first scene
 TCPOBS	make+env	0|1	0	DIAG_TCP_OBSERVER	WIFI_TCPOBS	archived	TCP sender snapshot + RTT probe

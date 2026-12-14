@@ -14,6 +14,7 @@ rk3568-8822bu-tput-phases	diagnostic	libusb throughput image in the six 30 s pha
 rk3568-8822bu-join	first-class	libusb station image: scan, WPA2 join (NXP wpa_supplicant), netif, ping
 rk3568-8822bu-ap	first-class	libusb AP image: hostapd AP MLME, open network, 2.4G ch5, one client
 rk3568-8822bu-ap-wpa2	first-class	libusb AP image: hostapd AP MLME, WPA2-PSK/CCMP, 2.4G ch5, one client
+rk3568-8822bu-ap-diag	diagnostic	AP open image + hostap RX census (mac80211 entry, seam queue, hostapd event)
 rk3568-8822bu-tput-chu	first-class	direct-CherryUSB throughput image (A/B backend)
 rk3568-8822bu-scan	first-class	libusb scan image: firmware, efuse, chip init, one-band scan
 rk3568-8822bu-fullscan	first-class	libusb full-channel scan image

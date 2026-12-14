@@ -135,6 +135,9 @@ endif
 ifeq ($(CONFIG_HOSTAP_AP),1)
 PORT_SRCS += ports/hostap_rx_wrap.c
 endif
+ifeq ($(CONFIG_DIAG_HOSTAP_RX_CENSUS),1)
+PORT_SRCS += ports/hostap_rx_census.c
+endif
 ifeq ($(CONFIG_BACKEND_CHERRYUSB),1)
 PORT_SRCS += \
 	ports/usb-cherryusb/adapter.c \
@@ -354,6 +357,12 @@ APP_DIR := $(ROOT)/apps/$(APP)
 # through an app-name conditional: CASE_USES_RADIO/STA/NETIF/FIRMWARE/PSK are
 # hidden symbols the case choice selects (see Kconfig).
 APP_SRCS_REL := $(patsubst $(ROOT)/apps/%,%,$(wildcard $(APP_DIR)/*.c))
+# The AP diagnostic entry wrap is only built for the census arm; delivery AP
+# images do not compile it.  The file is a no-op guard as well, so the case
+# list and the profile choice cannot drift.
+ifneq ($(CONFIG_DIAG_HOSTAP_RX_CENSUS),1)
+APP_SRCS_REL := $(filter-out wifi-ap/rx_census_wrap.c,$(APP_SRCS_REL))
+endif
 # The radio bring-up has one home (apps/wifi-join/wifi_radio.c) and every radio
 # case shares it.  When the case itself is wifi-join its own sources are
 # already in APP_SRCS_REL, so only the missing ones are added (another case's
@@ -477,6 +486,12 @@ ifeq ($(CONFIG_HOSTAP_AP),1)
 LINK_WRAPS += -Wl,--wrap=cfg80211_rx_mgmt_ext
 endif
 ifeq ($(CONFIG_DIAG_AIR_CENSUS),1)
+LINK_WRAPS += -Wl,--wrap=ieee80211_rx_irqsafe
+endif
+ifeq ($(CONFIG_DIAG_HOSTAP_RX_CENSUS),1)
+# AP auth-localization arm: count management frames at the mac80211 entry.
+# The wrapper lives in ports/hostap_rx_census.c, which is only compiled for
+# this diagnostic configuration.
 LINK_WRAPS += -Wl,--wrap=ieee80211_rx_irqsafe
 endif
 ifeq ($(CONFIG_DIAG_SKB_HOLDER),1)

@@ -38,6 +38,10 @@
 
 #include "linux80211/hostap_ap.h"
 #include "linux80211/hostap_drv.h"
+
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+#include "hostap_rx_census.h"
+#endif
 #include "lkpinetif_seam.h"
 
 /* supp_api.c owns these in the NXP build; this image does not compile that
@@ -339,13 +343,20 @@ lkpi_hostap_mgmt_rx(const void *frame, unsigned int len, int freq)
 	if (frame == NULL || len < 24u)
 		return -EINVAL;
 	hapd = hostapd_get_hapd();
-	if (hapd == NULL)
+	if (hapd == NULL) {
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+		hostap_rx_census_note_event(0);
+#endif
 		return -ENODEV;
+	}
 	msg = os_zalloc(sizeof(*msg));
 	ev = os_zalloc(sizeof(*ev));
 	if (msg == NULL || ev == NULL) {
 		os_free(msg);
 		os_free(ev);
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+		hostap_rx_census_note_event(0);
+#endif
 		return -ENOMEM;
 	}
 	msg->hostapd = 1;
@@ -360,10 +371,20 @@ lkpi_hostap_mgmt_rx(const void *frame, unsigned int len, int freq)
 	if (wpa_supplicant_event_wrapper_deep_copy(msg, EVENT_RX_MGMT, ev) < 0) {
 		os_free(ev);
 		os_free(msg);
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+		hostap_rx_census_note_event(0);
+#endif
 		return -ENOMEM;
 	}
-	if (send_wpa_supplicant_event(msg) < 0)
+	if (send_wpa_supplicant_event(msg) < 0) {
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+		hostap_rx_census_note_event(0);
+#endif
 		return -EIO;
+	}
+#if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
+	hostap_rx_census_note_event(1);
+#endif
 	return 0;
 }
 

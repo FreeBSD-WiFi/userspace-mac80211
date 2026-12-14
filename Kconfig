@@ -677,6 +677,16 @@ config DIAG_AIR_CENSUS
 	  Reads the tx/rx status MCS and A-MPDU census; the rx seam adds a
 	  --wrap=ieee80211_rx_irqsafe call per frame, so it is an observation arm.
 
+config DIAG_HOSTAP_RX_CENSUS
+	bool "AP management receive census across mac80211, seam and hostapd"
+	depends on HOSTAP_AP
+	help
+	  The S6 AP auth localization arm: link-wraps ieee80211_rx_irqsafe and
+	  counts management frames per subtype at the mac80211 entry, the
+	  cfg80211 userspace-mgmt seam, the hostapd delivery queue and the
+	  hostapd event enqueue.  Observation only; the delivery AP images do not
+	  select it.
+
 config DIAG_TCP_OBSERVER
 	bool "TCP sender snapshot and 1 Hz RTT probe"
 	help
