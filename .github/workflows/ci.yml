@@ -1,0 +1,45 @@
+name: ci
+
+# Public CI runs the static gates only: configuration parsing/regeneration, the
+# license boundary, the no-D rule, the documentation gates, the profile map and
+# the commit-message convention.  A full image build needs the pinned external
+# trees (GPL Linux stack, BSD LinuxKPI layer, firmware) and the aarch64
+# toolchain, which are materialized from lab-side sources; that tier is
+# `tools/ci.sh full` in the lab (docs/TESTING.md).  Board measurements are not
+# covered by CI either: they need the bench.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: commit messages
+        shell: bash
+        run: |
+          set -eu
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if [ -z "$base" ] || ! git cat-file -e "$base" 2>/dev/null; then
+            echo "no base commit to compare against (new branch); skipping"
+            exit 0
+          fi
+          for c in $(git rev-list "$base..HEAD"); do
+            echo "checking $c"
+            git log -1 --format=%B "$c" | tools/check-commit-msg.sh -
+          done
+
+      - name: static gates
+        run: ./make.rtos check-static

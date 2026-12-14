@@ -1,0 +1,78 @@
+# Build-lever freeze (Kconfig S1): the pre-migration command-line knobs.
+#
+# This file is the migration record and a gate input: every old lever must have
+# a Kconfig target, and every legacy macro the sources consume must have a
+# generated-header alias.  tools/build/check-lever-coverage.py enforces both;
+# tools/build/check-config-coverage.py enforces the alias semantics.
+#
+# Columns (tab separated):
+#   lever        the old make variable / build-image environment variable
+#   source       make | env | test   (where it lived)
+#   values       the old accepted values
+#   default      the delivery default before the migration
+#   target       Kconfig symbol(s) that now carry it (comma separated; a
+#                choice is written as OPTION_A/OPTION_B -> DERIVED)
+#   alias        legacy C macro(s) the generated header still defines
+#   disposition  profile | archived | not-config | new
+#   note         why / which profile
+#
+# disposition:
+#   profile    selectable through a first-class or diagnostic defconfig
+#   archived   no defconfig; recorded in docs/ARCHIVE-ARMS.md (rebuild by hand
+#              only with the old tree; the lever is not part of the new surface)
+#   not-config paths, tools and secrets stay command-line/environment inputs
+#   new        a symbol the migration introduces (no old lever)
+#
+# lever	source	values	default	target	alias	disposition	note
+APP	make	probe|scan|fullscan|join|tput	wifi-tput	CASE_PROBE/CASE_SCAN/CASE_FULLSCAN/CASE_JOIN/CASE_TPUT -> CASE_APP, CASE_USES_STA, CASE_USES_NETIF, CASE_USES_FIRMWARE	-	profile	one case per image; dependencies are Kconfig selects
+BACKEND	make+env	libusb|cherryusb	libusb	BACKEND_LIBUSB/BACKEND_CHERRYUSB	WIFI_BACKEND_CHERRYUSB,CONFIG_USBHOST_LIBUSB,CONFIG_USBHOST_NO_LIBUSB	profile	also drives the BSP LIBUSB handshake
+STAGE_SIZE	make+env	int	32768	CHERRYUSB_STAGE_SIZE (depends BACKEND_CHERRYUSB)	CONFIG_LKPI_USB_CHERRYUSB_STAGE_SIZE	profile	direct backend only; 32768 in rk3568-8822bu-tput-chu
+STAGE_SLOTS	make+env	int	8	CHERRYUSB_STAGE_SLOTS	CONFIG_LKPI_USB_CHERRYUSB_STAGE_SLOTS	profile	direct backend only
+CHERRYUSB_SLOTS	make+env	int	16	CHERRYUSB_TRANSFER_SLOTS	CONFIG_LKPI_USB_CHERRYUSB_SLOTS	profile	direct backend only
+TDALIGN	make+env	64|32768	32768	STAGING_ALIGN_64/STAGING_ALIGN_32768 -> STAGING_ALIGN	LKPI_USB_TD_ALIGN	profile	64 is the phantom-TD trigger surface: rk3568-8822bu-diag-trace
+USBINFLIGHT	make+env	1|2	2	USB_EP_DEPTH_1/USB_EP_DEPTH_2 -> USB_EP_DEPTH	WIFI_USBINFLIGHT,LKPI_USB_EP_DEPTH	profile	tail-bite arm; delivery images use 2
+USBPOLL	make+env	0|1	1	USB_COMPLETION_POLL	WIFI_USBPOLL	profile	lost-completion seam; delivery keeps 1
+USBRECOVER	make+env	0|1	0 (libusb) / 1 (cherryusb)	USB_RECEIVE_RECOVERY	WIFI_USBRECOVER	profile	libusb delivery keeps it off (2026-12-11 join 1/9 lesson)
+USBRECOVER_LATE	make+env	0|1	0	USB_RECEIVE_RECOVERY_LATE (depends BACKEND_LIBUSB)	WIFI_USBRECOVER_LATE	profile	forced-kill diagnostic: rk3568-8822bu-diag-kill
+DRAINBAND	make+env	0..7	6	USB_DRAIN_BAND (range 1..7)	WIFI_USB_DRAIN_BAND	profile	0 meant "no -D, code default 6"; the range drops the redundant 0 arm
+POOL	make+env	std|big	std	SKB_POOL_STD/SKB_POOL_BIG -> SKB_POOL_NUM, SKB_DATA_POOL_NUM, SKB_HEAP_HDR_MAX	CONFIG_LKPI_SKB_POOL_NUM,CONFIG_LKPI_SKB_DATA_POOL_NUM,CONFIG_LKPI_SKB_HEAP_HDR_MAX	profile	pool size was a measured non-lever on this line
+CPUOPP	make+env	boot|top	top	CPU_OPP_BOOT/CPU_OPP_TOP -> CPU_HZ	WIFI_CPU_HZ	profile	top = request 1992 MHz (~1.70 GHz measured); functional images use boot
+NETBUF	env	std|big|xl	std	BSP_NETBUF_STD/BSP_NETBUF_BIG/BSP_NETBUF_XL -> LWIP_TCP_WND, LWIP_TCP_SND_BUF	LWIP_TCP_WND,LWIP_TCP_SND_BUF	profile	BSP handshake keeps the name; xl is the measured negative arm
+BITE	make+env	0|1	0	BSP_USB_BITE	WIFI_BITE	profile	completion-context census handed to the BSP
+LWIPERF_CLIENT_SEC	make+env	int	360 (soak) / 30 (phases)	LWIPERF_CLIENT_DURATION_S	LWIPERF_CLIENT_DURATION_S	profile	the soak arm needs 360 or the uplink client ends the window at 30 s
+BA	make+env	0|1	1	STATION_BA	WIFI_BA	profile	TX BA kick owned by the first-party station bring-up (ADR-0010)
+MON	make+env	0|1	0	CASE_OBSERVER_TASK	WIFI_MON	profile	2 s observer task; off in delivery images
+SOAK	make+env	0|1	1 (tput profiles)	CASE_TPUT_SOAK (depends CASE_TPUT)	WIFI_TPUT_SOAK	profile	two 360 s windows instead of six 30 s windows
+LADDER	make+env	0|1	0	CASE_TPUT_RATE_LADDER	WIFI_TPUT_LADDER	archived	four-rate downlink ladder; not kept as an image
+PINGSOAK	make+env	int	0	CASE_PING_SOAK	WIFI_PINGSOAK	archived	empty-link control; rebuild by hand
+PING_GAP_MS	make+env	int	200	CASE_PING_GAP_MS	WIFI_PING_GAP_MS	profile	gap for the ping soak (0/off keeps 200 in every image)
+WIFI_DIAG	make+env	0|1	0	WIFI_DIAG	-	new	diagnostic master gate: the old diag levers were unguarded; delivery defconfigs leave it off
+AIR	make+env	0|1	0	DIAG_AIR_CENSUS (inside WIFI_DIAG)	WIFI_AIR	archived	T2 air census; observation arm
+STAD	make+env	0|1	0	DIAG_STAD	WIFI_STAD	archived	cfg80211 station-view first scene
+TCPOBS	make+env	0|1	0	DIAG_TCP_OBSERVER	WIFI_TCPOBS	archived	TCP sender snapshot + RTT probe
+FATALHOOK	make+env	0|1	0	DIAG_FATAL_HOOK	WIFI_FATAL_WITNESS	profile	fault-context witness: rk3568-8822bu-diag-soak/-trace
+URBLEDGER	make+env	0|1	0	DIAG_URB_LEDGER (depends BACKEND_LIBUSB)	WIFI_URBLEDGER	profile	libusb URB transition ring
+URBPROBE	make+env	0|1	0	DIAG_URB_PROBE (depends BACKEND_CHERRYUSB)	WIFI_URBPROBE	archived	direct backend URB transition ring
+STOPPROBE	make+env	0|1	0	DIAG_STOP_PROBE	WIFI_STOPPROBE	archived	one Stop Endpoint probe per stall
+STALLSNAP	make+env	0|1	0	DIAG_STALL_SNAPSHOT	WIFI_STALLSNAP	archived	receive-park first-scene snapshot
+SEAM	make+env	0|1	0	DIAG_SEAM_CENSUS	WIFI_SEAM	archived	seam-entry census + spin/C2H wraps
+TXAUDIT	make+env	0|1	0	DIAG_TX_AUDIT	CONFIG_LKPI_TXQ_AUDIT	archived	recorded; the current KPI face does not link the audit hooks
+USBOBS	make+env	0|1	0	DIAG_USB_OBSERVER	CONFIG_LKPI_USB_OBS	archived	drain-stage observation
+GEOCHK	make+env	0|1	0	DIAG_GEO_CHECK	WIFI_GEOCHK	archived	pool geometry pre-state wrap
+SKBQ	make+env	0|1	0	DIAG_SKB_QUEUE_OWNER	CONFIG_LKPI_SKBQ_DIAG	archived	skb queue owner / duplicate-enqueue audit
+SKBHOLD	make+env	0|1	0	DIAG_SKB_HOLDER	WIFI_SKBHOLD	archived	skb holder-identity table
+STAB	make+env	0|1	0	DIAG_STABILITY_WITNESS (depends SKB_HOLDER && GEO_CHECK && FREEZE_PROBE)	WIFI_STAB	archived	stability witness; depends on the three arms it reports into
+FREEZE	make+env	0|1	0	DIAG_FREEZE_PROBE	WIFI_FREEZE	archived	freeze witness + raw-priority sampler
+SCHEDOBS	make+env	0|1	0	DIAG_SCHED_OBSERVER (depends DIAG_FREEZE_PROBE)	WIFI_SCHEDOBS	archived	per-stall current-task histogram
+PROFILE	env	<any>	rk3568-itx-wifi-bsp	BSP_PROFILE	-	new	BSP library profile handshake; the stack profile is the defconfig stem
+PROFILE	make+env	<any>	rk3568-8822bu-tput	CONFIG_PROFILE_NAME (generator)	WF_PROFILE_NAME	new	stack image profile; recorded in the fingerprint and manifest
+BOARD	make	-	-	BOARD_RK3568_ITX	-	new	hidden single-board selector
+BSP	make+env	path	../	-	-	not-config	BSP repository location
+BSP_FLAGS	make	path	<build>/bsp-flags.mk	-	-	not-config	BSP handshake file generated by the BSP build
+LINUX_KERNEL_DIR	make+env	path	external/linux	-	-	not-config	GPL tree pin
+LINUXKPI_DIR	make+env	path	external/linuxkpi	-	-	not-config	BSD LinuxKPI tree pin
+LINUXKPI_GPL_DIR	make+env	path	external/linuxkpi-gpl	-	-	not-config	GPL used-surface overlay
+BUILD	make+env	path	build	-	-	not-config	build output root
+OPT	make	flags	-O2	-	-	not-config	optimization level
+STA_PSK_FILE	make+env	path	build/sta_psk	-	-	not-config	lab WPA2 secret; a build input, never a tracked file
+GEOM/SEAM/URBLEDGER	test	-D	per test	tests/host/libusb-backend/Makefile	-	not-config	host tests keep their own local -D (documented exception)

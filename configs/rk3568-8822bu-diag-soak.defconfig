@@ -1,0 +1,38 @@
+# Diagnostic soak image: the delivery throughput shape plus the two fault
+# instruments that named the KPI URB lifecycle question (ADR-0008):
+#   FATAL_HOOK  the fault-context witness dumped through the raw UART
+#   URB_LEDGER  the libusb backend's 64-entry transition ring
+# It is not a delivery image and not a CI matrix profile.
+#
+# Edit this file, or run ./make.rtos menuconfig PROFILE=rk3568-8822bu-diag-soak.
+
+# --- backend and USB geometry ----------------------------------------------
+CONFIG_BACKEND_LIBUSB=y
+CONFIG_USB_COMPLETION_POLL=y
+CONFIG_USB_RECEIVE_RECOVERY=n
+CONFIG_USB_EP_DEPTH_2=y
+CONFIG_STAGING_ALIGN_32768=y
+CONFIG_USB_DRAIN_BAND=6
+
+# --- memory and BSP handshake ----------------------------------------------
+CONFIG_SKB_POOL_STD=y
+CONFIG_BSP_NETBUF_STD=y
+CONFIG_BSP_USB_BITE=n
+
+# --- platform --------------------------------------------------------------
+CONFIG_CPU_OPP_TOP=y
+
+# --- case ------------------------------------------------------------------
+CONFIG_CASE_TPUT=y
+CONFIG_CASE_TPUT_SOAK=y
+CONFIG_CASE_TPUT_RATE_LADDER=n
+CONFIG_CASE_PING_SOAK=0
+CONFIG_CASE_PING_GAP_MS=200
+CONFIG_STATION_BA=y
+CONFIG_CASE_OBSERVER_TASK=n
+CONFIG_LWIPERF_CLIENT_DURATION_S=360
+
+# --- diagnostics -----------------------------------------------------------
+CONFIG_WIFI_DIAG=y
+CONFIG_DIAG_FATAL_HOOK=y
+CONFIG_DIAG_URB_LEDGER=y

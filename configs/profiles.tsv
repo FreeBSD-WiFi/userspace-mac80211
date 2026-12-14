@@ -1,0 +1,19 @@
+# Profile index: one row per configs/<name>.defconfig.
+#
+# tier=first-class  built by tools/ci.sh and expected to stay green
+# tier=diagnostic   kept for a named investigation; not in the CI matrix
+#
+# The defconfig is the source of truth for every value; this file only says
+# which images are first-class and what each one is.  tools/build/profile-map.py
+# renders docs/PROFILE-MAP.md from the defconfigs and this index, and
+# tools/build/check-config-coverage.py keeps the two in sync.
+#
+# name<TAB>tier<TAB>description
+rk3568-8822bu-tput	first-class	libusb throughput image: station, WPA2, two 360 s TCP windows
+rk3568-8822bu-join	first-class	libusb station image: scan, WPA2 join, netif, ping
+rk3568-8822bu-tput-chu	first-class	direct-CherryUSB throughput image (A/B backend)
+rk3568-8822bu-scan	first-class	libusb scan image: firmware, efuse, chip init, one-band scan
+rk3568-8822bu-fullscan	first-class	libusb full-channel scan image
+rk3568-8822bu-diag-soak	diagnostic	delivery throughput shape + fatal witness + URB ledger
+rk3568-8822bu-diag-kill	diagnostic	delivery throughput shape + late-enable RX recovery (forced kill)
+rk3568-8822bu-diag-trace	diagnostic	phantom-TD trigger surface (64-byte staging align) + fault instruments

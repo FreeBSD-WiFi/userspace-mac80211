@@ -1,0 +1,187 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# make.rtos - the RTOS image and test entry.
+#
+# One Kconfig tree, one defconfig per image, one generated fragment.  The
+# profile is a defconfig under configs/; `list` prints them, `image` builds one,
+# and every gate that used to be a hand-written command is a target here.
+#
+# Usage:
+#   ./make.rtos list [--current]
+#   ./make.rtos config [PROFILE=<name>]
+#   ./make.rtos menuconfig [PROFILE=<name>]
+#   ./make.rtos savedefconfig [PROFILE=<name>]
+#   ./make.rtos image [PROFILE=<name>]
+#   ./make.rtos check [PROFILE=<name>]      image + image gates + the in-repo gate
+#   ./make.rtos check-static                no external trees; what public CI runs
+#   ./make.rtos check-config | check-no-d | check-image | host-tests
+#   ./make.rtos dump-vars | profile-map | fetch | clean | distclean
+#   ./make.rtos ci static|full
+#   ./make.rtos hooks                       install the commit-msg hook
+#
+# PROFILE defaults to the delivery throughput image (rk3568-8822bu-tput); the
+# value is always printed, and every image build records it in the fingerprint.
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+cd "$here"
+
+PROFILE="${PROFILE:-rk3568-8822bu-tput}"
+PYTHON="${PYTHON:-python3}"
+DEFAULT_PROFILE=rk3568-8822bu-tput
+
+# `./make.rtos --profile <name> <target>` / `--profile=<name>`
+case "${1:-}" in
+	--profile)
+		shift
+		[ $# -gt 0 ] || { echo "make.rtos: --profile needs a name" >&2; exit 2; }
+		PROFILE=$1
+		export PROFILE
+		shift
+		;;
+	--profile=*)
+		PROFILE=${1#*=}
+		export PROFILE
+		shift
+		;;
+esac
+
+[ $# -gt 0 ] || set -- help
+cmd=$1
+shift
+
+need_defconfig() {
+	[ -f "configs/$PROFILE.defconfig" ] || {
+		echo "make.rtos: no configs/$PROFILE.defconfig; run ./make.rtos list" >&2
+		exit 2
+	}
+}
+
+gen() {
+	"$PYTHON" tools/build/kconfig-gen.py --profile "$PROFILE" "$@"
+}
+
+check_license_note() {
+	:
+}
+
+case "$cmd" in
+	list)
+		current=""
+		[ "${1:-}" = "--current" ] && current="yes"
+		printf '%-28s %-12s %s\n' "profile" "tier" "purpose"
+		while IFS='	' read -r name tier desc; do
+			case "$name" in ''|'#'*) continue ;; esac
+			if [ -n "$current" ] && [ "$name" != "$PROFILE" ]; then
+				continue
+			fi
+			if [ "$name" = "$DEFAULT_PROFILE" ]; then
+				mark="*"
+			else
+				mark=" "
+			fi
+			printf '%s%-27s %-12s %s\n' "$mark" "$name" "$tier" "$desc"
+		done < configs/profiles.tsv
+		echo
+		echo "(* = default for ./make.rtos image; PROFILE=<name> selects another)"
+		;;
+	config)
+		need_defconfig
+		gen
+		echo "make.rtos: profile $PROFILE"
+		;;
+	menuconfig)
+		need_defconfig
+		gen
+		KCONFIG_CONFIG="$here/build/config/$PROFILE/.config" \
+			"$PYTHON" tools/kconfig/menuconfig.py Kconfig
+		"$PYTHON" tools/build/kconfig-gen.py --profile "$PROFILE" \
+			--from-config "$here/build/config/$PROFILE/.config"
+		"$PYTHON" tools/build/kconfig-gen.py --profile "$PROFILE" \
+			--from-config "$here/build/config/$PROFILE/.config" \
+			--savedefconfig "configs/$PROFILE.defconfig"
+		echo "make.rtos: saved configs/$PROFILE.defconfig"
+		;;
+	olddefconfig)
+		need_defconfig
+		if [ -f "$here/build/config/$PROFILE/.config" ]; then
+			"$PYTHON" tools/build/kconfig-gen.py --profile "$PROFILE" \
+				--from-config "$here/build/config/$PROFILE/.config"
+		else
+			gen
+		fi
+		;;
+	savedefconfig)
+		need_defconfig
+		[ -f "$here/build/config/$PROFILE/.config" ] || {
+			echo "make.rtos: no build/config/$PROFILE/.config; run menuconfig first" >&2
+			exit 2
+		}
+		"$PYTHON" tools/build/kconfig-gen.py --profile "$PROFILE" \
+			--from-config "$here/build/config/$PROFILE/.config" \
+			--savedefconfig "configs/$PROFILE.defconfig"
+		;;
+	image)
+		need_defconfig
+		echo "make.rtos: profile $PROFILE"
+		exec tools/build-image.sh --profile "$PROFILE" "$@"
+		;;
+	check-static)
+		make check-static
+		;;
+	check-config)
+		make check-config
+		;;
+	check-no-d)
+		make check-no-d
+		;;
+	check-image)
+		need_defconfig
+		make check-image PROFILE="$PROFILE"
+		;;
+	check)
+		need_defconfig
+		echo "make.rtos: profile $PROFILE (full in-repo gate)"
+		make check PROFILE="$PROFILE"
+		tools/build-image.sh --profile "$PROFILE"
+		make check-image PROFILE="$PROFILE"
+		echo "make.rtos: check PASS (profile $PROFILE)"
+		;;
+	host-tests)
+		make host-tests
+		;;
+	dump-vars)
+		need_defconfig
+		gen
+		echo "# build/config/$PROFILE/generated/config.mk"
+		cat "build/config/$PROFILE/generated/config.mk"
+		echo "# manifest: build/config/$PROFILE/generated/manifest.json"
+		;;
+	profile-map)
+		exec "$PYTHON" tools/build/profile-map.py "$@"
+		;;
+	fetch)
+		exec make fetch
+		;;
+	ci)
+		exec tools/ci.sh "$@"
+		;;
+	hooks)
+		exec tools/install-hooks.sh
+		;;
+	clean)
+		exec make clean
+		;;
+	distclean)
+		rm -rf "$here/build"
+		echo "make.rtos: removed build/"
+		;;
+	help|-h|--help|"")
+		sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+		;;
+	*)
+		echo "make.rtos: unknown target: $cmd (run ./make.rtos help)" >&2
+		exit 2
+		;;
+esac

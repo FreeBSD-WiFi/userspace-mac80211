@@ -1,117 +1,163 @@
 # wifi-stack-rtos
 
-FreeRTOS 上的 **libusb 接口**与 S4 无线接入层，**独立 git 仓库**。它与上游
-`../cherryusb/` 并行，由 BSP `../`（`cherryusb_rk3568`）消费。
+Run the Linux wireless stack on FreeRTOS: the real `cfg80211`/`mac80211` and
+`rtw88` driver are compiled against a small BSD LinuxKPI compatibility layer and
+talk to a USB RTL8822BU through a libusb interface, on an RK3568 board.
 
-- BSP：`../README.md`
-- 现行边界（2026-12-10）：[`../../docs/decisions/0005-libusb-boundary.md`](../../docs/decisions/0005-libusb-boundary.md)
-- 源码模型（历史 + 现行摘要）：[`../../docs/GPL-SOURCES.md`](../../docs/GPL-SOURCES.md)
-- 目标与判据：[`../../docs/TARGETS.md`](../../docs/TARGETS.md)
+This repository is the radio-stack half of the project.  The GPL wireless stack
+and driver are not part of it: they are fetched from their pins into an ignored
+`external/` directory and linked into the final image.  The board support
+package, USB host controller ports and the upstream CherryUSB checkout live in
+the sibling BSP repository.
 
-## 这个仓提供什么
-
-**稳定契约是 libusb 接缝**：`lkpi_usb_be_ops`（submit / kill / control + completion）
-与 BSP 的 `libusb` API。LinuxKPI 兼容层是随内核 pin 变化的 BSD-3 外部依赖，不是本仓
-产品；GPL 的 cfg80211/mac80211/rtw88 也不在本仓。
+## What this is
 
 ```
-GPL 域（external/linux@b98a1dfd，gitignored）
+GPL components (fetched at pins, not in this repository)
   cfg80211 + mac80211 + rtw88
-        │ Linux API
-BSD 兼容层（external/linuxkpi@57a7fb13，只抽 BSD，gitignored）
-  KPI core/netdev/skb + USB 引擎 bus/usb.c
-        │ lkpi_usb_be_ops（稳定契约）
-libusb 接口（本仓，BSD-3）
-  ports/libusb/lkpi_usb_libusb.c   后端
-  ports/libusb/lkpi_usbh_libusb.c  class hook（枚举/claim/建 Linux 设备/probe）
-        │ libusb API
-BSP libusb（cherryusb/platform/libusb，Apache-2.0）
-  → CherryUSB usbh → DWC3 xHCI / EHCI
+        | Linux kernel API
+BSD LinuxKPI compatibility layer (fetched at a pin)
+  core/netdev/skb + the USB engine
+        | lkpi_usb_be_ops   <- the stable seam this repository owns
+this repository (BSD-3-Clause)
+  ports/libusb            libusb backend and the USB class hook
+  ports/netdev            mac80211 netdev -> lwIP netif bridge
+  apps/                   one case per image (probe/scan/join/throughput)
+        | libusb API
+BSP repository (Apache-2.0)
+  CherryUSB -> DWC3 xHCI / EHCI
 ```
 
-## 布局
+A second backend, `ports/usb-cherryusb`, drives the same seam on CherryUSB
+directly; it is used for A/B comparison, not as the main line.
 
-```
-wifi-stack-rtos/          # 本仓（独立 git）
-  ports/libusb/           libusb 后端 + class hook（提交，BSD-3）
-  ports/freertos/         OS 胶水（提交，BSD-3）
-  apps/wifi-scan/         S4 scan 用例（提交，BSD-3）
-  tests/host/libusb-backend/  host 测试（提交）
-  linuxkpi-overlay/       BSD face 补丁/替代头（提交，BSD-3）
-  patches/linuxkpi/       BSD 补丁（提交，BSD-3）
-  manifests/              pin、源码清单、许可分类（提交）
-  tools/                  fetch/split/census/license/closure（提交）
-  external/linux/         GPL 栈/驱动/GPL 头（gitignored）
-  external/linuxkpi/      BSD-3 兼容层抽取（gitignored）
-  external/linuxkpi-gpl/  18 头 GPL used-surface overlay（gitignored）
-```
+## Status
 
-旧 `linuxkpi/`（`project_rea_wcam/freewificam@fdceccb9` 的 net80211 线 face）只作历史；
-G1 后从当前树移除，不再参与 S4 构建。
+Measured on the reference bench (RK3568 E4AP5G1-ITX, RTL8822BU `0bda:b82c`,
+5 GHz AP).  The full transcripts are kept outside this repository; the excerpt
+in [`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) shows the anchors.
 
-## 边界
-
-| 谁 | 在哪 | 提交 | 许可 |
+| Image | Device | State | Measured |
 |---|---|---|---|
-| libusb 后端/class hook | `ports/libusb/` | 是 | BSD-3-Clause |
-| OS 胶水 / app / 测试 | `ports/freertos/`、`apps/`、`tests/` | 是 | BSD-3-Clause |
-| BSD face 适配 | `linuxkpi-overlay/`、`patches/linuxkpi/` | 是 | BSD-3-Clause |
-| LinuxKPI 兼容层 | `external/linuxkpi/` | **否** | BSD-3/Apache/MIT（抽取时按 SPDX） |
-| GPL used-surface overlay | `external/linuxkpi-gpl/` | **否** | GPL-2.0（18 个裁剪头） |
-| cfg80211/mac80211 | `external/linux/net/` | **否** | GPL-2.0 |
-| rtw88 | `external/linux/drivers/.../rtw88/` | **否** | GPL-2.0 OR BSD-3 |
-| GPL 头 | `external/linux/include/` | **否** | GPL-2.0 |
-| 固件 blob | `external/firmware/` | **否** | 厂商条款 |
+| `rk3568-8822bu-tput` (libusb) | RTL8822BU | station bring-up, WPA2-PSK, two 360 s TCP windows | 13 clean 360/360 boots: 42.1-45.6 Mbit/s down, 27.0-30.5 Mbit/s up; best clean boot 76.4 Mbit/s down = 89.2% of the same-day Linux ground truth (85.7) |
+| `rk3568-8822bu-tput-chu` (direct) | RTL8822BU | same case, A/B backend | 48.0/50.0 Mbit/s down, 31.0/30.8 Mbit/s up |
+| `rk3568-8822bu-join` | RTL8822BU | scan, WPA2 join, netif, ping | 2/2 clean boots |
+| `rk3568-8822bu-scan` | RTL8822BU | firmware, efuse/MAC, chip init, scan | 2/2 clean boots |
+| `rk3568-8822bu-fullscan` | RTL8822BU | full-channel scan | 41/43 BSS in one sweep; 2/2 clean boots |
 
-硬门（在本仓内跑）：`git ls-files external` 必须为空；tracked 文件不得出现 GPL SPDX；
-`external/linuxkpi` 不得含 GPL 头；GPL 源码/头零补丁。
+Known limitation: the access point occasionally does not aggregate the
+downlink for this client (a driver/AP-side behaviour recorded during the
+throughput work).  When it happens the downlink sits at 42-45 Mbit/s; the
+throughput image still passes its acceptance window, and the number is reported
+as measured.
 
-## 源码 pin
+## Supported configurations
 
-| 组件 | 来源 | pin | 落点 |
-|---|---|---|---|
-| Linux（cfg80211/mac80211/rtw88/GPL 头） | 本机 `../../linux-upstream` 或远端 | `b98a1dfd4661`（v7.3-rc2） | `external/linux/` |
-| LinuxKPI 兼容层（BSD 抽取） | `../../../project_linux_wcam/freewificam` | `57a7fb1307bb`（`linux-dev`） | `external/linuxkpi/` |
-| GPL used-surface overlay | 同上 `components/liblinux80211` | `57a7fb1307bb` | `external/linuxkpi-gpl/` |
-| 栈 import 来源说明 | 同上 `components/liblinux80211/stack/IMPORT.tsv` | `63a2a8ab9cd3` | 只读对照 |
-| libusb 后端行为参考 | `../../../project_openipc_wcam/userspace-wifi-hal` | `282837b` | 只读参考 |
-| rtw8822b 固件 | linux-firmware（kernel.org） | sha256 `a72da690…` | `external/firmware/` |
-
-每条 run 写自己用的 pin；`manifests/pins.md` 是汇总。
-
-## 构建顺序（S4 起）
-
-1. `tools/fetch-linux.sh` + `tools/fetch-linuxkpi.sh` 物化两个外部树。
-2. `make kpi`（BSD 源码）——吃 `external/linuxkpi/include`、`external/linuxkpi-gpl/include`
-   与 BSP CMSIS2；18 头 overlay 补 used-surface，`-idirafter` 补其余 GPL 头。
-3. `make gpl`（GPL 域）——`cfg80211` + `mac80211` + `rtw88` + `linuxkpi_nl80211_probe.c`
-   + `ports/libusb`；face 在前，`-idirafter $(LINUX)/include` 只补 GPL 头。
-4. `tools/build-image.sh` 调 BSP `PROFILE=rk3568-itx-wifi-bsp lib`，再链
-   `libbsp.a` + KPI + GPL 对象成 `build/rtos.bin`（ADR-0003/0005：最终链接在栈侧）。
-
-**C0 判据**：链接成功，`nm -u` 只剩 `manifests/undefined.allow` 的待补符号；清单进
-`runs/stack/`。
-
-### 当前状态（2026-12-10，Phase 0）
-
-- 现行边界 ADR-0005 已落地；Phase 0 正在做 BSD 抽取清单与许可门。
-- 旧 S4.0 基线（`fdceccb9` 的 linuxkpi、86 TU 清单、首次 census 8/86）保留在
-  `runs/stack/2026-12-09-s4-foundation/RUN.md` 与 git 历史，不再是本轮基线。
-- 新基线尚未编译；C0 与板上 E2–E7 都未验证。
+One image = one profile = one defconfig under `configs/`.  The generated
+table in [`docs/PROFILE-MAP.md`](docs/PROFILE-MAP.md) lists every profile,
+its backend, its case and whether it is first-class (in the CI matrix) or
+diagnostic.
 
 ```sh
-tools/fetch-linux.sh --check
-tools/fetch-linuxkpi.sh --check
-tools/check-license.sh
-make kpi
-make gpl
+./make.rtos list
 ```
 
-## 不要做
+## Quick start
 
-- 不把 `external/linux` 或 `external/linuxkpi` 提交进任何一方 git。
-- 不把 GPL 头/源码抄进 `linuxkpi-overlay/`、`ports/` 或 `patches/`。
-- 不回到 kernel-first include overlay；不整体前置内核头。
-- 不走用户态工程的"直接 `rtw_usb_probe`"旁路；必须走 Linux `usb_driver` probe。
-- 不用 `linuxkpi_80211`/`cfg80211` 替身替代真栈。
-- 不在 `external/` 里改文件；GPL 源零补丁，BSD 适配进 overlay/patches。
+Prerequisites:
+
+- `aarch64-none-elf-gcc` toolchain on `PATH`;
+- the BSP repository checked out as a sibling of this repository (or `BSP=<dir>`);
+- the external trees materialized from their pins:
+  `tools/fetch-linux.sh` (Linux wireless stack), `tools/fetch-linuxkpi.sh`
+  (BSD compatibility layer), `tools/fetch-firmware.sh` (firmware blob);
+- a station passphrase file for the join/throughput images: `build/sta_psk`
+  (mode 0600) or `STA_PSK_FILE=<path>`.  It is a build input and is never
+  committed.
+
+```sh
+./make.rtos list
+./make.rtos image PROFILE=rk3568-8822bu-tput     # build/rtos.bin (+ identity manifest)
+./make.rtos check PROFILE=rk3568-8822bu-tput     # full gate + image gates
+```
+
+The image is a flat binary loaded at `0xa000000` and entered with `go`.  The
+first console line is the image fingerprint: it names the profile and the
+configuration hash (`wifi=<profile>+<hash>`), so a transcript always says which
+configuration produced the bytes.  Transfer/flash steps are bench-specific and
+described in [`docs/BUILD.md`](docs/BUILD.md).
+
+## Repository layout
+
+```
+Kconfig                      configuration tree (the only place values are chosen)
+configs/                     one defconfig per profile + the migrated-settings record and profile index
+make.rtos                    single entry: list/config/menuconfig/image/check/...
+Makefile                     inner build: KPI, GPL, application, link
+docs/                        architecture, build, configuration, testing, policy
+ports/                       first-party adapters: libusb, netdev, freertos glue, A/B backend
+apps/                        one directory per case; shared station bring-up lives in wifi-join/
+tests/host/                  host-side regression (supplicant crypto/4-way, libusb backend)
+manifests/                   source pins, the fixed stack feature set, closure allow-lists, firmware hash
+patches/linuxkpi/            recorded patch series for the fetched BSD compatibility layer
+tools/                       fetch/verify/patch/closure/image gates, generators and checks
+external/                    fetched trees, firmware (gitignored; never committed)
+```
+
+## Configuration
+
+`Kconfig` and `configs/*.defconfig` are the only configuration source.  A
+compile or link command carrying a `-D` macro is a defect: the generated
+`build/config/<profile>/generated/config.h` is force-included, and
+`tools/check-no-d.sh` rejects the alternative.  The BSP receives only the few
+handshake values it needs (backend, memory geometry, measurement switches).
+
+```sh
+./make.rtos menuconfig PROFILE=<profile>   # edit one profile
+./make.rtos savedefconfig PROFILE=<profile>
+```
+
+See [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) for the symbol groups, the
+generated files and the rules for adding a profile or a symbol.
+
+## Testing
+
+| Command | What it covers | Needs |
+|---|---|---|
+| `./make.rtos check-static` | configuration regeneration, licence boundary, no-D rule, documentation gates, profile map | python3 only |
+| `./make.rtos check` | the above plus closure (undefined-symbol allow-list), host tests and the built image's gates | external trees, toolchain |
+| `tools/ci.sh full` | clean-build matrix of the first-class profiles, image gates, reproducibility | the lab |
+| bench harness | board measurements | the bench, outside this repository |
+
+The public CI runs `./make.rtos check-static`.  A full build and any board
+number are lab-side: the external pins and the station passphrase are not in
+this repository.  See [`docs/TESTING.md`](docs/TESTING.md).
+
+## License
+
+First-party code is BSD-3-Clause ([`LICENSE`](LICENSE)).  [`LICENSES.md`](LICENSES.md)
+lists every unit, the external pins and their licences.  The GPL wireless stack
+and driver are fetched from their pins, never committed, and linked into the
+final image; the licence of that image depends on the components a user chooses
+to link.  Nothing in this repository is GPL.
+
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - layers, the libusb seam contract, both backends
+- [`docs/BUILD.md`](docs/BUILD.md) - toolchain, external trees, building and running an image
+- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) - Kconfig, defconfigs, generated files, no-D rule
+- [`docs/PROFILE-MAP.md`](docs/PROFILE-MAP.md) - generated profile table
+- [`docs/TESTING.md`](docs/TESTING.md) - host tests, gates, what only the bench can answer
+- [`docs/PATCH-POLICY.md`](docs/PATCH-POLICY.md) - external pins, patch series, verification
+- [`docs/LICENSE-BOUNDARY.md`](docs/LICENSE-BOUNDARY.md) - per-layer licence table and gates
+- [`docs/DESIGN-RULES.md`](docs/DESIGN-RULES.md) - what this repository deliberately does not do
+- [`docs/PINS.md`](docs/PINS.md) - every pin and where it lands
+- [`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) - selected console anchors
+- [`docs/HISTORY.md`](docs/HISTORY.md) - why the tree has its current shape
+- [`docs/ARCHIVE-ARMS.md`](docs/ARCHIVE-ARMS.md) - historical build settings and how they map now
+
+## Contributing
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md).  In short: one profile per change,
+no `-D` on a command line, no GPL or vendor binaries in git, commits prefixed
+with `wifi:`, `docs:`, `runs:` or `skills:`.

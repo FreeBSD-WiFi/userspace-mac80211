@@ -1,0 +1,62 @@
+# LICENSES - the licence of every unit this repository builds
+
+> Rule: new first-party files are BSD-3-Clause (the `SPDX-License-Identifier:
+> BSD-3-Clause` header).  Imported and external trees keep their own licence and
+> are never committed here.  Nothing in this repository is GPL; the GPL wireless
+> stack and driver are fetched from a pin into `external/` (gitignored) and are
+> linked into the final image but not redistributed by this repository.
+>
+> This file is provenance and boundary documentation, not legal advice.  The
+> licence of the final image depends on the components a user chooses to link;
+> that decision is the user's.
+
+## First party (committed here)
+
+| Unit | Path | Licence |
+|---|---|---|
+| libusb backend and class hook | `ports/libusb/` | BSD-3-Clause |
+| LinuxKPI face overlay | `ports/linuxkpi-overlay/`, `ports/gpl-shim/`, `patches/linuxkpi/` | BSD-3-Clause |
+| OS glue | `ports/freertos/` | BSD-3-Clause |
+| netdev-to-lwIP egress | `ports/netdev/` | BSD-3-Clause |
+| direct CherryUSB adapter (A/B backend) | `ports/usb-cherryusb/` | BSD-3-Clause |
+| cases (probe / scan / full scan / join / throughput) | `apps/` | BSD-3-Clause |
+| host-side regression | `tests/host/` | BSD-3-Clause |
+| build entry, generators and gates | `Makefile`, `make.rtos`, `Kconfig`, `configs/`, `tools/` | BSD-3-Clause |
+| documentation | `docs/`, `README.md`, `README_zh.md` | CC-BY-4.0 for prose, BSD-3-Clause for code samples |
+
+## Vendored, committed
+
+| Unit | Path | Licence |
+|---|---|---|
+| Kconfiglib 14.1.0 + menuconfig | `tools/kconfig/` | ISC (see `tools/kconfig/LICENSE.txt`; provenance in `tools/kconfig/VENDOR`) |
+
+## Fetched, never committed (`external/`, `git ls-files external` must stay empty)
+
+| Unit | Source | Pin | Licence |
+|---|---|---|---|
+| Linux wireless stack: cfg80211 + mac80211 | Linux release tree | `b98a1dfd4661` (v7.3-rc2) | GPL-2.0 |
+| rtw88 driver | same tree | `b98a1dfd4661` | GPL-2.0 OR BSD-3-Clause |
+| GPL headers used by the face | same tree | `b98a1dfd4661` | GPL-2.0 |
+| BSD LinuxKPI compatibility layer | `project_linux_wcam/freewificam` | `57a7fb1307bb` | BSD-3 / Apache-2.0 / MIT per SPDX |
+| GPL used-surface header overlay (18 headers) | same repository | `57a7fb1307bb` | GPL-2.0 |
+| RTL8822B firmware blob | linux-firmware (kernel.org) | sha256 `a72da690…` | vendor redistribution terms |
+
+## Referenced, not committed
+
+| Unit | Where | Licence |
+|---|---|---|
+| CherryUSB | BSP repository, upstream pin `8de1d6a6` plus the BSP's patches | Apache-2.0 |
+| BSP platform layer | BSP repository | Apache-2.0 / imported BSD-3 files per file SPDX |
+
+## Boundary rules enforced by `tools/check-license.sh`
+
+1. `external/` is never tracked.
+2. No tracked file declares a GPL SPDX licence or a GPL source/header path.
+3. The extracted BSD LinuxKPI tree contains no GPL file.
+4. The BSP source tree does not reference this repository's sources.
+5. The recorded pins are checked (`tools/fetch-*.sh --check`,
+   `tools/apply-linuxkpi-patches.sh --check`).
+
+The GPL components are only ever materialized by their pin scripts; this
+repository's history contains no GPL source.  See `docs/LICENSE-BOUNDARY.md`
+for the per-layer table and `docs/PATCH-POLICY.md` for the patch rules.

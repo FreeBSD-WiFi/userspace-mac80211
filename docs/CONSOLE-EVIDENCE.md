@@ -1,0 +1,85 @@
+# Console evidence
+
+Selected console excerpts from the reference bench, one per stage.  They are
+excerpts, not full logs: the complete transcripts stay with the project's
+private records.  Edits are limited to removing repeated blank lines, internal
+stage tags and lab addresses; the `PASS` lines and counters are verbatim.
+
+The images in these excerpts were built before the configuration refactor, so
+their fingerprint line names the BSP profile and the source revision rather than
+the `wifi=<profile>+<hash>` identity the current build adds.  A current boot's
+fingerprint is shown at the end of the throughput section.
+
+## Probe: the device is enumerated and attached
+
+Image: libusb backend, probe case.  The case brings the controller up, the USB
+class hook claims `0bda:b82c`, a minimal driver reads the descriptor through the
+Linux `usb_control_msg` path and the attach succeeds.
+
+```
+ image: fingerprint profile=rk3568-itx-wifi-bsp sha=e461d7ea0dab compiler='aarch64-none-elf-gcc (xPack GNU AArch64 Embedded GCC x86_64) 13.2.1 20231009' freertos=V11.3.1 cherryusb=8de1d6a62735+a42b3966
+ wifi-probe: ep=00000084
+ wifi-probe: ep=00000005
+ wifi-probe: ep=00000006
+ wifi-probe: ep=00000087
+ wifi-probe: ep=00000008
+ wifi-probe: control rc=00000012
+ wifi-probe: bcdUSB=00000210
+ wifi-probe: idVendor=00000bda
+ wifi-probe: idProduct=0000b82c
+ usbkpi: 'wifi-probe' claimed 0bda:b82c
+ wifi-probe: attach rc=00000000
+ wifi-probe: PASS
+```
+
+## Join: firmware, scan, WPA2, netif, ping
+
+Image: libusb backend, join case.  The pinned firmware is downloaded, the chip
+initialised, `wlan0` registered, a scan finds the bench AP, the WPA2-PSK
+4-way handshake completes, the mac80211 netdev is bridged to lwIP and the ping
+arm answers 20 of 20.
+
+```
+ image: fingerprint profile=rk3568-itx-wifi-bsp sha=075b9f063e53 compiler='aarch64-none-elf-gcc (xPack GNU AArch64 Embedded GCC x86_64) 13.2.1 20231009' freertos=V11.3.1 lwip=77dcd25a7250+aa0fa162
+ lkpi-usb: match
+ lkpi-usb: alt=yes
+ lkpi-usb: open
+ lkpi-usb: claim
+ lkpi-usb: probe
+ lkpiu: Firmware version 30.20.0, H2C version 14
+ lkpi netdev: registered wlan0
+ usbkpi: 'rtw88' claimed 0bda:b82c
+ lkpi-usb: probe rc=0
+ wifi-join: mac=fc:22:1c:40:2e:a8
+ wifi-join: crypto kat rc=00000000
+ wifi-join: scan rc=00000000
+ wifi-join: bss bssid=1c:a7:70:de:29:xx
+ wifi-join: bss freq=00000980
+ wlan0: authenticated
+ wlan0: associated
+ wifi-join: eapol msg1=1 msg3=1 state=3 mic_fail=0 key_fail=0 replay_drop=0
+ wifi-join: netif up mac=fc:22:1c:40:2e:a8
+ wifi-join: netif up ip=192.168.99.2 mask=255.255.255.0
+ wifi-join: ping tx=20 rx=20 rtt_ms=1/2/10
+ wifi-join: PASS
+```
+
+## Throughput: two 360 s windows
+
+Image: libusb backend, throughput case, two 360 s TCP windows (downlink then
+uplink).  The excerpt is from a diagnostic build of the same case; the `phase`
+reports are the acceptance numbers and `END ok=1` closes the boot.  Reported
+rates are the receiving side's, as the harness judges them.
+
+```
+ wifi-tput: phase 1 report bytes=2017329176 ms=359968 kbit=44832 type=0
+ wifi-tput: phase 2 report bytes=1337887814 ms=360000 kbit=29728 type=1
+ wifi-tput: END ok=1 reason=phases
+```
+
+The current build prints its configuration identity in the first console line,
+so a transcript says which profile and configuration hash produced the bytes:
+
+```
+ image: fingerprint profile=rk3568-itx-wifi-bsp sha=... compiler=... freertos=... lwip=... wifi=rk3568-8822bu-tput+<config-hash>
+```

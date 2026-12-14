@@ -1,0 +1,600 @@
+# wifi-stack-rtos build configuration
+#
+# One image = one profile.  A profile is a defconfig under configs/; the
+# generated fragment under build/config/<profile>/generated/ is the only
+# configuration a build consumes:
+#
+#   config.mk   the make view (booleans normalized to 1/0)
+#   config.h    the C view (force-included; also carries the legacy macro names
+#               that the existing sources consume)
+#   manifest.json  inputs, outputs and every symbol value (the image identity)
+#
+# The build must not receive a -D macro from a command line; the generated
+# header is the single channel (tools/build/check-no-d.sh).  The kernel stack's
+# fixed feature set is NOT here: it lives in manifests/config-mac80211.h, a
+# pinned component configuration that does not vary per image.
+#
+# This tree describes the first-party build/OS/case options only.  Symbol
+# names are deliberately disjoint from CONFIG_* in manifests/config-mac80211.h.
+
+mainmenu "wifi-stack-rtos build configuration"
+
+# --- identity ---------------------------------------------------------------
+
+config BSP_PROFILE
+	string "BSP image profile"
+	default "rk3568-itx-wifi-bsp"
+	help
+	  The profile name passed to the BSP repository's make (it selects the
+	  BSP library this image links against).  The BSP's own profile files
+	  stay in the BSP repository; this is only the handshake name.
+
+# --- platform ---------------------------------------------------------------
+
+config BOARD_RK3568_ITX
+	bool
+	default y
+	help
+	  There is one board.  Hidden and always on; it exists so a future board
+	  can be selected without rewriting the profiles.
+
+choice CPU_OPP
+	prompt "CPU operating point for this image"
+	default CPU_OPP_BOOT
+	help
+	  The SoC's boot OPP is 816 MHz.  The board firmware can be asked for the
+	  1992 MHz OPP (measured ~1.70 GHz on this board); the throughput cases
+	  request it themselves and print the measured clock before radio work
+	  starts.  This choice only decides what the image asks for.
+
+config CPU_OPP_BOOT
+	bool "boot OPP (816 MHz)"
+	help
+	  Keep the boot OPP.  Use for functional images (scan/join/bring-up)
+	  where the clock is not part of the measurement.
+
+config CPU_OPP_TOP
+	bool "top OPP (request 1992 MHz, measured ~1.70 GHz)"
+	help
+	  Ask the firmware for the top OPP.  Throughput images use this so a
+	  board measurement is taken in the same CPU scenario as the Linux
+	  ground truth.
+
+endchoice
+
+config CPU_HZ
+	int
+	default 0 if CPU_OPP_BOOT
+	default 1992000000 if CPU_OPP_TOP
+	help
+	  The clock the image requests, in Hz (0 = leave the boot OPP alone).
+	  Derived from CPU_OPP; not a separate knob.
+
+# --- USB backend ------------------------------------------------------------
+
+choice BACKEND
+	prompt "USB backend implementation"
+	default BACKEND_LIBUSB
+	help
+	  Two implementations of the LinuxKPI USB seam live in this repository.
+	  libusb is the main line (the BSP's libusb adapter, ports/libusb); the
+	  direct CherryUSB adapter (ports/usb-cherryusb) is the A/B backend.
+	  One image links exactly one of them and the BSP handshake follows.
+
+config BACKEND_LIBUSB
+	bool "libusb adapter (main line)"
+	help
+	  Compile ports/libusb and ask the BSP for its libusb adapter
+	  (LIBUSB=1).  The closure allow-list is manifests/undefined.allow.
+
+config BACKEND_CHERRYUSB
+	bool "CherryUSB direct adapter (A/B)"
+	help
+	  Compile ports/usb-cherryusb and ask the BSP for a libusb-free build
+	  (LIBUSB=0).  The closure allow-list is
+	  manifests/undefined.allow.cherryusb.
+
+endchoice
+
+config USB_COMPLETION_POLL
+	bool "install the lost-completion poll seam"
+	default y
+	help
+	  The engine has a 20 ms outstanding-transfer fallback that calls the
+	  backend's thread-context poll seam.  1 installs it, so a completion
+	  interrupt the controller never delivered can still be recovered; 0 is
+	  the control arm that leaves the seam NULL.  Delivery images keep 1.
+
+config USB_RECEIVE_RECOVERY
+	bool "bounded stuck-IN recovery on the poll seam"
+	default y if BACKEND_CHERRYUSB
+	help
+	  Hands a receive URB armed past the recovery window to the HCD's cancel
+	  (stop endpoint + set TR dequeue + doorbell) and reports a zero-length
+	  short packet, so a receive path whose endpoint view drifted re-arms
+	  instead of hanging.  On the libusb line receive URBs are always armed
+	  and idle gaps exceed the window, so the always-on arm cancels healthy
+	  URBs (measured 2026-12-11: 1 of 9 cold boots joined); delivery libusb
+	  images keep it off, the direct backend keeps it on.
+
+config USB_RECEIVE_RECOVERY_LATE
+	bool "late-enable RX recovery (forced-kill diagnostic)"
+	depends on BACKEND_LIBUSB
+	help
+	  Compiles the same watchdog with a runtime switch and exposes the
+	  setter, so a case can turn it on after the station is up instead of
+	  during the join handshake.  Diagnostic only (the forced-kill control);
+	  delivery images keep it off.
+
+choice USB_EP_DEPTH
+	prompt "software depth per USB endpoint"
+	default USB_EP_DEPTH_2
+	help
+	  The engine's per-endpoint software pipeline: one active transfer plus
+	  one pending URB, or a single active transfer (the old shape).  This is
+	  the tail-bite arm; delivery images use 2.
+
+config USB_EP_DEPTH_1
+	bool "1 (single active transfer)"
+	help
+	  The historical single-transfer path: an endpoint has one be in flight
+	  and the next submit waits for its completion.
+
+config USB_EP_DEPTH_2
+	bool "2 (active + pending)"
+	help
+	  One active transfer plus one pending URB, so the engine can hand the
+	  next transfer to the backend without waiting for the completion.
+
+endchoice
+
+config USB_EP_DEPTH
+	int
+	default 1 if USB_EP_DEPTH_1
+	default 2 if USB_EP_DEPTH_2
+	help
+	  Derived from the choice; the KPI engine reads it as
+	  LKPI_USB_EP_DEPTH.
+
+choice STAGING_ALIGN
+	prompt "receive staging-block alignment"
+	default STAGING_ALIGN_32768
+	help
+	  The xHCI port chunks one TD at 64 KB TRB boundaries.  A 32 KB receive
+	  staging block that crosses such a boundary becomes a two-TRB TD; the
+	  device's short packet ends the TD in the first TRB and the leftover TRB
+	  is fetched as a phantom TD whose completion is dropped (2026-12-12).
+	  32768 removes that shape; 64 is the historical A/B arm used to restore
+	  the trigger surface for diagnostics.  Delivery images use 32768.
+
+config STAGING_ALIGN_64
+	bool "64 (historical; phantom-TD trigger surface)"
+	help
+	  The pre-fix alignment.  It restores the stall-dense shape that the
+	  phantom-TD investigations need; never select it in a delivery image.
+
+config STAGING_ALIGN_32768
+	bool "32768 (never cross a 64 KB TD boundary)"
+	help
+	  Delivery alignment: a 32 KB block at 0/32K modulo 64K can never become
+	  a two-TRB TD, so the controller cannot fetch a phantom second TRB.
+
+endchoice
+
+config STAGING_ALIGN
+	int
+	default 64 if STAGING_ALIGN_64
+	default 32768 if STAGING_ALIGN_32768
+	help
+	  Derived from the choice; compiled as LKPI_USB_TD_ALIGN.
+
+config CHERRYUSB_STAGE_SIZE
+	int "direct backend staging block (bytes)"
+	depends on BACKEND_CHERRYUSB
+	default 32768
+	range 4096 32768
+	help
+	  The adapter's staging block size.  The ceiling is the driver's widest
+	  single transfer (RTW_USB_MAX_RECVBUF_SZ = 32768); the adapter refuses
+	  anything larger and reports it once.
+
+config CHERRYUSB_STAGE_SLOTS
+	int "direct backend staging slots"
+	depends on BACKEND_CHERRYUSB
+	default 8
+	range 1 64
+	help
+	  Number of staging blocks the direct adapter keeps armed.
+
+config CHERRYUSB_TRANSFER_SLOTS
+	int "direct backend transfer slots"
+	depends on BACKEND_CHERRYUSB
+	default 16
+	range 1 64
+	help
+	  The adapter's own transfer pool; 16 covers the engine's one-deep
+	  endpoints plus the synchronous lane.
+
+config USB_DRAIN_BAND
+	int "linuxkpi USB completion thread band"
+	range 1 7
+	default 6
+	help
+	  CMSIS priority band (band * 8) of the LinuxKPI USB completion thread.
+	  The delivery default is 6: it keeps the completion thread above the
+	  TCP/IP thread so a completion does not wait behind the stack (measured
+	  on 2026-12-11).  Values 1..7 are the A/B arms.
+
+# --- memory geometry --------------------------------------------------------
+
+choice SKB_POOL
+	prompt "skb pool geometry"
+	default SKB_POOL_STD
+	help
+	  The fixed skb pool's header/data/heap geometry.  std is the upstream
+	  default shape (48/48/32); big is the throughput arm measured on the
+	  sibling line (128/64/64).  Pool size is not a throughput lever on this
+	  line (2026-12-10: doubling the pool changed nothing).
+
+config SKB_POOL_STD
+	bool "std (48/48/32)"
+	help
+	  The header/data/heap pool sizes the upstream face defaults to; the
+	  delivery image measures with this geometry.
+
+config SKB_POOL_BIG
+	bool "big (128/64/64)"
+	help
+	  The sibling line's throughput arm.  On this line it did not move the
+	  stall/throughput numbers (2026-12-10); keep as an A/B arm.
+
+endchoice
+
+config SKB_POOL_NUM
+	int
+	default 48 if SKB_POOL_STD
+	default 128 if SKB_POOL_BIG
+	help
+	  Derived; compiled as CONFIG_LKPI_SKB_POOL_NUM.
+
+config SKB_DATA_POOL_NUM
+	int
+	default 48 if SKB_POOL_STD
+	default 64 if SKB_POOL_BIG
+	help
+	  Derived; compiled as CONFIG_LKPI_SKB_DATA_POOL_NUM.
+
+config SKB_HEAP_HDR_MAX
+	int
+	default 32 if SKB_POOL_STD
+	default 64 if SKB_POOL_BIG
+	help
+	  Derived; compiled as CONFIG_LKPI_SKB_HEAP_HDR_MAX.
+
+choice BSP_NETBUF_POOL
+	prompt "lwIP TCP window geometry handed to the BSP"
+	default BSP_NETBUF_STD
+	help
+	  The BSP compiles the lwIP core; this repository compiles the wireless
+	  egress on top of it.  Both sides must see one window geometry, so the
+	  BSP receives the arm name (NETBUF=...) from this choice and the stack's
+	  lwIP half gets the values from the generated header.  std is the
+	  delivery shape; xl was a measured negative result (uplink 25.9
+	  Mbit/s) and is kept as an arm.
+
+config BSP_NETBUF_STD
+	bool "std (TCP wnd 128 KiB, snd 128 KiB)"
+	help
+	  Delivery geometry: 128 KiB window and send buffer, the bandwidth
+	  round's measured shape.
+
+config BSP_NETBUF_BIG
+	bool "big (TCP wnd 256 KiB, snd 256 KiB)"
+	help
+	  Both directions doubled; an A/B arm for window-bound hypotheses.
+
+config BSP_NETBUF_XL
+	bool "xl (TCP wnd 128 KiB, snd 512 KiB)"
+	help
+	  The measured negative result (uplink 25.9 Mbit/s): a larger send buffer
+	  alone did not move the uplink, so the sender is not the wall.  Kept so
+	  the arm can be rebuilt.
+
+endchoice
+
+config LWIP_TCP_WND
+	int
+	default 131072 if BSP_NETBUF_STD
+	default 262144 if BSP_NETBUF_BIG
+	default 131072 if BSP_NETBUF_XL
+	help
+	  Derived; the stack's lwIP half compiles it as LWIP_TCP_WND.
+
+config LWIP_TCP_SND_BUF
+	int
+	default 131072 if BSP_NETBUF_STD
+	default 262144 if BSP_NETBUF_BIG
+	default 524288 if BSP_NETBUF_XL
+	help
+	  Derived; the stack's lwIP half compiles it as LWIP_TCP_SND_BUF.
+
+config BSP_USB_BITE
+	bool "completion-context census handed to the BSP (measurement)"
+	default n
+	help
+	  Stamps the xHCI waitup entry and the libusb callback with CNTPCT in the
+	  BSP library; the throughput case prints the segments.  It is a
+	  measurement arm (0 in delivery images) that changes BSP command-line
+	  flags only.
+
+config LWIPERF_CLIENT_DURATION_S
+	int "lwiperf client ceiling (seconds)"
+	default 30
+	range 1 86400
+	help
+	  The uplink lwiperf client's own duration.  A 360 s soak needs 360 here
+	  or the client ends the phase at 30 s; the BSP's copy of the same value
+	  comes from this symbol too.
+
+# --- case -------------------------------------------------------------------
+
+choice CASE
+	prompt "board case (the image application)"
+	default CASE_JOIN
+	help
+	  One image runs one case.  The case selects its own application
+	  directory and, through hidden symbols below, the shared translation
+	  units it needs (station bring-up, the netif bridge, the firmware blob).
+	  The Makefile reads only the derived symbols, never a case name.
+
+config CASE_PROBE
+	bool "probe: bring the radio up and attach the driver"
+	help
+	  Enumerate the RTL8822BU, load no firmware and attach the libusb class
+	  hook; exercises class hook -> control path -> engine -> backend.
+	  Smallest image; the bring-up smoke test.
+
+config CASE_SCAN
+	bool "scan: scan the configured band"
+	select CASE_USES_FIRMWARE
+	help
+	  Real rtw88: firmware download, efuse/MAC, chip init, a cfg80211 scan
+	  and the BSS list.  No station join.
+
+config CASE_FULLSCAN
+	bool "full scan: scan every supported channel"
+	select CASE_USES_FIRMWARE
+	help
+	  The scan case without the band filter; reads cfg80211's BSS list after
+	  the sweep instead of printing one band.
+
+config CASE_JOIN
+	bool "join: WPA2-PSK station bring-up and ping"
+	select CASE_USES_STA
+	select CASE_USES_NETIF
+	select CASE_USES_FIRMWARE
+	help
+	  Firmware, chip init, scan, WPA2-PSK join (4-way), the mac80211 netdev
+	  to lwIP netif bridge, static addressing and the ping arms.
+
+config CASE_TPUT
+	bool "throughput: phased TCP windows with per-layer censuses"
+	select CASE_USES_STA
+	select CASE_USES_NETIF
+	select CASE_USES_FIRMWARE
+	help
+	  The join path followed by the throughput phase table: six 30 s windows
+	  or, with CASE_TPUT_SOAK, two 360 s windows (downlink then uplink), with
+	  per-phase USB/netdev/lwIP/mac80211 censuses and a stall detector.
+
+endchoice
+
+config CASE_USES_STA
+	bool
+	help
+	  Hidden: this case compiles the shared station bring-up
+	  (apps/wifi-join/wifi_sta*.c, the WPA2 state machine, crypto, the link
+	  seam counters).  Selected by the case; not a user knob.
+
+config CASE_USES_NETIF
+	bool
+	help
+	  Hidden: this case needs the netdev-to-lwIP bridge and the lwIP netif
+	  (ports/netdev).  Selected by the case; not a user knob.
+
+config CASE_USES_FIRMWARE
+	bool
+	help
+	  Hidden: this case loads the pinned rtw8822b firmware blob.  Selected by
+	  the case; not a user knob.
+
+config CASE_APP
+	string
+	default "wifi-probe" if CASE_PROBE
+	default "wifi-scan" if CASE_SCAN
+	default "wifi-fullscan" if CASE_FULLSCAN
+	default "wifi-join" if CASE_JOIN
+	default "wifi-tput" if CASE_TPUT
+	help
+	  Hidden: the apps/<name>/ directory this case builds.  Derived from the
+	  case choice; not a user knob.
+
+config CASE_TPUT_SOAK
+	bool "throughput: two 360 s soak windows"
+	depends on CASE_TPUT
+	help
+	  Replaces the six 30 s windows with two 360 s windows (downlink then
+	  uplink).  The delivery throughput image uses this.
+
+config CASE_TPUT_RATE_LADDER
+	bool "throughput: four-rate downlink ladder"
+	depends on CASE_TPUT && !CASE_TPUT_SOAK
+	help
+	  Replaces the phase table with four 90 s downlink windows the peer drives
+	  at 2/5/10/20 Mbit/s.  Diagnostic arm: it answers whether there is a rate
+	  where the data plane stays up without touching the driver.
+
+config CASE_PING_SOAK
+	int "throughput: replace the TCP table with N pings (0 = TCP)"
+	default 0
+	range 0 100000
+	help
+	  >0 replaces the TCP phase table with that many pings to the AP, one
+	  every CASE_PING_GAP_MS ms.  600/200 is the empty-link control;
+	  1800/1000 is the 30 min shape.  Diagnostic arm.
+
+config CASE_PING_GAP_MS
+	int "ping gap for the ping soak (ms)"
+	default 200
+	range 1 60000
+	help
+	  Gap between the ping soak's pings.
+
+config STATION_BA
+	bool "start TX BA sessions after the station is up"
+	default y
+	help
+	  The station bring-up starts the TX BA sessions for TIDs 0..7 after the
+	  netdev is up (measured 2026-12-13: downlink 44.10 -> 70-76 Mbit/s with
+	  the AP's per-TID aggregation enabled).  Off is the A/B control arm: the
+	  downlink must fall back to the single-frame shape.
+
+config CASE_OBSERVER_TASK
+	bool "2 s periodic observer task"
+	default n
+	help
+	  Starts the case's periodic timeline task.  Off in delivery images (the
+	  observer crashed 2 of 3 delivery boots in _svfprintf_r on 2026-12-13);
+	  the phase censuses are printed by the case's own thread either way.
+
+# --- diagnostic arms --------------------------------------------------------
+
+config WIFI_DIAG
+	bool "diagnostic arms (never in a delivery profile)"
+	default n
+	help
+	  Master gate for every instrument arm.  A delivery defconfig leaves this
+	  off, so the diag symbols cannot be selected by accident and the image
+	  carries no instrumentation code.  Diagnostic profiles enable only what
+	  the named investigation needs.
+
+if WIFI_DIAG
+
+config DIAG_URB_LEDGER
+	bool "libusb: 64-entry URB transition ring"
+	depends on BACKEND_LIBUSB
+	help
+	  Records slot state transitions (SUBMIT/CB/FINISH/RELEASE/KILL/DUP) so
+	  a fatal can be read as a state-machine path instead of depth counters.
+	  Observation only: the data path never reads it.
+
+config DIAG_URB_PROBE
+	bool "CherryUSB: 128-event URB transition ring"
+	depends on BACKEND_CHERRYUSB
+	help
+	  The direct backend's counterpart of DIAG_URB_LEDGER; only meaningful
+	  together with DIAG_FATAL_HOOK, which prints the newest events.
+
+config DIAG_FATAL_HOOK
+	bool "fault-context witness dump"
+	help
+	  Compiles board_fatal_witness(); the BSP's fatal reporter calls it
+	  weakly, and it prints the backend's slot table and recent transitions
+	  through the raw polled UART before the board parks.
+
+config DIAG_STOP_PROBE
+	bool "one Stop Endpoint probe per detected stall"
+	help
+	  At one stall per phase the case asks the xHCI port to issue Stop
+	  Endpoint on the armed TD.  A transfer event after the command means the
+	  controller had fetched the TD; silence means it never reached fetch.
+	  It writes a controller command, so it is a probe arm with its own image.
+
+config DIAG_STALL_SNAPSHOT
+	bool "receive-park first-scene snapshot"
+	help
+	  When the receive byte counter stops moving while an IN transfer stays
+	  armed, the case prints the engine's per-endpoint handoff state and the
+	  controller view.  Diagnostic only; it never touches the path.
+
+config DIAG_SEAM_CENSUS
+	bool "USB seam-entry census and spin/C2H wraps"
+	help
+	  Compiles the backend's in-critical-section / call-duration census and
+	  duplicate-callback detector, and link-wraps the spinlock pairs, the skb
+	  queue surgery and the C2H handler.  Diagnostic only.
+
+config DIAG_TX_AUDIT
+	bool "KPI queue-owner audit (recorded; does not link on this face)"
+	help
+	  The KPI face's TXQ audit hook.  The current face does not implement the
+	  audit's consumer hooks, so this symbol is recorded for the face that
+	  grows them; do not select it in an image that must link.
+
+config DIAG_USB_OBSERVER
+	bool "USB engine drain-stage observation"
+	help
+	  The drain thread publishes which stage it is in and how many
+	  completions it carried, so a stall reads as "drain parked" vs "inside a
+	  driver callback".
+
+config DIAG_GEO_CHECK
+	bool "pool geometry pre-state wrap"
+	help
+	  Wraps the three pool geometry entry points so the first refused
+	  object's fields and caller are printed before the KPI's own refusal.
+
+config DIAG_SKB_QUEUE_OWNER
+	bool "skb queue owner and duplicate-enqueue audit"
+	help
+	  Names the enqueue caller of every queue that holds a live skb, and
+	  detects an skb enqueued on a second queue.
+
+config DIAG_SKB_HOLDER
+	bool "skb holder-identity table"
+	help
+	  Wraps the pool's allocation entry points so the case can name which
+	  call site holds the live objects parked on no queue.
+
+config DIAG_FREEZE_PROBE
+	bool "freeze witness and raw-priority sampler"
+	help
+	  Starts the independent witness and the raw-priority CNTP/PPI30 sampler,
+	  and compiles the BSP's osCriticalEnter/Exit census.
+
+config DIAG_SCHED_OBSERVER
+	bool "per-stall current-task histogram"
+	depends on DIAG_FREEZE_PROBE
+	help
+	  Runs the 100 Hz PPI30 sampler's current-task histogram for the duration
+	  of each detected stall, so "the drain thread never ran" can be told
+	  from "the endpoint had no completion".
+
+config DIAG_STABILITY_WITNESS
+	bool "stability witness (needs holder + geometry + freeze)"
+	depends on DIAG_SKB_HOLDER && DIAG_GEO_CHECK && DIAG_FREEZE_PROBE
+	help
+	  Wraps osMemoryAlloc/osMemoryFree to record a DAIF 1->0 transition and
+	  completes the holder ledger (skb_copy_expand allocations, queue-purge
+	  frees).  Requires the three arms whose tables it reports into (the old
+	  Makefile enforced this with $(error); Kconfig enforces it with depends).
+
+config DIAG_STAD
+	bool "cfg80211 station-view first scene"
+	help
+	  Prints the driver's station view (rate/aggregation fields) at the first
+	  data opportunity.
+
+config DIAG_AIR_CENSUS
+	bool "air census: MCS/A-MPDU counters"
+	help
+	  Reads the tx/rx status MCS and A-MPDU census; the rx seam adds a
+	  --wrap=ieee80211_rx_irqsafe call per frame, so it is an observation arm.
+
+config DIAG_TCP_OBSERVER
+	bool "TCP sender snapshot and 1 Hz RTT probe"
+	help
+	  Snapshots the active lwIP TCP PCBs at phase boundaries and every 10 s,
+	  and runs a 1 Hz ICMP RTT probe on the same air path.
+
+endif # WIFI_DIAG
