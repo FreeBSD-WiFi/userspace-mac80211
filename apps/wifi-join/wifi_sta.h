@@ -24,6 +24,7 @@
 #include <stdint.h>
 
 #include "lkpinetif_seam.h"
+#include "wifi_radio.h"
 
 /* The bench AP and the static station address used by the S5/S6 cases. */
 #define WIFI_STA_AP_SSID	"labwifi-ar-ht20s"

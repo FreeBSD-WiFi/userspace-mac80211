@@ -21,6 +21,11 @@ firmware hash is in `manifests/firmware.sha256`.
 | Component | Version | Pin | Path | Licence |
 |---|---|---|---|---|
 | Kconfiglib + menuconfig | 14.1.0 | `0534e997eacb94bae1df6c9a7dd4a9a6cbf1cecf` (zephyrproject-rtos/zephyr) | `tools/kconfig/` | ISC |
+| NXP wpa_supplicant-rtos (hostapd AP MLME + wpa_supplicant STA) | `release/25.06.00` | `c21bbad35c072d53cec51f268029109893846a14` | `third-party/wpa_supplicant-rtos/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file retained, not built; see `LICENSES.md`) |
+
+The NXP tree is imported without its NXP SDK/mbedtls `port/` directory and is
+changed only by `third-party/wpa_supplicant-rtos/patches/`; `VENDOR` records the
+provenance and `patches/MANIFEST.sha256` records the upstream bytes.
 
 ## Referenced, owned by the BSP repository
 
@@ -40,8 +45,10 @@ tools/fetch-linux.sh --check
 tools/fetch-linuxkpi.sh --check
 tools/fetch-firmware.sh --check
 tools/apply-linuxkpi-patches.sh --check
+tools/check-nxp-hostap.sh
 ```
 
-All four run in `tools/ci.sh full` and in the lab gate.  A tree that does not
-match its pin (or the pin plus the recorded patch series) fails the check, and
-the build is not allowed to proceed on it.
+The first four run in `tools/ci.sh full` and in the lab gate; the last one also
+runs in `make check` and `check-static` (it needs no external tree).  A tree
+that does not match its pin (or the pin plus the recorded patch series) fails
+the check, and the build is not allowed to proceed on it.

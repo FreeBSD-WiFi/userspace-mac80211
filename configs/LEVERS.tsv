@@ -76,3 +76,8 @@ BUILD	make+env	path	build	-	-	not-config	build output root
 OPT	make	flags	-O2	-	-	not-config	optimization level
 STA_PSK_FILE	make+env	path	build/sta_psk	-	-	not-config	lab WPA2 secret; a build input, never a tracked file
 GEOM/SEAM/URBLEDGER	test	-D	per test	tests/host/libusb-backend/Makefile	-	not-config	host tests keep their own local -D (documented exception)
+CASE_AP	make	bool	-	CASE_AP	-	new	ADR-0012: the hostapd AP case (one client, 2.4G ch5)
+AP_WPA2	make	bool	-	AP_WPA2	-	new	ADR-0012: one AP image is open or WPA2, never both
+SUPP_STACK	make	nxp-wpa-sta|nxp-hostap-ap	nxp-wpa-sta	SUPP_NXP_WPA_STA/SUPP_NXP_HOSTAP_AP -> WPA_STA,HOSTAP_AP	-	new	ADR-0012: one supplicant/hostapd role per image
+SUPP_NXP_WPA_STA	make	bool	-	SUPP_NXP_WPA_STA -> WPA_STA	-	new	imported NXP station supplicant
+SUPP_NXP_HOSTAP_AP	make	bool	-	SUPP_NXP_HOSTAP_AP -> HOSTAP_AP	-	new	imported NXP hostapd AP MLME

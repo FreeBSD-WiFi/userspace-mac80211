@@ -24,6 +24,7 @@ CONFIG_BSP_USB_BITE=n
 CONFIG_CPU_OPP_TOP=y
 
 # --- case ------------------------------------------------------------------
+CONFIG_SUPP_NXP_WPA_STA=y
 CONFIG_CASE_TPUT=y
 CONFIG_CASE_TPUT_SOAK=y
 CONFIG_CASE_TPUT_RATE_LADDER=n

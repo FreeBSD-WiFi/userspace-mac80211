@@ -153,12 +153,17 @@ EOF
 	exit 0
 fi
 
-[ -s "$STA_PSK_FILE" ] || {
-	echo "build-image: missing STA_PSK_FILE=$STA_PSK_FILE" >&2
-	echo "  The station cases need the lab WPA2 passphrase as a build input;" >&2
-	echo "  create the file (0600) or point STA_PSK_FILE at it." >&2
-	exit 2
-}
+# The passphrase is required only for an image that actually consumes it: the
+# station cases always, a WPA2 AP image; the open AP image does not need the
+# secret at all.
+if [ "$(cfg CASE_USES_PSK)" = 1 ]; then
+	[ -s "$STA_PSK_FILE" ] || {
+		echo "build-image: missing STA_PSK_FILE=$STA_PSK_FILE" >&2
+		echo "  This profile needs the lab WPA2 passphrase as a build input;" >&2
+		echo "  create the file (0600) or point STA_PSK_FILE at it." >&2
+		exit 2
+	}
+fi
 echo "build-image: profile=$PROFILE hash=$CONFIG_HASH app=$APP backend=$([ "$LIBUSB" = 1 ] && echo libusb || echo cherryusb) netbuf=$NETBUF lwiperf=${LWIPERF}s"
 
 # 1) BSP library.  The BSP builds itself into this build directory (BUILD is in
@@ -196,10 +201,24 @@ fi
 "${STACK_MAKE[@]}"
 
 # 4) Image gates (undefined set, size, fingerprint, no machine path, sha256).
+# The imported hostapd/wpa_supplicant tree is larger than the station stack it
+# replaced: the AP image measured 2,473,952 bytes (2026-12-15) against the
+# station images' ~1.6 MB, so a hostap image gets a 4 MiB budget.  The flat bin
+# still loads at 0xa000000 with room to spare; the value is explicit here
+# rather than silently raised for every profile.
 if [ "$RUN_CHECK" = 1 ]; then
+	BIN_MAX="${BIN_MAX:-}"
+	if [ -z "$BIN_MAX" ]; then
+		if [ "$(cfg HOSTAP_AP)" = 1 ] || [ "$(cfg WPA_STA)" = 1 ]; then
+			BIN_MAX=4194304
+		else
+			BIN_MAX=2097152
+		fi
+	fi
 	ELF="$BUILD/rtos.elf" BIN="$BUILD/rtos.bin" PROFILE="$PROFILE" \
 		MANIFEST="$MANIFEST" BSP_PROFILE="$BSP_PROFILE" \
 		WIFI_PROFILE="$PROFILE_NAME" WIFI_CONFIG_HASH="$CONFIG_HASH" \
+		BIN_MAX="$BIN_MAX" \
 		"$ROOT/tools/check-image.sh"
 fi
 

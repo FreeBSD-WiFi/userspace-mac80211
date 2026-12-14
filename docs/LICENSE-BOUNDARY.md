@@ -13,6 +13,7 @@ not legal advice.
 | Build system and gates | `Makefile`, `make.rtos`, `Kconfig`, `configs/`, `tools/` | BSD-3-Clause | yes |
 | Documentation | `README*.md`, `docs/` | prose CC-BY-4.0, code samples BSD-3-Clause | yes |
 | Kconfiglib | `tools/kconfig/` | ISC | yes (vendored; provenance in `tools/kconfig/VENDOR`) |
+| NXP wpa_supplicant-rtos (hostapd + wpa_supplicant) | `third-party/wpa_supplicant-rtos/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file, not built) | yes (vendored; provenance in `VENDOR`, patch series in `patches/`) |
 | BSD LinuxKPI compatibility layer | `external/linuxkpi/` | BSD-3/Apache-2.0/MIT per file SPDX | no (fetched at a pin) |
 | GPL used-surface header overlay | `external/linuxkpi-gpl/` | GPL-2.0 | no (fetched at a pin) |
 | Wireless stack (`cfg80211`+`mac80211`) | `external/linux/` | GPL-2.0 | no (fetched at a pin) |

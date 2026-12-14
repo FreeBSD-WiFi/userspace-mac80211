@@ -13,6 +13,30 @@ adaptations are recorded patch series, and every pin has a verifier.
 | GPL used-surface header overlay | `external/linuxkpi-gpl` | fetched with that layer; never committed |
 | firmware blob | `external/firmware/` | fetched by URL/hash; never committed |
 
+## The vendored third-party tree
+
+The NXP `wpa_supplicant-rtos` tree is BSD-3-Clause, so it is the one third-party
+source tree this repository commits:
+
+| Tree | Default path | Rule |
+|---|---|---|
+| NXP wpa_supplicant-rtos (hostapd + wpa_supplicant) | `third-party/wpa_supplicant-rtos` | vendored at `VENDOR`'s commit; the **only** changes are `third-party/wpa_supplicant-rtos/patches/`; `patches/MANIFEST.sha256` records the upstream bytes and `tools/check-nxp-hostap.sh` verifies "upstream + series" |
+
+Rules for this tree:
+
+1. Do not edit the imported files in place.  A change is a new numbered patch
+   in `third-party/wpa_supplicant-rtos/patches/`, with the mechanism and the
+   failure it prevents in the patch body.
+2. `tools/check-nxp-hostap.sh` must pass: it reverse-applies the series in a
+   temporary copy and compares every file to `patches/MANIFEST.sha256`.
+3. The NXP SDK/mbedtls `port/` directory is not imported; the imported tree is
+   built with `CONFIG_WPA_SUPP_CRYPTO=0` and hostap's internal BSD-3 crypto.
+   `src/utils/radiotap.c` is upstream dual GPL-2.0/ISC: it is retained for
+   upstream fidelity but is not in any build source list.
+4. The tree is committed; it is not a pin to fetch.  `VENDOR` is the provenance
+   and `LICENSES.md` states its licence.  GPL sources still live only in
+   `external/`.
+
 The GPL tree is not edited, not even for a diagnostic.  When a mechanism can
 only be observed by changing it, the change is made on a scratch copy and the
 finding is recorded as an external-tree observation, not as a patch to the GPL

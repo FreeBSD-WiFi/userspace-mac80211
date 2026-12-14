@@ -37,6 +37,7 @@ CASE = {
     "FULLSCAN": "full scan",
     "JOIN": "join",
     "TPUT": "throughput",
+    "AP": "AP (hostapd)",
 }
 
 

@@ -373,6 +373,7 @@ config CASE_JOIN
 	select CASE_USES_STA
 	select CASE_USES_NETIF
 	select CASE_USES_FIRMWARE
+	select CASE_USES_PSK
 	help
 	  Firmware, chip init, scan, WPA2-PSK join (4-way), the mac80211 netdev
 	  to lwIP netif bridge, static addressing and the ping arms.
@@ -382,19 +383,49 @@ config CASE_TPUT
 	select CASE_USES_STA
 	select CASE_USES_NETIF
 	select CASE_USES_FIRMWARE
+	select CASE_USES_PSK
 	help
 	  The join path followed by the throughput phase table: six 30 s windows
 	  or, with CASE_TPUT_SOAK, two 360 s windows (downlink then uplink), with
 	  per-phase USB/netdev/lwIP/mac80211 censuses and a stall detector.
 
+config CASE_AP
+	bool "AP: hostapd AP MLME (open or WPA2), one client, 2.4G ch5"
+	select CASE_USES_RADIO
+	select CASE_USES_NETIF
+	select CASE_USES_FIRMWARE
+	select CASE_USES_PSK if AP_WPA2
+	help
+	  The RTL8822BU becomes a 2.4 GHz AP.  The AP MLME is the imported NXP
+	  hostapd tree, not a first-party state machine: beaconing, auth/assoc and
+	  the AP-side 4-way all run in hostapd over the same nl80211/cfg80211 face
+	  the station cases use.  The image brings the interface up with the
+	  hostapd entry, prints the case anchors and then serves one client.
+
 endchoice
+
+config CASE_USES_RADIO
+	bool
+	help
+	  Hidden: this case compiles the radio bring-up shared by every radio image
+	  (apps/wifi-join/wifi_radio.c: console/lock, KPI init, firmware, USB,
+	  wlan0) and the hostap console binding.  Selected by the station/AP cases;
+	  not a user knob.
 
 config CASE_USES_STA
 	bool
+	select CASE_USES_RADIO
 	help
-	  Hidden: this case compiles the shared station bring-up
-	  (apps/wifi-join/wifi_sta*.c, the WPA2 state machine, crypto, the link
-	  seam counters).  Selected by the case; not a user knob.
+	  Hidden: this case compiles the station flow on top of the radio bring-up
+	  (apps/wifi-join/wifi_sta.c: join, netif, ping, BA).  Selected by the
+	  join/throughput cases; not a user knob.
+
+config CASE_USES_PSK
+	bool
+	help
+	  Hidden: this image needs the build-only WPA2 passphrase header
+	  (build/gen/sta_psk.h).  Selected by the station cases and by a WPA2 AP
+	  image; an open AP image does not ask for it.  Not a user knob.
 
 config CASE_USES_NETIF
 	bool
@@ -415,9 +446,64 @@ config CASE_APP
 	default "wifi-fullscan" if CASE_FULLSCAN
 	default "wifi-join" if CASE_JOIN
 	default "wifi-tput" if CASE_TPUT
+	default "wifi-ap" if CASE_AP
 	help
 	  Hidden: the apps/<name>/ directory this case builds.  Derived from the
 	  case choice; not a user knob.
+
+config AP_WPA2
+	bool "AP: WPA2-PSK/CCMP instead of an open network"
+	depends on CASE_AP
+	default n
+	help
+	  One image is one AP security mode: an open AP and a WPA2-PSK/CCMP AP are
+	  two profiles, so the air/test shape has exactly one variable.  The
+	  passphrase is the build input build/sta_psk (never tracked, never
+	  printed); the open image does not need it.
+
+# --- supplicant / hostapd role ----------------------------------------------
+# The imported NXP tree carries both roles; one image runs exactly one of them.
+# The hidden WPA_STA/HOSTAP_AP symbols are what the Makefile reads.
+
+choice SUPP_STACK
+	prompt "supplicant / AP MLME role"
+	default SUPP_NXP_WPA_STA
+	help
+	  The imported NXP wpa_supplicant-rtos tree supplies the station
+	  supplicant (wpa_supplicant core, rsn_supp) and hostapd's AP MLME.  The
+	  two are mutually exclusive in an image: one supplicant/hostapd role and
+	  one source set per image.
+
+config SUPP_NXP_WPA_STA
+	bool "NXP wpa_supplicant STA (WPA2-PSK/CCMP)"
+	depends on CASE_JOIN || CASE_TPUT
+	help
+	  The station role uses the imported wpa_supplicant: it scans, associates
+	  and runs the 4-way handshake.  EAPOL still reaches it through the local
+	  netdev (ADR-0007 decision 2) and keys still go through cfg80211/nl80211.
+
+config SUPP_NXP_HOSTAP_AP
+	bool "NXP hostapd AP MLME (open or WPA2)"
+	depends on CASE_AP
+	help
+	  The AP role uses the imported hostapd AP MLME.  The AP receive seam
+	  (cfg80211_rx_mgmt_ext) delivers probe/auth/assoc frames to hostapd;
+	  beacon/auth/assoc and the AP-side 4-way are hostapd's code, not a
+	  first-party state machine.
+
+endchoice
+
+config WPA_STA
+	bool
+	default y if SUPP_NXP_WPA_STA
+	help
+	  Hidden: this image links the imported wpa_supplicant STA sources.
+
+config HOSTAP_AP
+	bool
+	default y if SUPP_NXP_HOSTAP_AP
+	help
+	  Hidden: this image links the imported hostapd AP MLCC sources.
 
 config CASE_TPUT_SOAK
 	bool "throughput: two 360 s soak windows"

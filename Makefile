@@ -129,6 +129,12 @@ KPI_OBJS := $(addprefix $(OBJ)/,$(KPI_SRCS:.c=.o))
 PORT_SRCS := \
 	ports/freertos/freertos_hooks.c \
 	ports/freertos/board_clock.c
+ifneq ($(filter 1,$(CONFIG_HOSTAP_AP) $(CONFIG_WPA_STA)),)
+PORT_SRCS += ports/hostap_nl80211.c
+endif
+ifeq ($(CONFIG_HOSTAP_AP),1)
+PORT_SRCS += ports/hostap_rx_wrap.c
+endif
 ifeq ($(CONFIG_BACKEND_CHERRYUSB),1)
 PORT_SRCS += \
 	ports/usb-cherryusb/adapter.c \
@@ -147,10 +153,82 @@ GPL_SRCS := $(shell sed -e 's/#.*//' -e 's/[[:space:]]*$$//' $(GPL_MANIFEST) | g
 GPL_OBJS := $(addprefix $(GPL_OBJ)/,$(GPL_SRCS:.c=.o))
 GPL_LIB := $(BUILD)/gpl/libwifi-gpl.a
 
+# --- hostap world (imported NXP wpa_supplicant / hostapd) --------------------
+# The BSD-3 tree carries both roles; one image links exactly one source set.
+# This world has its own headers and the NXP OSA abstraction, so it is a
+# separate compile group with its own flags (see docs/PATCH-POLICY.md and
+# ports/hostap/SOURCE.md).  The two face files (ports/hostap_nl80211.c,
+# ports/hostap_rx_wrap.c) stay in the KPI world and are PORT_SRCS below.
+HOSTAP_DIR := $(ROOT)/third-party/wpa_supplicant-rtos
+include $(ROOT)/manifests/hostap-sources.mk
+HOSTAP_OBJ := $(BUILD)/hostap/obj
+HOSTAP_LIB := $(BUILD)/hostap/libhostap.a
+
+ifeq ($(CONFIG_HOSTAP_AP),1)
+HOSTAP_SRCS := $(HOSTAP_AP_SRCS)
+else ifeq ($(CONFIG_WPA_STA),1)
+HOSTAP_SRCS := $(HOSTAP_STA_SRCS)
+else
+HOSTAP_SRCS :=
+endif
+
+ifeq ($(CONFIG_HOSTAP_AP),1)
+HOSTAP_CONFIG_HDR := $(ROOT)/ports/hostap/include/hostap_config.h
+else
+HOSTAP_CONFIG_HDR := $(ROOT)/ports/hostap/include/hostap_config_sta.h
+endif
+
+# The NXP tree and the port's bottom: hostap's own headers first, then the
+# plain-C seam headers of the face, the lwIP netif surface, and the kernel this
+# abstraction runs over.  The forced includes carry the platform choices, the
+# symbol renames that keep hostap's crypto out of the kernel's names, and the
+# printf binding to the image's own console.
+HOSTAP_INC := \
+	-I$(ROOT)/ports/hostap/include \
+	-I$(HOSTAP_DIR) -I$(HOSTAP_DIR)/src -I$(HOSTAP_DIR)/src/utils \
+	-I$(HOSTAP_DIR)/src/common -I$(HOSTAP_DIR)/src/ap \
+	-I$(HOSTAP_DIR)/src/drivers -I$(HOSTAP_DIR)/src/crypto \
+	-I$(HOSTAP_DIR)/src/eap_common -I$(HOSTAP_DIR)/src/eap_server \
+	-I$(HOSTAP_DIR)/src/eapol_auth -I$(HOSTAP_DIR)/src/rsn_supp \
+	-I$(HOSTAP_DIR)/src/l2_packet -I$(HOSTAP_DIR)/hostapd \
+	-I$(HOSTAP_DIR)/wpa_supplicant -I$(HOSTAP_DIR)/freertos/src \
+	-I$(ROOT)/external/linuxkpi/include \
+	-I$(ROOT)/ports/netdev \
+	-I$(BSP)/third-party/lwip/src/include -I$(BSP)/platform/net \
+	-I$(BSP)/third-party/FreeRTOS-Kernel/include \
+	-I$(BSP)/third-party/FreeRTOS-Kernel/portable/GCC/ARM_AARCH64_SRE \
+	-I$(BSP)/platform/os/freertos \
+	-I$(BSP)/platform -I$(BSP)/platform/os/cmsis2 \
+	-I$(BSP)/platform/os/cherryusb \
+	-I$(BSP)/third-party/CMSIS_6/CMSIS/RTOS2/Include \
+	-I$(BSP)/platform/arch/aarch64 -I$(BSP)/platform/board/rk3568-itx
+
+HOSTAP_FORCE := -include $(HOSTAP_CONFIG_HDR) \
+	-include $(ROOT)/ports/hostap/include/hostap_symbols.h \
+	-include $(ROOT)/ports/hostap/include/hostap_printf_bind.h
+
+# hostapd/supplicant is imported vendor code: keep its warnings quiet, keep the
+# strict-aliasing contract (the imported tree and the kernel stack both depend
+# on it), and keep the general-register-only flag off the one supplicant unit
+# that carries floating point (the STA roam heuristic, unreachable in the AP
+# role; the port's context switch preserves integer registers only).
+HOSTAP_CFLAGS = $(COMMON) $(HOSTAP_INC) $(HOSTAP_FORCE) -w
+HOSTAP_FP_CFLAGS = $(filter-out -mgeneral-regs-only,$(HOSTAP_CFLAGS))
+
+# wpa_supplicant/events.c holds the state machine (scan/assoc/4-way events);
+# the AP role needs its wpa_supplicant.c references resolved too.  It is the one
+# hostap unit that carries floating point, so it gets a rule without
+# -mgeneral-regs-only.
+ifeq ($(filter 1,$(CONFIG_HOSTAP_AP) $(CONFIG_WPA_STA)),1)
+HOSTAP_SRCS += third-party/wpa_supplicant-rtos/wpa_supplicant/events.c
+endif
+HOSTAP_FP_OBJ := $(HOSTAP_OBJ)/third-party/wpa_supplicant-rtos/wpa_supplicant/events.o
+HOSTAP_OBJS := $(addprefix $(HOSTAP_OBJ)/,$(HOSTAP_SRCS:.c=.o))
+
 # --- include worlds ----------------------------------------------------------
 # The BSD face wins; the GPL used-surface overlay fills the 18 trimmed headers;
 # -idirafter lets LINUX_KERNEL_DIR supply the verbatim GPL headers.
-KPI_INC := -I$(ROOT)/ports/freertos $(BACKEND_INC) \
+KPI_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/netdev $(BACKEND_INC) \
 	-I$(BSP)/third-party/FreeRTOS-Kernel/include \
 	-I$(BSP)/third-party/FreeRTOS-Kernel/portable/GCC/ARM_AARCH64_SRE \
 	-I$(BSP)/platform/os/freertos \
@@ -217,7 +295,9 @@ FLAG_STAMP := $(BUILD)/stack-flags.stamp
 $(FLAG_STAMP): FORCE
 	@mkdir -p $(BUILD)
 	@printf '%s\n' 'config=$(CONFIG_CONFIG_HASH)' 'profile=$(CONFIG_PROFILE_NAME)' \
-		'common=$(COMMON)' 'bsp_lib=$(BSP_LIB)' 'bsp_inc=$(BSP_INC)' > $(FLAG_STAMP).tmp
+		'common=$(COMMON)' 'bsp_lib=$(BSP_LIB)' 'bsp_inc=$(BSP_INC)' \
+		'hostap=$(CONFIG_HOSTAP_AP)/$(CONFIG_WPA_STA) $(HOSTAP_SRCS) $(HOSTAP_FORCE)' \
+		> $(FLAG_STAMP).tmp
 	@if cmp -s $(FLAG_STAMP).tmp $(FLAG_STAMP) 2>/dev/null; then \
 		rm -f $(FLAG_STAMP).tmp; \
 	else \
@@ -246,25 +326,50 @@ $(KPI_LIB): $(KPI_OBJS) $(PORT_OBJS)
 
 kpi: $(KPI_LIB) $(KPI_PATCH_ORDER)
 
+# --- hostap objects ----------------------------------------------------------
+ifeq ($(filter 1,$(CONFIG_HOSTAP_AP) $(CONFIG_WPA_STA)),1)
+$(HOSTAP_OBJ)/%.o: $(ROOT)/%.c $(FLAG_STAMP)
+	@mkdir -p $(dir $@)
+	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
+	@$(CC) $(HOSTAP_CFLAGS) -c $< -o $@
+
+$(HOSTAP_FP_OBJ): $(HOSTAP_DIR)/wpa_supplicant/events.c $(FLAG_STAMP)
+	@mkdir -p $(dir $@)
+	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
+	@$(CC) $(HOSTAP_FP_CFLAGS) -c $< -o $@
+
+$(HOSTAP_LIB): $(HOSTAP_OBJS)
+	@mkdir -p $(dir $@)
+	@rm -f $@
+	@$(AR) rcs $@ $^
+	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(HOSTAP_OBJS))'
+endif
+
+hostap: $(HOSTAP_LIB)
+
 # --- application -------------------------------------------------------------
 APP_DIR := $(ROOT)/apps/$(APP)
 
 # The case selects its shared translation units through Kconfig selects, not
-# through an app-name conditional: CASE_USES_STA/NETIF/FIRMWARE are hidden
-# symbols the case choice selects (see Kconfig).
+# through an app-name conditional: CASE_USES_RADIO/STA/NETIF/FIRMWARE/PSK are
+# hidden symbols the case choice selects (see Kconfig).
 APP_SRCS_REL := $(patsubst $(ROOT)/apps/%,%,$(wildcard $(APP_DIR)/*.c))
+# The radio bring-up has one home (apps/wifi-join/wifi_radio.c) and every radio
+# case shares it.  When the case itself is wifi-join its own sources are
+# already in APP_SRCS_REL, so only the missing ones are added (another case's
+# main.c is never pulled in).
+ifeq ($(CONFIG_CASE_USES_RADIO),1)
+RADIO_SRCS := wifi-join/wifi_radio.c
+APP_SRCS_REL += $(filter-out $(APP_SRCS_REL),$(RADIO_SRCS))
+endif
 ifeq ($(CONFIG_CASE_USES_STA),1)
-# The station bring-up has one home (apps/wifi-join/) and every station case
-# shares it.  When the case itself is wifi-join its own sources are already in
-# APP_SRCS_REL, so only the missing ones are added (the main.c of another case
-# is never pulled in).
-STA_SRCS := $(patsubst $(ROOT)/apps/%,%,$(filter-out \
-	$(ROOT)/apps/wifi-join/main.c,$(wildcard $(ROOT)/apps/wifi-join/*.c)))
-APP_SRCS_REL += $(filter-out $(APP_SRCS_REL),$(STA_SRCS))
+STATION_SRCS := wifi-join/wifi_sta.c wifi-join/tx_health.c
+APP_SRCS_REL += $(filter-out $(APP_SRCS_REL),$(STATION_SRCS))
 endif
 APP_OBJS := $(addprefix $(BUILD)/app/$(APP)/,$(APP_SRCS_REL:.c=.o))
 APP_CFLAGS := $(COMMON) \
 	-I$(ROOT)/ports/linuxkpi-overlay/include \
+	-I$(ROOT)/ports/hostap/include \
 	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \
 	-I$(ROOT)/ports/netdev $(GPL_INC) $(BSP_INC) -Wall -Wextra
 
@@ -295,7 +400,7 @@ endif
 # turned into build/gen/sta_psk.h.  The generator refuses tracked destinations.
 STA_PSK_FILE ?= $(BUILD)/sta_psk
 GEN_STA_PSK := $(GEN)/sta_psk.h
-ifeq ($(CONFIG_CASE_USES_STA),1)
+ifeq ($(CONFIG_CASE_USES_PSK),1)
 $(APP_OBJS): $(GEN_STA_PSK)
 endif
 
@@ -365,6 +470,12 @@ LINK_WRAPS := \
 else
 LINK_WRAPS :=
 endif
+ifeq ($(CONFIG_HOSTAP_AP),1)
+# The AP receive seam: cfg80211_rx_mgmt_ext is the call mac80211 makes for a
+# management frame it would otherwise hand to a netlink socket this image does
+# not have; the wrap body is ports/hostap_rx_wrap.c.
+LINK_WRAPS += -Wl,--wrap=cfg80211_rx_mgmt_ext
+endif
 ifeq ($(CONFIG_DIAG_AIR_CENSUS),1)
 LINK_WRAPS += -Wl,--wrap=ieee80211_rx_irqsafe
 endif
@@ -407,12 +518,36 @@ closure: kpi gpl
 	fi
 	@echo "undefined set (backend=$(if $(CONFIG_BACKEND_CHERRYUSB),1,0) cherryusb): matches $(patsubst $(ROOT)/%,%,$(BACKEND_UNDEF_ALLOW))"
 
-image: kpi gpl app
+# The hostap world adds its own unresolved set (newlib/FreeRTOS calls plus the
+# console binding).  It gets its own allow-list rather than growing the
+# non-hostap one, so a hostap-less image still checks the exact same set it
+# always did.
+ifeq ($(CONFIG_HOSTAP_AP),1)
+HOSTAP_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow.hostap
+else
+HOSTAP_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow.hostap.sta
+endif
+closure-hostap: kpi gpl hostap
+	@mkdir -p $(BUILD)/closure-hostap
+	@$(LD) -r -o $(BUILD)/closure-hostap/combined.o \
+		--whole-archive $(KPI_LIB) $(HOSTAP_LIB) $(GPL_LIB) --no-whole-archive
+	@aarch64-none-elf-nm -u $(BUILD)/closure-hostap/combined.o | \
+		awk '{print $$2}' | sort -u > $(BUILD)/closure-hostap/nm-u.txt
+	@printf 'undefined symbols (hostap image): %s\n' "$$(wc -l < $(BUILD)/closure-hostap/nm-u.txt)"
+	@sed -e 's/#.*//' -e 's/[[:space:]]*$$//' $(HOSTAP_UNDEF_ALLOW) | \
+		grep -v '^$$' | LC_ALL=C sort -u > $(BUILD)/closure-hostap/allow.txt
+	@if ! diff -u $(BUILD)/closure-hostap/allow.txt $(BUILD)/closure-hostap/nm-u.txt; then \
+		echo "undefined set differs from $(patsubst $(ROOT)/%,%,$(HOSTAP_UNDEF_ALLOW))" >&2; exit 1; \
+	fi
+	@echo "undefined set (hostap image): matches $(patsubst $(ROOT)/%,%,$(HOSTAP_UNDEF_ALLOW))"
+
+image: kpi gpl hostap app
 	@test -n '$(BSP_LIB)' || { echo "bsp-flags.mk missing: run tools/build-image.sh (or ./make.rtos image)" >&2; exit 1; }
 	@mkdir -p $(BUILD)
 	@printf '  LD  %s\n' 'build/rtos.elf'
 	@$(CC) -o $(BUILD)/rtos.elf \
-		-Wl,--whole-archive $(BSP_LIB) $(KPI_LIB) $(GPL_LIB) -Wl,--no-whole-archive \
+		-Wl,--whole-archive $(BSP_LIB) $(KPI_LIB) $(HOSTAP_LIB) $(GPL_LIB) \
+		-Wl,--no-whole-archive \
 		$(APP_OBJS) $(APP_EXTRA_OBJS) $(BSP_LDFLAGS) \
 		$(LINK_WRAPS)
 	@printf '  BIN %s\n' 'build/rtos.bin'
@@ -431,16 +566,22 @@ check-config:
 
 check: config check-config
 	@bash $(ROOT)/tools/check-license.sh
+	@bash $(ROOT)/tools/check-nxp-hostap.sh
 	@test -d '$(LINUX_KERNEL_DIR)' || { echo "LINUX_KERNEL_DIR missing: $(LINUX_KERNEL_DIR) (run make fetch)" >&2; exit 1; }
 	@test -d '$(LINUXKPI_DIR)' || { echo "LINUXKPI_DIR missing: $(LINUXKPI_DIR) (run make fetch)" >&2; exit 1; }
 	@test -d '$(LINUXKPI_GPL_DIR)' || { echo "LINUXKPI_GPL_DIR missing: $(LINUXKPI_GPL_DIR) (run make fetch)" >&2; exit 1; }
+ifeq ($(filter 1,$(CONFIG_HOSTAP_AP) $(CONFIG_WPA_STA)),1)
+	@$(MAKE) --no-print-directory closure-hostap
+else
 	@$(MAKE) --no-print-directory closure
+endif
 	@$(MAKE) --no-print-directory host-tests
 	@echo "kpi sources: $(words $(KPI_SRCS)) external + $(words $(PORT_SRCS)) ports"
 	@echo "gpl sources: $(words $(GPL_SRCS))"
 
 check-static: check-config
 	@bash $(ROOT)/tools/check-license.sh
+	@bash $(ROOT)/tools/check-nxp-hostap.sh
 	@$(ROOT)/tools/check-no-d.sh --static
 	@$(PYTHON) $(ROOT)/tools/check-doc-links.py
 	@$(PYTHON) $(ROOT)/tools/build/check-public-language.py
@@ -455,11 +596,11 @@ check-image:
 		MANIFEST=$(WIFI_MANIFEST) BSP_PROFILE=$(CONFIG_BSP_PROFILE) \
 		$(ROOT)/tools/check-image.sh
 
-# Host-side regression for the parts that do not need the board: the WPA2
-# supplicant's KAT/4-way and the libusb backend.  These tests keep their own
-# local -D (a documented exception to the no-D rule: they are not images).
+# Host-side regression for the parts that do not need the board: the libusb
+# backend.  The first-party supplicant's host tests went with that code at the
+# ADR-0012 exit; the imported supplicant's crypto is exercised by the NXP hostap
+# KAT in `tests/host/nxp-hostap-crypto` (added separately).
 host-tests:
-	@$(MAKE) --no-print-directory -C $(ROOT)/tests/host/sta-supplicant
 	@$(MAKE) --no-print-directory -C $(ROOT)/tests/host/libusb-backend
 
 fetch:
@@ -474,7 +615,7 @@ clean:
 # includes a header-only change (a face/overlay/shim) rebuilds nothing, which
 # is exactly how a stale object can certify the wrong bytes.
 -include $(KPI_OBJS:.o=.d) $(PORT_OBJS:.o=.d) $(GPL_OBJS:.o=.d) \
-	$(APP_OBJS:.o=.d) $(NETIF_OBJS:.o=.d) $(FW_OBJ:.o=.d)
+	$(HOSTAP_OBJS:.o=.d) $(APP_OBJS:.o=.d) $(NETIF_OBJS:.o=.d) $(FW_OBJ:.o=.d)
 
-.PHONY: kpi gpl closure app image config check check-config check-static \
-	check-no-d check-image fetch clean host-tests FORCE
+.PHONY: kpi gpl hostap closure closure-hostap app image config check check-config \
+	check-static check-no-d check-image fetch clean host-tests FORCE

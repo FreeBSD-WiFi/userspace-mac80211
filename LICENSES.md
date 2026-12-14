@@ -29,6 +29,16 @@
 | Unit | Path | Licence |
 |---|---|---|
 | Kconfiglib 14.1.0 + menuconfig | `tools/kconfig/` | ISC (see `tools/kconfig/LICENSE.txt`; provenance in `tools/kconfig/VENDOR`) |
+| NXP wpa_supplicant-rtos (hostapd AP MLME + wpa_supplicant STA) | `third-party/wpa_supplicant-rtos/` | BSD-3-Clause (see `third-party/wpa_supplicant-rtos/LICENSE` and `VENDOR`) |
+
+The NXP tree is imported without its NXP SDK/mbedtls `port/` directory and is
+changed only by `third-party/wpa_supplicant-rtos/patches/`; its
+`patches/MANIFEST.sha256` records the upstream bytes.  One upstream file,
+`src/utils/radiotap.c`, is dual-licensed GPL-2.0/ISC by its own header; it is
+retained for upstream fidelity and is **not compiled** by any image.  The image
+links the GPL wireless stack from `external/` (fetched, never committed), so
+the final image still carries GPL obligations as described in
+`docs/LICENSE-BOUNDARY.md`.
 
 ## Fetched, never committed (`external/`, `git ls-files external` must stay empty)
 

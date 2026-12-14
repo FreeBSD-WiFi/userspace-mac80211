@@ -74,10 +74,10 @@ external/linux/net/mac80211/rc80211_minstrel_ht.c
 # lib/math (GPL-2.0): reciprocal_scale() used by the rate/airtime code
 external/linux/lib/math/reciprocal_div.c
 
-# lib/crypto (GPL-2.0): the WPA2 supplicant's SHA-1/HMAC-SHA1 and AES block.
-# Compiled from the pinned tree instead of copied into BSD-3 code
-# (docs/GPL-SOURCES.md §4); consumed by apps/wifi-join/sta_crypto_kernel.c.
-external/linux/lib/crypto/sha1.c
+# lib/crypto (GPL-2.0): the AES block (and its AES-CMAC/AES-GMAC helpers) that
+# mac80211 consumes.  The imported NXP hostap tree carries its own SHA-1/HMAC
+# and PBKDF2, so lib/crypto/sha1.c is no longer linked after ADR-0012 (it was
+# the first-party supplicant's algorithm source).
 external/linux/lib/crypto/aes.c
 
 # rtw88 8822BU USB (GPL-2.0 OR BSD-3-Clause)
