@@ -351,12 +351,20 @@ gpl: $(GPL_LIB) $(KPI_PATCH_ORDER)
 # These are link flags, not configuration macros: the switches that used to be
 # -D define the wrap sets here, and every wrapped symbol is defined by the
 # external trees (no source change).
+# The transmit-health wraps are implemented by the station bring-up's
+# tx_health.c, so they exist only for cases that compile it.  A case without
+# the station (probe, scan, full scan) links the stack without those wrappers:
+# it does not run the transmit path that the counters describe.
+ifeq ($(CONFIG_CASE_USES_STA),1)
 LINK_WRAPS := \
 	-Wl,--wrap=ieee80211_tx_dequeue \
 	-Wl,--wrap=ieee80211_tx_status_irqsafe \
 	-Wl,--wrap=ieee80211_tx_status_skb \
 	-Wl,--wrap=ieee80211_stop_queue \
 	-Wl,--wrap=ieee80211_wake_queue
+else
+LINK_WRAPS :=
+endif
 ifeq ($(CONFIG_DIAG_AIR_CENSUS),1)
 LINK_WRAPS += -Wl,--wrap=ieee80211_rx_irqsafe
 endif
