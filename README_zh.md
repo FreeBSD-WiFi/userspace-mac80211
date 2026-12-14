@@ -34,7 +34,7 @@ BSP 仓（Apache-2.0）
 
 | 镜像 | 器件 | 状态 | 实测 |
 |---|---|---|---|
-| `rk3568-8822bu-tput`（libusb） | RTL8822BU | station 起链、WPA2-PSK、两个 360 s TCP 窗 | 13 个干净 360/360 boot：下行 42.1-45.6、上行 27.0-30.5 Mbit/s；最好干净 boot 下行 76.4 = 同日 Linux 真值（85.7）的 89.2% |
+| `rk3568-8822bu-tput`（libusb） | RTL8822BU | station 起链、WPA2-PSK、两个 360 s TCP 窗 | 稳定性轮里的干净 360/360 boot：下行 42.1-45.6、上行 27.0-30.7 Mbit/s、无 fatal；最好干净交付 boot 下行 76.4 = 同日 Linux 真值（85.7）的 89.2% |
 | `rk3568-8822bu-tput-chu`（direct） | RTL8822BU | 同一用例，A/B 后端 | 下行 48.0/50.0、上行 31.0/30.8 Mbit/s |
 | `rk3568-8822bu-join` | RTL8822BU | scan、WPA2 入网、netif、ping | 2/2 干净 boot |
 | `rk3568-8822bu-scan` | RTL8822BU | 固件、efuse/MAC、芯片初始化、扫描 | 2/2 干净 boot |

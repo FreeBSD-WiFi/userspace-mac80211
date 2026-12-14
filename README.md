@@ -39,7 +39,7 @@ in [`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) shows the anchors.
 
 | Image | Device | State | Measured |
 |---|---|---|---|
-| `rk3568-8822bu-tput` (libusb) | RTL8822BU | station bring-up, WPA2-PSK, two 360 s TCP windows | 13 clean 360/360 boots: 42.1-45.6 Mbit/s down, 27.0-30.5 Mbit/s up; best clean boot 76.4 Mbit/s down = 89.2% of the same-day Linux ground truth (85.7) |
+| `rk3568-8822bu-tput` (libusb) | RTL8822BU | station bring-up, WPA2-PSK, two 360 s TCP windows | clean 360/360 boots in the stability rounds: 42.1-45.6 Mbit/s down, 27.0-30.7 Mbit/s up, no fatal; best clean delivery boot 76.4 Mbit/s down = 89.2% of the same-day Linux ground truth (85.7) |
 | `rk3568-8822bu-tput-chu` (direct) | RTL8822BU | same case, A/B backend | 48.0/50.0 Mbit/s down, 31.0/30.8 Mbit/s up |
 | `rk3568-8822bu-join` | RTL8822BU | scan, WPA2 join, netif, ping | 2/2 clean boots |
 | `rk3568-8822bu-scan` | RTL8822BU | firmware, efuse/MAC, chip init, scan | 2/2 clean boots |
