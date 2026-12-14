@@ -105,6 +105,14 @@ extern void lkpi_rtw_txrate(struct ieee80211_sta *sta,
 #define WIFI_STAB	0
 #endif
 
+/* Diagnostic arm only (ADR-0008 forced-kill control): the libusb backend's
+ * late-enabled RX watchdog.  Off in delivery builds; when 1 the case switches
+ * the watchdog on after the station is up, so the cancellation exercises the
+ * kill+deliver handoff while the data path is live instead of during join. */
+#ifndef WIFI_USBRECOVER_LATE
+#define WIFI_USBRECOVER_LATE	0
+#endif
+
 /* BSP xHCI port: one active TD + one pending URB per bulk/int ring (T2
  * tail-bite).  The counters are the mechanism's evidence; see print_lat(). */
 extern void usbh_xhci_pending_stats(uint32_t *hit, uint32_t *miss,
@@ -1893,6 +1901,27 @@ board_fatal_witness(void)
 		uart_early_put_hex32((uint32_t)(uintptr_t)evs[i].be);
 		uart_early_puts("\n");
 	}
+	{
+		struct lkpi_usb_mem_stats ms;
+
+		lkpi_usb_mem_stats_get(&ms);
+		uart_early_puts("wifi-tput: fwc mem alloc=");
+		uart_early_put_hex32(ms.n_urb_alloc);
+		uart_early_puts(" free=");
+		uart_early_put_hex32(ms.n_urb_free);
+		uart_early_puts(" fail=");
+		uart_early_put_hex32(ms.alloc_fail);
+		uart_early_puts(" dbl=");
+		uart_early_put_hex32(ms.double_free);
+		uart_early_puts(" stray=");
+		uart_early_put_hex32(ms.stray_free);
+		uart_early_puts(" uaf=");
+		uart_early_put_hex32(ms.uaf_write);
+		uart_early_puts(" witness=");
+		uart_early_put_hex32((uint32_t)(uintptr_t)
+		    lkpi_usb_mem_first_witness());
+		uart_early_puts("\n");
+	}
 }
 #endif /* WIFI_FATAL_WITNESS && WIFI_BACKEND_CHERRYUSB && WIFI_URBPROBE */
 
@@ -2243,6 +2272,18 @@ runner(void *arg)
 		usb_console_line("wifi-tput: END ok=0 reason=netif");
 		park();
 	}
+#if WIFI_USBRECOVER_LATE && !WIFI_BACKEND_CHERRYUSB
+	/*
+	 * The forced-kill control: join is done, so the watchdog can no longer
+	 * cancel the handshake's receive urbs; from here on it cancels a
+	 * receive urb that stays armed past the recovery window, which is the
+	 * kill+deliver handoff the ADR-0008 residual lives on.
+	 */
+	if (lkpi_usb_libusb_recover_late_enable(1) == 0)
+		usb_console_line("wifi-tput: late recover arm on");
+	else
+		usb_console_line("wifi-tput: late recover arm unavailable");
+#endif
 #if WIFI_FREEZE
 	/* The independent witness starts before the load so its line is the
 	 * system-level liveness reference for every phase.  It is part of the

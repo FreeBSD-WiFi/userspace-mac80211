@@ -374,6 +374,20 @@ int lkpi_usb_libusb_active_slots(struct lkpi_usb_libusb *ctx);
 const struct lkpi_usb_be_ops *lkpi_usb_libusb_be_ops(void);
 
 /*
+ * The late RX-recovery arm (WIFI_USBRECOVER_LATE): the compile-time
+ * WIFI_USBRECOVER watchdog cancels a receive urb that stays armed past
+ * LKPI_USB_RECOVER_US, which is exactly the kill+deliver handoff the ADR-0008
+ * residual lives on - but on this lane it also cancelled healthy urbs during
+ * the join handshake (measured 2026-12-11: 1/9 cold boots joined with the arm
+ * always on).  A diagnostic image may therefore build the same watchdog with a
+ * runtime switch and have the case enable it AFTER the station is up, so the
+ * cancellation only runs while the data path is live.  It is a forced-kill
+ * control for the ADR-0008 reopen condition, not a delivery lever: the
+ * delivery images build this out and the function then returns -1.
+ */
+int lkpi_usb_libusb_recover_late_enable(int on);
+
+/*
  * Class hook: enumerate 0bda:b82c, claim interface `intf`, build the Linux
  * usb_device/usb_interface view, register the backend and run the driver
  * registry's probe. Returns 0 when a driver claimed the interface, or a

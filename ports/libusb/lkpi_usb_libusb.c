@@ -1233,6 +1233,32 @@ lkpi_usb_libusb_control_transfer(void *arg, struct lkpi_usb_be_hubport *port,
 #ifndef WIFI_USBRECOVER
 #define WIFI_USBRECOVER	1
 #endif
+#ifndef WIFI_USBRECOVER_LATE
+#define WIFI_USBRECOVER_LATE	0
+#endif
+
+#if WIFI_USBRECOVER_LATE
+/*
+ * The late-enable arm: same watchdog, runtime switch.  The case turns it on
+ * after the station is up, so the cancellation cannot touch the join
+ * handshake; the delivery image builds this out entirely.
+ */
+static int g_recover_late_on;
+
+int
+lkpi_usb_libusb_recover_late_enable(int on)
+{
+	g_recover_late_on = on != 0;
+	return 0;
+}
+#else
+int
+lkpi_usb_libusb_recover_late_enable(int on)
+{
+	(void)on;
+	return -1;	/* this image has no late-recovery arm */
+}
+#endif
 
 /* Cancel a stuck IN urb: the libusb layer's cancel runs the HCD's
  * stop-endpoint + set-tr-dequeue + doorbell, which is the only path that
@@ -1256,6 +1282,22 @@ lkpi_usb_libusb_recover(struct lkpi_usb_libusb *ctx,
 	g_stats.recover_tries++;
 	g_stats.recover_discarded_bytes +=
 	    slot->be != NULL ? slot->be->transfer_buffer_length : 0u;
+#if WIFI_USBRECOVER_LATE
+	{
+		static unsigned int late_logs;
+
+		/* bounded so the arm's own activity is visible in the evidence
+		 * without turning into the log flood the F10 backoff fixed */
+		if (late_logs < 8u) {
+			late_logs++;
+			lkpi_printf(ULOG_ERROR_LEVEL,
+			    "lkpiu: late recover cancel slot=%u len=%u\n",
+			    (unsigned int)(slot - ctx->slots),
+			    slot->be != NULL ?
+			    (unsigned int)slot->be->transfer_buffer_length : 0u);
+		}
+	}
+#endif
 	osMutexRelease(ctx->lock);
 
 	if (libusb_cancel_transfer(slot->xfer) != 0)
@@ -1307,15 +1349,29 @@ lkpi_usb_libusb_poll(void *arg)
 			g_stats.poll_hit_max_age_us = age_us;
 	}
 
-#if WIFI_USBRECOVER
+#if WIFI_USBRECOVER || WIFI_USBRECOVER_LATE
 	/* nothing completed and the eldest receive urb is far past the point
 	 * where this lane would have completed: resync the endpoint.  The gap
 	 * doubles per zero-length resync in a row (up to the cap) and a run of
 	 * LKPI_USB_RECOVER_STOP_STREAK stops the resync entirely, so a dead
-	 * endpoint is left alone instead of being cancelled every gap. */
-	if (hz != 0u && eldest_slot != NULL && eldest_slot->dir_in != 0 &&
+	 * endpoint is left alone instead of being cancelled every gap.
+	 * The late arm keeps the same code but runs it only after the case
+	 * enabled the runtime switch (delivery builds compile this out). */
+	if (
+#if WIFI_USBRECOVER_LATE
+	    g_recover_late_on != 0 &&
+#endif
+	    hz != 0u && eldest_slot != NULL && eldest_slot->dir_in != 0 &&
 	    !g_recover_given_up &&
-	    age_us > (unsigned long)LKPI_USB_RECOVER_US) {
+	    (
+#if WIFI_USBRECOVER_LATE
+	     /* The forced-kill control ignores the age window: an armed receive
+	      * urb is cancelled on the gap's schedule while the arm is on, so
+	      * the kill+deliver handoff is exercised on a live link.  The gap
+	      * and its backoff below still bound the cancel rate. */
+	     g_recover_late_on != 0 ||
+#endif
+	     age_us > (unsigned long)LKPI_USB_RECOVER_US)) {
 		unsigned int shift = g_recover_streak;
 		unsigned long long gap_us = LKPI_USB_RECOVER_GAP_US;
 		unsigned long long since_us = 0u;

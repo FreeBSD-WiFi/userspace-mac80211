@@ -288,6 +288,23 @@ USBRECOVER ?= 1
 ifeq ($(filter $(USBRECOVER),0 1),)
 $(error unknown USBRECOVER '$(USBRECOVER)': the arms are 0 (no recovery) and 1 (recover a stuck IN urb))
 endif
+# The late-enable arm for that same watchdog (ADR-0008 forced-kill control):
+# 1 compiles the watchdog with a runtime switch and exposes the setter, so the
+# case can turn it on after the station is up instead of during the join
+# handshake (the always-on arm cancelled healthy receive urbs there: 1/9 cold
+# boots joined).  Diagnostic only; delivery builds keep it 0.
+USBRECOVER_LATE ?= 0
+ifeq ($(filter $(USBRECOVER_LATE),0 1),)
+$(error unknown USBRECOVER_LATE '$(USBRECOVER_LATE)': the arms are 0 (off) and 1 (late-enabled RX recovery))
+endif
+ifeq ($(USBRECOVER_LATE),1)
+ifeq ($(BACKEND),cherryusb)
+$(error USBRECOVER_LATE=1 is the libusb backend's arm; the direct backend keeps its own recovery)
+endif
+USBRECOVER_LATE_DEFS := -DWIFI_USBRECOVER_LATE=1
+else
+USBRECOVER_LATE_DEFS :=
+endif
 # The pool-holder census arm: 1 turns on the LinuxKPI face's queue-owner
 # diagnostic (CONFIG_LKPI_SKBQ_DIAG), so `census skbq` can name the enqueue
 # caller of every queue that holds a live skb. It is an instrument arm, not a
@@ -536,6 +553,7 @@ COMMON := $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding -fno-builtin -fno-
 	-mno-outline-atomics -ffunction-sections -fdata-sections \
 	-ffile-prefix-map=$(ROOT)=. -MMD -MP $(POOL_DEFS) $(SKBQ_DEFS) \
 	$(URBLEDGER_DEFS) $(STOPPROBE_DEFS) $(TDALIGN_DEFS) $(URBPROBE_DEFS) \
+	$(USBRECOVER_LATE_DEFS) \
 	$(BACKEND_DEFS) \
 	-include $(ROOT)/manifests/build-defs-rtos.h
 
@@ -607,7 +625,7 @@ FLAG_STAMP := $(BUILD)/stack-flags.stamp
 $(FLAG_STAMP): FORCE
 	@mkdir -p $(BUILD)
 	@printf '%s\n' '$(COMMON)' 'pool=$(POOL)' 'usbpoll=$(USBPOLL)' \
-		'usbrecover=$(USBRECOVER)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
+		'usbrecover=$(USBRECOVER)' 'usbrecover_late=$(USBRECOVER_LATE)' 'soak=$(SOAK)' 'skbq=$(SKBQ)' \
 		'cpuopp=$(CPUOPP)' 'wifi_cpu_hz=$(WIFI_CPU_HZ)' 'usbinflight=$(USBINFLIGHT)' \
 		'bsp_bite=$(BSP_USB_BITE)' 'air=$(AIR)' 'stad=$(STAD)' 'ba=$(BA)' 'tcpoobs=$(TCPOBS)' \
 		'bsp_netbuf=$(BSP_NETBUF_DEFS)' \

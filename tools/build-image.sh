@@ -60,6 +60,20 @@ case "$BACKEND" in
 	libusb)    DEF_USBRECOVER=0 ;;
 esac
 USBRECOVER="${USBRECOVER:-$DEF_USBRECOVER}"
+# The late-enable variant of that watchdog (ADR-0008 forced-kill control): the
+# watchdog stays off through the join handshake and the case switches it on
+# after the station is up, so the cancellation exercises the kill+deliver
+# handoff while the data path is live.  Diagnostic only; libusb backend only.
+USBRECOVER_LATE="${USBRECOVER_LATE:-0}"
+case "$USBRECOVER_LATE" in
+	0) ;;
+	1)
+		[ "$BACKEND" = libusb ] || {
+			echo "USBRECOVER_LATE=1 is the libusb backend's arm; BACKEND=$BACKEND has its own recovery" >&2
+			exit 2
+		} ;;
+	*) echo "unknown USBRECOVER_LATE '$USBRECOVER_LATE': the arms are 0 (off) and 1 (late-enabled RX recovery)" >&2; exit 2 ;;
+esac
 SOAK="${SOAK:-0}"
 # The idle arm: >0 runs that many pings to the AP (PING_GAP_MS apart) instead
 # of the TCP phase table.  600/200 is the empty-link control, 1800/1000 T3.1.
@@ -100,6 +114,16 @@ case "$URBLEDGER" in
 	0) ;;
 	1) ;;
 	*) echo "unknown URBLEDGER '$URBLEDGER': the arms are 0 (off) and 1 (64-entry slot transition ring)" >&2; exit 2 ;;
+esac
+# The direct (CherryUSB) backend's URB transition ledger (F10 URBPROBE): 1
+# records slot ALLOC/SUBMIT/CB/DELIVER/KILL/REFUSE/DUP/RELEASE transitions into
+# a 128-event ring that the fatal witness prints.  It is the CHU line's "URB
+# ledger" counterpart to URBLEDGER; only meaningful with FATALHOOK=1.
+URBPROBE="${URBPROBE:-0}"
+case "$URBPROBE" in
+	0) ;;
+	1) ;;
+	*) echo "unknown URBPROBE '$URBPROBE': the arms are 0 (off) and 1 (CHU URB transition ring)" >&2; exit 2 ;;
 esac
 # The drain-priority arm (F7d): 0 keeps the engine's drain band; 1..7 sets the
 # linuxkpi USB completion thread's CMSIS band (band*8) before it starts.  The
@@ -212,11 +236,12 @@ make -C "$ROOT" BUILD="$BUILD" BSP_FLAGS="$BUILD/bsp-flags.mk" \
 	STA_PSK_FILE="$STA_PSK_FILE" \
 	LWIPERF_CLIENT_SEC="$LWIPERF_CLIENT_SEC" \
 	APP="$APP" POOL="$POOL" USBPOLL="$USBPOLL" \
-	USBRECOVER="$USBRECOVER" SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" \
+	USBRECOVER="$USBRECOVER" USBRECOVER_LATE="$USBRECOVER_LATE" \
+	SOAK="$SOAK" SKBQ="$SKBQ" LADDER="$LADDER" \
 	PINGSOAK="$PINGSOAK" PING_GAP_MS="$PING_GAP_MS" \
 	SKBHOLD="$SKBHOLD" FREEZE="$FREEZE" GEOCHK="$GEOCHK" SEAM="$SEAM" \
 	STALLSNAP="$STALLSNAP" DRAINBAND="$DRAINBAND" \
-	FATALHOOK="$FATALHOOK" URBLEDGER="$URBLEDGER" \
+	FATALHOOK="$FATALHOOK" URBLEDGER="$URBLEDGER" URBPROBE="$URBPROBE" \
 	TXAUDIT="$TXAUDIT" USBOBS="$USBOBS" BACKEND="$BACKEND" \
 	CPUOPP="$CPUOPP" USBINFLIGHT="$USBINFLIGHT" TDALIGN="$TDALIGN" BITE="$BITE" AIR="$AIR" \
 	STAD="$STAD" BA="$BA" TCPOBS="$TCPOBS" MON="$MON" \
@@ -229,13 +254,13 @@ make -C "$ROOT" BUILD="$BUILD" BSP_FLAGS="$BUILD/bsp-flags.mk" \
 if [ "$SOAK" = 1 ] && ! grep -q 'LWIPERF_CLIENT_DURATION_S=' "$BUILD/flags.stamp" 2>/dev/null; then
 	echo "warning: cannot verify the BSP lwiperf client duration in $BUILD/flags.stamp" >&2
 fi
-printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s fatalhook=%s urbledger=%s lwiperf_client=%ss cpuopp=%s usbinflight=%s netbuf=%s tdalign=%s bite=%s air=%s stad=%s ba=%s tcpoobs=%s mon=%s build=%s\n' \
+printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s usbrecover_late=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s fatalhook=%s urbledger=%s urbprobe=%s lwiperf_client=%ss cpuopp=%s usbinflight=%s netbuf=%s tdalign=%s bite=%s air=%s stad=%s ba=%s tcpoobs=%s mon=%s build=%s\n' \
 	"$BUILD/rtos.bin" "$(stat -c '%s' "$BUILD/rtos.bin")" \
 	"$APP" "$BACKEND" "$LIBUSB" "$STAGE_SIZE" "$STAGE_SLOTS" \
-	"$CHERRYUSB_SLOTS" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" \
+	"$CHERRYUSB_SLOTS" "$POOL" "$USBPOLL" "$USBRECOVER" "$USBRECOVER_LATE" "$SOAK" \
 	"$SKBQ" "$LADDER" "$PINGSOAK" "$PING_GAP_MS" "$SKBHOLD" "$FREEZE" \
 	"$GEOCHK" "$SEAM" "$TXAUDIT" "$USBOBS" "$STALLSNAP" "$DRAINBAND" \
-	"$FATALHOOK" "$URBLEDGER" \
+	"$FATALHOOK" "$URBLEDGER" "$URBPROBE" \
 	"$LWIPERF_CLIENT_SEC" "$CPUOPP" "$USBINFLIGHT" "$NETBUF" "$TDALIGN" "$BITE" "$AIR" "$STAD" "$BA" "$TCPOBS" "$MON" "$BUILD"
 ELF="$BUILD/rtos.elf" BIN="$BUILD/rtos.bin" PROFILE="$PROFILE" \
 	"$ROOT/tools/check-image.sh"
