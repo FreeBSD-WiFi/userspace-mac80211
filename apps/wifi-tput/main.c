@@ -1640,6 +1640,38 @@ board_fatal_witness(void)
 		uart_early_put_hex32((uint32_t)(uintptr_t)evs[i].be);
 		uart_early_puts("\n");
 	}
+	/*
+	 * The URB object layer's own counters (no lock, no FreeRTOS call): a
+	 * nonzero double_free/stray_free/uaf_write, or n_urb_free overtaking
+	 * n_urb_alloc, is what separates "the drained urb was a stale pointer
+	 * into a released block" from "two live paths removed a live node".
+	 * first_witness is the first pointer a named guard refused.
+	 */
+	{
+		struct lkpi_usb_mem_stats ms;
+
+		lkpi_usb_mem_stats_get(&ms);
+		uart_early_puts("wifi-tput: fw mem alloc=");
+		uart_early_put_hex32(ms.n_urb_alloc);
+		uart_early_puts(" free=");
+		uart_early_put_hex32(ms.n_urb_free);
+		uart_early_puts(" fail=");
+		uart_early_put_hex32(ms.alloc_fail);
+		uart_early_puts(" dbl=");
+		uart_early_put_hex32(ms.double_free);
+		uart_early_puts(" stray=");
+		uart_early_put_hex32(ms.stray_free);
+		uart_early_puts(" uaf=");
+		uart_early_put_hex32(ms.uaf_write);
+		uart_early_puts(" witness=");
+		uart_early_put_hex32((uint32_t)(uintptr_t)
+		    lkpi_usb_mem_first_witness());
+		uart_early_puts(" park=");
+		uart_early_put_hex32(lkpi_usb_park_count());
+		uart_early_puts(" parked=");
+		uart_early_put_hex32(lkpi_usb_parked_now());
+		uart_early_puts("\n");
+	}
 }
 #endif /* WIFI_FATAL_WITNESS && !WIFI_BACKEND_CHERRYUSB */
 

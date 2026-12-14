@@ -79,6 +79,28 @@ GEOCHK="${GEOCHK:-0}"
 # per-endpoint handoff state and the xHCI controller view when the receive
 # byte counter stops while an IN transfer stays armed.  Diagnostic only.
 STALLSNAP="${STALLSNAP:-0}"
+# The fault-context witness arm (F10): 1 compiles board_fatal_witness() into the
+# case, so the BSP's fatal handler prints the backend's slot table and URB
+# transition ledger through the raw polled UART before it parks.  It is what
+# made the F10 KPI list-poison fatal readable (ADR-0008); the data path is not
+# changed, only written to at fault time.  Off in delivery builds.
+FATALHOOK="${FATALHOOK:-0}"
+case "$FATALHOOK" in
+	0) ;;
+	1) ;;
+	*) echo "unknown FATALHOOK '$FATALHOOK': the arms are 0 (off) and 1 (fault-context witness dump)" >&2; exit 2 ;;
+esac
+# The libusb backend's slot/URB transition ledger (WIFI_URBLEDGER): 1 records a
+# 64-entry ring of slot state transitions (SUBMIT/CB/FINISH/RELEASE/KILL/DUP)
+# that the fatal witness dumps.  It answers "which state machine path put this
+# transfer into the drain" after a fatal, which depth counters cannot.  Off in
+# delivery builds; the recorders compile to nothing at 0.
+URBLEDGER="${URBLEDGER:-0}"
+case "$URBLEDGER" in
+	0) ;;
+	1) ;;
+	*) echo "unknown URBLEDGER '$URBLEDGER': the arms are 0 (off) and 1 (64-entry slot transition ring)" >&2; exit 2 ;;
+esac
 # The drain-priority arm (F7d): 0 keeps the engine's drain band; 1..7 sets the
 # linuxkpi USB completion thread's CMSIS band (band*8) before it starts.  The
 # band is a runtime knob; the image only carries the call site and the value.
@@ -194,6 +216,7 @@ make -C "$ROOT" BUILD="$BUILD" BSP_FLAGS="$BUILD/bsp-flags.mk" \
 	PINGSOAK="$PINGSOAK" PING_GAP_MS="$PING_GAP_MS" \
 	SKBHOLD="$SKBHOLD" FREEZE="$FREEZE" GEOCHK="$GEOCHK" SEAM="$SEAM" \
 	STALLSNAP="$STALLSNAP" DRAINBAND="$DRAINBAND" \
+	FATALHOOK="$FATALHOOK" URBLEDGER="$URBLEDGER" \
 	TXAUDIT="$TXAUDIT" USBOBS="$USBOBS" BACKEND="$BACKEND" \
 	CPUOPP="$CPUOPP" USBINFLIGHT="$USBINFLIGHT" TDALIGN="$TDALIGN" BITE="$BITE" AIR="$AIR" \
 	STAD="$STAD" BA="$BA" TCPOBS="$TCPOBS" MON="$MON" \
@@ -206,12 +229,13 @@ make -C "$ROOT" BUILD="$BUILD" BSP_FLAGS="$BUILD/bsp-flags.mk" \
 if [ "$SOAK" = 1 ] && ! grep -q 'LWIPERF_CLIENT_DURATION_S=' "$BUILD/flags.stamp" 2>/dev/null; then
 	echo "warning: cannot verify the BSP lwiperf client duration in $BUILD/flags.stamp" >&2
 fi
-printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s lwiperf_client=%ss cpuopp=%s usbinflight=%s netbuf=%s tdalign=%s bite=%s air=%s stad=%s ba=%s tcpoobs=%s mon=%s build=%s\n' \
+printf 'image: %s (%s bytes) app=%s backend=%s libusb=%s stage=%sx%s chu_slots=%s pool=%s usbpoll=%s usbrecover=%s soak=%s skbq=%s ladder=%s pingsoak=%s ping_gap_ms=%s skbhold=%s freeze=%s geochk=%s seam=%s txaudit=%s usbobs=%s stallsnap=%s drainband=%s fatalhook=%s urbledger=%s lwiperf_client=%ss cpuopp=%s usbinflight=%s netbuf=%s tdalign=%s bite=%s air=%s stad=%s ba=%s tcpoobs=%s mon=%s build=%s\n' \
 	"$BUILD/rtos.bin" "$(stat -c '%s' "$BUILD/rtos.bin")" \
 	"$APP" "$BACKEND" "$LIBUSB" "$STAGE_SIZE" "$STAGE_SLOTS" \
 	"$CHERRYUSB_SLOTS" "$POOL" "$USBPOLL" "$USBRECOVER" "$SOAK" \
 	"$SKBQ" "$LADDER" "$PINGSOAK" "$PING_GAP_MS" "$SKBHOLD" "$FREEZE" \
 	"$GEOCHK" "$SEAM" "$TXAUDIT" "$USBOBS" "$STALLSNAP" "$DRAINBAND" \
+	"$FATALHOOK" "$URBLEDGER" \
 	"$LWIPERF_CLIENT_SEC" "$CPUOPP" "$USBINFLIGHT" "$NETBUF" "$TDALIGN" "$BITE" "$AIR" "$STAD" "$BA" "$TCPOBS" "$MON" "$BUILD"
 ELF="$BUILD/rtos.elf" BIN="$BUILD/rtos.bin" PROFILE="$PROFILE" \
 	"$ROOT/tools/check-image.sh"
