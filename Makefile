@@ -152,7 +152,13 @@ PORT_OBJS := $(addprefix $(PORT_OBJ)/,$(PORT_SRCS:ports/%.c=%.o))
 KPI_LIB := $(BUILD)/kpi/liblinuxkpi.a
 
 GPL_MANIFEST := $(ROOT)/manifests/linux-b98a1dfd.sources
-GPL_SRCS := $(shell sed -e 's/#.*//' -e 's/[[:space:]]*$$//' $(GPL_MANIFEST) | grep -v '^$$')
+ifeq ($(CONFIG_WIFI_CHIP_8821C),1)
+GPL_CHIP_MANIFEST := $(ROOT)/manifests/rtw88-8821c.sources
+else
+GPL_CHIP_MANIFEST := $(ROOT)/manifests/rtw88-8822b.sources
+endif
+GPL_SRCS := $(shell sed -e 's/#.*//' -e 's/[[:space:]]*$$//' \
+	$(GPL_MANIFEST) $(GPL_CHIP_MANIFEST) | grep -v '^$$')
 GPL_OBJS := $(addprefix $(GPL_OBJ)/,$(GPL_SRCS:.c=.o))
 GPL_LIB := $(BUILD)/gpl/libwifi-gpl.a
 
@@ -346,6 +352,15 @@ $(HOSTAP_LIB): $(HOSTAP_OBJS)
 	@rm -f $@
 	@$(AR) rcs $@ $^
 	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(HOSTAP_OBJS))'
+else
+# Non-hostap images (probe/scan) still link $(HOSTAP_LIB) through the image
+# rule; give them an empty archive instead of a missing-target error.  A fresh
+# BUILD directory exposed this when the 8821CU probe image was first built.
+$(HOSTAP_LIB):
+	@mkdir -p $(dir $@)
+	@rm -f $@
+	@$(AR) rcs $@
+	@printf '  AR  %s (0 objects)\n' '$(patsubst $(ROOT)/%,%,$@)'
 endif
 
 hostap: $(HOSTAP_LIB)
@@ -371,6 +386,9 @@ ifeq ($(CONFIG_CASE_USES_RADIO),1)
 RADIO_SRCS := wifi-join/wifi_radio.c
 APP_SRCS_REL += $(filter-out $(APP_SRCS_REL),$(RADIO_SRCS))
 endif
+ifeq ($(CONFIG_WIFI_CHIP_8821C),1)
+APP_SRCS_REL += $(filter-out $(APP_SRCS_REL),wifi-join/wifi_zerocd.c)
+endif
 ifeq ($(CONFIG_CASE_USES_STA),1)
 STATION_SRCS := wifi-join/wifi_sta.c wifi-join/tx_health.c
 APP_SRCS_REL += $(filter-out $(APP_SRCS_REL),$(STATION_SRCS))
@@ -382,8 +400,13 @@ APP_CFLAGS := $(COMMON) \
 	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \
 	-I$(ROOT)/ports/netdev $(GPL_INC) $(BSP_INC) -Wall -Wextra
 
-FW_C := $(BUILD)/app/rtw8822b_fw.c
-FW_OBJ := $(BUILD)/app/rtw8822b_fw.o
+ifeq ($(CONFIG_WIFI_CHIP_8821C),1)
+FW_BASE := rtw8821c_fw
+else
+FW_BASE := rtw8822b_fw
+endif
+FW_C := $(BUILD)/app/$(FW_BASE).c
+FW_OBJ := $(BUILD)/app/$(FW_BASE).o
 APP_EXTRA_OBJS :=
 ifeq ($(CONFIG_CASE_USES_FIRMWARE),1)
 APP_EXTRA_OBJS += $(FW_OBJ)
@@ -437,7 +460,7 @@ $(BUILD)/netdev/lkpinetif_case.o: $(NETIF_DIR)/lkpinetif_case.c $(FLAG_STAMP)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(LWIP_WORLD_CFLAGS) -c $< -o $@
 
-$(FW_C): $(ROOT)/external/firmware/rtw88/rtw8822b_fw.bin $(ROOT)/tools/gen-firmware.py
+$(FW_C): $(ROOT)/external/firmware/rtw88/$(FW_BASE).bin $(ROOT)/tools/gen-firmware.py
 	@mkdir -p $(dir $@)
 	@python3 $(ROOT)/tools/gen-firmware.py $< $@
 
@@ -459,7 +482,7 @@ $(GPL_LIB): $(GPL_OBJS)
 	@$(AR) rcs $@ $^
 	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(GPL_OBJS))'
 
-gpl: $(GPL_LIB) $(KPI_PATCH_ORDER)
+gpl: $(GPL_LIB) $(GPL_MANIFEST) $(GPL_CHIP_MANIFEST) $(KPI_PATCH_ORDER)
 
 # --- link-time observation arms ---------------------------------------------
 # These are link flags, not configuration macros: the switches that used to be

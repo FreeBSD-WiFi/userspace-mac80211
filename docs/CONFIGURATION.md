@@ -37,6 +37,7 @@ without a separate configuration step.
 | Group | Symbols | Meaning |
 |---|---|---|
 | identity | `BSP_PROFILE` | BSP image profile name handed to the BSP build |
+| radio | `WIFI_CHIP_8822B`/`WIFI_CHIP_8821C` (choice) | one chip per image: rtw88 source manifest, firmware blob and USB identity; 8821CU is libusb-only |
 | platform | `BOARD_RK3568_ITX`, `CPU_OPP_BOOT`/`CPU_OPP_TOP` (choice), `CPU_HZ` (derived) | the only board; whether the image requests the top CPU operating point |
 | backend | `BACKEND_LIBUSB`/`BACKEND_CHERRYUSB` (choice), `USB_COMPLETION_POLL`, `USB_RECEIVE_RECOVERY`, `USB_RECEIVE_RECOVERY_LATE`, `USB_EP_DEPTH_1`/`_2` (choice), `USB_DRAIN_BAND` | which adapter is compiled and how deep/stubborn its transfer pipeline is |
 | direct backend geometry | `CHERRYUSB_STAGE_SIZE`, `CHERRYUSB_STAGE_SLOTS`, `CHERRYUSB_TRANSFER_SLOTS` (depend on the direct backend) | staging block size and pool sizes of the direct adapter |
@@ -50,6 +51,17 @@ without a separate configuration step.
 Every visible symbol has `help` text in `Kconfig`; `./make.rtos check-config`
 enforces that, and that the generated header does not redefine a name from the
 pinned wireless stack's fixed configuration (`manifests/config-mac80211.h`).
+
+### RTL8821CU / EHCI profile rules
+
+The 8821CU profiles (`rk3568-8821cu-probe`, `-scan`, `-fullscan`, `-join`,
+`-ap`, `-ap-wpa2`) all select `CONFIG_USB_EP_DEPTH_1`.  The EHCI HCD gives each
+in-flight URB its own QH while the endpoint has one shared data toggle, so a
+second URB on the same endpoint loses packets; `lkpi_usb_libusb` also caps the
+8821C bulk-IN length to 20 KiB, page-aligns it through bounce, and leaves the
+8822B/xHCI path at 32 KiB.  See `docs/devices/rtl8821cu.md` §5 in the
+repository root for the measured reason and evidence.  Do not copy these
+settings into the 8822BU profiles: that card is on xHCI and uses depth 2.
 
 ### Dependencies
 
@@ -130,7 +142,7 @@ another backend cannot be linked silently.
 ## The pinned stack's fixed configuration
 
 `manifests/config-mac80211.h` is not a profile setting.  It describes the
-feature set of the fetched wireless stack (station-only, 8822B USB, no
+feature set of the fetched wireless stack (station/AP, 8822B or 8821C USB, no
 netlink/wext/mesh/PM); changing it changes what the pinned component commits
 to, not a per-image choice.  It is copied to `build/gen/generated/autoconf.h`
 for the stack's own `<generated/autoconf.h>` include, and the generator refuses

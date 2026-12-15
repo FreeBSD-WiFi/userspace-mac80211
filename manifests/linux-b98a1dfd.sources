@@ -80,7 +80,9 @@ external/linux/lib/math/reciprocal_div.c
 # the first-party supplicant's algorithm source).
 external/linux/lib/crypto/aes.c
 
-# rtw88 8822BU USB (GPL-2.0 OR BSD-3-Clause)
+# rtw88 common USB core (GPL-2.0 OR BSD-3-Clause).  The chip-specific files
+# are selected by the profile's WIFI_CHIP choice and listed in
+# manifests/rtw88-8822b.sources or manifests/rtw88-8821c.sources.
 external/linux/drivers/net/wireless/realtek/rtw88/main.c
 external/linux/drivers/net/wireless/realtek/rtw88/mac80211.c
 external/linux/drivers/net/wireless/realtek/rtw88/util.c
@@ -97,7 +99,4 @@ external/linux/drivers/net/wireless/realtek/rtw88/sec.c
 external/linux/drivers/net/wireless/realtek/rtw88/bf.c
 external/linux/drivers/net/wireless/realtek/rtw88/sar.c
 external/linux/drivers/net/wireless/realtek/rtw88/regd.c
-external/linux/drivers/net/wireless/realtek/rtw88/rtw8822b.c
-external/linux/drivers/net/wireless/realtek/rtw88/rtw8822b_table.c
 external/linux/drivers/net/wireless/realtek/rtw88/usb.c
-external/linux/drivers/net/wireless/realtek/rtw88/rtw8822bu.c

@@ -12,6 +12,7 @@
 | GPL used-surface overlay | 同上 `components/liblinux80211` | `57a7fb1307bb` | `external/linuxkpi-gpl/` | GPL-2.0（18 个裁剪头） |
 | libusb 后端行为参考 | `../../../project_openipc_wcam/userspace-wifi-hal` | `282837bff1dd` | 只读参考，不构建 | BSD-3 |
 | rtw8822b 固件 | linux-firmware（kernel.org） | sha256 `a72da690597bfa99d8eb6fc2ab090d18d8ad92ac2befd35db1c9e3662d8d8418` | `external/firmware/rtw88/rtw8822b_fw.bin` | 厂商条款 |
+| rtw8821c 固件 | linux-firmware（kernel.org） | sha256 `2ef409bc418549fcf294061dd0cae1fc22fd9da79b60524950b25de18732f3f0`，139472 B | `external/firmware/rtw88/rtw8821c_fw.bin` | 厂商条款 |
 
 CherryUSB 的 pin 在 BSP（`../cherryusb/`），不在本仓。
 LinuxKPI 的逐文件处置在 `linuxkpi.tsv`；GPL 头不落盘，由 `LINUX_KERNEL_DIR/include` 提供。

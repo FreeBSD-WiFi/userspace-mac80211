@@ -45,6 +45,8 @@
 #define CONFIG_RTW88_CORE		1
 #define CONFIG_RTW88_8822B		1
 #define CONFIG_RTW88_8822BU		1
+#define CONFIG_RTW88_8821C		1
+#define CONFIG_RTW88_8821CU		1
 #define CONFIG_RTW88_USB		1
 
 /* --- linuxkpi ------------------------------------------------------------- */

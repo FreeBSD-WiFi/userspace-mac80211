@@ -2,13 +2,13 @@
 /*
  * @file    wifi_radio.c
  * @brief   The radio bring-up every wireless case shares, independent of the
- *          WPA role.
+ *          chip and the WPA role.
  *
- * This file was split out of wifi_sta.c (2026-12-15, ADR-0012) because the AP
- * case needs the same probe/firmware/ef80/wlan0 sequence as the station case
- * but must not compile the station flow.  The pieces are unchanged: the locked
- * console, the KPI log sink, the firmware registration, the USB bring-up, the
- * wlan0 wait, dev_open and the wiphy hand-off.
+ * This file was split out of wifi_sta.c (2026-12-15, ADR-0012) because the
+ * AP/scan cases need the same probe/firmware/efuse/netdev sequence without the
+ * station flow.  The chip identity, firmware and bus come from wifi_chip.h;
+ * wifi_radio_probe() stops after the netdev and wiphy exist, while
+ * wifi_radio_attach() adds dev_open and the EAPOL egress bind for STA/AP.
  *
  * The 8822BU resets its USB after the first firmware boot (Linux GT shows the
  * same disconnect and a second probe); the wait below follows that shape.  The
@@ -39,7 +39,12 @@
 #include "fw_registry.h"
 #include "wifi_sta.h"
 #include "wifi_radio.h"
+#include "wifi_chip.h"
 #include "linux80211/nl80211_probe.h"
+
+#if WIFI_CHIP_HAS_ZEROCD
+#include "wifi_zerocd.h"
+#endif
 
 #include <linux/netdevice.h>
 #include <net/cfg80211.h>
@@ -58,13 +63,6 @@
 #define WIFI_RADIO_HAS_HOSTAP_CONSOLE 0
 #endif
 
-#define PROBE_VID	0x0bdaU
-#define PROBE_PID	0xb82cU
-#define PROBE_INTF	2U
-#define PROBE_BUS	WIFI_STA_BUS
-
-extern const unsigned char rtw8822b_fw_data[];
-extern const size_t rtw8822b_fw_size;
 extern void lkpi_usb_init(void);
 extern void lkpi_log_sink_register(void (*sink)(ulog_level_t level,
     const char *line));
@@ -239,7 +237,7 @@ struct wiphy *g_wiphy;
 /* --- USB bring-up (same shape as wifi-scan) ------------------------------- */
 
 static int
-bring_up_wlan(void)
+bring_up_wlan(const char *tag)
 {
 	int rc, i;
 
@@ -249,13 +247,14 @@ bring_up_wlan(void)
 	 * probe's first control transfer goes through this be_ops. */
 	lkpi_usb_cherryusb_init();
 #endif
-	if (usb_board_init(PROBE_BUS) != 0)
+	if (usb_board_init(WIFI_CHIP_BUS) != 0)
 		return -1;
-	rc = usbh_initialize((uint8_t)PROBE_BUS, usb_board_reg_base(PROBE_BUS),
+	rc = usbh_initialize((uint8_t)WIFI_CHIP_BUS,
+	    usb_board_reg_base(WIFI_CHIP_BUS),
 	    usb_board_event_handler);
 	if (rc != 0)
 		return -1;
-	usb_board_after_start((uint8_t)PROBE_BUS);
+	usb_board_after_start((uint8_t)WIFI_CHIP_BUS);
 
 #if WIFI_BACKEND_CHERRYUSB
 	/* The 8822BU resets its USB after the first firmware boot (Linux GT
@@ -269,7 +268,7 @@ bring_up_wlan(void)
 		unsigned int stable = 0u;
 
 		for (i = 0; i < 300; i++) {
-			g_dev = dev_get_by_name(&init_net, "wlan0");
+			g_dev = dev_get_by_name(&init_net, WIFI_CHIP_NETDEV);
 			if (g_dev != NULL) {
 				stable++;
 				if (stable >= 2u)
@@ -282,17 +281,29 @@ bring_up_wlan(void)
 		}
 		if (g_dev == NULL || stable < 2u)
 			return -1;
-		usb_console_line("wlan0 ready waited_ms=%u", waited_ms);
+		usb_console_line("%s ready waited_ms=%u", WIFI_CHIP_NETDEV,
+		    waited_ms);
 		return 0;
 	}
 #else
+	/* RTL8821CU starts as ZeroCD 0bda:1a2b on a cold boot; switch it to
+	 * 0bda:c820 and wait for the hub thread to re-enumerate before the
+	 * class hook is allowed to claim interface 2. */
+#if WIFI_CHIP_HAS_ZEROCD
+	{
+		int switched = 0;
+
+		if (wifi_zerocd_ensure(tag, &switched) != 0)
+			return -1;
+	}
+#endif
 	for (int attempt = 0; attempt < 3; attempt++) {
-		/* 8822BU resets its USB after the first firmware boot (Linux GT
-		 * shows the same disconnect and a second probe); wait for wlan0
-		 * and detach/re-attach on the new device if needed. */
+		/* The 8822BU (and the 8821CU after its first firmware boot) can
+		 * reset its USB; wait for the netdev and detach/re-attach on the
+		 * new device if needed. */
 		for (i = 0; i < 200; i++) {
-			rc = lkpi_usb_libusb_attach(NULL, PROBE_VID, PROBE_PID,
-			    PROBE_INTF);
+			rc = lkpi_usb_libusb_attach(NULL, WIFI_CHIP_VID,
+			    WIFI_CHIP_PID, WIFI_CHIP_INTF);
 			if (rc == 0)
 				break;
 			(void)osDelay(100u);
@@ -302,7 +313,7 @@ bring_up_wlan(void)
 			continue;
 		}
 		for (i = 0; i < 100; i++) {
-			g_dev = dev_get_by_name(&init_net, "wlan0");
+			g_dev = dev_get_by_name(&init_net, WIFI_CHIP_NETDEV);
 			if (g_dev != NULL)
 				return 0;
 			(void)osDelay(100u);
@@ -335,7 +346,7 @@ wifi_radio_hostap_sink(const char *line)
 #endif
 
 int
-wifi_radio_attach(const char *tag)
+wifi_radio_probe(const char *tag)
 {
 	int rc;
 
@@ -349,32 +360,26 @@ wifi_radio_attach(const char *tag)
 	lkpi_usb_force_sync_set(false);
 	lkpi_module_init_run();
 
-	rc = lkpi_fw_register("rtw88/rtw8822b_fw.bin", rtw8822b_fw_data,
-	    rtw8822b_fw_size);
-	wifi_say_tag_hex(tag, "firmware bytes=", (unsigned)rtw8822b_fw_size);
+	usb_console_line("%s: chip=%s bus=%u", tag, WIFI_CHIP_NAME,
+	    (unsigned)WIFI_CHIP_BUS);
+	usb_console_line("%s: firmware name=%s", tag, WIFI_CHIP_FW_NAME);
+	rc = lkpi_fw_register(WIFI_CHIP_FW_NAME, WIFI_CHIP_FW_DATA,
+	    WIFI_CHIP_FW_SIZE);
+	wifi_say_tag_hex(tag, "firmware bytes=", (unsigned)WIFI_CHIP_FW_SIZE);
+	wifi_say_tag_hex(tag, "firmware register rc=", (unsigned)rc);
 	if (rc != 0) {
 		usb_console_line("%s: FAIL firmware register", tag);
 		return -1;
 	}
 	lkpi_usb_init();
+	wifi_say_tag_hex(tag, "usb drivers=", lkpi_usb_driver_count_get());
 	/* set before the engine starts its drain thread (first submission) */
 	lkpi_usb_drain_prio_band_set(WIFI_USB_DRAIN_BAND);
-	if (bring_up_wlan() != 0) {
-		usb_console_line("%s: FAIL wlan0 bring-up", tag);
+	if (bring_up_wlan(tag) != 0) {
+		usb_console_line("%s: FAIL %s bring-up", tag, WIFI_CHIP_NETDEV);
 		return -1;
 	}
 	wifi_say_tag_mac(tag, "mac=", g_dev->dev_addr);
-	if (dev_open(g_dev) != 0) {
-		usb_console_line("%s: FAIL dev_open", tag);
-		return -1;
-	}
-	if (lkpinetif_bind("wlan0") != 0) {
-		usb_console_line("%s: FAIL egress bind", tag);
-		return -1;
-	}
-#if !WIFI_BACKEND_CHERRYUSB
-	lkpi_usb_libusb_stats_reset();
-#endif
 	g_wiphy = g_dev->ieee80211_ptr != NULL ?
 	    g_dev->ieee80211_ptr->wiphy : NULL;
 	if (g_wiphy == NULL) {
@@ -384,8 +389,39 @@ wifi_radio_attach(const char *tag)
 	return 0;
 }
 
+#if defined(CONFIG_CASE_USES_NETIF)
+int
+wifi_radio_attach(const char *tag)
+{
+	int rc;
+
+	if (tag == NULL)
+		return -1;
+	if (wifi_radio_probe(tag) != 0)
+		return -1;
+	if (dev_open(g_dev) != 0) {
+		usb_console_line("%s: FAIL dev_open", tag);
+		return -1;
+	}
+	if (lkpinetif_bind(WIFI_CHIP_NETDEV) != 0) {
+		usb_console_line("%s: FAIL egress bind", tag);
+		return -1;
+	}
+#if !WIFI_BACKEND_CHERRYUSB
+	lkpi_usb_libusb_stats_reset();
+#endif
+	return 0;
+}
+#endif /* CONFIG_CASE_USES_NETIF */
+
 struct net_device *
 wifi_sta_netdev(void)
+{
+	return g_dev;
+}
+
+struct net_device *
+wifi_radio_netdev(void)
 {
 	return g_dev;
 }
@@ -394,4 +430,19 @@ struct wiphy *
 wifi_radio_wiphy(void)
 {
 	return g_wiphy;
+}
+
+void
+wifi_radio_usb_zlp(const char *tag)
+{
+#if !WIFI_BACKEND_CHERRYUSB
+	struct lkpi_usb_libusb_stats usb;
+
+	lkpi_usb_libusb_stats_get(&usb);
+	usb_console_line("%s: usb_zlp eligible=%lu submit=%lu complete=%lu "
+	    "error=%lu", tag, usb.zlp_eligible, usb.zlp_submits,
+	    usb.zlp_completions, usb.zlp_errors);
+#else
+	(void)tag;
+#endif
 }

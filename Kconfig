@@ -96,6 +96,34 @@ config BACKEND_CHERRYUSB
 
 endchoice
 
+# --- radio chip -------------------------------------------------------------
+
+choice WIFI_CHIP
+	prompt "Wi-Fi chip"
+	default WIFI_CHIP_8822B
+	help
+	  One image is built for one chip.  The chip selects the rtw88 source
+	  set, the firmware blob and the USB identity the radio cases bind.
+	  RTL8822BU is the original xHCI1/0bda:b82c line; RTL8821CU is the
+	  EHCI1/0bda:c820 line that starts as its ZeroCD 0bda:1a2b.
+
+config WIFI_CHIP_8822B
+	bool "RTL8822BU (0bda:b82c, xHCI1, no ZeroCD)"
+	help
+	  The existing RTL8822BU support: no ZeroCD, busid 3, rtw8822b_fw.bin.
+	  All profiles that do not select a chip continue to get this one.
+
+config WIFI_CHIP_8821C
+	bool "RTL8821CU (ZeroCD 0bda:1a2b -> 0bda:c820, EHCI1, libusb only)"
+	help
+	  RTL8821CU on the EHCI1 four-port hub: initial ZeroCD 0bda:1a2b is
+	  switched to 0bda:c820 before the class hook attaches, busid 1,
+	  rtw8821c_fw.bin.  The first support round is libusb-only; the direct
+	  CherryUSB backend and throughput images reject this chip at compile
+	  time.
+
+endchoice
+
 config USB_COMPLETION_POLL
 	bool "install the lost-completion poll seam"
 	default y
@@ -350,13 +378,15 @@ choice CASE
 config CASE_PROBE
 	bool "probe: bring the radio up and attach the driver"
 	help
-	  Enumerate the RTL8822BU, load no firmware and attach the libusb class
-	  hook; exercises class hook -> control path -> engine -> backend.
-	  Smallest image; the bring-up smoke test.
+	  Enumerate the selected chip (RTL8821CU additionally runs its ZeroCD
+	  switch), load no firmware and attach the libusb class hook; exercises
+	  class hook -> control path -> engine -> backend.  Smallest image; the
+	  bring-up smoke test.
 
 config CASE_SCAN
 	bool "scan: scan the configured band"
 	select CASE_USES_FIRMWARE
+	select CASE_USES_RADIO
 	help
 	  Real rtw88: firmware download, efuse/MAC, chip init, a cfg80211 scan
 	  and the BSS list.  No station join.
@@ -364,6 +394,7 @@ config CASE_SCAN
 config CASE_FULLSCAN
 	bool "full scan: scan every supported channel"
 	select CASE_USES_FIRMWARE
+	select CASE_USES_RADIO
 	help
 	  The scan case without the band filter; reads cfg80211's BSS list after
 	  the sweep instead of printing one band.
@@ -396,11 +427,12 @@ config CASE_AP
 	select CASE_USES_FIRMWARE
 	select CASE_USES_PSK if AP_WPA2
 	help
-	  The RTL8822BU becomes a 2.4 GHz AP.  The AP MLME is the imported NXP
-	  hostapd tree, not a first-party state machine: beaconing, auth/assoc and
-	  the AP-side 4-way all run in hostapd over the same nl80211/cfg80211 face
-	  the station cases use.  The image brings the interface up with the
-	  hostapd entry, prints the case anchors and then serves one client.
+	  The selected chip becomes a 2.4 GHz AP.  The AP MLME is the imported
+	  NXP hostapd tree, not a first-party state machine: beaconing,
+	  auth/assoc and the AP-side 4-way all run in hostapd over the same
+	  nl80211/cfg80211 face the station cases use.  The image brings the
+	  interface up with the hostapd entry, prints the case anchors and then
+	  serves one client.
 
 endchoice
 
@@ -419,8 +451,9 @@ config CASE_USES_RADIO
 	help
 	  Hidden: this case compiles the radio bring-up shared by every radio image
 	  (apps/wifi-join/wifi_radio.c: console/lock, KPI init, firmware, USB,
-	  wlan0) and the hostap console binding.  Selected by the station/AP cases;
-	  not a user knob.
+	  netdev wait, ZeroCD when the chip has it) and the hostap console
+	  binding.  Selected by the scan/fullscan/station/AP cases; not a user
+	  knob.
 
 config CASE_USES_STA
 	bool
@@ -446,8 +479,8 @@ config CASE_USES_NETIF
 config CASE_USES_FIRMWARE
 	bool
 	help
-	  Hidden: this case loads the pinned rtw8822b firmware blob.  Selected by
-	  the case; not a user knob.
+	  Hidden: this case loads the pinned firmware blob of the selected chip.
+	  Selected by the case; not a user knob.
 
 config CASE_APP
 	string

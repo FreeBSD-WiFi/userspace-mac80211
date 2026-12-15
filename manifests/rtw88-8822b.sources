@@ -1,0 +1,5 @@
+# rtw88 RTL8822BU chip sources (GPL-2.0 OR BSD-3-Clause).
+# Appended after manifests/linux-b98a1dfd.sources when WIFI_CHIP_8822B.
+external/linux/drivers/net/wireless/realtek/rtw88/rtw8822b.c
+external/linux/drivers/net/wireless/realtek/rtw88/rtw8822b_table.c
+external/linux/drivers/net/wireless/realtek/rtw88/rtw8822bu.c

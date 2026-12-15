@@ -25,6 +25,7 @@
 #
 # lever	source	values	default	target	alias	disposition	note
 APP	make	probe|scan|fullscan|join|tput	wifi-tput	CASE_PROBE/CASE_SCAN/CASE_FULLSCAN/CASE_JOIN/CASE_TPUT -> CASE_APP, CASE_USES_STA, CASE_USES_NETIF, CASE_USES_FIRMWARE	-	profile	one case per image; dependencies are Kconfig selects
+WIFI_CHIP	make	8822b|8821c	8822b	WIFI_CHIP_8822B/WIFI_CHIP_8821C	-	profile	one chip per image; 8821CU selects rtw88-8821c.sources and rtw8821c_fw.bin, libusb only
 BACKEND	make+env	libusb|cherryusb	libusb	BACKEND_LIBUSB/BACKEND_CHERRYUSB	WIFI_BACKEND_CHERRYUSB,CONFIG_USBHOST_LIBUSB,CONFIG_USBHOST_NO_LIBUSB	profile	also drives the BSP LIBUSB handshake
 STAGE_SIZE	make+env	int	32768	CHERRYUSB_STAGE_SIZE (depends BACKEND_CHERRYUSB)	CONFIG_LKPI_USB_CHERRYUSB_STAGE_SIZE	profile	direct backend only; 32768 in rk3568-8822bu-tput-chu
 STAGE_SLOTS	make+env	int	8	CHERRYUSB_STAGE_SLOTS	CONFIG_LKPI_USB_CHERRYUSB_STAGE_SLOTS	profile	direct backend only

@@ -8,7 +8,7 @@ fetched from recorded pins and never committed:
 | GPL wireless stack and driver (Linux tree) | `LINUX_KERNEL_DIR` (default `external/linux`) | `tools/fetch-linux.sh` |
 | BSD LinuxKPI compatibility layer | `LINUXKPI_DIR` (default `external/linuxkpi`) | `tools/fetch-linuxkpi.sh` |
 | Used-surface GPL header overlay | `LINUXKPI_GPL_DIR` (default `external/linuxkpi-gpl`) | same script |
-| RTL8822B firmware blob | - | `tools/fetch-firmware.sh` |
+| RTL8822B / RTL8821C firmware blobs | - | `tools/fetch-firmware.sh` (`--chip 8822b|8821c`) |
 | Board support package | `BSP` (default the sibling directory) | separate repository |
 
 ## Prerequisites

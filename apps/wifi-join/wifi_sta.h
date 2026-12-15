@@ -1,12 +1,11 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * @file    wifi_sta.h
- * @brief   The 8822BU station bring-up shared by the board cases.
+ * @brief   The station bring-up shared by the board cases (selected chip).
  *
  * One home for the sequence every radio case needs before it can measure or
  * judge anything: log sink, KPI init, firmware registration, USB bring-up
- * (the direct CherryUSB backend by default for the throughput/join cases, the
- * libusb backend when built explicitly), rtw88 probe and wlan0, the
+ * (the selected backend and chip), rtw88 probe and the radio netdev, the
  * WPA2-PSK/CCMP join (scan -> RSN check -> auth/assoc -> 4-way -> key install
  * -> port authorized) and the static netif.
  * The S5 join case and the S5 throughput case both call this file; a fix lands
@@ -25,6 +24,7 @@
 
 #include "lkpinetif_seam.h"
 #include "wifi_radio.h"
+#include "wifi_chip.h"
 
 /* The bench AP and the static station address used by the S5/S6 cases. */
 #define WIFI_STA_AP_SSID	"labwifi-ar-ht20s"
@@ -33,9 +33,10 @@
 #define WIFI_STA_MASK		"255.255.255.0"
 #define WIFI_STA_GW		"192.168.99.1"
 #define WIFI_STA_TCP_PORT	5001U
-/* The USB bus the 8822BU sits on (xHCI1, `0bda:b82c`); the cases read the
- * controller counters for this bus through the board glue. */
-#define WIFI_STA_BUS		3U
+/* The USB bus the selected chip sits on.  Kept as the legacy station name for
+ * the 8822B throughput counters; 8821C throughput images are out of scope and
+ * rejected in wifi_chip.h. */
+#define WIFI_STA_BUS		WIFI_CHIP_BUS
 
 /* Case-facing console line: the BSP library's log macros and the USB host
  * stack's own log calls resolve to this symbol, so it must stay non-static and

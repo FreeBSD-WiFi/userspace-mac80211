@@ -13,7 +13,10 @@ data = src.read_bytes()
 if not data:
     raise SystemExit(f"empty firmware: {src}")
 
-name = "rtw8822b_fw"
+# The C symbol is the blob's basename: rtw8822b_fw.bin -> rtw8822b_fw_data,
+# rtw8821c_fw.bin -> rtw8821c_fw_data.  Keep the existing 8822B output byte for
+# byte identical.
+name = src.stem
 lines = [
     "/* Generated from %s; do not edit. */" % src.name,
     "#include <stddef.h>",

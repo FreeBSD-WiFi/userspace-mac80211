@@ -207,6 +207,10 @@ struct lkpi_usb_libusb_stats {
 	unsigned long	completions;
 	unsigned long	errors;
 	unsigned long	timeouts;	/* -110 class: the E7 signal */
+	unsigned long	zlp_eligible;	/* OUT URBs whose length hit a maxp boundary */
+	unsigned long	zlp_submits;
+	unsigned long	zlp_completions;
+	unsigned long	zlp_errors;
 	unsigned long	cancels;
 	unsigned long long bytes_out;
 	unsigned long long bytes_in;

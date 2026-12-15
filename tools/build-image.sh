@@ -100,6 +100,29 @@ BSP_PROFILE="$(cfg BSP_PROFILE)"
 APP="$(cfg CASE_APP)"
 LIBUSB=1
 [ "$(cfg BACKEND_CHERRYUSB)" = "1" ] && LIBUSB=0
+WIFI_CHIP=8822b
+[ "$(cfg WIFI_CHIP_8821C)" = "1" ] && WIFI_CHIP=8821c
+if [ "$WIFI_CHIP" = 8822b ]; then
+	FW_NAME=rtw8822b_fw.bin
+else
+	FW_NAME=rtw8821c_fw.bin
+fi
+FW_CASE="$(cfg CASE_USES_FIRMWARE)"
+if [ "$FW_CASE" = "1" ]; then
+	FW_PATH="$ROOT/external/firmware/rtw88/$FW_NAME"
+	[ -f "$FW_PATH" ] || {
+		echo "build-image: missing firmware $FW_PATH" >&2
+		echo "  run tools/fetch-firmware.sh --chip $WIFI_CHIP" >&2
+		exit 1
+	}
+	FW_EXPECT="$(awk -v n="rtw88/$FW_NAME" '$2 == n {print $1}' \
+		"$ROOT/manifests/firmware.sha256" | head -n1)"
+	FW_HAVE="$(sha256sum "$FW_PATH" | cut -d' ' -f1)"
+	[ -n "$FW_EXPECT" ] && [ "$FW_EXPECT" = "$FW_HAVE" ] || {
+		echo "build-image: firmware hash mismatch for $FW_NAME: $FW_HAVE != ${FW_EXPECT:-<missing manifest row>}" >&2
+		exit 1
+	}
+fi
 BITE="$(cfg BSP_USB_BITE)"
 FREEZE="$(cfg DIAG_FREEZE_PROBE)"
 [ "$FREEZE" = "1" ] || FREEZE=0
@@ -164,7 +187,7 @@ if [ "$(cfg CASE_USES_PSK)" = 1 ]; then
 		exit 2
 	}
 fi
-echo "build-image: profile=$PROFILE hash=$CONFIG_HASH app=$APP backend=$([ "$LIBUSB" = 1 ] && echo libusb || echo cherryusb) netbuf=$NETBUF lwiperf=${LWIPERF}s"
+echo "build-image: profile=$PROFILE hash=$CONFIG_HASH chip=$WIFI_CHIP app=$APP backend=$([ "$LIBUSB" = 1 ] && echo libusb || echo cherryusb) netbuf=$NETBUF lwiperf=${LWIPERF}s"
 
 # 1) BSP library.  The BSP builds itself into this build directory (BUILD is in
 # the environment), so the stack links THAT library and its flag file, never a
@@ -245,6 +268,10 @@ if pin_file.is_file():
             k, _, v = line.partition("=")
             pin[k.strip()] = v.strip()
 image = build / "rtos.bin"
+chip_8821c = cfg.get("WIFI_CHIP_8821C") == "1"
+fw_name = ("rtw8821c_fw.bin" if chip_8821c else "rtw8822b_fw.bin") \
+    if cfg.get("CASE_USES_FIRMWARE") == "1" else None
+fw_path = root / "external/firmware/rtw88" / fw_name if fw_name else None
 data = {
     "schema": 1,
     "profile": profile,
@@ -261,9 +288,9 @@ data = {
         "linux": "b98a1dfd4661670b9e16d9c74da43e0389ef7e62",
         "linuxkpi": "57a7fb1307bba0c9b54279d915a348ea9274c009",
     },
-    "firmware_sha256": hashlib.sha256(
-        (root / "external/firmware/rtw88/rtw8822b_fw.bin").read_bytes()
-    ).hexdigest() if (root / "external/firmware/rtw88/rtw8822b_fw.bin").is_file() else None,
+    "firmware_name": fw_name,
+    "firmware_sha256": hashlib.sha256(fw_path.read_bytes()).hexdigest()
+    if fw_path is not None and fw_path.is_file() else None,
     "image": {
         "sha256": hashlib.sha256(image.read_bytes()).hexdigest(),
         "bytes": image.stat().st_size,

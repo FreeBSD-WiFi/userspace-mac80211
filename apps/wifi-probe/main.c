@@ -1,14 +1,16 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
- * wifi-probe - board E2 for the libusb backend/class hook.
+ * wifi-probe - M1/E2 for the libusb backend/class hook.
  *
  * It starts the xHCI1 controller, lets usbh_initialize() create the libusb
  * event thread, then attaches the libusb class hook. A minimal usb_driver in
- * this file matches 0bda:b82c and reads the device descriptor through the
+ * this file matches the selected chip and reads the device descriptor through the
  * Linux usb_control_msg path; that exercises the whole chain
  *   class hook -> lkpi_usb_probe_drivers -> usb_control_msg
  *   -> engine -> lkpi_usb_be_ops -> BSP libusb -> xHCI
- * without any GPL stack object.
+ * without any GPL stack object.  For RTL8821CU the app runs the first-party
+ * ZeroCD switch before attaching, so the M1 evidence carries both identities
+ * and the full descriptor/topology.
  */
 #include <stdarg.h>
 #include <stdint.h>
@@ -27,16 +29,16 @@
 #include "lkpi_usb_libusb.h"
 
 #include "linuxkpi_usb.h"
+#include "wifi_chip.h"
 
 #include <linux/usb.h>
 
+#if WIFI_CHIP_HAS_ZEROCD
+#include "wifi_zerocd.h"
+#endif
+
 extern void lkpi_log_sink_register(void (*sink)(ulog_level_t level,
     const char *line));
-
-#define PROBE_VID	0x0bdaU
-#define PROBE_PID	0xb82cU
-#define PROBE_INTF	2U
-#define PROBE_BUS	3U
 
 static volatile int g_control_rc = -1;
 
@@ -82,7 +84,8 @@ probe(struct usb_interface *intf, const struct usb_device_id *id)
 	int rc;
 
 	(void)id;
-	uart_early_puts("wifi-probe: probe vid=0bda pid=b82c\n");
+	usb_console_line("wifi-probe: probe chip=%s vid=%04x pid=%04x",
+	    WIFI_CHIP_NAME, WIFI_CHIP_VID, WIFI_CHIP_PID);
 	say_hex("wifi-probe: intf=",
 	    (unsigned)intf->cur_altsetting->desc.bInterfaceNumber);
 	say_hex("wifi-probe: endpoints=",
@@ -105,7 +108,7 @@ probe(struct usb_interface *intf, const struct usb_device_id *id)
 }
 
 static const struct usb_device_id probe_ids[] = {
-	{ USB_DEVICE(PROBE_VID, PROBE_PID) },
+	{ USB_DEVICE(WIFI_CHIP_VID, WIFI_CHIP_PID) },
 	{ }
 };
 
@@ -132,33 +135,57 @@ runner(void *arg)
 	say_hex("wifi-probe: usb_register rc=", (unsigned)rc);
 	(void)lctx;
 
-	if (usb_board_init(PROBE_BUS) != 0) {
+	if (usb_board_init(WIFI_CHIP_BUS) != 0) {
 		uart_early_puts("wifi-probe: FAIL board init\n");
 		goto park;
 	}
-	rc = usbh_initialize((uint8_t)PROBE_BUS, usb_board_reg_base(PROBE_BUS),
+	rc = usbh_initialize((uint8_t)WIFI_CHIP_BUS,
+	    usb_board_reg_base(WIFI_CHIP_BUS),
 	    usb_board_event_handler);
 	say_hex("wifi-probe: usbh_initialize rc=", (unsigned)rc);
 	if (rc != 0) {
 		uart_early_puts("wifi-probe: FAIL usbh_initialize\n");
 		goto park;
 	}
-	usb_board_after_start((uint8_t)PROBE_BUS);
+	usb_board_after_start((uint8_t)WIFI_CHIP_BUS);
+
+#if WIFI_CHIP_HAS_ZEROCD
+	{
+		int switched = 0;
+
+		rc = wifi_zerocd_ensure("wifi-probe", &switched);
+		say_hex("wifi-probe: zerocd rc=", (unsigned)rc);
+		if (rc != 0) {
+			uart_early_puts("wifi-probe: FAIL M1 ZeroCD\n");
+			goto park;
+		}
+	}
+#endif
 
 	/* usbh_initialize() created the libusb context/event thread, but the
 	 * device enumerates asynchronously; poll the attach (bounded) until the
-	 * 8822BU appears. */
+	 * selected chip appears. */
 	for (int i = 0; i < 100; i++) {
-		rc = lkpi_usb_libusb_attach(NULL, PROBE_VID, PROBE_PID, PROBE_INTF);
+		rc = lkpi_usb_libusb_attach(NULL, WIFI_CHIP_VID, WIFI_CHIP_PID,
+		    WIFI_CHIP_INTF);
 		if (rc == 0)
 			break;
 		(void)osDelay(100u);
 	}
 	say_hex("wifi-probe: attach rc=", (unsigned)rc);
-	if (rc == 0 && g_control_rc == 18)
+	if (rc == 0 && g_control_rc == 18) {
+#if defined(CONFIG_WIFI_CHIP_8821C)
+		uart_early_puts("wifi-probe: PASS M1\n");
+#else
 		uart_early_puts("wifi-probe: PASS E2\n");
-	else
+#endif
+	} else {
+#if defined(CONFIG_WIFI_CHIP_8821C)
+		uart_early_puts("wifi-probe: FAIL M1\n");
+#else
 		uart_early_puts("wifi-probe: FAIL E2\n");
+#endif
+	}
 
 park:
 	for (;;)

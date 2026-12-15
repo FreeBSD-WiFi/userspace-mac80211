@@ -33,6 +33,33 @@ static struct lkpi_usb_libusb_stats g_stats;
 static struct lkpi_usb_libusb *g_backend;
 
 /*
+ * EHCI splits a bulk URB into qTDs and cannot report a short packet that
+ * lands in the first qTD of a chained URB without corrupting the stream: the
+ * second qTD still writes at its fixed offset, and the completion length
+ * counts both qTDs.  rtw88's 32 KiB receive URB therefore loses every packet
+ * after the first 20 KiB qTD boundary on this EHCI port.  A 20 KiB transfer
+ * fits one qTD; this is the same 20480-byte receive-buffer shape that made
+ * the earlier 8821CU/EHCI bring-up pass (usb.md, "EHCI 大块 bulk 的 16 KiB 墙").
+ * Keep the 8822BU/xHCI path at its full 32 KiB buffer.
+ */
+#if defined(CONFIG_WIFI_CHIP_8821C)
+#define LKPI_USB_BULK_IN_CAP	20480u
+#else
+#define LKPI_USB_BULK_IN_CAP	0u
+#endif
+
+static size_t
+bulk_in_len(const struct lkpi_usb_be_urb *be, int in,
+	    int type)
+{
+	if (LKPI_USB_BULK_IN_CAP != 0u && in &&
+	    type == USB_ENDPOINT_XFER_BULK &&
+	    be->transfer_buffer_length > LKPI_USB_BULK_IN_CAP)
+		return LKPI_USB_BULK_IN_CAP;
+	return be->transfer_buffer_length;
+}
+
+/*
  * The URB ledger (WIFI_URBLEDGER, see lkpi_usb_libusb.h): a per-slot
  * transition ring. The writers sit in the submit callback/kill paths and take
  * one short critical section, which is the same synchronization the
@@ -667,11 +694,18 @@ bounce_free(void *p)
 }
 
 static bool
-needs_bounce(const void *p, size_t len)
+needs_bounce(const void *p, size_t len, int in)
 {
 	if (len == 0)
 		return false;
 	if (((uintptr_t)p & (LKPI_USB_BOUNCE_ALIGN - 1U)) != 0)
+		return true;
+	/* The capped 20 KiB receive transfer must also be page-aligned: the
+	 * EHCI port slices at 0x5000 - (addr & 0xfff), so a 64-byte-aligned
+	 * buffer with a non-zero page offset would split into two qTDs and
+	 * recreate the short-packet hole.  The bounce block is 32 KiB aligned. */
+	if (in && LKPI_USB_BULK_IN_CAP != 0u &&
+	    (((uintptr_t)p & 0xfffU) + len) > 0x5000U)
 		return true;
 	/* a 64 B-aligned buffer that crosses a 64 KB boundary would make the
 	 * port split the TD in two; bounce it so the staging block's 32 KB
@@ -881,6 +915,10 @@ xfer_cb(struct libusb_transfer *xfer)
 		enum libusb_transfer_status st = xfer->status == LIBUSB_TRANSFER_COMPLETED ?
 		    (enum libusb_transfer_status)slot->data_status : xfer->status;
 
+		if (xfer->status == LIBUSB_TRANSFER_COMPLETED)
+			g_stats.zlp_completions++;
+		else
+			g_stats.zlp_errors++;
 		slot_finish(ctx, slot, st, slot->data_actual);
 		return;
 	}
@@ -939,8 +977,11 @@ xfer_cb(struct libusb_transfer *xfer)
 		zrc = libusb_submit_transfer(slot->zlp);
 		usb_ledger(LKPI_USB_EV_ZLP, (unsigned int)(slot - ctx->slots),
 		    slot->dir_in, ep->addr, 0u, zrc, slot->be);
-		if (zrc == 0)
+		if (zrc == 0) {
+			g_stats.zlp_submits++;
 			return;
+		}
+		g_stats.zlp_errors++;
 	}
 	slot_finish(ctx, slot, xfer->status, xfer->actual_length);
 }
@@ -952,6 +993,7 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	struct lkpi_usb_libusb_slot *slot;
 	void *buf = be->transfer_buffer;
 	int in = (ep->addr & USB_DIR_IN) != 0;
+	size_t len = bulk_in_len(be, in, ep->type);
 	int rc;
 
 	slot = slot_alloc(ctx, be, in);
@@ -961,9 +1003,11 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	slot->zlp_pending = (be->transfer_flags & LKPI_USB_BE_URB_ZERO_PACKET) != 0 &&
 	    be->transfer_buffer_length != 0 && ep->maxp != 0 &&
 	    (be->transfer_buffer_length % ep->maxp) == 0;
+	if (slot->zlp_pending)
+		g_stats.zlp_eligible++;
 
-	if (needs_bounce(buf, be->transfer_buffer_length)) {
-		slot->bounce = bounce_alloc(be->transfer_buffer_length);
+	if (needs_bounce(buf, len, in)) {
+		slot->bounce = bounce_alloc(len);
 		if (slot->bounce == NULL) {
 			g_stats.bounce_fails++;
 			slot_release(ctx, slot);
@@ -971,10 +1015,10 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 		}
 		g_stats.bounce_allocs++;
 		g_stats.bounce_bytes +=
-		    (unsigned long long)be->transfer_buffer_length;
+		    (unsigned long long)len;
 		slot->bounce_in = in;
 		if (!in && buf != NULL)
-			memcpy(slot->bounce, buf, be->transfer_buffer_length);
+			memcpy(slot->bounce, buf, len);
 		buf = slot->bounce;
 	} else {
 		g_stats.aligned_runs++;
@@ -982,10 +1026,10 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 
 	if (ep->type == USB_ENDPOINT_XFER_INT)
 		libusb_fill_interrupt_transfer(slot->xfer, ctx->handle, ep->addr,
-		    buf, (int)be->transfer_buffer_length, xfer_cb, slot, 0);
+		    buf, (int)len, xfer_cb, slot, 0);
 	else
 		libusb_fill_bulk_transfer(slot->xfer, ctx->handle, ep->addr,
-		    buf, (int)be->transfer_buffer_length, xfer_cb, slot, 0);
+		    buf, (int)len, xfer_cb, slot, 0);
 
 	/* The age starts at the submit, not at the staging copy: the question is
 	 * how long the controller and the device hold the buffer. */
@@ -994,7 +1038,7 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	if (rc == 0) {
 		usb_ledger(LKPI_USB_EV_SUBMIT,
 		    (unsigned int)(slot - ctx->slots), in, ep->addr,
-		    be->transfer_buffer_length, 0, be);
+		    (uint32_t)len, 0, be);
 		rearm_note_submit(ep->addr);
 	}
 	if (rc != 0) {
@@ -1016,21 +1060,22 @@ submit_sync(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	void *buf = be->transfer_buffer;
 	void *bounce = NULL;
 	int in = (ep->addr & USB_DIR_IN) != 0;
+	size_t len = bulk_in_len(be, in, ep->type);
 	int transferred = 0;
 	int rc;
 	uint64_t t0_ticks;
 
-	if (needs_bounce(buf, be->transfer_buffer_length)) {
-		bounce = bounce_alloc(be->transfer_buffer_length);
+	if (needs_bounce(buf, len, in)) {
+		bounce = bounce_alloc(len);
 		if (bounce == NULL) {
 			g_stats.bounce_fails++;
 			return -LKPI_USB_BE_ERR_NOMEM;
 		}
 		g_stats.bounce_allocs++;
 		g_stats.bounce_bytes +=
-		    (unsigned long long)be->transfer_buffer_length;
+		    (unsigned long long)len;
 		if (!in && buf != NULL)
-			memcpy(bounce, buf, be->transfer_buffer_length);
+			memcpy(bounce, buf, len);
 		buf = bounce;
 	} else {
 		g_stats.aligned_runs++;
@@ -1039,10 +1084,10 @@ submit_sync(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	t0_ticks = lkpi_port_now_ticks();
 	if (ep->type == USB_ENDPOINT_XFER_INT)
 		rc = libusb_interrupt_transfer(ctx->handle, ep->addr, buf,
-		    (int)be->transfer_buffer_length, &transferred, be->timeout);
+		    (int)len, &transferred, be->timeout);
 	else
 		rc = libusb_bulk_transfer(ctx->handle, ep->addr, buf,
-		    (int)be->transfer_buffer_length, &transferred, be->timeout);
+		    (int)len, &transferred, be->timeout);
 	lat_note(t0_ticks, in);
 
 	if (bounce != NULL) {

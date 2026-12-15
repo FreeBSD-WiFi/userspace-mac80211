@@ -1,0 +1,32 @@
+# AP image (S6): the RTL8821CU becomes a 2.4 GHz open AP (one client, ch5).
+# The AP MLME is the imported NXP hostapd (SUPP_NXP_HOSTAP_AP).
+#
+# Edit this file, or run ./make.rtos menuconfig PROFILE=rk3568-8821cu-ap.
+
+# --- backend and USB geometry ----------------------------------------------
+CONFIG_BACKEND_LIBUSB=y
+CONFIG_WIFI_CHIP_8821C=y
+CONFIG_USB_COMPLETION_POLL=y
+CONFIG_USB_RECEIVE_RECOVERY=n
+CONFIG_USB_EP_DEPTH_1=y
+CONFIG_STAGING_ALIGN_32768=y
+CONFIG_USB_DRAIN_BAND=6
+
+# --- memory and BSP handshake ----------------------------------------------
+CONFIG_SKB_POOL_STD=y
+CONFIG_BSP_NETBUF_STD=y
+CONFIG_BSP_USB_BITE=n
+
+# --- platform --------------------------------------------------------------
+CONFIG_CPU_OPP_BOOT=y
+
+# --- case ------------------------------------------------------------------
+CONFIG_CASE_AP=y
+CONFIG_AP_WPA2=n
+CONFIG_SUPP_NXP_HOSTAP_AP=y
+CONFIG_STATION_BA=n
+CONFIG_CASE_OBSERVER_TASK=n
+CONFIG_LWIPERF_CLIENT_DURATION_S=30
+
+# --- diagnostics -----------------------------------------------------------
+CONFIG_WIFI_DIAG=n

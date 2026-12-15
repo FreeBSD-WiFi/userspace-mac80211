@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * @file    wifi_sta.c
- * @brief   The 8822BU station bring-up shared by the board cases.
+ * @brief   The station bring-up shared by the board cases (selected chip).
  *
  * Shape taken from the S5 join case (apps/wifi-join/main.c at the S5 close-out)
  * and moved here unchanged apart from the anchor tag: one case reads the
@@ -55,18 +55,7 @@
 #include <net/mac80211.h>
 #include <net/net_namespace.h>
 
-#define PROBE_VID	0x0bdaU
-#define PROBE_PID	0xb82cU
-#define PROBE_INTF	2U
-#define PROBE_BUS	WIFI_STA_BUS
-
 #define EAPOL_RING	4u
-
-extern const unsigned char rtw8822b_fw_data[];
-extern const size_t rtw8822b_fw_size;
-extern void lkpi_usb_init(void);
-extern void lkpi_log_sink_register(void (*sink)(ulog_level_t level,
-    const char *line));
 
 /* The linuxkpi USB engine hands every driver completion over from its drain
  * thread: for this line that is rtw88's receive re-arm, the transmit status

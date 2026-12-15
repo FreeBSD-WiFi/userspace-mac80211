@@ -23,3 +23,9 @@ rk3568-8822bu-diag-soak	diagnostic	delivery throughput shape + fatal witness + U
 rk3568-8822bu-diag-kill	diagnostic	delivery throughput shape + late-enable RX recovery (forced kill)
 rk3568-8822bu-diag-trace	diagnostic	phantom-TD trigger surface (64-byte staging align) + fault instruments
 rk3568-8822bu-join-open	diagnostic	libusb open-network station image: 5 GHz association gate without the 4-way
+rk3568-8821cu-probe	diagnostic	RTL8821CU EHCI/ZeroCD probe image: 0bda:1a2b -> 0bda:c820, no rtw88 firmware
+rk3568-8821cu-scan	diagnostic	RTL8821CU libusb scan image: firmware, efuse, chip init, one-band scan
+rk3568-8821cu-fullscan	diagnostic	RTL8821CU libusb full-channel scan image
+rk3568-8821cu-join	diagnostic	RTL8821CU libusb station image: scan, WPA2 join, netif, ping
+rk3568-8821cu-ap	diagnostic	RTL8821CU libusb AP image: hostapd AP MLME, open network, 2.4G ch5
+rk3568-8821cu-ap-wpa2	diagnostic	RTL8821CU libusb AP image: hostapd AP MLME, WPA2-PSK/CCMP, 2.4G ch5

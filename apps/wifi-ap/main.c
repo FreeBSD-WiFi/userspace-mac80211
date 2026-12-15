@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * @file    main.c
- * @brief   wifi-ap - S6: the RTL8822BU as a 2.4 GHz AP, one client.
+ * @brief   wifi-ap - S6: the selected chip as a 2.4 GHz AP, one client.
  *
  * The AP MLME is the imported NXP hostapd (ADR-0012): this case only brings
  * the radio up, switches the interface to AP, assembles the lwIP netif, applies
@@ -48,6 +48,7 @@
 
 #include "lkpinetif_seam.h"
 #include "wifi_radio.h"
+#include "wifi_chip.h"
 
 #include "linux80211/hostap_ap.h"
 #include "linux80211/hostap_drv.h"
@@ -323,8 +324,9 @@ runner(void *arg)
 #if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
 	hostap_rx_census_set_ap_mac(mac);
 #endif
-	usb_console_line("wifi-ap: wlan0 present=1 ifindex=%d "
-	    "mac=%02x:%02x:%02x:%02x:%02x:%02x iftype=%d", dev->ifindex,
+	usb_console_line("wifi-ap: %s present=1 ifindex=%d "
+	    "mac=%02x:%02x:%02x:%02x:%02x:%02x iftype=%d",
+	    WIFI_CHIP_NETDEV, dev->ifindex,
 	    mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
 	    (int)wdev->iftype);
 
@@ -376,7 +378,7 @@ runner(void *arg)
 	}
 
 	memset(&cfg, 0, sizeof(cfg));
-	cfg.ifname = "wlan0";
+	cfg.ifname = WIFI_CHIP_NETDEV;
 	cfg.ssid = AP_SSID;
 	cfg.channel = ap_channel;
 	cfg.beacon_int = AP_BEACON_INT;
