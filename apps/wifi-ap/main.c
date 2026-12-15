@@ -127,11 +127,12 @@ ap_rx_diag_line(void)
 
 /*
  * The station has two truths: hostapd's association/authorization table and
- * mac80211's station table.  The atomic mac80211 iterator reports only
- * stations the driver has uploaded; the cfg80211 station lookup is the same
- * read userspace (iw station dump) uses and also sees the station the data
- * path is serving.  Prefer the iterator's answer, then confirm the hostapd
- * station through cfg80211 so A2 cannot fail on the iterator's narrower view.
+ * mac80211's station table.  The mac80211 atomic iterator is the primary
+ * read; if it reports nothing, confirm the hostapd station through cfg80211
+ * (the same read userspace `iw station dump` uses) instead of treating a
+ * zero iterator alone as "no station".  In this stack the iterator's KPI
+ * translation unit is configured without the mac80211 stack symbols, so it
+ * compiles as -EOPNOTSUPP; cfg80211 is the working read.
  */
 static unsigned int
 ap_lookup_station(struct net_device *dev, unsigned char peer[6])
