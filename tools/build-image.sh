@@ -21,7 +21,16 @@ set -eu
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SELF_DIR/.." && pwd)"
-BSP="${BSP:-$ROOT/..}"
+# Keep the historical nested layout (stack inside the BSP checkout) working and
+# accept a standalone clone with a sibling cherryusb_rk3568/ BSP.
+BSP="${BSP:-}"
+if [ -z "$BSP" ]; then
+	if [ -f "$ROOT/../cherryusb_rk3568/PIN" ]; then
+		BSP="$ROOT/../cherryusb_rk3568"
+	else
+		BSP="$ROOT/.."
+	fi
+fi
 BUILD="${BUILD:-$ROOT/build}"
 PYTHON="${PYTHON:-python3}"
 PROFILE=""
@@ -151,7 +160,7 @@ BSP_FLAGS="$BUILD/bsp-flags.mk"
 # The lab passphrase is a build input, shared by every arm and never tracked;
 # it lives in the repository's build/ directory, not in the per-arm output.
 STA_PSK_FILE="${STA_PSK_FILE:-$ROOT/build/sta_psk}"
-STACK_MAKE=(make -C "$ROOT" BUILD="$BUILD" BSP_FLAGS="$BSP_FLAGS"
+STACK_MAKE=(make -C "$ROOT" BUILD="$BUILD" BSP="$BSP" BSP_FLAGS="$BSP_FLAGS"
 	STA_PSK_FILE="$STA_PSK_FILE" PROFILE="$PROFILE" image)
 
 if [ "$DRY_RUN" = 1 ]; then
@@ -166,7 +175,7 @@ BSP_LDFLAGS :=
 BSP_NETBUF_DEFS :=
 BSP_USB_BITE := $BITE
 EOF
-	STACK_MAKE=(make -C "$ROOT" BUILD="$BUILD"
+	STACK_MAKE=(make -C "$ROOT" BUILD="$BUILD" BSP="$BSP"
 		BSP_FLAGS="$BUILD/bsp-flags.dry-run.mk"
 		STA_PSK_FILE="$STA_PSK_FILE" PROFILE="$PROFILE" image)
 	printf '+ %s\n' "${BSP_MAKE[*]} -n"

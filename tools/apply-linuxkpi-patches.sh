@@ -10,7 +10,8 @@
 # pin, not the patched tree.
 #
 #   tools/apply-linuxkpi-patches.sh            # apply the series (idempotent)
-#   tools/apply-linuxkpi-patches.sh --check    # tree == pin + series? (+ report)
+#   tools/apply-linuxkpi-patches.sh --check [--from DIR]
+#                                               # tree == pin + series? (+ report)
 #   tools/apply-linuxkpi-patches.sh --revert   # reverse the series
 #
 # --check copies the tree, reverses the series and then runs the authoritative
@@ -26,13 +27,18 @@ DEST="$ROOT/external/linuxkpi"
 PATCH_DIR="$ROOT/patches/linuxkpi"
 
 MODE="apply"
-case "${1:---apply}" in
-	--apply|apply) MODE="apply" ;;
-	--check|check) MODE="check" ;;
-	--revert|revert) MODE="revert" ;;
-	-h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-	*) echo "unknown argument: $1" >&2; exit 2 ;;
-esac
+FROM=""
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--apply|apply) MODE="apply"; shift ;;
+		--check|check) MODE="check"; shift ;;
+		--revert|revert) MODE="revert"; shift ;;
+		--from) FROM="${2:?--from needs a reference checkout}"; shift 2 ;;
+		--from=*) FROM="${1#*=}"; shift ;;
+		-h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		*) echo "unknown argument: $1" >&2; exit 2 ;;
+	esac
+done
 
 note() { printf '%s\n' "$*"; }
 bad() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
@@ -124,8 +130,14 @@ do_check() {
 			bad "cannot reverse $(basename "$p") on the copy"
 	done < <(patch_list | tac)
 
-	"$SELF_DIR/split-linuxkpi.sh" --check --dest "$tmp/tree" >/dev/null ||
-		bad "pin + series does not reproduce the pin (run tools/split-linuxkpi.sh --check for the diff)"
+	if [ -n "$FROM" ]; then
+		"$SELF_DIR/split-linuxkpi.sh" --check --dest "$tmp/tree" \
+			--from "$FROM" >/dev/null ||
+			bad "pin + series does not reproduce the pin (run tools/split-linuxkpi.sh --check for the diff)"
+	else
+		"$SELF_DIR/split-linuxkpi.sh" --check --dest "$tmp/tree" >/dev/null ||
+			bad "pin + series does not reproduce the pin (run tools/split-linuxkpi.sh --check for the diff)"
+	fi
 	note "tree == pin + $(patch_count) patch(es): the copy reversed to a clean pin"
 	note "linuxkpi patch check: PASS (pin $(sed -n 's/^pin //p' "$DEST/PIN" | head -n1), patches=$n)"
 }

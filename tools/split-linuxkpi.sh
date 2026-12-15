@@ -26,7 +26,20 @@ set -eu
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SELF_DIR/.." && pwd)"
-SRC="${LINUXKPI_SRC:-$ROOT/../../../project_linux_wcam/freewificam}"
+SRC="${LINUXKPI_SRC:-}"
+if [ -z "$SRC" ]; then
+	# A setup-dev.sh workspace keeps the pinned reference next to the stack;
+	# the historical lab keeps it one level above the BSP checkout.
+	for candidate in \
+		"$ROOT/../reference/freewificam" \
+		"$ROOT/../../../project_linux_wcam/freewificam"; do
+		if [ -d "$candidate/.git" ]; then
+			SRC="$candidate"
+			break
+		fi
+	done
+	[ -n "$SRC" ] || SRC="$ROOT/../../../project_linux_wcam/freewificam"
+fi
 PIN="57a7fb1307bba0c9b54279d915a348ea9274c009"
 DEST="$ROOT/external/linuxkpi"
 GPL_DEST="$ROOT/external/linuxkpi-gpl"

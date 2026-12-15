@@ -17,6 +17,7 @@
 #   ./make.rtos check-static                no external trees; what public CI runs
 #   ./make.rtos check-config | check-no-d | check-image | host-tests
 #   ./make.rtos dump-vars | profile-map | fetch | clean | distclean
+#   ./make.rtos setup                       one-command development environment
 #   ./make.rtos ci static|full
 #   ./make.rtos hooks                       install the commit-msg hook
 #
@@ -50,6 +51,21 @@ esac
 [ $# -gt 0 ] || set -- help
 cmd=$1
 shift
+
+# `setup` forwards its own options to tools/setup-dev.sh; it is not a build
+# command with a PROFILE= argument.
+if [ "$cmd" = setup ]; then
+	exec "$here/tools/setup-dev.sh" "$@"
+fi
+
+# The documented form puts the profile after the command:
+#   ./make.rtos check PROFILE=<name>
+# Accept it (and the --profile spelling) there as well as before the command.
+case "${1:-}" in
+	PROFILE=*) PROFILE=${1#PROFILE=}; export PROFILE; shift ;;
+	--profile) shift; [ $# -gt 0 ] || { echo "make.rtos: --profile needs a name" >&2; exit 2; }; PROFILE=$1; export PROFILE; shift ;;
+	--profile=*) PROFILE=${1#*=}; export PROFILE; shift ;;
+esac
 
 need_defconfig() {
 	[ -f "configs/$PROFILE.defconfig" ] || {

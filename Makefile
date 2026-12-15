@@ -23,7 +23,10 @@
 #   BSP               the BSP repository (default the sibling directory)
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-BSP ?= $(ROOT)/..
+# The historical layout keeps this repository inside the BSP checkout
+# (../PIN exists).  A standalone clone next to a sibling cherryusb_rk3568/
+# is equally valid and is what tools/setup-dev.sh creates.
+BSP ?= $(if $(wildcard $(ROOT)/../cherryusb_rk3568/PIN),$(ROOT)/../cherryusb_rk3568,$(ROOT)/..)
 BSP_FLAGS ?= $(BSP)/build/bsp-flags.mk
 -include $(BSP_FLAGS)
 LINUX_KERNEL_DIR ?= $(ROOT)/external/linux
@@ -632,6 +635,7 @@ check-no-d:
 check-image:
 	@ELF=$(BUILD)/rtos.elf BIN=$(BUILD)/rtos.bin PROFILE=$(PROFILE) \
 		MANIFEST=$(WIFI_MANIFEST) BSP_PROFILE=$(CONFIG_BSP_PROFILE) \
+		WIFI_CONFIG_HASH=$(CONFIG_CONFIG_HASH) \
 		$(ROOT)/tools/check-image.sh
 
 # Host-side regression for the parts that do not need the board: the libusb
@@ -644,6 +648,7 @@ host-tests:
 fetch:
 	@$(ROOT)/tools/fetch-linux.sh
 	@$(ROOT)/tools/fetch-linuxkpi.sh
+	@$(ROOT)/tools/apply-linuxkpi-patches.sh
 	@$(ROOT)/tools/fetch-firmware.sh
 
 clean:
