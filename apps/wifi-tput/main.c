@@ -2139,6 +2139,15 @@ run_phase(unsigned n, const struct tput_phase *ph)
 			skb_hold_tick(n, waited);
 			prev = cur;
 		}
+#if WIFI_TCPOBS
+		/* The phase-boundary snapshot runs after the PCB has been
+		 * closed, so it always reports valid=0.  Sample the live
+		 * sender during an uplink window as well: cwnd/snd_wnd/nrtx
+		 * says whether the wall is loss, ACK clock or the TX path. */
+		if (ph->kind == TPUT_UP && waited <= ph->window_ms &&
+		    waited != 0u && (waited % 5000u) == 0u)
+			tcp_state_print(n);
+#endif
 	}
 	stall_close(n, &st, waited);
 	sample_take(&cur);
