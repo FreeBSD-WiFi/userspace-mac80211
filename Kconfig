@@ -373,7 +373,7 @@ config CASE_JOIN
 	select CASE_USES_STA
 	select CASE_USES_NETIF
 	select CASE_USES_FIRMWARE
-	select CASE_USES_PSK
+	select CASE_USES_PSK if !STA_OPEN
 	help
 	  Firmware, chip init, scan, WPA2-PSK join (4-way), the mac80211 netdev
 	  to lwIP netif bridge, static addressing and the ping arms.
@@ -403,6 +403,16 @@ config CASE_AP
 	  hostapd entry, prints the case anchors and then serves one client.
 
 endchoice
+
+config STA_OPEN
+	bool "STA: open-network join (association without a 4-way)"
+	depends on CASE_JOIN
+	help
+	  Diagnostic arm: leave the passphrase out so the supplicant joins an
+	  open AP.  The 5 GHz band test uses this to gate association on its own,
+	  so a 4-way/key failure cannot hide or be mistaken for a band failure.
+	  EAPOL and PTK/GTK counts stay 0; the delivery join and throughput
+	  profiles keep WPA2-PSK and are unaffected.
 
 config CASE_USES_RADIO
 	bool

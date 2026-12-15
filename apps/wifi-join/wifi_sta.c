@@ -33,11 +33,14 @@
 #include "lkpi_usb_libusb.h"
 #endif
 #include "linuxkpi_usb.h"
+#include "generated/autoconf.h"
 #include "linux80211/stack_config.h"
 #include "linux80211/driver_config.h"
 #include "linux80211/nl80211_probe.h"
 #include "linux80211/net.h"
+#if !defined(CONFIG_STA_OPEN)
 #include "sta_psk.h"
+#endif
 #include "wifi_sta.h"
 #include "wifi_radio.h"
 #include "linux80211/sta_wpa.h"
@@ -223,7 +226,13 @@ wifi_sta_attach(const char *tag)
 			return -1;
 		memset(&cfg, 0, sizeof(cfg));
 		cfg.ssid = WIFI_STA_AP_SSID;
+#if defined(CONFIG_STA_OPEN)
+		/* The band arm joins an open AP: association is the gate and no
+		 * 4-way/key is expected (sta_wpa.c accepts a NULL passphrase). */
+		cfg.psk = NULL;
+#else
 		cfg.psk = STA_PSK_VALUE;
+#endif
 		cfg.freq_mhz = (int)WIFI_STA_AP_FREQ_MHZ;
 		rc = lkpi_sta_start(&cfg);
 		if (rc != 0) {

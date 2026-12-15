@@ -22,3 +22,4 @@ rk3568-8822bu-fullscan	first-class	libusb full-channel scan image
 rk3568-8822bu-diag-soak	diagnostic	delivery throughput shape + fatal witness + URB ledger
 rk3568-8822bu-diag-kill	diagnostic	delivery throughput shape + late-enable RX recovery (forced kill)
 rk3568-8822bu-diag-trace	diagnostic	phantom-TD trigger surface (64-byte staging align) + fault instruments
+rk3568-8822bu-join-open	diagnostic	libusb open-network station image: 5 GHz association gate without the 4-way
