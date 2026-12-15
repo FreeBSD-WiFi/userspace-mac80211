@@ -152,6 +152,11 @@ wifi_sta_ba_start(const char *tag)
 	struct ieee80211_vif *vif;
 	struct ieee80211_sta *sta;
 	unsigned tid, started = 0u;
+	/* TID 0 last: the AP's TID-0 ADDBA intermittently comes up disabled
+	 * when it is the first request fired after join, while TID 1-7 enable.
+	 * Establish the other sessions first, then the data TID. */
+	static const unsigned ba_order[8] = { 1u, 2u, 3u, 4u, 5u, 6u, 7u, 0u };
+	unsigned i;
 
 	if (dev == NULL || dev->ieee80211_ptr == NULL)
 		return;
@@ -165,7 +170,8 @@ wifi_sta_ba_start(const char *tag)
 		usb_console_line("%s: ba sta=absent", tag);
 		return;
 	}
-	for (tid = 0u; tid < 8u; tid++) {
+	for (i = 0u; i < 8u; i++) {
+		tid = ba_order[i];
 		int rc = ieee80211_start_tx_ba_session(sta, (u16)tid, 0);
 
 		if (rc == 0)
