@@ -48,7 +48,7 @@ in [`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) shows the anchors.
 | `rk3568-8821cu-probe` | RTL8821CU | EHCI ZeroCD identity, no rtw88 | 2/2 cold boots (`PASS M1`) |
 | `rk3568-8821cu-scan` | RTL8821CU | firmware, efuse/MAC, chip init, scan | 2/2 cold boots; firmware 139472 B / 24.11.0 / H2C 12 |
 | `rk3568-8821cu-join` | RTL8821CU | scan, WPA2 join, netif, ping, ZLP witness | 2/2 cold boots; `PASS S5`, ping 20/20, TCP 30 s, ZLP 1/1 |
-| `rk3568-8821cu-ap` / `-ap-wpa2` | RTL8821CU | 2.4 GHz AP hostapd | open: 1/1 PASS with client PS off (`soak 360/360`); default client PS soak fails. WPA2/2x not complete; see `docs/devices/rtl8821cu.md` |
+| `rk3568-8821cu-ap` / `-ap-wpa2` | RTL8821CU | 2.4 GHz AP hostapd | open/WPA2: each 1/1 PASS with client PS off (`soak 360/360`); default client PS soak fails; 2/2 not complete; see `docs/devices/rtl8821cu.md` |
 
 Known limitation: the access point occasionally does not aggregate the
 downlink for this client (a driver/AP-side behaviour recorded during the
