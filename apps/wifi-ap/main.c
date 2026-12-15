@@ -55,6 +55,9 @@
 #include "linux80211/net.h"
 #include "hostap_sta_view.h"
 
+#include "generated/autoconf.h"
+#include "linux80211/stack_config.h"
+
 #include <linux/etherdevice.h>
 #include <linux/netdevice.h>
 #include <net/cfg80211.h>
