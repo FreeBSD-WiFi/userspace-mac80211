@@ -451,6 +451,20 @@ config CASE_APP
 	  Hidden: the apps/<name>/ directory this case builds.  Derived from the
 	  case choice; not a user knob.
 
+config AP_FREQ_MHZ
+	int "AP: center frequency in MHz (2.4 GHz ch5 = 2432, 5 GHz ch36 = 5180)"
+	depends on CASE_AP
+	range 2412 5825
+	default 2432
+	help
+	  The AP's channel frequency.  The band follows the frequency: 2432 is
+	  2.4 GHz channel 5 (hw_mode 11g) and 5180 is 5 GHz channel 36 (hw_mode
+	  11a).  The channel number is derived with
+	  ieee80211_frequency_to_channel(), so the profile sets one value and the
+	  app, hostapd and the bench all agree on it.  A 5 GHz AP also needs a
+	  regulatory domain that permits IR on the channel; with the built-in
+	  world domain 5 GHz is NO-IR and the app refuses before hostapd starts.
+
 config AP_WPA2
 	bool "AP: WPA2-PSK/CCMP instead of an open network"
 	depends on CASE_AP

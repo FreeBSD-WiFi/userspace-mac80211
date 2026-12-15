@@ -77,8 +77,14 @@
 #endif
 
 #define AP_SSID		"labwifi-rtos-ap"
+/* The profile selects the band through one frequency; the channel number and
+ * the hostapd hw_mode are derived from it (2432 -> 2.4 GHz ch5 / 11g,
+ * 5180 -> 5 GHz ch36 / 11a). */
+#ifndef CONFIG_AP_FREQ_MHZ
 #define AP_FREQ_MHZ	2432u
-#define AP_CHANNEL	5u
+#else
+#define AP_FREQ_MHZ	((unsigned int)CONFIG_AP_FREQ_MHZ)
+#endif
 #define AP_BEACON_INT	100u
 #define AP_DTIM		2u
 #define AP_BOARD_IP	"192.168.99.1"
@@ -297,6 +303,8 @@ runner(void *arg)
 	unsigned char peer[6];
 	unsigned n = 0u, hostap_n = 0u;
 	unsigned waited = 0u;
+	unsigned ap_channel = (unsigned)ieee80211_frequency_to_channel(
+	    (int)AP_FREQ_MHZ);
 	int can_beacon = 0;
 	int rc, freq;
 
@@ -370,15 +378,16 @@ runner(void *arg)
 	memset(&cfg, 0, sizeof(cfg));
 	cfg.ifname = "wlan0";
 	cfg.ssid = AP_SSID;
-	cfg.channel = AP_CHANNEL;
+	cfg.channel = ap_channel;
 	cfg.beacon_int = AP_BEACON_INT;
 	cfg.dtim = AP_DTIM;
 	cfg.passphrase = AP_PASSPHRASE;
 	cfg.freq_mhz = AP_FREQ_MHZ;
-	cfg.hw_mode = LKPI_HOSTAP_MODE_11G;
+	cfg.hw_mode = AP_FREQ_MHZ >= 5000u ? LKPI_HOSTAP_MODE_11A :
+	    LKPI_HOSTAP_MODE_11G;
 	usb_console_line("wifi-ap: security wpa2=%d ssid=%s channel=%u "
 	    "bcn_int=%u dtim_req=%u", AP_WPA2_ENABLED, AP_SSID,
-	    AP_CHANNEL, AP_BEACON_INT, AP_DTIM);
+	    ap_channel, AP_BEACON_INT, AP_DTIM);
 	rc = lkpi_hostap_start(&cfg);
 	usb_console_line("wifi-ap: hostap start rc=%d ready=%d", rc,
 	    lkpi_hostap_ready());
