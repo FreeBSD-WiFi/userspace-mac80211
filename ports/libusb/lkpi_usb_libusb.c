@@ -1000,9 +1000,13 @@ submit_async(struct lkpi_usb_libusb *ctx, struct lkpi_usb_be_urb *be,
 	if (slot == NULL)
 		return -LKPI_USB_BE_ERR_NOMEM;
 	slot->ctx = ctx;
+#if defined(CONFIG_CASE_TPUT_NO_ZLP)
+	slot->zlp_pending = 0;
+#else
 	slot->zlp_pending = (be->transfer_flags & LKPI_USB_BE_URB_ZERO_PACKET) != 0 &&
 	    be->transfer_buffer_length != 0 && ep->maxp != 0 &&
 	    (be->transfer_buffer_length % ep->maxp) == 0;
+#endif
 	if (slot->zlp_pending)
 		g_stats.zlp_eligible++;
 

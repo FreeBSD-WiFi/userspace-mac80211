@@ -49,6 +49,7 @@ in [`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) shows the anchors.
 | `rk3568-8821cu-scan` | RTL8821CU | firmware, efuse/MAC, chip init, scan | 2/2 cold boots; firmware 139472 B / 24.11.0 / H2C 12 |
 | `rk3568-8821cu-join` | RTL8821CU | scan, WPA2 join, netif, ping, ZLP witness | 2/2 cold boots; `PASS S5`, ping 20/20, TCP 30 s, ZLP 1/1 |
 | `rk3568-8821cu-ap` / `-ap-wpa2` | RTL8821CU | 2.4 GHz AP hostapd | open/WPA2: each 1/1 PASS with client PS off (`soak 360/360`); default client PS soak fails; 2/2 not complete; see `docs/devices/rtl8821cu.md` |
+| `rk3568-8821cu-tput` / `-tput-down` | RTL8821CU | 2.4 GHz / HT20 throughput | 360 s downlink 2/2: 40.26/39.17 Mbit/s = 110.0% of same-day Linux GT (36.09); uplink 10.79 = 43.3%, and the down+up soak hits the KPI drain fatal in up; see the 2026-12-15 tput RUN |
 
 Known limitation: the access point occasionally does not aggregate the
 downlink for this client (a driver/AP-side behaviour recorded during the

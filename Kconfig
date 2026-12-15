@@ -569,6 +569,37 @@ config CASE_TPUT_SOAK
 	  Replaces the six 30 s windows with two 360 s windows (downlink then
 	  uplink).  The delivery throughput image uses this.
 
+config CASE_TPUT_UP_BA
+	bool "throughput: keep TX BA sessions during the uplink phase"
+	depends on CASE_TPUT
+	default n
+	help
+	  Diagnostic arm for the 8821CU uplink: the default phase policy stops
+	  the TX BA sessions before an uplink window (the 2026-12-13 8822BU
+	  rounds saw tx_stuck with them left on).  This arm keeps the sessions
+	  armed for the uplink so the same single variable can be measured on
+	  the EHCI/8821CU path.
+
+config CASE_TPUT_NO_ZLP
+	bool "throughput diagnostic: suppress the backend ZLP stage"
+	depends on CASE_TPUT
+	default n
+	help
+	  Diagnostic arm only: the libusb backend normally submits a separate
+	  zero-length bulk transfer when the OUT length is an exact maxpacket
+	  multiple.  This arm suppresses that stage to test whether it is the
+	  source of the up-phase missing completion / drain fatal on 8821CU.
+
+config CASE_TPUT_DOWN_ONLY
+	bool "throughput diagnostic: run the 360 s downlink window only"
+	depends on CASE_TPUT && CASE_TPUT_SOAK
+	default n
+	help
+	  Diagnostic arm only: keeps the 360 s downlink (`tcpdn`) window and
+	  drops the uplink window.  On 8821CU the uplink window currently hits
+	  the KPI drain fatal in the TX-heavy phase, so this arm measures the
+	  downlink T2 window cleanly while the uplink remains a separate gap.
+
 config CASE_TPUT_RATE_LADDER
 	bool "throughput: four-rate downlink ladder"
 	depends on CASE_TPUT && !CASE_TPUT_SOAK

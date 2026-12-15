@@ -11,9 +11,8 @@
  * starts as ZeroCD 0bda:1a2b and must be switched to 0bda:c820 first.
  *
  * The chip description is not a runtime probe: a dual-chip image is out of
- * scope for the first 8821CU round, so every case can use these as compile-time
- * constants (including the tput controller counters, which keep their 8822B
- * bus through WIFI_STA_BUS).
+ * scope, so every case can use these as compile-time constants (including the
+ * tput controller counters, which follow WIFI_STA_BUS = WIFI_CHIP_BUS).
  */
 #ifndef WIFI_CHIP_H
 #define WIFI_CHIP_H
@@ -24,9 +23,6 @@
 
 #if WIFI_BACKEND_CHERRYUSB
 #error "RTL8821CU support is libusb-only in this round; use BACKEND_LIBUSB"
-#endif
-#if defined(CONFIG_CASE_TPUT)
-#error "RTL8821CU throughput images are not part of this round"
 #endif
 
 #define WIFI_CHIP_NAME		"rtl8821cu"

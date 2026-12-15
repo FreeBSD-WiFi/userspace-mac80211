@@ -262,7 +262,9 @@ static const struct tput_phase g_phases[] = {
  * tools/build-image.sh), or the uplink client would stop early. */
 static const struct tput_phase g_phases[] = {
 	{ TPUT_DOWN, "tcpdn", WIFI_STA_TCP_PORT + 0u, 360000u, 0u },
+#if !defined(CONFIG_CASE_TPUT_DOWN_ONLY)
 	{ TPUT_UP,   "tcpup", WIFI_STA_TCP_PORT,      360000u, 5000u },
+#endif
 };
 #else
 static const struct tput_phase g_phases[] = {
@@ -1295,6 +1297,7 @@ print_lat(void)
 	    usb.lat_out.max_us);
 	print_lat_hot("in", &usb.lat_in);
 	print_lat_hot("out", &usb.lat_out);
+#if !defined(CONFIG_WIFI_CHIP_8821C)
 	/* T2 tail-bite: the xHCI port's one-active-TD + one-pending-URB
 	 * counters.  A high hit rate is the mechanism's direct evidence: the
 	 * next TD was already on the ring when the previous transfer
@@ -1308,6 +1311,7 @@ print_lat(void)
 		usb_console_line("wifi-tput: pending hit=%u miss=%u kill=%u",
 		    hit, miss, kill);
 	}
+#endif
 	/* T2 BITE: the completion-context segments (BSP USB_BITE build only).
 	 * waitup_to_cb = HCD interrupt waitup entry -> adapter completion
 	 * callback; cb_to_evt = that callback -> event-thread dispatch.  Both
@@ -2005,13 +2009,17 @@ stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
 		    ep.last_in_words[0], ep.last_in_words[1],
 		    ep.last_in_words[2], ep.last_in_words[3]);
 	}
+#if !defined(CONFIG_WIFI_CHIP_8821C)
 	/* Both backends drive the same BSP xHCI controller; the controller's
 	 * rings/context are the one view the engine cannot see, so the stall
 	 * snapshot asks the BSP for it on the libusb arm too.  Read-only:
-	 * usbh_xhci_stall_dump() writes no register. */
+	 * usbh_xhci_stall_dump() writes no register.  EHCI (8821CU) has no
+	 * xHCI ring/context to ask for. */
 	usb_console_line("wifi-tput: stall snap xhci phase=%u", phase);
 	usb_board_xhci_stall_dump(WIFI_STA_BUS);
+#endif
 #if WIFI_STOPPROBE
+#if !defined(CONFIG_WIFI_CHIP_8821C)
 	/* One active probe per phase, after the passive witness (the stop writes
 	 * a controller command and aborts the armed TD, so it must not run before
 	 * the read-only view).  Two independent witnesses then agree or not:
@@ -2023,6 +2031,7 @@ stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
 		    at_ms);
 		usb_board_xhci_stop_probe(WIFI_STA_BUS);
 	}
+#endif
 #endif
 }
 
@@ -2344,6 +2353,7 @@ runner(void *arg)
 		 * the AP's TID-0 session off, and the first downlink's session
 		 * (armed by wifi_sta_netif_up) is gone.  The settle is before
 		 * the listener/begin anchor, so it is not part of the window. */
+#if !defined(CONFIG_CASE_TPUT_UP_BA)
 		if (g_phases[i].kind == TPUT_DOWN && i > 0u &&
 		    g_phases[i - 1u].kind == TPUT_UP) {
 			wifi_sta_ba_start("wifi-tput");
@@ -2352,16 +2362,19 @@ runner(void *arg)
 			    TPUT_BA_REARM_SETTLE_MS);
 			delay_ms(TPUT_BA_REARM_SETTLE_MS);
 		}
+#endif
 		if (run_phase(i + 1u, &g_phases[i]) != 0)
 			ok = 0;
 		/* The uplink phase runs without TX BA: with the sessions left on,
 		 * the 2026-12-13 t2-air round measured 2/2 up-phase tx_stuck and
 		 * this round's n5 reproduced it (75 s / 140 s).  The case owns its
 		 * phase policy; the teardown call itself is in wifi_sta. */
+#if !defined(CONFIG_CASE_TPUT_UP_BA)
 		if (g_phases[i].kind == TPUT_DOWN &&
 		    i + 1u < sizeof(g_phases) / sizeof(g_phases[0]) &&
 		    g_phases[i + 1u].kind == TPUT_UP)
 			wifi_sta_ba_stop("wifi-tput");
+#endif
 	}
 #endif
 

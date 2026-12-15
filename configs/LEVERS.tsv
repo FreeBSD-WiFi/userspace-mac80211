@@ -85,3 +85,6 @@ SUPP_STACK	make	nxp-wpa-sta|nxp-hostap-ap	nxp-wpa-sta	SUPP_NXP_WPA_STA/SUPP_NXP_
 SUPP_NXP_WPA_STA	make	bool	-	SUPP_NXP_WPA_STA -> WPA_STA	-	new	imported NXP station supplicant
 SUPP_NXP_HOSTAP_AP	make	bool	-	SUPP_NXP_HOSTAP_AP -> HOSTAP_AP	-	new	imported NXP hostapd AP MLME
 STA_OPEN	make	0|1	0	STA_OPEN	-	new	STA open-network join: 5 GHz association gate without a 4-way; delivery join/tput stay WPA2
+TPUT_UP_BA	make	bool	-	CASE_TPUT_UP_BA	-	new	8821CU uplink diagnostic: keep TX BA sessions armed (default stops them before up)
+TPUT_NO_ZLP	make	bool	-	CASE_TPUT_NO_ZLP	-	new	throughput diagnostic: suppress the backend ZLP stage
+TPUT_DOWN_ONLY	make	bool	-	CASE_TPUT_DOWN_ONLY	-	new	360 s downlink-only T2 arm; diagnostic while the uplink fatal is open
