@@ -13,27 +13,39 @@ fetched from recorded pins and never committed:
 
 ## Prerequisites
 
+- For a first checkout, [`../SETUP.md`](../SETUP.md) and
+  `tools/setup-dev.sh` can clone the BSP and the pinned references, install
+  the cross compiler and build this image in one command.  This document
+  describes the underlying steps and the build itself.
 - `aarch64-none-elf-gcc` / `-ar` / `-ld` / `-objcopy` on `PATH` (the gates also
   use `-nm` and `readelf`).
 - Python 3 for the generators and gates.
-- The BSP repository checked out next to this one, at the pin recorded by its
-  own `PIN`; or `BSP=<dir>` pointing at it.
+- The BSP repository checked out next to this one on its `dev` branch
+  (a sibling `cherryusb_rk3568/` is auto-detected, or
+  `BSP=<dir>` points at it); the BSP may also contain this repository in the
+  historical nested layout.
 - The fetched trees.  The fetch scripts materialize from a local reference
   checkout (`--from <dir>`) because the project does not download multi-hundred
-  megabyte trees implicitly; the pins they verify are in `docs/PINS.md`.
+  megabyte trees implicitly; `tools/setup-dev.sh` clones those references at
+  the pins for you.  The pins they verify are in `docs/PINS.md`.
 
 ## Fetch
 
 ```sh
 tools/fetch-linux.sh --from <linux-reference-tree>     # GPL stack/driver/headers
 tools/fetch-linuxkpi.sh --from <freewificam-checkout>  # BSD layer + GPL overlay
+tools/apply-linuxkpi-patches.sh                         # patches on the LinuxKPI compatibility layer
 tools/fetch-firmware.sh                                 # firmware blob
 ```
 
 Every script has a `--check` mode; the build does not re-fetch anything by
-itself.  `make fetch` runs all three with their defaults.  The trees are
-gitignored: `git ls-files external` must stay empty, and the licence gate
-enforces it.
+itself.  `make fetch` runs all four steps with their defaults.  The KPI clean
+pin check is `fetch-linuxkpi.sh --check`; after the patch series is applied
+the matching check is `apply-linuxkpi-patches.sh --check`.  A standalone
+checkout with references under `reference/` finds them; a custom location can
+be selected by passing `--from` to the fetch/check commands or setting
+`LINUXKPI_SRC`.  The trees are gitignored: `git ls-files external` must stay
+empty, and the licence gate enforces it.
 
 ## The station passphrase
 

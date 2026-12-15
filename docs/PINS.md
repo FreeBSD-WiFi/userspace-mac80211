@@ -2,6 +2,8 @@
 
 Every external tree this repository builds is fetched at a recorded commit and
 verified before use.  Nothing here is committed; the pins are the identity.
+[`../SETUP.md`](../SETUP.md) lists the reference repositories and the
+one-command helper that checks these pins out from a fresh workspace.
 
 ## Fetched by this repository
 
