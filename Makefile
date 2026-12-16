@@ -16,11 +16,12 @@
 # (a full image, BSP library first); `make image` is the inner link step and
 # needs BSP_FLAGS from tools/build-image.sh.
 #
-# External inputs, never committed:
-#   LINUX_KERNEL_DIR  GPL stack/driver/GPL headers (default external/linux)
-#   LINUXKPI_DIR      BSD-3 LinuxKPI compatibility layer (default linuxkpi)
-#   LINUXKPI_GPL_DIR  the 18 used-surface GPL headers (default linuxkpi-gpl)
-#   BSP               the BSP repository (default the sibling directory)
+# Inputs:
+#   LINUX_WIRELESS_DIR  GPL stack/driver/headers, tracked in this repo
+#   LINUXKPI_DIR        BSD-3 LinuxKPI compatibility layer, tracked
+#   LINUXKPI_GPL_DIR    the 18 used-surface GPL headers, tracked
+#   BSP                 the BSP repository (default the sibling directory)
+#   external/firmware   fetched blobs (never committed)
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 # The historical layout keeps this repository inside the BSP checkout
@@ -29,10 +30,9 @@ ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BSP ?= $(if $(wildcard $(ROOT)/../cherryusb_rk3568/PIN),$(ROOT)/../cherryusb_rk3568,$(ROOT)/..)
 BSP_FLAGS ?= $(BSP)/build/bsp-flags.mk
 -include $(BSP_FLAGS)
-LINUX_KERNEL_DIR ?= $(ROOT)/external/linux
+LINUX_WIRELESS_DIR ?= $(ROOT)/linux-wireless
 LINUXKPI_DIR ?= $(ROOT)/linuxkpi
 LINUXKPI_GPL_DIR ?= $(ROOT)/linuxkpi-gpl
-LINUX := $(LINUX_KERNEL_DIR)
 BUILD ?= $(ROOT)/build
 OPT ?= -O2
 
@@ -154,7 +154,7 @@ endif
 PORT_OBJS := $(addprefix $(PORT_OBJ)/,$(PORT_SRCS:ports/%.c=%.o))
 KPI_LIB := $(BUILD)/kpi/liblinuxkpi.a
 
-GPL_MANIFEST := $(ROOT)/manifests/linux-b98a1dfd.sources
+GPL_MANIFEST := $(ROOT)/manifests/linux-wireless.sources
 ifeq ($(CONFIG_WIFI_CHIP_8821C),1)
 GPL_CHIP_MANIFEST := $(ROOT)/manifests/rtw88-8821c.sources
 else
@@ -239,7 +239,7 @@ HOSTAP_OBJS := $(addprefix $(HOSTAP_OBJ)/,$(HOSTAP_SRCS:.c=.o))
 
 # --- include worlds ----------------------------------------------------------
 # The BSD face wins; the GPL used-surface overlay fills the 18 trimmed headers;
-# -idirafter lets LINUX_KERNEL_DIR supply the verbatim GPL headers.
+# -idirafter lets the in-tree linux-wireless/include closure supply the rest.
 KPI_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/netdev $(BACKEND_INC) \
 	-I$(BSP)/third-party/FreeRTOS-Kernel/include \
 	-I$(BSP)/third-party/FreeRTOS-Kernel/portable/GCC/ARM_AARCH64_SRE \
@@ -251,18 +251,17 @@ KPI_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/netdev $(BACKEND_INC) \
 	-I$(BSP)/platform/os/cherryusb \
 	-I$(BSP)/third-party/CMSIS_6/CMSIS/RTOS2/Include \
 	-I$(BSP)/platform/arch/aarch64 -I$(BSP)/platform/board/rk3568-itx \
-	-idirafter $(LINUX)/include -I$(LINUX)/include/uapi \
-	-I$(LINUX)/arch/arm64/include -I$(LINUX)/arch/arm64/include/uapi
+	-idirafter $(LINUX_WIRELESS_DIR)/include \
+	-I$(LINUX_WIRELESS_DIR)/include/uapi
 
 GPL_INC := -I$(ROOT)/ports/freertos $(BACKEND_INC) \
 	-I$(ROOT)/ports/gpl-shim/include \
 	-I$(LINUXKPI_DIR)/include -I$(LINUXKPI_DIR) \
 	-I$(LINUXKPI_DIR)/include/linux80211 -I$(LINUXKPI_DIR)/bus \
 	-I$(LINUXKPI_GPL_DIR)/include -I$(GEN) \
-	-I$(LINUX)/include -I$(LINUX)/arch/arm64/include \
-	-I$(LINUX)/include/uapi -I$(LINUX)/arch/arm64/include/uapi \
-	-I$(LINUX)/net/mac80211 -I$(LINUX)/net/wireless \
-	-I$(LINUX)/drivers/net/wireless/realtek/rtw88 \
+	-I$(LINUX_WIRELESS_DIR)/include -I$(LINUX_WIRELESS_DIR)/include/uapi \
+	-I$(LINUX_WIRELESS_DIR)/net/mac80211 -I$(LINUX_WIRELESS_DIR)/net/wireless \
+	-I$(LINUX_WIRELESS_DIR)/drivers/net/wireless/realtek/rtw88 \
 	-I$(BSP)/platform -I$(BSP)/platform/os/cmsis2 \
 	-I$(BSP)/platform/os/cherryusb \
 	-I$(BSP)/third-party/CMSIS_6/CMSIS/RTOS2/Include \
@@ -494,7 +493,7 @@ gpl: $(GPL_LIB) $(GPL_MANIFEST) $(GPL_CHIP_MANIFEST)
 # --- link-time observation arms ---------------------------------------------
 # These are link flags, not configuration macros: the switches that used to be
 # -D define the wrap sets here, and every wrapped symbol is defined by the
-# external trees (no source change).
+# imported/ported trees (no source change).
 # The transmit-health wraps are implemented by the station bring-up's
 # tx_health.c, so they exist only for cases that compile it.  A case without
 # the station (probe, scan, full scan) links the stack without those wrappers:
@@ -599,8 +598,8 @@ image: kpi gpl hostap app
 	@$(OBJCOPY) -O binary $(BUILD)/rtos.elf $(BUILD)/rtos.bin
 
 # --- gates -------------------------------------------------------------------
-# `check` is the full in-repo gate and needs the fetched external trees; the
-# static subset (no external trees, no toolchain) is `check-static` and is what
+# `check` is the full in-repo gate and needs the BSP and fetched firmware; the
+# static subset (no BSP or firmware, no toolchain) is `check-static` and is what
 # public CI runs.  The image gates are per profile: ./make.rtos check runs
 # image + check-image after these.
 check-config:
@@ -612,7 +611,7 @@ check-config:
 check: config check-config
 	@bash $(ROOT)/tools/check-license.sh
 	@bash $(ROOT)/tools/check-nxp-hostap.sh
-	@test -d '$(LINUX_KERNEL_DIR)' || { echo "LINUX_KERNEL_DIR missing: $(LINUX_KERNEL_DIR) (run make fetch)" >&2; exit 1; }
+	@test -d '$(LINUX_WIRELESS_DIR)' || { echo "LINUX_WIRELESS_DIR missing: $(LINUX_WIRELESS_DIR)" >&2; exit 1; }
 	@test -d '$(LINUXKPI_DIR)' || { echo "LINUXKPI_DIR missing: $(LINUXKPI_DIR)" >&2; exit 1; }
 	@test -d '$(LINUXKPI_GPL_DIR)' || { echo "LINUXKPI_GPL_DIR missing: $(LINUXKPI_GPL_DIR)" >&2; exit 1; }
 ifeq ($(filter 1,$(CONFIG_HOSTAP_AP) $(CONFIG_WPA_STA)),1)
@@ -650,7 +649,6 @@ host-tests:
 	@$(MAKE) --no-print-directory -C $(ROOT)/tests/host/libusb-backend
 
 fetch:
-	@$(ROOT)/tools/fetch-linux.sh
 	@$(ROOT)/tools/fetch-firmware.sh
 
 clean:

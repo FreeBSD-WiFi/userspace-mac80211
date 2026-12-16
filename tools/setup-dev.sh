@@ -6,9 +6,9 @@
 # From a fresh clone of rtos-wifi-stack this:
 #   * clones the sibling cherryusb_rk3568 BSP (branch dev),
 #   * materializes the pinned CherryUSB tree inside it,
-#   * clones the pinned Linux and CherryUSB reference checkouts,
-#   * fetches the Linux wireless stack and the firmware blobs (the BSD LinuxKPI
-#     layer and its GPL used-surface overlay are in this repository),
+#   * clones the pinned CherryUSB reference checkout,
+#   * fetches the firmware blobs (the GPL wireless tree, BSD LinuxKPI layer and
+#     GPL used-surface overlay are all in this repository),
 #   * installs the pinned xPack aarch64-none-elf-gcc when no cross compiler
 #     is on PATH (or uses AARCH64_CROSS_PATH),
 #   * installs the WPA2 passphrase as build/sta_psk when asked, and
@@ -39,12 +39,7 @@ USE_SSH=0
 FIRMWARE_DIR=""
 
 BSP_BRANCH="${BSP_BRANCH:-dev}"
-LINUX_BRANCH="${LINUX_BRANCH:-v7.3-rc2}"
 CHERRYUSB_BRANCH="${CHERRYUSB_BRANCH:-master}"
-
-# Source pins.  These are the same values recorded in docs/PINS.md and in the
-# fetch scripts; a move must update all three in one change.
-LINUX_PIN="${LINUX_PIN:-b98a1dfd4661670b9e16d9c74da43e0389ef7e62}"
 
 # xPack GNU AArch64 Embedded GCC 13.2.1-1.1 (Linux x86_64), the toolchain the
 # reproducibility checks were run with.  The archive hash is the release asset
@@ -74,8 +69,7 @@ Options:
                             (mode 0600); required for tput/join/WPA2-AP images
   --firmware-dir DIR        copy the two pinned firmware blobs from DIR
                             instead of downloading them
-  --reference-dir DIR       reuse DIR/{linux-upstream,CherryUSB}
-                            checkouts instead of cloning them
+  --reference-dir DIR       reuse DIR/CherryUSB checkout instead of cloning
   --toolchain-archive FILE  install the pinned xPack archive from a local file
   --no-toolchain            use PATH/AARCH64_CROSS_PATH only; do not download
   --no-build                fetch, verify and stop before building
@@ -87,9 +81,8 @@ Options:
   -h, --help                this help
 
 Environment overrides:
-  BSP_URL, LINUX_URL, CHERRYUSB_URL
-  BSP_BRANCH, LINUX_BRANCH, CHERRYUSB_BRANCH
-  LINUX_PIN
+  BSP_URL, CHERRYUSB_URL
+  BSP_BRANCH, CHERRYUSB_BRANCH
   GIT_TERMINAL_PROMPT=1     allow an interactive git credential prompt
 
 Examples:
@@ -170,7 +163,6 @@ if [ -z "$GH_BASE" ]; then
 	fi
 fi
 BSP_URL="${BSP_URL:-$GH_BASE/cherryusb_rk3568.git}"
-LINUX_URL="${LINUX_URL:-$GH_BASE/linux.git}"
 CHERRYUSB_URL="${CHERRYUSB_URL:-$GH_BASE/CherryUSB.git}"
 
 say "workspace: $WORKDIR"
@@ -222,16 +214,9 @@ if [ -z "$REFERENCE_DIR" ]; then
 	mkdir -p "$REF_ROOT"
 fi
 
-sparse_set_linux() {
-	git -C "$1" sparse-checkout init --cone
-	git -C "$1" sparse-checkout set \
-		net/wireless net/mac80211 drivers/net/wireless/realtek/rtw88 \
-		include lib crypto arch/arm64/include arch/arm64/tools
-}
-
 # Clone or move one reference checkout to a pin without touching a dirty tree.
 ensure_pinned() {
-	local name="$1" url="$2" branch="$3" pin="$4" dest="$5" sparse="$6"
+	local name="$1" url="$2" branch="$3" pin="$4" dest="$5"
 	if [ -d "$dest/.git" ]; then
 		[ -z "$(git -C "$dest" status --porcelain)" ] ||
 			die "$name reference $dest has local changes; make it clean or use --reference-dir"
@@ -239,7 +224,6 @@ ensure_pinned() {
 			git -C "$dest" fetch --depth=1 origin "$pin" ||
 				die "$name pin $pin is not in $dest; push it to $url (see SETUP.md)"
 		fi
-		[ "$sparse" = 1 ] && sparse_set_linux "$dest"
 		git -C "$dest" checkout --detach "$pin" ||
 			die "$name: cannot check out pin $pin"
 	else
@@ -256,7 +240,6 @@ ensure_pinned() {
 			git -C "$dest" fetch --depth=1 origin "$pin" ||
 				die "$name pin $pin is not reachable from $url; push branch '$branch' with that commit (see SETUP.md)"
 		fi
-		[ "$sparse" = 1 ] && sparse_set_linux "$dest"
 		git -C "$dest" checkout --detach "$pin" ||
 			die "$name: cannot check out pin $pin"
 	fi
@@ -272,15 +255,12 @@ check_reference_pin() {
 }
 
 if [ -n "$REFERENCE_DIR" ]; then
-	check_reference_pin linux-upstream "$REF_ROOT/linux-upstream" "$LINUX_PIN"
 	check_reference_pin CherryUSB "$REF_ROOT/CherryUSB" "$CHERRYUSB_PIN"
 else
-	ensure_pinned linux-upstream "$LINUX_URL" "$LINUX_BRANCH" "$LINUX_PIN" \
-		"$REF_ROOT/linux-upstream" 1
 	ensure_pinned CherryUSB "$CHERRYUSB_URL" "$CHERRYUSB_BRANCH" \
-		"$CHERRYUSB_PIN" "$REF_ROOT/CherryUSB" 0
+		"$CHERRYUSB_PIN" "$REF_ROOT/CherryUSB"
 fi
-say "references: linux=$LINUX_PIN cherryusb=$CHERRYUSB_PIN"
+say "references: cherryusb=$CHERRYUSB_PIN"
 
 # --- cross toolchain --------------------------------------------------------
 TOOLCHAIN_BIN=""
@@ -341,16 +321,14 @@ else
 	"$BSP/tools/fetch_cherryusb.sh" --from "$REF_ROOT/CherryUSB"
 fi
 
-# --- external trees and firmware -------------------------------------------
-say "fetching Linux wireless stack and firmware"
-"$STACK/tools/fetch-linux.sh" --from "$REF_ROOT/linux-upstream"
+# --- firmware ---------------------------------------------------------------
+say "fetching firmware"
 if [ -n "$FIRMWARE_DIR" ]; then
 	"$STACK/tools/fetch-firmware.sh" --from "$FIRMWARE_DIR"
 else
 	"$STACK/tools/fetch-firmware.sh"
 fi
 
-"$STACK/tools/fetch-linux.sh" --check
 "$STACK/tools/fetch-firmware.sh" --check
 "$BSP/tools/fetch_cherryusb.sh" --check
 
@@ -371,7 +349,7 @@ export BSP
 if [ "$DO_BUILD" = 0 ]; then
 	say "environment is ready; --no-build requested"
 else
-	say "checking the configuration (no external trees required for this gate)"
+	say "checking the configuration (no BSP/firmware required for this gate)"
 	( cd "$STACK" && ./make.rtos check-static )
 	say "building and checking profile $PROFILE"
 	( cd "$STACK" && ./make.rtos check PROFILE="$PROFILE" )

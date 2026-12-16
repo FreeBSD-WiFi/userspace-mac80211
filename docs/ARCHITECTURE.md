@@ -14,10 +14,10 @@ the two backends that implement it.
 |   probe / scan / full scan / join / throughput                    |
 +------------------------------------------------------------------+
 | GPL wireless stack        cfg80211 + mac80211 + rtw88             |
-|   fetched at a pin, never committed                               |
+|   tracked in-tree under linux-wireless/                           |
 +------------------------------------------------------------------+
 | LinuxKPI compatibility    BSD layer + the KPI USB engine          |
-|   fetched at a pin (BSD-3/Apache/MIT per file)                    |
+|   tracked in-tree under linuxkpi/ (BSD-3/Apache/MIT per file)     |
 |   the USB engine calls lkpi_usb_be_ops down into the backend      |
 +------------------------------------------------------------------+
 | backends                  ports/libusb        ports/usb-cherryusb|
@@ -38,7 +38,7 @@ the only part that talks to the board's USB stack, and it does so through the
 
 ## The libusb seam (`lkpi_usb_be_ops`)
 
-The seam lives in the fetched LinuxKPI layer and is implemented in this
+The seam lives in the in-tree LinuxKPI layer and is implemented in this
 repository.  It is the one interface a new backend has to provide; a change to
 it is an interface change, not an implementation detail.
 

@@ -25,6 +25,14 @@ The current model (decided in the private ledger's ADR-0005) moved both out:
 The old tracked `linuxkpi/` directory is gone; it only exists in the git
 history.  Anything that still refers to it is stale.
 
+That model was superseded twice.  ADR-0013 brought the BSD LinuxKPI layer and
+its 18 used-surface headers into this repository (`linuxkpi/`,
+`linuxkpi-gpl/`).  ADR-0014 (2026-12-16) brought the GPL wireless stack, the
+rtw88 driver, two Linux lib helpers and the compiled header closure into
+`linux-wireless/`, ending the dependency on a Linux kernel source tree and on
+the `external/linux` pin.  The GPL sources are kept verbatim; tracked GPL is
+now confined to `linux-wireless/` and `linuxkpi-gpl/`.
+
 ## The configuration was command-line first
 
 Until 2026-12 the image was configured by environment variables and make
@@ -52,8 +60,8 @@ needed to investigate the receive-path stalls and the URB lifecycle question.
 
 - The stable seam is still `lkpi_usb_be_ops`, implemented by
   `ports/libusb` (main line) and `ports/usb-cherryusb` (A/B).
-- The GPL stack is still real `cfg80211`/`mac80211` + `rtw88`, fetched at a
-  pin, never committed.
+- The GPL stack is still real `cfg80211`/`mac80211` + `rtw88`, now imported
+  verbatim into `linux-wireless/` (provenance Linux `b98a1dfd4661`).
 - The build still links the final image on this side, never in the BSP
   repository.
 - The measurement discipline is unchanged: board numbers need the bench, the

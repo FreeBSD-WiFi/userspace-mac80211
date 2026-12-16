@@ -1,5 +1,5 @@
 # rtw88 RTL8821CU chip sources (GPL-2.0 OR BSD-3-Clause).
-# Appended after manifests/linux-b98a1dfd.sources when WIFI_CHIP_8821C.
-external/linux/drivers/net/wireless/realtek/rtw88/rtw8821c.c
-external/linux/drivers/net/wireless/realtek/rtw88/rtw8821c_table.c
-external/linux/drivers/net/wireless/realtek/rtw88/rtw8821cu.c
+# Appended after manifests/linux-wireless.sources when WIFI_CHIP_8821C.
+linux-wireless/drivers/net/wireless/realtek/rtw88/rtw8821c.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/rtw8821c_table.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/rtw8821cu.c

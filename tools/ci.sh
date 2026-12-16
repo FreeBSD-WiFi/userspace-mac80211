@@ -3,9 +3,9 @@
 #
 # ci.sh - the two gate tiers of this repository.
 #
-#   tools/ci.sh static   no external trees, no cross toolchain: the public CI
+#   tools/ci.sh static   no BSP/firmware, no cross toolchain: the public CI
 #                        job and ./make.rtos check-static run exactly this
-#   tools/ci.sh full     the lab gate: fetched trees, aarch64 toolchain, every
+#   tools/ci.sh full     the lab gate: BSP/firmware, aarch64 toolchain, every
 #                        first-class profile built from clean, image gates, the
 #                        no-D dry run, the in-repo closure/host gate and the
 #                        reproducibility check
@@ -37,8 +37,7 @@ if [ "$tier" = static ]; then
 	exit 0
 fi
 
-say "external pins"
-./tools/fetch-linux.sh --check || die "external/linux pin"
+say "firmware pin"
 ./tools/fetch-firmware.sh --check || die "firmware pin"
 
 say "in-repo gate (license, closure, host tests)"

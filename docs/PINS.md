@@ -1,22 +1,30 @@
 # Pins
 
-Every external tree this repository builds is fetched at a recorded commit and
-verified before use.  Nothing here is committed; the pins are the identity.
-[`../SETUP.md`](../SETUP.md) lists the reference repositories and the
-one-command helper that checks these pins out from a fresh workspace.
+Every imported or fetched component this repository builds is recorded with a
+provenance pin.  The GPL wireless stack is committed in-tree under
+`linux-wireless/`; only firmware is fetched.  [`../SETUP.md`](../SETUP.md)
+lists the reference repositories and the one-command helper.
+
+## Imported, committed
+
+| Component | Source | Pin | Lands in | Licence |
+|---|---|---|---|---|
+| Linux wireless stack: `cfg80211`, `mac80211`, `rtw88`, 2 lib helpers, 76-header closure | Linux release tree | `b98a1dfd4661670b9e16d9c74da43e0389ef7e62` (v7.3-rc2) | `linux-wireless/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause) |
 
 ## Fetched by this repository
 
 | Component | Source | Pin | Lands in | Licence |
 |---|---|---|---|---|
-| Linux wireless stack: `cfg80211`, `mac80211`, `rtw88`, GPL headers | Linux release tree | `b98a1dfd4661670b9e16d9c74da43e0389ef7e62` (v7.3-rc2) | `external/linux/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause) |
 | `rtw8822b` firmware | linux-firmware (kernel.org) | sha256 `a72da690597bfa99d8eb6fc2ab090d18d8ad92ac2befd35db1c9e3662d8d8418` | `external/firmware/rtw88/rtw8822b_fw.bin` | vendor redistribution terms |
+| `rtw8821c` firmware | linux-firmware (kernel.org) | sha256 `2ef409bc418549fcf294061dd0cae1fc22fd9da79b60524950b25de18732f3f0` | `external/firmware/rtw88/rtw8821c_fw.bin` | vendor redistribution terms |
 
 The BSD LinuxKPI compatibility layer is maintained in this repository under
 `linuxkpi/`; its 18 GPL-2.0 used-surface headers are in `linuxkpi-gpl/` with
-the licence text in `linuxkpi-gpl/COPYING`.  They are not fetched and have no
-external pin.  The initial import came from `freewificam@57a7fb1307bb`, but the
-build and the repository no longer depend on freewificam.
+the licence text in `linuxkpi-gpl/COPYING`.  The GPL wireless tree is tracked
+in `linux-wireless/` with its GPL text in `linux-wireless/COPYING`.  Neither
+is fetched.  The LinuxKPI initial import came from `freewificam@57a7fb1307bb`;
+the build and repository no longer depend on freewificam or on a Linux kernel
+source tree.
 
 The source pins are also recorded in `manifests/pins.md`; the per-file
 firmware hash is in `manifests/firmware.sha256`.
@@ -46,14 +54,14 @@ never depends on remembering which BSP checkout was next to it.
 ## Verification
 
 ```sh
-tools/fetch-linux.sh --check
 tools/fetch-firmware.sh --check
 tools/check-nxp-hostap.sh
 ```
 
-The external-tree checks run in `tools/ci.sh full` and in the lab gate; the
+The firmware pin check runs in `tools/ci.sh full` and in the lab gate; the
 licence boundary check (`tools/check-license.sh`) verifies the in-tree
-LinuxKPI and its GPL overlay; `check-nxp-hostap.sh` also runs in `make check`
-and `check-static` (it needs no external tree).  A tree that does not match
-its pin (or the recorded external bytes) fails the check, and the build is
-not allowed to proceed on it.
+`linuxkpi/`, `linuxkpi-gpl/` and `linux-wireless/` trees; `check-nxp-hostap.sh`
+also runs in `make check` and `check-static` (neither needs an external source
+tree; the toolchain/BSP/firmware still do for a full build).  A fetched tree
+that does not match its recorded hash fails the check, and the build is not
+allowed to proceed on it.

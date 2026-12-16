@@ -6,7 +6,7 @@
  *
  * The imported NXP tree carries hostap's internal crypto (BSD-3) because the
  * image selects CONFIG_WPA_SUPP_CRYPTO=0.  At the same time the GPL wireless
- * stack links external/linux/lib/crypto/aes.c: mac80211's AES-CMAC needs
+ * stack links linux-wireless/lib/crypto/aes.c: mac80211's AES-CMAC needs
  * aes_cmac_* from it.  Three names
  * are defined by both worlds with *different signatures*:
  *

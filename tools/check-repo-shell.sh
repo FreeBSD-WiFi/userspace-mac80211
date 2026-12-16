@@ -3,7 +3,7 @@
 #
 # Repository-shell gate: the files a public reader and a release need must
 # exist, be non-empty and carry the metadata the rest of the tree promises.
-# This is deliberately cheap (no toolchain, no external trees): it runs in the
+# This is deliberately cheap (no toolchain, no BSP/firmware): it runs in the
 # public CI and in `make check-static`.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

@@ -14,7 +14,7 @@
 #   ./make.rtos savedefconfig [PROFILE=<name>]
 #   ./make.rtos image [PROFILE=<name>]
 #   ./make.rtos check [PROFILE=<name>]      image + image gates + the in-repo gate
-#   ./make.rtos check-static                no external trees; what public CI runs
+#   ./make.rtos check-static                no BSP/firmware or toolchain; what public CI runs
 #   ./make.rtos check-config | check-no-d | check-image | host-tests
 #   ./make.rtos dump-vars | profile-map | fetch | clean | distclean
 #   ./make.rtos setup                       one-command development environment

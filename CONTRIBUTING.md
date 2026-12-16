@@ -3,8 +3,8 @@
 This repository builds a Wi-Fi station image for the RK3568 E4AP5G1-ITX board
 (FreeRTOS + CherryUSB + the Linux wireless stack behind a LinuxKPI compatibility
 layer).  The board support package and CherryUSB live in the sibling BSP
-repository; the GPL wireless stack and driver are fetched from their pins and
-never committed here.
+repository; the GPL wireless stack and driver are imported in-tree under
+`linux-wireless/`.
 
 ## Before you start
 
@@ -21,13 +21,13 @@ never committed here.
 ```sh
 ./make.rtos list                              # profiles
 ./make.rtos image PROFILE=rk3568-8822bu-tput  # build one image
-./make.rtos check-static                      # no external trees, no toolchain
+./make.rtos check-static                      # no BSP/firmware, no toolchain
 ./make.rtos check PROFILE=<profile>           # full in-repo gate + image gates
 ```
 
 `./make.rtos check-static` is what public CI runs.  The full gate needs the
-fetched external trees (`tools/fetch-linux.sh`, `tools/fetch-firmware.sh`) and
-the `aarch64-none-elf-*` toolchain, so it runs in
+BSP checkout, firmware (`tools/fetch-firmware.sh`) and the
+`aarch64-none-elf-*` toolchain, so it runs in
 the lab rather than on a public runner.  Board measurements are taken with the
 bench harness and recorded outside this repository.
 
@@ -60,7 +60,8 @@ internal stage identifiers in public files.
 ## Licensing boundary
 
 By contributing you agree your first-party code is licensed BSD-3-Clause.  Do
-not paste GPL sources, GPL headers or vendor firmware into this repository; the
-GPL wireless stack is materialized by pins.  The exception is the 18 GPL-2.0
-used-surface headers in `linuxkpi-gpl/`, which are maintained in-tree.  See
+not paste vendor firmware into the repository.  GPL source and headers belong
+only in the maintained import locations: `linux-wireless/` (the verbatim Linux
+wireless tree and its header closure) and `linuxkpi-gpl/` (the 18 used-surface
+headers).  Changes there must keep the original notice and provenance.  See
 `LICENSES.md` and `docs/PATCH-POLICY.md`.

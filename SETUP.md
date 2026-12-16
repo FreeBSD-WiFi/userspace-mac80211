@@ -13,24 +13,26 @@ cd rtos-wifi-stack
 ./tools/setup-dev.sh
 ```
 
-That command clones the sibling BSP, materializes the pinned external trees,
-installs a cross compiler if none is on `PATH`, builds the default
+That command clones the sibling BSP, materializes the pinned CherryUSB
+reference, fetches the firmware blobs, installs a cross compiler if none is on
+`PATH`, builds the default
 `rk3568-8822bu-scan` image and runs its build gates.  The output is
 `build/rtos.bin` plus `build/image-manifest.json`.
 
 ## 1. Repositories and pins
 
-There are two repositories and two fetched source references.  Only this
-repository is cloned by hand; `tools/setup-dev.sh` handles the rest.  The BSD
-LinuxKPI compatibility layer and its 18 GPL used-surface headers are maintained
-in this repository (`linuxkpi/`, `linuxkpi-gpl/`) and are not fetched.
+There are two repositories and one fetched source reference (CherryUSB) plus
+two firmware files.  Only this repository is cloned by hand;
+`tools/setup-dev.sh` handles the rest.  The GPL wireless stack/driver
+(`linux-wireless/`), the BSD LinuxKPI compatibility layer and its 18 GPL
+used-surface headers (`linuxkpi/`, `linuxkpi-gpl/`) are maintained in this
+repository and are not fetched.  No Linux kernel source tree is needed.
 
 | Repository | Default URL | Branch | Pin / identity | Role |
 |---|---|---|---|---|
 | `rtos-wifi-stack` | `https://github.com/KevinACoder/rtos-wifi-stack.git` | `dev` | the commit you clone | this repository: Kconfig, first-party ports, cases, tools |
 | `cherryusb_rk3568` | `https://github.com/KevinACoder/cherryusb_rk3568.git` | `dev` | `dev` head | BSP, board glue, FreeRTOS/lwIP platform, CherryUSB patches |
 | `CherryUSB` | `https://github.com/KevinACoder/CherryUSB.git` | `master` | `8de1d6a62735cb9e830162a7a019993a3602a6d1` from the BSP `PIN` | upstream USB host stack; materialized inside the BSP |
-| `linux` | `https://github.com/KevinACoder/linux.git` | `v7.3-rc2` | `b98a1dfd4661670b9e16d9c74da43e0389ef7e62` | GPL wireless stack (`cfg80211`, `mac80211`, `rtw88`, GPL headers) |
 | `linux-firmware` | fetched files from `git.kernel.org` | n/a | sha256 in `manifests/firmware.sha256` | `rtw8822b_fw.bin` and `rtw8821c_fw.bin`; no git clone |
 
 Notes:
@@ -39,8 +41,8 @@ Notes:
   in those two repositories is not the development line.
 - The pins are **commits**, not branch heads.  The branch column is only a
   clone hint; the setup script always checks out the exact pin and verifies it.
-- The fetched trees are not part of any git repository.  They land in the
-  ignored `external/` directory and must not be committed.
+- Firmware is not part of any git repository.  It lands in `external/firmware/`
+  (ignored) and must not be committed.
 - The historical workspace had this repository nested inside the BSP checkout
   as `cherryusb_rk3568/wifi-stack-rtos/`.  A standalone clone next to a
   sibling `cherryusb_rk3568/` is also supported; that is what the setup script
@@ -51,18 +53,18 @@ Notes:
 ### Dependency graph
 
 ```text
-rtos-wifi-stack  (Kconfig, linuxkpi/, linuxkpi-gpl/, ports/, apps/, tools/)
+rtos-wifi-stack  (Kconfig, linux-wireless/, linuxkpi/, linuxkpi-gpl/, ports/, apps/, tools/)
   |--- sibling BSP: cherryusb_rk3568  (platform/, boards, build gates)
   |       `--- CherryUSB             (upstream checkout + BSP patches)
-  |--- linux                         (cfg80211 + mac80211 + rtw88 + GPL headers)
-  |       `--- external/linux        (sparse checkout at the pin)
   `--- linux-firmware                (two firmware blobs)
 ```
 
-The LinuxKPI layer is part of the repository: `linuxkpi/` is the BSD
-compatibility layer and `linuxkpi-gpl/` is its 18-header GPL-2.0 used-surface
-overlay.  Freewificam is no longer a dependency; its `57a7fb13` face is only
-the recorded initial-import provenance.
+The GPL wireless stack/driver is part of the repository under `linux-wireless/`
+(imported verbatim from Linux `b98a1dfd4661`, including the compiled header
+closure); `linuxkpi/` is the BSD compatibility layer and `linuxkpi-gpl/` is
+its 18-header GPL-2.0 used-surface overlay.  Freewificam and a Linux kernel
+source tree are no longer dependencies; `57a7fb13` is only the recorded
+LinuxKPI initial-import provenance.
 
 The stack is configured by `configs/<profile>.defconfig`.  A build first asks
 the BSP for `libbsp.a` with a small handshake, then links the KPI, GPL and
@@ -115,15 +117,12 @@ What it does, in order:
 1. checks host tools (and installs the apt line only with `--install-deps`);
 2. clones `cherryusb_rk3568` as a sibling of this checkout if it is missing,
    on branch `dev` (or uses `--bsp-dir` / an existing `BSP`);
-3. clones the `linux` and `CherryUSB` references under
-   `<workspace>/reference/` if they are missing, or reuses an existing
-   checkout at the pinned commit; fetches a missing pin by commit when the
-   remote allows it;
+3. clones the `CherryUSB` reference under `<workspace>/reference/` if it is
+   missing, or reuses an existing checkout at the pinned commit; fetches a
+   missing pin by commit when the remote allows it;
 4. installs the cross compiler when needed (section 2);
 5. materializes `cherryusb/` in the BSP with the recorded BSP patch series;
-6. runs the two fetch/materialize scripts:
-   - `tools/fetch-linux.sh --from <reference/linux-upstream>`
-   - `tools/fetch-firmware.sh`
+6. fetches firmware with `tools/fetch-firmware.sh`;
 7. installs `--sta-psk-file` (if given) as `build/sta_psk` with mode 0600;
 8. runs `./make.rtos check-static` and `./make.rtos check PROFILE=<profile>`,
    which builds and gates the image.
@@ -136,7 +135,6 @@ The default workspace is the parent of this checkout:
   cherryusb_rk3568/                BSP repository (git, branch dev)
     cherryusb/                     materialized upstream + BSP patches
   reference/
-    linux-upstream/                pinned Linux reference (git)
     CherryUSB/                     pinned CherryUSB reference (git)
   toolchain/                       only if the script downloaded the compiler
 ```
@@ -166,7 +164,7 @@ with `--force` to remove and re-materialize it.
 | `--profile NAME` | profile to build and check (default `rk3568-8822bu-scan`) |
 | `--sta-psk-file FILE` | install the WPA2 passphrase as `build/sta_psk` (0600) |
 | `--firmware-dir DIR` | copy the two firmware blobs from `DIR` instead of downloading |
-| `--reference-dir DIR` | reuse existing `linux-upstream`, `CherryUSB` checkouts under `DIR` |
+| `--reference-dir DIR` | reuse existing `CherryUSB` checkout under `DIR` |
 | `--toolchain-archive FILE` | install the pinned xPack archive from a local file |
 | `--no-toolchain` | do not download a compiler; require one on `PATH`/`AARCH64_CROSS_PATH` |
 | `--no-build` | fetch and verify, stop before building |
@@ -174,8 +172,8 @@ with `--force` to remove and re-materialize it.
 | `--ssh` | use `git@github.com:KevinACoder/...` clone URLs for private repositories |
 | `--force` | replace a stale BSP `cherryusb/` materialization |
 
-`BSP_URL`, `LINUX_URL`, `CHERRYUSB_URL` and the branch/pin
-variables can also be overridden from the environment.  HTTPS clone failures
+`BSP_URL`, `CHERRYUSB_URL` and the branch/pin variables can also be overridden
+from the environment.  HTTPS clone failures
 are reported immediately; set `GIT_TERMINAL_PROMPT=1` if you want git's
 interactive credential prompt instead.
 
@@ -189,16 +187,7 @@ manual setup, from this checkout:
 git clone --branch dev https://github.com/KevinACoder/cherryusb_rk3568.git \
   ../cherryusb_rk3568
 
-# 2. Reference trees at the pins (or use --reference-dir later)
-git clone --filter=blob:none --depth 1 --no-checkout --branch v7.3-rc2 \
-  --single-branch https://github.com/KevinACoder/linux.git reference/linux-upstream
-git -C reference/linux-upstream sparse-checkout init --cone
-git -C reference/linux-upstream sparse-checkout set \
-  net/wireless net/mac80211 drivers/net/wireless/realtek/rtw88 \
-  include lib crypto arch/arm64/include arch/arm64/tools
-git -C reference/linux-upstream checkout --detach \
-  b98a1dfd4661670b9e16d9c74da43e0389ef7e62
-
+# 2. Reference tree at the pin (or use --reference-dir later)
 git clone --depth 1 --branch master --single-branch \
   https://github.com/KevinACoder/CherryUSB.git reference/CherryUSB
 git -C reference/CherryUSB checkout --detach \
@@ -207,12 +196,10 @@ git -C reference/CherryUSB checkout --detach \
 # 3. Materialize the build inputs
 ../cherryusb_rk3568/tools/fetch_cherryusb.sh \
   --from reference/CherryUSB
-tools/fetch-linux.sh --from reference/linux-upstream
 tools/fetch-firmware.sh
 
 # 4. Verify every pin and the licence boundary
 ../cherryusb_rk3568/tools/fetch_cherryusb.sh --check
-tools/fetch-linux.sh --check
 tools/fetch-firmware.sh --check
 
 # 5. Build and gate one profile
@@ -253,7 +240,7 @@ profile tiers; `rk3568-8822bu-scan` is a first-class no-passphrase smoke image.
 ## 6. Build and verify
 
 ```sh
-./make.rtos check-static                  # no external trees, no compiler
+./make.rtos check-static                  # no BSP/firmware, no compiler
 ./make.rtos check PROFILE=rk3568-8822bu-scan
 ./make.rtos check PROFILE=rk3568-8822bu-tput   # after build/sta_psk exists
 ```
@@ -280,20 +267,20 @@ fails with an explicit message in two cases:
 - **Repository access** (`could not read Username`): the repository is private
   or credentials are missing.  Configure a GitHub SSH key and pass `--ssh`, or
   configure an HTTPS credential helper.
-- **Unreachable pin** (`pin ... is not reachable`): the commit exists locally
-  but the remote branch does not contain it yet.  A maintainer must push the
-  branch/pin before others can run the one-command setup:
+- **Unreachable pin** (`pin ... is not reachable`): the CherryUSB commit exists
+  locally but the remote branch does not contain it yet.  A maintainer must
+  push the BSP's CherryUSB branch before others can run the one-command setup:
 
   ```sh
   git -C cherryusb_rk3568       push origin dev
   git -C rtos-wifi-stack        push origin dev
-  git -C linux-upstream         push <remote> v7.3-rc2       # b98a1dfd...
   # CherryUSB master at 8de1d6a6 is the public upstream pin
   ```
 
   The setup script verifies the exact commits, so simply pushing a moved
   branch head is not enough; the pinned commit must be reachable in the
-  branch's history.
+  branch's history.  The Linux source pin is no longer part of setup; the
+  imported bytes are the tracked `linux-wireless/` tree.
 
 ## 8. Troubleshooting
 
@@ -305,7 +292,7 @@ fails with an explicit message in two cases:
 | `aarch64-none-elf-gcc is still not on PATH` | install the toolchain, add `$AARCH64_CROSS_PATH/bin` to `PATH`, or pass `--toolchain-archive` |
 | `missing STA_PSK_FILE` | create `build/sta_psk` or use `--sta-psk-file FILE` |
 | `cherryusb/ is stale or dirty` | rerun the setup script with `--force` |
-| `external/linux is not materialized` | run the setup script again (or the manual fetch in section 4) |
+| `LINUX_WIRELESS_DIR missing` | the tracked `linux-wireless/` tree is incomplete; restore the checkout |
 | `no configs/<name>.defconfig` | run `./make.rtos list`; check the profile name |
 | build gate fails after changing a pin/config | run `./make.rtos check-static`, then the single `check` for that profile; do not bypass with `-D` flags |
 

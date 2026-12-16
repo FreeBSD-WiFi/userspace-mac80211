@@ -10,6 +10,7 @@ downstream changes previously recorded under `patches/linuxkpi/` are folded
 into this tree.  There is no build-time dependency on freewificam.
 
 The GPL-2.0 used-surface headers that the compatibility layer needs are in
-[`../linuxkpi-gpl/`](../linuxkpi-gpl/README.md).  The GPL wireless stack,
-the `rtw88` driver and the other GPL headers still come from the pinned Linux
-tree under `external/linux/`.
+[`../linuxkpi-gpl/`](../linuxkpi-gpl/README.md).  The GPL wireless stack, the
+`rtw88` driver and the other headers it uses are tracked in
+[`../linux-wireless/`](../linux-wireless/README.md); no Linux source tree is
+needed at build time.

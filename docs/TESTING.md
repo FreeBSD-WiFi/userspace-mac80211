@@ -6,11 +6,11 @@ tier is not evidence for another.
 | Tier | Command | Answers | Needs |
 |---|---|---|---|
 | static | `./make.rtos check-static` | do the configuration, licence boundary, documentation and gates agree with the tree? | python3 and git only |
-| build | `./make.rtos check` / `tools/ci.sh full` | does every first-class profile build and link, and does the image pass its gates? | fetched external trees, aarch64 toolchain, BSP checkout |
+| build | `./make.rtos check` / `tools/ci.sh full` | does every first-class profile build and link, and does the image pass its gates? | firmware blobs, aarch64 toolchain, BSP checkout |
 | bench | the lab harness | did the radio actually join, scan and move bytes on the board? | the bench: board, AP, peer host, serial, TFTP |
 
 Public CI runs the static tier.  The build tier runs in the lab because the
-external trees and the station passphrase are not in this repository.  The
+BSP, firmware blobs and station passphrase are not in this repository.  The
 bench tier always runs in the lab.
 
 ## Static tier
@@ -21,8 +21,9 @@ bench tier always runs in the lab.
   for every visible symbol, does not collide with the pinned stack's fixed
   configuration, the alias table matches its consumers, and the profile map is
   current;
-- `check-license` - no tracked `external/`, no tracked GPL source or SPDX, no
-  GPL file in the extracted BSD tree, no back-reference from the BSP;
+- `check-license` - no tracked `external/`, tracked GPL confined to
+  `linux-wireless/` and `linuxkpi-gpl/`, no GPL file in the BSD LinuxKPI tree,
+  no back-reference from the BSP;
 - `check-no-d` - no `-D` macro in a build input or in a dry-run compile/link
   command for the first-class profiles;
 - `check-doc-links` - every relative Markdown link resolves inside the

@@ -6,5 +6,6 @@ trimmed copies of Linux headers and are distributed under the GPL; the
 licence text is in [`COPYING`](COPYING).  They are **not** BSD-3-Clause.
 
 The headers may be changed only to keep them in sync with
-[`../linuxkpi/`](../linuxkpi/README.md) and the pinned Linux tree; see
+[`../linuxkpi/`](../linuxkpi/README.md) and the imported tree in
+[`../linux-wireless/`](../linux-wireless/README.md); see
 `docs/LICENSE-BOUNDARY.md` and `LICENSES.md` in the repository root.

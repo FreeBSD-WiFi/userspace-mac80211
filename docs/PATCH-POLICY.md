@@ -1,33 +1,38 @@
 # Patch policy
 
-This repository keeps its own code in the tree, the GPL wireless stack outside
-it, and maintains the BSD LinuxKPI compatibility layer and its GPL used-surface
-headers in the tree.  The policy has three parts: external GPL trees are
-read-only and never committed, the LinuxKPI layer is maintained in-tree, and
-the pinned external trees have a verifier.
+This repository keeps its own code, the GPL wireless stack/driver and the BSD
+LinuxKPI compatibility layer in the tree.  The policy has three parts:
+imported GPL source directories are kept verbatim, the LinuxKPI layer is
+maintained in-tree, and fetched firmware has a pin verifier.
 
-## The external trees
+## The imported GPL wireless tree and fetched firmware
 
 | Tree | Default path | Rule |
 |---|---|---|
-| GPL wireless stack / driver / GPL headers | `external/linux` | fetched at the Linux pin; **zero patches**; never committed |
+| GPL wireless stack / driver / GPL headers | `linux-wireless/` | imported from Linux `b98a1dfd4661`; **zero patches**; committed |
 | firmware blob | `external/firmware/` | fetched by URL/hash; never committed |
 
-The external GPL tree is not edited, not even for a diagnostic.  When a
-mechanism can only be observed by changing it, the change is made on a scratch
-copy and the finding is recorded as an external-tree observation, not as a
-patch to the GPL source.
+The imported `linux-wireless/` tree is not edited in place, not even for a
+diagnostic; its compiled subset and the 76-header closure are frozen in
+`manifests/linux-wireless.sources` and `manifests/linux-wireless-headers.txt`.
+When a mechanism can only be observed by changing it, the change is made on a
+scratch copy and the finding is recorded as an imported-tree observation, not
+as a patch to the GPL source.  First-party overrides belong in
+`ports/gpl-shim/` or the KPI layer and are reviewed separately.  A refresh of
+the imported tree is its own change with the new provenance pin recorded in
+`linux-wireless/README.md`, `docs/PINS.md` and the source manifests.
 
 ## The in-tree LinuxKPI layer
 
 | Tree | Default path | Rule |
 |---|---|---|
 | BSD LinuxKPI compatibility layer | `linuxkpi/` | maintained here; per-file BSD-3/Apache-2.0/MIT; initial import from freewificam `57a7fb13`; no GPL |
-| GPL used-surface headers (18) | `linuxkpi-gpl/` | maintained here; GPL-2.0; `COPYING` is the licence text; this is the only tracked GPL directory |
+| GPL used-surface headers (18) | `linuxkpi-gpl/` | maintained here; GPL-2.0; `COPYING` is the licence text; one of the two tracked GPL directories |
 
-These trees are tracked, not fetched.  The changes formerly recorded under
-`patches/linuxkpi/` are folded into `linuxkpi/`; there is no patch series to
-apply.  A change to the LinuxKPI layer is a normal reviewed commit:
+These trees and `linux-wireless/` are tracked, not fetched.  The changes
+formerly recorded under `patches/linuxkpi/` are folded into `linuxkpi/`; there
+is no patch series to apply.  A change to the LinuxKPI layer is a normal
+reviewed commit:
 
 1. Reproduce the problem first; record the observation (which profile, which
    console line, which image hash).
@@ -41,8 +46,9 @@ apply.  A change to the LinuxKPI layer is a normal reviewed commit:
 5. A change that only makes a number look better without a recorded mechanism
    is not a patch.
 
-The remaining 58 GPL headers are byte-identical to the Linux pin and are
-resolved from `LINUX_KERNEL_DIR/include`; they are not copied into
+The imported header closure under `linux-wireless/include/` contains the
+headers the tracked sources include (76 files, list and count in
+`manifests/linux-wireless-headers.txt`); the 18 used-surface headers stay in
 `linuxkpi-gpl/`.
 
 ## The vendored third-party tree
@@ -66,14 +72,16 @@ Rules for this tree:
    `src/utils/radiotap.c` is upstream dual GPL-2.0/ISC: it is retained for
    upstream fidelity but is not in any build source list.
 4. The tree is committed; it is not a pin to fetch.  `VENDOR` is the provenance
-   and `LICENSES.md` states its licence.  GPL wireless-stack sources still live
-   only in `external/`; the only tracked GPL is `linuxkpi-gpl/`.
+   and `LICENSES.md` states its licence.  GPL wireless-stack sources live in
+   `linux-wireless/`; tracked GPL is confined to `linux-wireless/` and
+   `linuxkpi-gpl/`.
 
 ## Pins
 
-- The Linux pin and the firmware hash are in `docs/PINS.md` and are checked by
-  `tools/fetch-*.sh --check`.  LinuxKPI has no external pin: it is maintained
-  in `linuxkpi/` and `linuxkpi-gpl/`.
+- The Linux import provenance and the firmware hashes are in `docs/PINS.md`;
+  firmware is checked by `tools/fetch-firmware.sh --check`, while the compiled
+  bytes of `linux-wireless/` are the tracked copy itself.  LinuxKPI has no
+  external pin: it is maintained in `linuxkpi/` and `linuxkpi-gpl/`.
 - The BSP pin (and its CherryUSB pin) belongs to the BSP repository; the image
   build records the values it saw in `build/image-manifest.json`.
 - Updating a pin is its own change: read the diff, re-run the checks, rebuild
@@ -81,7 +89,7 @@ Rules for this tree:
 
 ## What does not belong in the tree
 
-- GPL sources or GPL headers outside `linuxkpi-gpl/`;
+- GPL sources or GPL headers outside `linux-wireless/` and `linuxkpi-gpl/`;
 - firmware blobs in git;
 - the station passphrase or any lab credential;
 - a patch that only exists to make a number look better without a recorded

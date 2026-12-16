@@ -23,13 +23,14 @@ In scope:
   `tools/`, `Makefile`, `make.rtos`, `Kconfig`, `configs/`);
 - the build gates and the configuration channel (e.g. a way to make an image
   whose recorded profile/hash does not match its bytes);
-- licence-boundary rules: committed GPL source, tracked `external/` content,
-  firmware blobs in git.
+- licence-boundary rules: GPL source outside `linux-wireless/` and
+  `linuxkpi-gpl/`, tracked `external/` content, firmware blobs in git.
 
 Out of scope:
 
-- the pinned external trees (Linux wireless stack, rtw88, the BSD LinuxKPI
-  layer) - report those upstream;
+- the imported Linux source trees (`linux-wireless/`, `linuxkpi/`,
+  `linuxkpi-gpl/`) - report those upstream (their provenance is recorded in
+  `docs/PINS.md`);
 - the BSP repository and CherryUSB - report them in their own repositories;
 - the bench hardware, lab network and credentials.
 
@@ -42,8 +43,8 @@ Out of scope:
 
 ## Hardening already in the tree
 
-- `tools/check-license.sh` refuses a tracked `external/` tree, a tracked GPL
-  SPDX header and a GPL source path.
+- `tools/check-license.sh` refuses a tracked `external/` tree and GPL SPDX
+  headers or source paths outside `linux-wireless/` and `linuxkpi-gpl/`.
 - `tools/check-no-d.sh` refuses a configuration macro on a compile or link
   command, so an image cannot be built with a value that is not in its
   defconfig/manifest.

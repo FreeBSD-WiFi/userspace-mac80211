@@ -3,15 +3,15 @@
 在 FreeRTOS 上运行 Linux 无线栈：真实的 `cfg80211`/`mac80211` 与 `rtw88` 驱动，编译在一个
 精简的 BSD LinuxKPI 兼容层上，通过 libusb 接口驱动 RK3568 板上的 USB RTL8822BU。
 
-本仓是无线电栈这一半。GPL 无线栈与驱动不在仓内：按 pin 拉到被忽略的 `external/`，再链接进
-最终镜像。BSD LinuxKPI 兼容层及其 18 个 GPL used-surface 头在仓内维护
-（`linuxkpi/`、`linuxkpi-gpl/`）。板级 BSP、USB 主机控制器移植与上游 CherryUSB 检出在
-同级的 BSP 仓。
+本仓是无线电栈这一半，构建自包含：GPL 无线栈与驱动收在仓内 `linux-wireless/`，BSD
+LinuxKPI 兼容层及其 18 个 GPL used-surface 头在 `linuxkpi/`、`linuxkpi-gpl/`。构建不再
+读取 Linux 内核源码树，只有固件 blob 仍按 hash 拉取（gitignored）。板级 BSP、USB 主机
+控制器移植与上游 CherryUSB 检出在同级的 BSP 仓。
 
 ## 这是什么
 
 ```
-GPL 组件（按 pin 拉取，不入本仓）
+GPL 组件（仓内 linux-wireless/ 维护）
   cfg80211 + mac80211 + rtw88
         | Linux 内核 API
 BSD LinuxKPI 兼容层（仓内 linuxkpi/ 维护）
@@ -61,8 +61,7 @@ BSP 仓（Apache-2.0）
 
 - `PATH` 上有 `aarch64-none-elf-gcc` 工具链；
 - BSP 仓检出在本仓同级（或用 `BSP=<dir>` 指定）；
-- 按 pin 物化外部树：`tools/fetch-linux.sh`（Linux 无线栈）与
-  `tools/fetch-firmware.sh`（固件）；LinuxKPI 层在仓内；
+- 固件 blob：`tools/fetch-firmware.sh`（无线栈与 LinuxKPI 层均在仓内）；
 - join/throughput 镜像需要 station 口令文件：`build/sta_psk`（0600）或
   `STA_PSK_FILE=<path>`。它是构建输入，永不入库。
 
@@ -90,8 +89,9 @@ tests/host/                  host 侧回归（supplicant 密码学/4-way、libus
 manifests/                   源码 pin、固定栈特性集、closure 白名单、固件 hash
 linuxkpi/                    仓内维护的 BSD LinuxKPI 兼容层
 linuxkpi-gpl/                它的 18 个 GPL used-surface 头（GPL-2.0，见 COPYING）
+linux-wireless/              仓内 GPL cfg80211/mac80211/rtw88 源码与头文件闭包
 tools/                       fetch/校验/打补丁/closure/镜像门、生成器与检查器
-external/                    拉取的外部树与固件（gitignored，永不提交）
+external/                    仅拉取的固件（gitignored，永不提交）
 ```
 
 ## 配置
@@ -122,14 +122,14 @@ station 口令不在本仓。见 [`docs/TESTING.md`](docs/TESTING.md)。
 ## 许可
 
 第一方代码 BSD-3-Clause（[`LICENSE`](LICENSE)）。[`LICENSES.md`](LICENSES.md) 逐项列出
-每个单元、外部 pin 与其许可。GPL 无线栈与驱动按 pin 拉取、永不提交、链接进最终镜像；该镜像
-的许可取决于使用者选择链接的组件。本仓内唯一的 GPL 文件是 `linuxkpi-gpl/` 下的 18 个
+每个单元、导入组件与其许可。GPL 无线栈与驱动收在 `linux-wireless/`，最终镜像因此带
+GPL-2.0 义务。仓内 GPL 文件只允许在 `linux-wireless/` 与 `linuxkpi-gpl/` 的 18 个
 used-surface 头；`linuxkpi/` 的 BSD 兼容层不是 GPL。
 
 ## 文档
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - 分层、libusb 接缝契约、两个后端
-- [`docs/BUILD.md`](docs/BUILD.md) - 工具链、外部树、构建与运行一个镜像
+- [`docs/BUILD.md`](docs/BUILD.md) - 工具链、仓内输入与固件、构建与运行一个镜像
 - [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) - Kconfig、defconfig、生成文件、no-D 规则
 - [`docs/PROFILE-MAP.md`](docs/PROFILE-MAP.md) - 生成的 profile 表
 - [`docs/TESTING.md`](docs/TESTING.md) - host 测试、门、只有台架能回答的问题
@@ -145,5 +145,5 @@ used-surface 头；`linuxkpi/` 的 BSD 兼容层不是 GPL。
 ## 参与
 
 先读 [`CONTRIBUTING.md`](CONTRIBUTING.md)。一句话：一次一个 profile，命令行不放 `-D`，
-无线栈 GPL 源码与厂商二进制不入 git（`linuxkpi-gpl/` 是唯一例外），提交前缀用
-`wifi:`、`docs:`、`runs:` 或 `skills:`。
+不提交厂商二进制；仓内 GPL 只允许在 `linux-wireless/` 与 `linuxkpi-gpl/`，改动须带许可
+与来源说明。提交前缀用 `wifi:`、`docs:`、`runs:` 或 `skills:`。

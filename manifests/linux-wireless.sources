@@ -1,0 +1,103 @@
+# Frozen compiled GPL source list for the in-tree linux-wireless/ import.
+# Provenance: Linux pin b98a1dfd4661 (see linux-wireless/README.md).
+#
+# Paths are relative to the wifi-stack-rtos root. The list is the
+# liblinux80211 stack set (18 cfg80211 + 44 mac80211) plus the rtw88
+# 8822BU USB closure (20). The KPI/ports objects are built by make kpi;
+# the control shim linuxkpi_nl80211_probe.c is a KPI object.
+
+# cfg80211 (GPL-2.0)
+linux-wireless/net/wireless/core.c
+linux-wireless/net/wireless/sysfs.c
+linux-wireless/net/wireless/radiotap.c
+linux-wireless/net/wireless/util.c
+linux-wireless/net/wireless/reg.c
+linux-wireless/net/wireless/scan.c
+linux-wireless/net/wireless/nl80211.c
+linux-wireless/net/wireless/mlme.c
+linux-wireless/net/wireless/ibss.c
+linux-wireless/net/wireless/sme.c
+linux-wireless/net/wireless/chan.c
+linux-wireless/net/wireless/ethtool.c
+linux-wireless/net/wireless/mesh.c
+linux-wireless/net/wireless/ap.c
+linux-wireless/net/wireless/trace.c
+linux-wireless/net/wireless/ocb.c
+linux-wireless/net/wireless/michael-mic.c
+linux-wireless/net/wireless/pmsr.c
+
+# mac80211 (GPL-2.0)
+linux-wireless/net/mac80211/main.c
+linux-wireless/net/mac80211/status.c
+linux-wireless/net/mac80211/driver-ops.c
+linux-wireless/net/mac80211/sta_info.c
+linux-wireless/net/mac80211/wep.c
+linux-wireless/net/mac80211/aead_api.c
+linux-wireless/net/mac80211/wpa.c
+linux-wireless/net/mac80211/scan.c
+linux-wireless/net/mac80211/offchannel.c
+linux-wireless/net/mac80211/ht.c
+linux-wireless/net/mac80211/agg-tx.c
+linux-wireless/net/mac80211/agg-rx.c
+linux-wireless/net/mac80211/vht.c
+linux-wireless/net/mac80211/he.c
+linux-wireless/net/mac80211/s1g.c
+linux-wireless/net/mac80211/ibss.c
+linux-wireless/net/mac80211/iface.c
+linux-wireless/net/mac80211/link.c
+linux-wireless/net/mac80211/rate.c
+linux-wireless/net/mac80211/tkip.c
+linux-wireless/net/mac80211/aes_cmac.c
+linux-wireless/net/mac80211/aes_gmac.c
+linux-wireless/net/mac80211/fils_aead.c
+linux-wireless/net/mac80211/cfg.c
+linux-wireless/net/mac80211/ethtool.c
+linux-wireless/net/mac80211/rx.c
+linux-wireless/net/mac80211/spectmgmt.c
+linux-wireless/net/mac80211/tx.c
+linux-wireless/net/mac80211/key.c
+linux-wireless/net/mac80211/util.c
+linux-wireless/net/mac80211/parse.c
+linux-wireless/net/mac80211/wme.c
+linux-wireless/net/mac80211/chan.c
+linux-wireless/net/mac80211/ap.c
+linux-wireless/net/mac80211/trace.c
+linux-wireless/net/mac80211/mlme.c
+linux-wireless/net/mac80211/tdls.c
+linux-wireless/net/mac80211/ocb.c
+linux-wireless/net/mac80211/airtime.c
+linux-wireless/net/mac80211/eht.c
+linux-wireless/net/mac80211/uhr.c
+linux-wireless/net/mac80211/nan.c
+linux-wireless/net/mac80211/wbrf.c
+linux-wireless/net/mac80211/rc80211_minstrel_ht.c
+
+# lib/math (GPL-2.0): reciprocal_scale() used by the rate/airtime code
+linux-wireless/lib/math/reciprocal_div.c
+
+# lib/crypto (GPL-2.0): the AES block (and its AES-CMAC/AES-GMAC helpers) that
+# mac80211 consumes.  The imported NXP hostap tree carries its own SHA-1/HMAC
+# and PBKDF2, so lib/crypto/sha1.c is no longer linked after ADR-0012 (it was
+# the first-party supplicant's algorithm source).
+linux-wireless/lib/crypto/aes.c
+
+# rtw88 common USB core (GPL-2.0 OR BSD-3-Clause).  The chip-specific files
+# are selected by the profile's WIFI_CHIP choice and listed in
+# manifests/rtw88-8822b.sources or manifests/rtw88-8821c.sources.
+linux-wireless/drivers/net/wireless/realtek/rtw88/main.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/mac80211.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/util.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/debug.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/tx.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/rx.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/mac.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/phy.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/coex.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/efuse.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/fw.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/ps.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/sec.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/bf.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/sar.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/regd.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/usb.c

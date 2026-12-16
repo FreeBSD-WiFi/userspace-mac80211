@@ -6,9 +6,11 @@ decision recorded in the private ledger, not just a commit.
 
 ## Licence and provenance
 
-- Do not commit GPL source, GPL headers or vendor firmware.  They are fetched
-  at their pins (`docs/PATCH-POLICY.md`).
-- Do not paste a GPL file into this repository, a test fixture or a document.
+- Do not commit vendor firmware or lab credentials.  GPL source/headers live
+  only in `linux-wireless/` and `linuxkpi-gpl/`, imported verbatim at their
+  recorded provenance (`docs/PATCH-POLICY.md`).
+- Do not paste a GPL file into a different directory, a test fixture or a
+  document outside those two locations.
 - Do not modify the GPL tree, even for a diagnostic.  Use a scratch copy and
   record the observation.
 - Do not put the station passphrase or any credential in git, in a test, or in

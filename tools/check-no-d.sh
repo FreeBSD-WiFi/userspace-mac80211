@@ -8,8 +8,8 @@
 #   tools/check-no-d.sh --static   grep the first-party build inputs (no trees,
 #                                  no toolchain: this is the public-CI mode)
 #   tools/check-no-d.sh            static + a dry run of every first-class
-#                                  profile's build commands (needs the fetched
-#                                  external trees and the BSP checkout)
+#                                  profile's build commands (needs the BSP
+#                                  checkout, firmware and toolchain)
 #   tools/check-no-d.sh --run      alias for the second form
 #
 # The host tests under tests/host/ keep their own local -D and are the one

@@ -14,7 +14,7 @@
 # different image than the command line says.
 #
 # Allowed environment: paths and secrets only.
-#   BSP, LINUX_KERNEL_DIR, LINUXKPI_DIR, LINUXKPI_GPL_DIR, BUILD, STA_PSK_FILE
+#   BSP, LINUX_WIRELESS_DIR, LINUXKPI_DIR, LINUXKPI_GPL_DIR, BUILD, STA_PSK_FILE
 #   PYTHON, NL (BSP make jobserver pass-through is not needed)
 #
 set -eu
@@ -293,8 +293,8 @@ data = {
         "bsp_lwip": pin.get("lwip"),
         "bsp_platform": pin.get("reference-platform"),
     },
-    "external": {
-        "linux": "b98a1dfd4661670b9e16d9c74da43e0389ef7e62",
+    "tracked": {
+        "linux_wireless": "in-tree (provenance b98a1dfd4661670b9e16d9c74da43e0389ef7e62)",
         "linuxkpi": "in-tree",
     },
     "firmware_name": fw_name,

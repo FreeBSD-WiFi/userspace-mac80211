@@ -5,23 +5,23 @@ Run the Linux wireless stack on FreeRTOS: the real `cfg80211`/`mac80211` and
 talk to a USB RTL8822BU (xHCI) or RTL8821CU (EHCI) through a libusb interface,
 on an RK3568 board.
 
-This repository is the radio-stack half of the project.  The GPL wireless stack
-and driver are not part of it: they are fetched from their pins into an ignored
-`external/` directory and linked into the final image.  The BSD LinuxKPI
-compatibility layer and its 18 GPL used-surface headers are maintained in-tree
-(`linuxkpi/`, `linuxkpi-gpl/`).  The board support package, USB host
-controller ports and the upstream CherryUSB checkout live in the sibling BSP
-repository.
+This repository is the radio-stack half of the project and is self-contained:
+the GPL wireless stack and driver are tracked in-tree under `linux-wireless/`,
+the BSD LinuxKPI compatibility layer and its 18 GPL used-surface headers are in
+`linuxkpi/` and `linuxkpi-gpl/`.  The build no longer reads a Linux kernel
+source tree; only the firmware blobs are fetched (gitignored).  The board
+support package, USB host controller ports and the upstream CherryUSB checkout
+live in the sibling BSP repository.
 
 New to this repository?  Start with [`SETUP.md`](SETUP.md): it lists every
 repository, branch and pin, and `tools/setup-dev.sh` clones the BSP and the
-pinned external trees, installs the cross compiler when needed and builds the
-first image in one command.
+pinned CherryUSB reference, installs the cross compiler when needed and builds
+the first image in one command.
 
 ## What this is
 
 ```
-GPL components (fetched at pins, not in this repository)
+GPL components (tracked in this repository under linux-wireless/)
   cfg80211 + mac80211 + rtw88
         | Linux kernel API
 BSD LinuxKPI compatibility layer (maintained in linuxkpi/)
@@ -115,9 +115,8 @@ Prerequisites:
 
 - `aarch64-none-elf-gcc` toolchain on `PATH`;
 - the BSP repository checked out as a sibling of this repository (or `BSP=<dir>`);
-- the external trees materialized from their pins:
-  `tools/fetch-linux.sh` (Linux wireless stack) and
-  `tools/fetch-firmware.sh` (firmware blob); the LinuxKPI layer is in-tree;
+- the firmware blob: `tools/fetch-firmware.sh` (the wireless stack and LinuxKPI
+  layer are in-tree);
 - a station passphrase file for the join/throughput images: `build/sta_psk`
   (mode 0600) or `STA_PSK_FILE=<path>`.  It is a build input and is never
   committed.
@@ -148,8 +147,9 @@ tests/host/                  host-side regression (supplicant crypto/4-way, libu
 manifests/                   source pins, the fixed stack feature set, closure allow-lists, firmware hash
 linuxkpi/                    maintained BSD LinuxKPI compatibility layer
 linuxkpi-gpl/                its 18 GPL used-surface headers (GPL-2.0, see COPYING)
+linux-wireless/              in-tree GPL cfg80211/mac80211/rtw88 tree and headers
 tools/                       fetch/verify/patch/closure/image gates, generators and checks
-external/                    fetched trees, firmware (gitignored; never committed)
+external/                    fetched firmware only (gitignored; never committed)
 ```
 
 ## Configuration
@@ -173,27 +173,27 @@ generated files and the rules for adding a profile or a symbol.
 | Command | What it covers | Needs |
 |---|---|---|
 | `./make.rtos check-static` | configuration regeneration, licence boundary, no-D rule, documentation gates, profile map | python3 only |
-| `./make.rtos check` | the above plus closure (undefined-symbol allow-list), host tests and the built image's gates | external trees, toolchain |
+| `./make.rtos check` | the above plus closure (undefined-symbol allow-list), host tests and the built image's gates | BSP, firmware blobs, toolchain |
 | `tools/ci.sh full` | clean-build matrix of the first-class profiles, image gates, reproducibility | the lab |
 | bench harness | board measurements | the bench, outside this repository |
 
 The public CI runs `./make.rtos check-static`.  A full build and any board
-number are lab-side: the external pins and the station passphrase are not in
-this repository.  See [`docs/TESTING.md`](docs/TESTING.md).
+number are lab-side: the BSP, the firmware blobs and the station passphrase are
+not in this repository.  See [`docs/TESTING.md`](docs/TESTING.md).
 
 ## License
 
 First-party code is BSD-3-Clause ([`LICENSE`](LICENSE)).  [`LICENSES.md`](LICENSES.md)
-lists every unit, the external pins and their licences.  The GPL wireless stack
-and driver are fetched from their pins, never committed, and linked into the
-final image; the licence of that image depends on the components a user chooses
-to link.  The only GPL files in this repository are the 18 used-surface headers
-under `linuxkpi-gpl/`; the BSD compatibility layer in `linuxkpi/` is not GPL.
+lists every unit, the imported components and their licences.  The GPL wireless
+stack and driver are tracked under `linux-wireless/`; the resulting image
+carries GPL-2.0 obligations.  The tracked GPL files are confined to
+`linux-wireless/` and the 18 used-surface headers under `linuxkpi-gpl/`; the
+BSD compatibility layer in `linuxkpi/` is not GPL.
 
 ## Documentation
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - layers, the libusb seam contract, both backends
-- [`docs/BUILD.md`](docs/BUILD.md) - toolchain, external trees, building and running an image
+- [`docs/BUILD.md`](docs/BUILD.md) - toolchain, in-tree inputs and firmware, building and running an image
 - [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) - Kconfig, defconfigs, generated files, no-D rule
 - [`docs/PROFILE-MAP.md`](docs/PROFILE-MAP.md) - generated profile table
 - [`docs/TESTING.md`](docs/TESTING.md) - host tests, gates, what only the bench can answer
@@ -210,7 +210,7 @@ under `linuxkpi-gpl/`; the BSD compatibility layer in `linuxkpi/` is not GPL.
 ## Contributing
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md).  In short: one profile per change,
-no `-D` on a command line, no GPL wireless-stack source or vendor binaries in
-git, commits prefixed
-with `wifi:`, `docs:`, `runs:` or `skills:`.  The tracked GPL exception is
-limited to `linuxkpi-gpl/`.
+no `-D` on a command line, no vendor binaries in git, commits prefixed with
+`wifi:`, `docs:`, `runs:` or `skills:`.  Tracked GPL is confined to
+`linux-wireless/` and `linuxkpi-gpl/`; changes there must state their licence
+and provenance.

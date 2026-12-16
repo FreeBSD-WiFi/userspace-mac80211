@@ -4,8 +4,8 @@
  * @brief   The three cache-line macros the pinned kernel's lib/crypto/aes.c
  *          needs, without the arm64 generated headers.
  *
- * The sparse external tree has no kernel build products (arch/arm64/include/
- * generated/asm/sysreg-defs.h), so including the kernel's real
+ * The vendored linux-wireless tree has no kernel build products
+ * (arch/arm64/include/generated/asm/sysreg-defs.h), so including the real
  * include/linux/cache.h pulls asm/cache.h -> asm/sysreg.h and fails before a
  * single line of AES is compiled. aes.c uses exactly two names from that
  * header: ____cacheline_aligned (table alignment) and L1_CACHE_BYTES (the

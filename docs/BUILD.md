@@ -1,23 +1,24 @@
 # Building and running an image
 
-An image is built from one profile.  The BSD LinuxKPI layer and its GPL
-used-surface headers are maintained in this repository; the remaining external
-inputs are fetched from recorded pins and never committed:
+An image is built from one profile.  The GPL wireless stack/driver, the BSD
+LinuxKPI layer and its GPL used-surface headers are all tracked in this
+repository; firmware is fetched from a recorded hash and the BSP is a sibling
+repository:
 
 | Input | Environment | Fetched by |
 |---|---|---|
-| GPL wireless stack and driver (Linux tree) | `LINUX_KERNEL_DIR` (default `external/linux`) | `tools/fetch-linux.sh` |
+| GPL wireless stack and driver | `LINUX_WIRELESS_DIR` (default `linux-wireless/`) | none (tracked; provenance Linux `b98a1dfd4661`) |
 | RTL8822B / RTL8821C firmware blobs | - | `tools/fetch-firmware.sh` (`--chip 8822b|8821c`) |
 | Board support package | `BSP` (default the sibling directory) | separate repository |
 
 The in-tree inputs are `LINUXKPI_DIR` (default `linuxkpi/`) and
-`LINUXKPI_GPL_DIR` (default `linuxkpi-gpl/`).  They are tracked; no fetch or
-patch step materializes them.
+`LINUXKPI_GPL_DIR` (default `linuxkpi-gpl/`), plus `linux-wireless/`.  No Linux
+kernel source tree or fetch/patch step is needed for them.
 
 ## Prerequisites
 
 - For a first checkout, [`../SETUP.md`](../SETUP.md) and
-  `tools/setup-dev.sh` can clone the BSP and the pinned references, install
+  `tools/setup-dev.sh` can clone the BSP and the pinned CherryUSB reference, install
   the cross compiler and build this image in one command.  This document
   describes the underlying steps and the build itself.
 - `aarch64-none-elf-gcc` / `-ar` / `-ld` / `-objcopy` on `PATH` (the gates also
@@ -27,24 +28,22 @@ patch step materializes them.
   (a sibling `cherryusb_rk3568/` is auto-detected, or
   `BSP=<dir>` points at it); the BSP may also contain this repository in the
   historical nested layout.
-- The fetched trees.  The fetch scripts materialize from a local reference
-  checkout (`--from <dir>`) because the project does not download multi-hundred
-  megabyte trees implicitly; `tools/setup-dev.sh` clones those references at
-  the pins for you.  The pins they verify are in `docs/PINS.md`.
+- The firmware blobs (and the optional pinned CherryUSB reference for
+  `setup-dev.sh`).  The fetch script materializes firmware from a local
+  reference (`--from <dir>`) or URL; verify it with `tools/fetch-firmware.sh
+  --check`.  The pins are in `docs/PINS.md`; the in-tree wireless tree needs no
+  fetch.
 
 ## Fetch
 
 ```sh
-tools/fetch-linux.sh --from <linux-reference-tree>     # GPL stack/driver/headers
 tools/fetch-firmware.sh                                 # firmware blob
 ```
 
-Every script has a `--check` mode; the build does not re-fetch anything by
-itself.  `make fetch` runs both steps with their defaults.  A standalone
-checkout with references under `reference/` finds them; a custom location can
-be selected by passing `--from` to the fetch/check commands.  The trees are
-gitignored: `git ls-files external` must stay empty, and the licence gate
-enforces it.  The in-tree LinuxKPI layer needs no fetch or pin check; its
+The script has a `--check` mode; the build does not re-fetch anything by
+itself.  `make fetch` runs it with default locations.  Firmware is gitignored:
+`git ls-files external` must stay empty, and the licence gate enforces it.  The
+in-tree LinuxKPI and `linux-wireless/` trees need no fetch or pin check; their
 licence boundary is checked by `tools/check-license.sh`.
 
 ## The station passphrase
@@ -85,7 +84,7 @@ Outputs (under `build/` unless `BUILD=<dir>` is set):
 ```
 rtos.elf                 linked image
 rtos.bin                 flat binary for the board
-image-manifest.json      profile, config hash, pins, firmware hash, image sha256
+image-manifest.json      profile, config hash, tracked trees, firmware hash, image sha256
 config/<profile>/generated/{config.mk,config.h,manifest.json}
 ```
 
@@ -127,6 +126,6 @@ not evidence for that image.  Case-specific anchors are listed in
 | `retired configuration environment variable(s)` | an old runbook still exports `APP=`/`SOAK=`/...; the image is configured by the defconfig, remove the export |
 | `missing STA_PSK_FILE` | create `build/sta_psk` (0600) or set `STA_PSK_FILE` |
 | `configuration generation failed` | run `./make.rtos list`, check `configs/<profile>.defconfig`, run `./make.rtos check-config` |
-| `external/linux is not materialized` | run the fetch scripts |
+| `LINUX_WIRELESS_DIR missing` | the tracked `linux-wireless/` tree is incomplete; check the checkout or set `LINUX_WIRELESS_DIR` |
 | fingerprint does not name your profile | the BSP library or the image came from another build directory; rebuild through `tools/build-image.sh` |
 | link fails on an undefined symbol | the closure allow-lists are for a specific backend; see `manifests/undefined.allow*` and `docs/PATCH-POLICY.md` |

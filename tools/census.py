@@ -22,9 +22,9 @@ FATAL_RE = re.compile(r"fatal error: (.*)")
 def group_of(src: str) -> str:
     if src.startswith("linuxkpi/"):
         return "linuxkpi"
-    if src.startswith("external/linux/net/wireless/"):
+    if src.startswith("linux-wireless/net/wireless/"):
         return "cfg80211"
-    if src.startswith("external/linux/net/mac80211/"):
+    if src.startswith("linux-wireless/net/mac80211/"):
         return "mac80211"
     if "/rtw88/" in src:
         return "rtw88"
@@ -84,7 +84,7 @@ def main() -> int:
     fail_group = collections.Counter(group_of(s) for s in missing)
 
     summary = {
-        "pin": "b98a1dfd4661670b9e16d9c74da43e0389ef7e62",
+        "source": "linux-wireless/ (in-tree; provenance b98a1dfd4661670b9e16d9c74da43e0389ef7e62)",
         "sources": len(srcs),
         "attempted": len(attempted),
         "compiled_ok": len(ok),

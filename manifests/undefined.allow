@@ -1,4 +1,4 @@
-# C0 undefined-symbol allowlist (Linux b98a1dfd, ADR-0005).
+# C0 undefined-symbol allowlist (linux-wireless import, ADR-0005/0014).
 #
 # The final image resolves these against:
 #   - libbsp.a / newlib / libgcc: libusb_*, os*, mem*/str*/snprintf/abort, __udivti3

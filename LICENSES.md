@@ -1,12 +1,13 @@
 # LICENSES - the licence of every unit this repository builds
 
 > Rule: new first-party files are BSD-3-Clause (the `SPDX-License-Identifier:
-> BSD-3-Clause` header).  Imported and external trees keep their own licence.
+> BSD-3-Clause` header).  Imported and fetched components keep their own licence.
 > The BSD LinuxKPI compatibility layer is maintained in `linuxkpi/`; its 18
-> GPL-2.0 used-surface headers are the one tracked GPL exception, in
-> `linuxkpi-gpl/` (GPL text in `linuxkpi-gpl/COPYING`).  The GPL wireless stack
-> and driver are fetched from a pin into `external/` (gitignored) and are linked
-> into the final image but not redistributed by this repository.
+> GPL-2.0 used-surface headers are in `linuxkpi-gpl/` (GPL text in
+> `linuxkpi-gpl/COPYING`).  The GPL wireless stack and driver are maintained
+> in-tree under `linux-wireless/` (GPL text in `linux-wireless/COPYING`); the
+> build no longer depends on a Linux kernel source tree.  Those two directories
+> are the only tracked GPL locations.
 >
 > This file is provenance and boundary documentation, not legal advice.  The
 > licence of the final image depends on the components a user chooses to link;
@@ -32,6 +33,7 @@
 |---|---|---|
 | BSD LinuxKPI compatibility layer | `linuxkpi/` | BSD-3-Clause / Apache-2.0 / MIT per file SPDX |
 | GPL used-surface header overlay (18 headers) | `linuxkpi-gpl/` | GPL-2.0 (see `linuxkpi-gpl/COPYING`) |
+| GPL wireless stack: cfg80211 + mac80211, rtw88, 2 lib helpers, GPL headers | `linux-wireless/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause); see `linux-wireless/COPYING` |
 
 ## Vendored, committed
 
@@ -45,18 +47,16 @@ changed only by `third-party/wpa_supplicant-rtos/patches/`; its
 `patches/MANIFEST.sha256` records the upstream bytes.  One upstream file,
 `src/utils/radiotap.c`, is dual-licensed GPL-2.0/ISC by its own header; it is
 retained for upstream fidelity and is **not compiled** by any image.  The image
-links the GPL wireless stack from `external/` (fetched, never committed), so
-the final image still carries GPL obligations as described in
+links the in-tree GPL wireless stack from `linux-wireless/`, so the final image
+carries GPL obligations as described in
 `docs/LICENSE-BOUNDARY.md`.
 
 ## Fetched, never committed (`external/`, `git ls-files external` must stay empty)
 
 | Unit | Source | Pin | Licence |
 |---|---|---|---|
-| Linux wireless stack: cfg80211 + mac80211 | Linux release tree | `b98a1dfd4661` (v7.3-rc2) | GPL-2.0 |
-| rtw88 driver | same tree | `b98a1dfd4661` | GPL-2.0 OR BSD-3-Clause |
-| GPL headers used by the face | same tree | `b98a1dfd4661` | GPL-2.0 |
 | RTL8822B firmware blob | linux-firmware (kernel.org) | sha256 `a72da690…` | vendor redistribution terms |
+| RTL8821C firmware blob | linux-firmware (kernel.org) | sha256 `2ef409bc…` | vendor redistribution terms |
 
 ## Referenced, not committed
 
@@ -68,13 +68,13 @@ the final image still carries GPL obligations as described in
 ## Boundary rules enforced by `tools/check-license.sh`
 
 1. `external/` is never tracked.
-2. Tracked GPL is confined to `linuxkpi-gpl/`; no other tracked file declares a
-   GPL SPDX licence or a GPL source/header path.
+2. Tracked GPL is confined to `linuxkpi-gpl/` and `linux-wireless/`; no other
+   tracked file declares a GPL SPDX licence or a GPL source/header path.
 3. The in-tree BSD LinuxKPI tree (`linuxkpi/`) contains no GPL file.
 4. The BSP source tree does not reference this repository's sources.
 5. The recorded pins are checked (`tools/fetch-*.sh --check`).
 
-The GPL wireless stack, driver and remaining GPL headers are only ever
-materialized by their pin scripts.  The only GPL history in this repository is
-the used-surface overlay under `linuxkpi-gpl/`; see `docs/LICENSE-BOUNDARY.md`
-for the per-layer table and `docs/PATCH-POLICY.md` for the maintenance rules.
+The GPL wireless stack, driver and headers are tracked in `linux-wireless/`
+(provenance Linux `b98a1dfd4661`); the used-surface overlay is in
+`linuxkpi-gpl/`.  See `docs/LICENSE-BOUNDARY.md` for the per-layer table and
+`docs/PATCH-POLICY.md` for the maintenance rules.
