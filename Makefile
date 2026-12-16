@@ -154,6 +154,9 @@ PORT_SRCS += ports/hostap_rx_census.c
 endif
 ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
 PORT_SRCS += ports/sdio/lkpi_sdio_bsp.c
+ifeq ($(CONFIG_CASE_8189_AP),1)
+PORT_SRCS += ports/rtl8189fs/lkpi_rtl8189fs_view.c
+endif
 else ifeq ($(CONFIG_BACKEND_CHERRYUSB),1)
 PORT_SRCS += \
 	ports/usb-cherryusb/adapter.c \
@@ -452,6 +455,22 @@ APP_SRCS_REL := $(patsubst $(ROOT)/apps/%,%,$(wildcard $(APP_DIR)/*.c))
 ifneq ($(CONFIG_DIAG_HOSTAP_RX_CENSUS),1)
 APP_SRCS_REL := $(filter-out wifi-ap/rx_census_wrap.c,$(APP_SRCS_REL))
 endif
+# The 8189 AP case has its own app files; the non-AP 8189 images must not
+# compile hostap references, and the AP images use the AP six-phase file
+# instead of the station throughput case.
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+ifeq ($(CONFIG_CASE_8189_AP),1)
+APP_SRCS_REL := $(filter-out wifi-8189/tput_8189.c,$(APP_SRCS_REL))
+ifeq ($(CONFIG_AP_STOP_AFTER_A3),1)
+# The short bring-up arm parks after PASS A3; the A4 six-phase file is
+# only needed by the throughput profiles (same profile switch as the app's
+# own #if CONFIG_AP_STOP_AFTER_A3).
+APP_SRCS_REL := $(filter-out wifi-8189/ap_tput_8189.c,$(APP_SRCS_REL))
+endif
+else
+APP_SRCS_REL := $(filter-out wifi-8189/ap_8189.c wifi-8189/ap_tput_8189.c,$(APP_SRCS_REL))
+endif
+endif
 # The radio bring-up has one home (apps/wifi-join/wifi_radio.c) and every radio
 # case shares it.  When the case itself is wifi-join its own sources are
 # already in APP_SRCS_REL, so only the missing ones are added (another case's
@@ -605,6 +624,13 @@ ifeq ($(CONFIG_HOSTAP_AP),1)
 # not have; the wrap body is ports/hostap_rx_wrap.c.
 LINK_WRAPS += -Wl,--wrap=cfg80211_rx_mgmt_ext
 endif
+ifeq ($(CONFIG_CASE_8189_AP),1)
+# FullMAC AP station notification: the vendor driver calls cfg80211_new_sta /
+# cfg80211_del_sta_sinfo, not cfg80211_rx_mgmt for auth/assoc; the wraps feed
+# hostapd's station/4-way state machine in task context.
+LINK_WRAPS += -Wl,--wrap=cfg80211_new_sta \
+	-Wl,--wrap=cfg80211_del_sta_sinfo
+endif
 ifeq ($(CONFIG_DIAG_AIR_CENSUS),1)
 LINK_WRAPS += -Wl,--wrap=ieee80211_rx_irqsafe
 endif
@@ -658,7 +684,11 @@ closure: kpi gpl
 # non-hostap one, so a hostap-less image still checks the exact same set it
 # always did.
 ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+ifeq ($(CONFIG_HOSTAP_AP),1)
+HOSTAP_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow.hostap.sdio.ap
+else
 HOSTAP_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow.hostap.sdio.sta
+endif
 else ifeq ($(CONFIG_HOSTAP_AP),1)
 HOSTAP_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow.hostap
 else

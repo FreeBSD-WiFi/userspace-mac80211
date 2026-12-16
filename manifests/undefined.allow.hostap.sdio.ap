@@ -1,0 +1,134 @@
+# C0 undefined-symbol allowlist for the RTL8189FTV SDIO AP image (hostap
+# closure: KPI + NXP hostapd AP sources + rtl8189fs GPL world).
+#
+# The final image resolves these against:
+#   - libbsp.a / newlib / libgcc: the sdio_host_* entries, os*/xTask*/vQueue*/
+#     vPort* (FreeRTOS), lwIP/netif entries (netif_index_to_name, netif_list,
+#     ip4addr_*, sys_mbox_*), libc, __udivti3;
+#   - the BSP linker script: __lkpi_init_*/__lkpi_sdio_driver_*;
+#   - the final link's --wrap flags: __real_cfg80211_rx_mgmt_ext,
+#     __real_cfg80211_new_sta, __real_cfg80211_del_sta_sinfo are the real
+#     targets of the AP receive/station seams;
+#   - ports/netdev (linked in the image, not in the closure): the lkpinetif_*
+#     seam entries and lkpi_netdev_rx.
+#
+# The 8189 line links no USB backend, so no libusb_*/chu_seam_* entries are
+# here.  This is the AP source set, not a copy of the station allowlist:
+# compare it with undefined.allow.hostap.sdio.sta before changing it.
+__errno
+__lkpi_init_end
+__lkpi_init_start
+__lkpi_sdio_driver_end
+__lkpi_sdio_driver_start
+__real_cfg80211_del_sta_sinfo
+__real_cfg80211_new_sta
+__real_cfg80211_rx_mgmt_ext
+__udivti3
+_ctype_
+_impure_ptr
+abort
+abs
+atoi
+gtimer_count_get
+gtimer_freq_get
+ip4addr_aton
+ip4addr_ntoa
+ip4addr_ntoa_r
+lkpi_netdev_rx
+lkpinetif_set_eapol_sink
+lkpinetif_tx_frame
+memcmp
+memcpy
+memmove
+memset
+netif_index_to_name
+netif_list
+osCriticalEnter
+osCriticalExit
+osDelay
+osKernelGetTickCount
+osMemoryAlloc
+osMemoryFree
+osMessageQueueDelete
+osMessageQueueGet
+osMessageQueueGetCount
+osMessageQueueNew
+osMessageQueuePut
+osMutexAcquire
+osMutexDelete
+osMutexNew
+osMutexRelease
+osSemaphoreAcquire
+osSemaphoreDelete
+osSemaphoreNew
+osSemaphoreRelease
+osThreadGetId
+osThreadGetName
+osThreadGetStackSpace
+osThreadGetState
+osThreadNew
+osThreadSetPriority
+osThreadTerminate
+osThreadYield
+osTimerNew
+osTimerStart
+osTimerStop
+pcTaskGetName
+pvPortMalloc
+pxCurrentTCB
+qsort
+rand
+sdio_host_card_deinit
+sdio_host_card_init
+sdio_host_get
+sdio_host_io_direct
+sdio_host_io_extended
+sdio_host_irq_mode
+sdio_host_irq_pending
+sdio_host_irq_set_callback
+sdio_host_set_block_size
+setvbuf
+snprintf
+sprintf
+sscanf
+strcat
+strchr
+strcmp
+strcpy
+strerror
+strlen
+strncasecmp
+strncmp
+strpbrk
+strrchr
+strsep
+strstr
+strtol
+sys_arch_mbox_tryfetch
+sys_mbox_free
+sys_mbox_new
+sys_mbox_trypost
+uart_early_puts
+ullCriticalNesting
+vEventGroupDelete
+vPortEnterCritical
+vPortExitCritical
+vPortFree
+vQueueDelete
+vTaskDelay
+vTaskDelete
+vTaskSetTimeOutState
+vsnprintf
+xEventGroupCreate
+xEventGroupSetBits
+xEventGroupWaitBits
+xQueueCreateMutex
+xQueueGenericCreate
+xQueueGenericSend
+xQueueGiveMutexRecursive
+xQueueSemaphoreTake
+xQueueTakeMutexRecursive
+xTaskCreate
+xTaskGetCurrentTaskHandle
+xTaskGetSchedulerState
+xTaskGetTickCount

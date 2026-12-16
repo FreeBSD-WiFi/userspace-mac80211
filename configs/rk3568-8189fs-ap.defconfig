@@ -1,0 +1,24 @@
+# RTL8189FTV open-AP bring-up profile (A1/A2): vendor native AP MLME with the
+# NXP hostapd beacon/4-way seam, one bench client, 2.4 GHz ch5.  The bring-up
+# arm parks after PASS A3 and does not enter the A4 TCP phases.
+#
+# Edit this file, or run ./make.rtos menuconfig PROFILE=rk3568-8189fs-ap.
+
+# --- wireless line and BSP handshake ---------------------------------------
+CONFIG_WLAN_LINE_RTL8189FS=y
+CONFIG_BSP_PROFILE="rk3568-itx-wifi-bsp-sdio"
+
+# --- memory and platform ----------------------------------------------------
+CONFIG_SKB_POOL_STD=y
+CONFIG_BSP_NETBUF_STD=y
+CONFIG_CPU_OPP_BOOT=y
+
+# --- case ------------------------------------------------------------------
+CONFIG_SUPP_NXP_HOSTAP_AP=y
+CONFIG_CASE_8189_AP=y
+CONFIG_AP_WPA2=n
+CONFIG_AP_STOP_AFTER_A3=y
+CONFIG_LWIPERF_CLIENT_DURATION_S=30
+
+# --- diagnostics -----------------------------------------------------------
+CONFIG_WIFI_DIAG=n

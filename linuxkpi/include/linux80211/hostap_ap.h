@@ -52,6 +52,23 @@ void lkpi_hostap_key_note(int pairwise, int default_key, int rc);
 void lkpi_hostap_eapol_tx_note(int rc);
 int lkpi_hostap_eapol_rx(const void *src, const void *pdu, unsigned int len);
 
+/* --- FullMAC AP station notifications (2026-12-17, 8189 AP) --------------
+ *
+ * The rtl8189fs vendor driver owns auth/assoc (CONFIG_NATIVEAP_MLME) and
+ * reports the resulting station through cfg80211_new_sta /
+ * cfg80211_del_sta_sinfo.  This image has no netlink socket, so hostapd never
+ * sees that indication unless the port forwards it.  The cfg80211 wraps copy
+ * the MAC/IEs into a bounded queue out of the RX context; lkpi_hostap_poll()
+ * drains it in task context into these two handlers, which build the same
+ * hostapd events the Linux nl80211 driver would (EVENT_ASSOC with the assoc
+ * request IEs, or EVENT_DISASSOC).  No vendor or hostapd source is changed.
+ */
+int lkpi_hostap_sta_assoc(const void *mac, const void *ies,
+			  unsigned int ies_len);
+int lkpi_hostap_sta_del(const void *mac);
+void lkpi_hostap_sta_queue_counts(unsigned *queued, unsigned *dropped,
+				  unsigned *delivered);
+
 /* transmit-path health, read by the AP phase census (components/liblinux80211/
  * tx_health.c) */
 struct lkpi_tx_health {

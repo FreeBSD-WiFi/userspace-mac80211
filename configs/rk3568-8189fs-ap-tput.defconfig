@@ -1,0 +1,25 @@
+# RTL8189FTV open-AP throughput profile (A4): the AP bring-up followed by the
+# 8189 six-phase 6x30 s TCP table (AP->client and client->AP).  The CPU OPP
+# matches rk3568-8189fs-tput; the boot records the measured clock.  The A4
+# PREREG freezes the same-day Linux AP GT denominator and the T6.4 gate.
+#
+# Edit this file, or run ./make.rtos menuconfig PROFILE=rk3568-8189fs-ap-tput.
+
+# --- wireless line and BSP handshake ---------------------------------------
+CONFIG_WLAN_LINE_RTL8189FS=y
+CONFIG_BSP_PROFILE="rk3568-itx-wifi-bsp-sdio"
+
+# --- memory and platform ----------------------------------------------------
+CONFIG_SKB_POOL_STD=y
+CONFIG_BSP_NETBUF_STD=y
+CONFIG_CPU_OPP_TOP=y
+
+# --- case ------------------------------------------------------------------
+CONFIG_SUPP_NXP_HOSTAP_AP=y
+CONFIG_CASE_8189_AP=y
+CONFIG_AP_WPA2=n
+CONFIG_AP_STOP_AFTER_A3=n
+CONFIG_LWIPERF_CLIENT_DURATION_S=30
+
+# --- diagnostics -----------------------------------------------------------
+CONFIG_WIFI_DIAG=n

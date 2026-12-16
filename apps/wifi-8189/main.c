@@ -139,6 +139,9 @@ runner(void *arg)
 	WLOG_ALWAYS("%s: PASS ASSOCIATION", g_tag);
 	(void)wifi_8189_tput_run(g_tag, &link);
 	park();
+#elif defined(CONFIG_CASE_8189_AP)
+	(void)wifi_8189_ap_run(g_tag);
+	park();
 #else
 #error "wifi-8189 built without a CASE_8189_* selection"
 #endif

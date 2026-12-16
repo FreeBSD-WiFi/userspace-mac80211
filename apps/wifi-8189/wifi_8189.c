@@ -77,7 +77,7 @@ wifi_8189_mac_str(char out[18], const unsigned char mac[6])
 
 static int
 wifi_8189_wait_netdev(const char *tag, struct wifi_8189_link *link,
-    unsigned timeout_ms, int verbose)
+    unsigned timeout_ms, int verbose, int open)
 {
 	unsigned int waited = 0u;
 	struct net_device *dev = NULL;
@@ -133,17 +133,23 @@ wifi_8189_wait_netdev(const char *tag, struct wifi_8189_link *link,
 	    bus.blk_max, bus.max_req_size);
 	(void)verbose;
 
-	rc = dev_open(dev);
-	WLOG_ALWAYS("%s: start rc=%d", tag, rc);
-	if (rc != 0) {
-		WLOG_ALWAYS("%s: FAIL dev_open rc=%d", tag, rc);
-		return -1;
+	if (open) {
+		rc = dev_open(dev);
+		WLOG_ALWAYS("%s: start rc=%d", tag, rc);
+		if (rc != 0) {
+			WLOG_ALWAYS("%s: FAIL dev_open rc=%d", tag, rc);
+			return -1;
+		}
+	} else {
+		WLOG_ALWAYS("%s: start skipped (interface left down for role switch)",
+		    tag);
 	}
 	return 0;
 }
 
 int
-wifi_8189_attach(const char *tag, struct wifi_8189_link *link, int verbose)
+wifi_8189_attach_ex(const char *tag, struct wifi_8189_link *link, int verbose,
+    int open)
 {
 	if (tag == NULL || link == NULL)
 		return -1;
@@ -169,7 +175,13 @@ wifi_8189_attach(const char *tag, struct wifi_8189_link *link, int verbose)
 	lkpi_sdio_pump_mode_set(LKPI_SDIO_PUMP_MODE_ADAPTIVE);
 	lkpi_sdio_pump_yield_set(true);
 
-	return wifi_8189_wait_netdev(tag, link, WIFI_8189_WAIT_MS, verbose);
+	return wifi_8189_wait_netdev(tag, link, WIFI_8189_WAIT_MS, verbose, open);
+}
+
+int
+wifi_8189_attach(const char *tag, struct wifi_8189_link *link, int verbose)
+{
+	return wifi_8189_attach_ex(tag, link, verbose, 1);
 }
 
 int
@@ -185,6 +197,22 @@ wifi_8189_netif_up(const char *tag, struct wifi_8189_link *link)
 	    WIFI_8189_AP_IP, netif_mac);
 	WLOG_ALWAYS("%s: netif up rc=%d name=wlan0 ip=%s/%s",
 	    tag, rc, WIFI_8189_BOARD_IP, WIFI_8189_BOARD_MASK);
+	return rc;
+}
+
+int
+wifi_8189_netif_up_ap(const char *tag, struct wifi_8189_link *link)
+{
+	char netif_mac[6];
+	int rc;
+
+	if (tag == NULL || link == NULL)
+		return -1;
+	memcpy(netif_mac, link->mac, 6);
+	rc = lkpi_net_wlan_up("192.168.99.1", "255.255.255.0", NULL,
+	    netif_mac);
+	WLOG_ALWAYS("%s: netif up rc=%d name=wlan0 ip=192.168.99.1/255.255.255.0",
+	    tag, rc);
 	return rc;
 }
 
@@ -268,7 +296,7 @@ wifi_8189_open_join(const char *tag, struct wifi_8189_link *link)
 	return 0;
 }
 
-#ifdef CONFIG_CASE_USES_PSK
+#if defined(CONFIG_CASE_8189_STA_WPA2) || defined(CONFIG_CASE_8189_TPUT)
 int
 wifi_8189_wpa2_join(const char *tag, struct wifi_8189_link *link)
 {

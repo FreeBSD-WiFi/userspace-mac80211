@@ -45,6 +45,24 @@ hostap_rx_mgmt_subtype(const void *frame, unsigned int len)
 #define HOSTAP_RX_MAX		512u
 #define HOSTAP_RX_QUEUE		16u
 
+/* FullMAC AP station notifications (see hostap_ap.h).  The vendor calls
+ * cfg80211_new_sta / cfg80211_del_sta_sinfo from the RX/assoc path; this path
+ * only copies the MAC and (bounded) assoc request IEs under the lock. */
+#define HOSTAP_STA_QUEUE	8u
+#define HOSTAP_STA_IES_MAX	1024u
+
+enum hostap_sta_kind {
+	HOSTAP_STA_ASSOC = 0,
+	HOSTAP_STA_DEL,
+};
+
+struct hostap_sta_record {
+	unsigned int	kind;
+	unsigned int	ies_len;
+	unsigned char	mac[6];
+	unsigned char	ies[HOSTAP_STA_IES_MAX];
+};
+
 struct hostap_rx_frame {
 	unsigned int	len;
 	int		freq;
@@ -55,6 +73,13 @@ static struct hostap_rx_frame hostap_rx_queue[HOSTAP_RX_QUEUE];
 static unsigned int hostap_rx_head;
 static unsigned int hostap_rx_tail;
 static unsigned int hostap_rx_dropped;
+
+static struct hostap_sta_record hostap_sta_queue[HOSTAP_STA_QUEUE];
+static unsigned int hostap_sta_head;
+static unsigned int hostap_sta_tail;
+static unsigned int hostap_sta_queued;
+static unsigned int hostap_sta_delivered;
+static unsigned int hostap_sta_dropped;
 
 static DEFINE_SPINLOCK(hostap_rx_lock);
 
@@ -101,10 +126,40 @@ lkpi_hostap_rx_push(const void *frame, unsigned int len, int freq)
 	return 1;
 }
 
+static int
+hostap_sta_push(unsigned int kind, const unsigned char mac[6],
+		const void *ies, unsigned int ies_len)
+{
+	struct hostap_sta_record *slot;
+	unsigned long flags;
+
+	if (mac == NULL)
+		return -EINVAL;
+	if (ies_len > HOSTAP_STA_IES_MAX)
+		ies_len = 0;
+	spin_lock_irqsave(&hostap_rx_lock, flags);
+	if (hostap_sta_head - hostap_sta_tail >= HOSTAP_STA_QUEUE) {
+		hostap_sta_dropped++;
+		spin_unlock_irqrestore(&hostap_rx_lock, flags);
+		return -ENOSPC;
+	}
+	slot = &hostap_sta_queue[hostap_sta_head % HOSTAP_STA_QUEUE];
+	slot->kind = kind;
+	slot->ies_len = ies_len;
+	memcpy(slot->mac, mac, 6);
+	if (ies_len != 0u && ies != NULL)
+		memcpy(slot->ies, ies, ies_len);
+	hostap_sta_head++;
+	hostap_sta_queued++;
+	spin_unlock_irqrestore(&hostap_rx_lock, flags);
+	return 0;
+}
+
 int
 lkpi_hostap_poll(void)
 {
 	struct hostap_rx_frame frame;
+	struct hostap_sta_record sta;
 	unsigned long flags;
 	int rc;
 
@@ -112,7 +167,7 @@ lkpi_hostap_poll(void)
 		spin_lock_irqsave(&hostap_rx_lock, flags);
 		if (hostap_rx_head == hostap_rx_tail) {
 			spin_unlock_irqrestore(&hostap_rx_lock, flags);
-			return 0;
+			break;
 		}
 		frame = hostap_rx_queue[hostap_rx_tail % HOSTAP_RX_QUEUE];
 		hostap_rx_tail++;
@@ -126,6 +181,35 @@ lkpi_hostap_poll(void)
 		if (rc != 0)
 			return rc;
 	}
+	for (;;) {
+		spin_lock_irqsave(&hostap_rx_lock, flags);
+		if (hostap_sta_head == hostap_sta_tail) {
+			spin_unlock_irqrestore(&hostap_rx_lock, flags);
+			return 0;
+		}
+		sta = hostap_sta_queue[hostap_sta_tail % HOSTAP_STA_QUEUE];
+		hostap_sta_tail++;
+		spin_unlock_irqrestore(&hostap_rx_lock, flags);
+		if (sta.kind == HOSTAP_STA_DEL)
+			rc = lkpi_hostap_sta_del(sta.mac);
+		else
+			rc = lkpi_hostap_sta_assoc(sta.mac, sta.ies, sta.ies_len);
+		if (rc != 0)
+			return rc;
+		hostap_sta_delivered++;
+	}
+}
+
+void
+lkpi_hostap_sta_queue_counts(unsigned *queued, unsigned *dropped,
+			     unsigned *delivered)
+{
+	if (queued != NULL)
+		*queued = hostap_sta_queued;
+	if (dropped != NULL)
+		*dropped = hostap_sta_dropped;
+	if (delivered != NULL)
+		*delivered = hostap_sta_delivered;
 }
 
 bool
@@ -155,4 +239,52 @@ __wrap_cfg80211_rx_mgmt_ext(struct wireless_dev *wdev,
 
 real:
 	return __real_cfg80211_rx_mgmt_ext(wdev, info);
+}
+
+/*
+ * FullMAC AP station notifications.  The vendor driver calls cfg80211_new_sta
+ * (with the assoc request IEs in sinfo) and cfg80211_del_sta_sinfo; there is
+ * no nl80211 listener in this image, so the real function's multicast would
+ * only allocate and drop a message.  The AP interface forwards a copy to
+ * hostapd through the task-context poll above instead.
+ */
+void __real_cfg80211_new_sta(struct wireless_dev *wdev,
+			     const unsigned char *mac_addr,
+			     struct station_info *sinfo, gfp_t gfp);
+void __real_cfg80211_del_sta_sinfo(struct wireless_dev *wdev,
+				   const unsigned char *mac_addr,
+				   struct station_info *sinfo, gfp_t gfp);
+
+void
+__wrap_cfg80211_new_sta(struct wireless_dev *wdev,
+			const unsigned char *mac_addr,
+			struct station_info *sinfo, gfp_t gfp)
+{
+	const unsigned char *ies = NULL;
+	unsigned int ies_len = 0u;
+
+	if (wdev == NULL || mac_addr == NULL ||
+	    wdev->iftype != NL80211_IFTYPE_AP) {
+		__real_cfg80211_new_sta(wdev, mac_addr, sinfo, gfp);
+		return;
+	}
+	if (sinfo != NULL && sinfo->assoc_req_ies != NULL &&
+	    sinfo->assoc_req_ies_len != 0u) {
+		ies = sinfo->assoc_req_ies;
+		ies_len = (unsigned int)sinfo->assoc_req_ies_len;
+	}
+	(void)hostap_sta_push(HOSTAP_STA_ASSOC, mac_addr, ies, ies_len);
+}
+
+void
+__wrap_cfg80211_del_sta_sinfo(struct wireless_dev *wdev,
+			      const unsigned char *mac_addr,
+			      struct station_info *sinfo, gfp_t gfp)
+{
+	if (wdev == NULL || mac_addr == NULL ||
+	    wdev->iftype != NL80211_IFTYPE_AP) {
+		__real_cfg80211_del_sta_sinfo(wdev, mac_addr, sinfo, gfp);
+		return;
+	}
+	(void)hostap_sta_push(HOSTAP_STA_DEL, mac_addr, NULL, 0u);
 }

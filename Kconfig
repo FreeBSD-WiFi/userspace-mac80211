@@ -539,6 +539,20 @@ config CASE_8189_TPUT
 	  and driver counters.  The measurement image; the host harness applies
 	  the 8189 throughput gate.
 
+config CASE_8189_AP
+	bool "8189 AP: hostapd WPA2/key plane + vendor native AP MLME"
+	depends on WLAN_LINE_RTL8189FS
+	select CASE_8189
+	select CASE_USES_NETIF
+	select CASE_USES_PSK if AP_WPA2
+	help
+	  The RTL8189FTV becomes a 2.4 GHz AP.  The vendor FullMAC driver owns
+	  the AP MLME (auth/assoc/beacon) because its autoconf defines
+	  CONFIG_NATIVEAP_MLME; the imported NXP hostapd supplies the beacon
+	  template, the AP-side 4-way/key management and the station record.
+	  The case adds the cfg80211_new_sta/del_sta_sinfo notification seam the
+	  FullMAC driver needs and reuses the wifi-ap: anchors and AP bench.
+
 endchoice
 
 config STA_OPEN
@@ -608,7 +622,7 @@ config CASE_APP
 
 config AP_FREQ_MHZ
 	int "AP: center frequency in MHz (2.4 GHz ch5 = 2432, 5 GHz ch36 = 5180)"
-	depends on CASE_AP
+	depends on CASE_AP || CASE_8189_AP
 	range 2412 5825
 	default 2432
 	help
@@ -622,13 +636,22 @@ config AP_FREQ_MHZ
 
 config AP_WPA2
 	bool "AP: WPA2-PSK/CCMP instead of an open network"
-	depends on CASE_AP
+	depends on CASE_AP || CASE_8189_AP
 	default n
 	help
 	  One image is one AP security mode: an open AP and a WPA2-PSK/CCMP AP are
 	  two profiles, so the air/test shape has exactly one variable.  The
 	  passphrase is the build input build/sta_psk (never tracked, never
 	  printed); the open image does not need it.
+
+config AP_STOP_AFTER_A3
+	bool "AP bring-up arm: park after PASS A3 (skip throughput/soak)"
+	depends on CASE_8189_AP
+	default n
+	help
+	  Diagnostic arm for the 8189 AP bring-up profiles: stop after the
+	  association/4-way/ping gate and park instead of entering the A4 TCP
+	  phases.  The A4 throughput profiles leave this off.
 
 # --- supplicant / hostapd role ----------------------------------------------
 # The imported NXP tree carries both roles; one image runs exactly one of them.
@@ -653,12 +676,14 @@ config SUPP_NXP_WPA_STA
 
 config SUPP_NXP_HOSTAP_AP
 	bool "NXP hostapd AP MLME (open or WPA2)"
-	depends on CASE_AP
+	depends on CASE_AP || CASE_8189_AP
 	help
-	  The AP role uses the imported hostapd AP MLME.  The AP receive seam
-	  (cfg80211_rx_mgmt_ext) delivers probe/auth/assoc frames to hostapd;
-	  beacon/auth/assoc and the AP-side 4-way are hostapd's code, not a
-	  first-party state machine.
+	  The AP role uses the imported hostapd AP MLME.  On the rtw88 line the
+	  AP receive seam (cfg80211_rx_mgmt_ext) delivers probe/auth/assoc
+	  frames to hostapd and hostapd owns the AP MLME.  On the 8189 FullMAC
+	  line the vendor driver owns auth/assoc; hostapd still owns the beacon
+	  template and the AP-side 4-way/key path, and a cfg80211_new_sta seam
+	  feeds hostapd the station the driver associated.
 
 endchoice
 

@@ -402,6 +402,85 @@ lkpi_hostap_mgmt_rx(const void *frame, unsigned int len, int freq)
 	return 0;
 }
 
+/*
+ * FullMAC AP station notifications: hostapd's hostapd_notif_assoc() path is
+ * the one Linux's nl80211 driver takes for a device-AP-SME driver when the
+ * driver emits NL80211_CMD_NEW_STATION.  It parses the association request
+ * IEs, starts the WPA state machine and calls hostapd_new_assoc_sta(), which
+ * sends the 4-way msg1 through hapd_send_eapol().  The deep copy below is the
+ * existing eloop-safe one; the event data is owned by the eloop task.
+ */
+int
+lkpi_hostap_sta_assoc(const void *mac, const void *ies, unsigned int ies_len)
+{
+	struct hostapd_data *hapd;
+	struct wpa_supplicant_event_msg *msg;
+	union wpa_event_data *ev;
+
+	if (mac == NULL)
+		return -EINVAL;
+	hapd = hostapd_get_hapd();
+	if (hapd == NULL)
+		return -ENODEV;
+	msg = os_zalloc(sizeof(*msg));
+	ev = os_zalloc(sizeof(*ev));
+	if (msg == NULL || ev == NULL) {
+		os_free(msg);
+		os_free(ev);
+		return -ENOMEM;
+	}
+	msg->hostapd = 1;
+	msg->event = EVENT_ASSOC;
+	msg->ctx = hapd;
+	msg->data = ev;
+	ev->assoc_info.addr = (const u8 *)mac;
+	ev->assoc_info.req_ies = (const u8 *)ies;
+	ev->assoc_info.req_ies_len = ies_len;
+	ev->assoc_info.reassoc = 0;
+	if (wpa_supplicant_event_wrapper_deep_copy(msg, EVENT_ASSOC, ev) < 0) {
+		os_free(ev);
+		os_free(msg);
+		return -ENOMEM;
+	}
+	if (send_wpa_supplicant_event(msg) < 0)
+		return -EIO;
+	return 0;
+}
+
+int
+lkpi_hostap_sta_del(const void *mac)
+{
+	struct hostapd_data *hapd;
+	struct wpa_supplicant_event_msg *msg;
+	union wpa_event_data *ev;
+
+	if (mac == NULL)
+		return -EINVAL;
+	hapd = hostapd_get_hapd();
+	if (hapd == NULL)
+		return -ENODEV;
+	msg = os_zalloc(sizeof(*msg));
+	ev = os_zalloc(sizeof(*ev));
+	if (msg == NULL || ev == NULL) {
+		os_free(msg);
+		os_free(ev);
+		return -ENOMEM;
+	}
+	msg->hostapd = 1;
+	msg->event = EVENT_DISASSOC;
+	msg->ctx = hapd;
+	msg->data = ev;
+	ev->disassoc_info.addr = (const u8 *)mac;
+	if (wpa_supplicant_event_wrapper_deep_copy(msg, EVENT_DISASSOC, ev) < 0) {
+		os_free(ev);
+		os_free(msg);
+		return -ENOMEM;
+	}
+	if (send_wpa_supplicant_event(msg) < 0)
+		return -EIO;
+	return 0;
+}
+
 
 /* --- the WPA2 round's counters and EAPOL receive (2026-11-12) ------------ */
 

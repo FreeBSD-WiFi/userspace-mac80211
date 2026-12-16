@@ -57,8 +57,17 @@ struct wifi_8189_link {
 int	wifi_8189_attach(const char *tag, struct wifi_8189_link *link,
 	    int verbose);
 
+/* Attach variant for the AP case: the same probe/wait, but when `open` is 0
+ * the interface is left down so the caller can switch it to AP before its
+ * first dev_open(). */
+int	wifi_8189_attach_ex(const char *tag, struct wifi_8189_link *link,
+	    int verbose, int open);
+
 /* Assemble the lwIP netif over wlan0 with the static bench address. */
 int	wifi_8189_netif_up(const char *tag, struct wifi_8189_link *link);
+
+/* AP role: 192.168.99.1/24, no gateway (the client is .2). */
+int	wifi_8189_netif_up_ap(const char *tag, struct wifi_8189_link *link);
 
 /* Scan the bench channel, find the bench SSID and join it as an open network
  * through the real nl80211 handler path.  Returns 0 once cfg80211 reports the
@@ -86,5 +95,12 @@ void	wifi_8189_diag(const char *tag);
 
 /* Throughput case: six 30 s interleaved TCP windows after the WPA2 join. */
 int	wifi_8189_tput_run(const char *tag, struct wifi_8189_link *link);
+
+/* AP cases: bring the AP up, print the wifi-ap: anchors (A1/A2/A3) and, when
+ * CONFIG_AP_STOP_AFTER_A3 is off, run the AP six-phase throughput table. */
+int	wifi_8189_ap_run(const char *tag);
+
+/* AP throughput phase table (ap_tput_8189.c). */
+int	wifi_8189_ap_tput_run(const char *tag, struct wifi_8189_link *link);
 
 #endif /* WIFI_8189_H */
