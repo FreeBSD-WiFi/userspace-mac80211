@@ -73,16 +73,24 @@ as measured.
 
 Same-day Linux ground truth on the reference bench (iperf, same AP):
 RTL8822BU on 5 GHz **85.67 Mbit/s down / 95.81 up**; RTL8821CU on 2.4 GHz/HT20
-**36.09 down / 24.92 up**.  The 90% targets are 77.10/86.23 and 32.48/22.43
-respectively.
+**36.09 down / 24.92 up**; RTL8189FTV on 2.4 GHz/HT20 WPA2 **43.1 down / 38.7
+up**.  The 90% targets are 77.10/86.23 and 32.48/22.43 for the first two lines.
 
-| Chip | Link / backend | Down | Up | vs 90% target |
+| Chip | Link / backend | Down | Up | vs target |
 |---|---|---|---|---|
 | RTL8822BU | 5 GHz, xHCI, libusb | best delivery down **76.4** = 89.2% of GT (the down side was clean; that boot's up window was bench-INVALID; clean 360/360 boots 42.1-45.6 when the AP does not aggregate TID 0) | delivery **28.5-30.4** = 29.7-31.8% of GT | down close (89.2%), up far |
 | RTL8821CU | 2.4 GHz/HT20, EHCI, libusb depth4 shared QH + BA | **40.1-41.5** = 111-115% of GT | median **17.1-18.0**, best clean phase **19.6** = 69-79% of GT | down pass, up short |
+| RTL8189FTV | 2.4 GHz/HT20, SDIO FullMAC (`rtl8189fs`), WPA2 | **38.83/39.16** = 90.1/90.9% of same-day GT (43.1) | **19.36/18.60** = 48.1-50.0% of GT (38.7), report-only | down passes the 8189 70% gate; up has no hard gate |
 
-The two rows use different bands/APs and different same-day GT denominators,
-so they are not directly comparable.  The RTL8821CU depth1 delivery image
+The RTL8189FTV line uses its own gate: 2/2 clean boots, 6x30 s TCP, at least
+70% of the same-day Linux GT downlink, uplink reported but not gated; its
+measurement has 12/12 windows with `stall n=0` and two-end difference under
+0.001%.  The GT is one clean Linux boot on the same board/AP/card and is not a
+cross-day denominator.
+
+The RTL8822BU and RTL8821CU rows use different bands/APs and different same-day
+GT denominators, so they are not directly comparable to each other or to the
+8189 row.  The RTL8821CU depth1 delivery image
 (`rk3568-8821cu-tput`) measures 10.79 Mbit/s up (43.3% of GT) and hits the
 KPI-drain fatal in the down+up soak; the RTL8821CU row above is the committed
 depth4 shared-QH profile (`rk3568-8821cu-tput-phases-upba`).  A
