@@ -75,6 +75,8 @@ the raw fault witnesses listed below are intentionally unchanged.)
 | `apps/wifi-join/wifi_sta.c` | 21 | PASS/FAIL, join/netif/ping anchors `ALWAYS`; state/eapol/key `INFO`; per-TID BA `DEBUG` |
 | `apps/wifi-join/wifi_zerocd.c` | 23 | switch/fail anchors `ALWAYS`, ZLP/interface state `INFO`, per-message CSW `DEBUG` |
 | `apps/wifi-ap/main.c` | 43 | every judge/harness anchor and PASS/FAIL/parked `ALWAYS`; links/wait/diag details `INFO`; iperf summaries for up/down |
+| `apps/wifi-8189/ap_8189.c` | 30 | boot/A1-A3 anchors, fail/parked, and read-only `apdiag` lines `ALWAYS` |
+| `apps/wifi-8189/ap_tput_8189.c` | 16 | join/cpu record, phase begin/report/census/stall/done and END `ALWAYS` |
 | `apps/wifi-tput/main.c` | 71 | phase begin/report/done, stalls, censuses, txhealth, skbq rows, lat, ping anchors `ALWAYS`; snap/monitor/watch/witness/counters `INFO`; iperf summary after each report |
 | `apps/wifi-tput/freeze_probe.c` | 9 | FREEZE/PROBE FAIL/WIT FAIL `ALWAYS`; WIT alive and PROBE armed `INFO` |
 | `apps/wifi-tput/seam_probe.c` | 9 | all one-shot seam/watch records `INFO` |

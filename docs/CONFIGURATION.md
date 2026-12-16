@@ -44,8 +44,8 @@ without a separate configuration step.
 | transfer alignment | `STAGING_ALIGN_64`/`STAGING_ALIGN_32768` (choice) | receive staging block alignment; 32768 never crosses a controller chunk boundary |
 | memory | `SKB_POOL_STD`/`SKB_POOL_BIG` (choice), derived pool sizes | fixed receive-path pool geometry |
 | BSP handshake | `BSP_NETBUF_STD`/`_BIG`/`_XL` (choice), derived `LWIP_TCP_WND`/`LWIP_TCP_SND_BUF`, `BSP_USB_BITE` | lwIP window geometry and the completion-context census switch the BSP must build with |
-| case | `CASE_PROBE`/`CASE_SCAN`/`CASE_FULLSCAN`/`CASE_JOIN`/`CASE_TPUT` (choice), `CASE_TPUT_SOAK`, `CASE_TPUT_RATE_LADDER`, `CASE_PING_SOAK`, `CASE_PING_GAP_MS`, `STATION_BA`, `CASE_OBSERVER_TASK`, `LWIPERF_CLIENT_DURATION_S` | which application is compiled and its shape |
-| derived case wiring | `CASE_APP`, `CASE_USES_STA`, `CASE_USES_NETIF`, `CASE_USES_FIRMWARE` (hidden) | the case choice selects them; the Makefile reads only these, never a case name |
+| case | `CASE_PROBE`/`CASE_SCAN`/`CASE_FULLSCAN`/`CASE_JOIN`/`CASE_TPUT`/`CASE_AP`/`CASE_8189_SDIO`/`CASE_8189_STA`/`CASE_8189_STA_WPA2`/`CASE_8189_TPUT`/`CASE_8189_AP` (choice), `AP_FREQ_MHZ`, `AP_WPA2`, `AP_STOP_AFTER_A3`, `CASE_TPUT_SOAK`, `CASE_TPUT_RATE_LADDER`, `CASE_PING_SOAK`, `CASE_PING_GAP_MS`, `STATION_BA`, `CASE_OBSERVER_TASK`, `LWIPERF_CLIENT_DURATION_S` | which application is compiled and its shape; the 8189 AP symbols are described below |
+| derived case wiring | `CASE_APP`, `CASE_USES_STA`, `CASE_USES_RADIO`, `CASE_USES_PSK`, `CASE_USES_NETIF`, `CASE_USES_FIRMWARE`, `CASE_8189` (hidden) | the case choice selects them; the Makefile reads only these, never a case name |
 | diagnostics | `WIFI_DIAG` + `DIAG_*` | instruments; a delivery defconfig leaves the master switch off |
 
 Every visible symbol has `help` text in `Kconfig`; `./make.rtos check-config`
@@ -63,6 +63,26 @@ second URB on the same endpoint loses packets; `lkpi_usb_libusb` also caps the
 repository root for the measured reason and evidence.  Do not copy these
 settings into the 8822BU profiles: that card is on xHCI and uses depth 2.
 
+### RTL8189FTV SDIO and AP profiles
+
+The opt-in 8189 line has its own case choice values and app sources
+(`apps/wifi-8189/`): `CASE_8189_SDIO`, `CASE_8189_STA`,
+`CASE_8189_STA_WPA2`, `CASE_8189_TPUT` and `CASE_8189_AP`.  `CASE_8189_AP`
+selects `CASE_8189` and `CASE_USES_NETIF`, selects `CASE_USES_PSK` when
+`AP_WPA2=y`, and uses the hostapd AP MLME (`SUPP_NXP_HOSTAP_AP`) on top of
+the vendor FullMAC AP path.  `AP_FREQ_MHZ` defaults to 2432 (ch5, HT20);
+`AP_WPA2=n` is open and `AP_WPA2=y` is encrypted WPA2-PSK/CCMP.
+`AP_STOP_AFTER_A3=y` is the bring-up arm (parks after the association/ping
+gate); leaving it off runs the six-phase AP throughput profile.
+
+The four AP profiles are diagnostic tier and leave `WIFI_DIAG=n`:
+`rk3568-8189fs-ap` / `-ap-wpa2` (A1-A3) and `rk3568-8189fs-ap-tput` /
+`-ap-wpa2-tput` (A4, six 30 s windows).  WPA2 AP profiles need the same
+build-only passphrase input as station WPA2; open AP profiles do not.
+The short-arm profiles exclude `ap_tput_8189.c`; the throughput profiles
+compile `ap_8189.c` and `ap_tput_8189.c` and use the 8189 closure allow-list
+for the hostapd AP seam.
+
 ### Dependencies
 
 Relations that used to be hand-written error checks are Kconfig relations:
@@ -78,9 +98,10 @@ Relations that used to be hand-written error checks are Kconfig relations:
 ### The diagnostic gate
 
 All instruments live under `WIFI_DIAG`.  A delivery defconfig leaves it off, so
-an instrument cannot be enabled by forgetting to turn it off.  The three
-diagnostic profiles under `configs/` are the only images with instruments on;
-they exist for named investigations and are not in the CI matrix.
+an instrument cannot be enabled by forgetting to turn it off.  Only
+diagnostic profiles can turn it on; they exist for named investigations and
+are not in the CI matrix.  Diagnostic tier alone is not instrument-bearing:
+the RTL8189FTV AP profiles are diagnostic but keep `WIFI_DIAG=n`.
 
 ## Editing a profile
 

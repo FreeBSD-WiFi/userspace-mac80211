@@ -1,7 +1,8 @@
 # wifi-stack-rtos
 
 在 FreeRTOS 上运行 Linux 无线栈：真实的 `cfg80211`/`mac80211` 与 `rtw88` 驱动，编译在一个
-精简的 BSD LinuxKPI 兼容层上，通过 libusb 接口驱动 RK3568 板上的 USB RTL8822BU。
+精简的 BSD LinuxKPI 兼容层上，通过 libusb 接口驱动 RK3568 板上的 USB RTL8822BU；
+另有可选的 SDIO RTL8189FTV（树内 `rtl8189fs` FullMAC）线，复用同一套 `cfg80211`。
 
 本仓是无线电栈这一半，构建自包含：GPL 无线栈与驱动收在仓内 `linux-wireless/`，BSD
 LinuxKPI 兼容层及其 18 个 GPL used-surface 头在 `linuxkpi/`、`linuxkpi-gpl/`。构建不再
@@ -41,9 +42,14 @@ BSP 仓（Apache-2.0）
 | `rk3568-8822bu-join` | RTL8822BU | scan、WPA2 入网、netif、ping | 2/2 干净 boot |
 | `rk3568-8822bu-scan` | RTL8822BU | 固件、efuse/MAC、芯片初始化、扫描 | 2/2 干净 boot |
 | `rk3568-8822bu-fullscan` | RTL8822BU | 全信道扫描 | 一次扫描 41/43 个 BSS；2/2 干净 boot |
+| `rk3568-8189fs-tput`（SDIO，诊断） | RTL8189FTV | 2.4 GHz/HT20 WPA2 station，六个 30 s TCP 窗 | 2/2 干净：下行 38.83/39.16 Mbit/s = 同日 Linux 真值（43.1）的 90.1/90.9%；上行 19.36/18.60 = 真值的 48.1-50.0%（上行只报告、不设门限）；无 stall、两端差 <0.001% |
+| `rk3568-8189fs-ap` / `-ap-wpa2`（SDIO，诊断） | RTL8189FTV | 2.4 GHz/ch5 HT20 open 与加密 WPA2-PSK/CCMP AP（vendor FullMAC AP MLME + hostapd seam） | open/WPA2 两种镜像 A1-A3 各 2/2：beacon/SSID、关联、WPA2 4-way（PTK/GTK、EAPOL）、双向 ARP、客户端与板端 ping 20/20；客户端 `wpa_state=COMPLETED`；未改 vendor/hostapd 源码 |
+| `rk3568-8189fs-ap-tput` / `-ap-wpa2-tput`（SDIO，诊断） | RTL8189FTV | 2.4 GHz/ch5 HT20 AP 吞吐，六个 30 s TCP 窗（AP→client 与 client→AP） | 加密 WPA2 镜像 2/2 干净：AP→client 中位 14.54/15.96 Mbit/s，client→AP 36.11/36.32 Mbit/s；open 镜像仅 1/2 干净（第二 boot 在 phase 2 后不完整）；AP→client ≥10 Mbit/s 在干净 boot 上成立；无同日 Linux AP 真值，比值门 OPEN；30 min AP soak 未跑 |
 
-已知限制：AP 偶尔不对这个客户端做下行聚合（吞吐轮记录到的 AP/驱动侧行为）。出现时下行停在
-42-45 Mbit/s；吞吐镜像仍通过它的验收窗，数字按实测报告。
+已知限制：RTL8189FTV AP 吞吐镜像目前没有同日 Linux AP 真值（比值门 OPEN，不是通过），且
+open 镜像只有 1/2（WPA2 镜像 2/2）；30 min AP soak 未跑；本轮未改 vendor 驱动或 hostapd
+源码。另有：AP 偶尔不对 RTL8822BU 客户端做下行聚合（吞吐轮记录到的 AP/驱动侧行为），出现时
+下行停在 42-45 Mbit/s；吞吐镜像仍通过它的验收窗，数字按实测报告。
 
 ## 支持的配置
 

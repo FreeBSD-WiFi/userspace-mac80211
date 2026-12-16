@@ -65,6 +65,15 @@ bench conclusion in the project's records is only accepted with four things:
 the exact commands, the full console transcript, the image fingerprint/sha256
 and the boot index.
 
+The diagnostic RTL8189FTV AP profiles are measured in this tier.  Open and
+encrypted WPA2-PSK/CCMP are **separate images** (`AP_WPA2=n` vs `=y`, one
+security mode per image); the bring-up profile (`AP_STOP_AFTER_A3=y`) checks
+beacon, association, 4-way/key state, ARP and ping, while the A4 arm runs the
+same six 30 s TCP windows as the station throughput profile with the
+direction mapped to the AP role (AP->client `tcpdn*`, client->AP `tcpup*`).
+The two profiles are not interchangeable: an open A4 result does not establish
+the encrypted WPA2 AP, and vice versa.
+
 Rules that matter when reading a number:
 
 - A cold boot is the only valid boot; a warm reuse carries state from the

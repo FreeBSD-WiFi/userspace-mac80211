@@ -62,8 +62,14 @@ AP.  The full transcripts are kept outside this repository; the excerpt in
 | `rk3568-8821cu-tput` / `-tput-down` | RTL8821CU | 2.4 GHz / HT20 throughput | 360 s downlink 2/2: 40.26/39.17 Mbit/s = 110.0% of same-day Linux GT (36.09); uplink 10.79 = 43.3%, and the down+up soak hits the KPI drain fatal in up; see the 2026-12-15 tput RUN |
 | `rk3568-8821cu-tput-phases-upba` (diagnostic) | RTL8821CU | 2.4 GHz / HT20, depth4 EHCI shared-QH + BA | 2/2 clean: down 40.12/41.52 Mbit/s = 111-115% of same-day Linux GT (36.09); up median 17.12/18.04, best clean phase 19.63; strict 90% up target (22.43) not met; see the 2026-12-16 RUN |
 | `rk3568-8189fs-tput` (SDIO) | RTL8189FTV | 2.4 GHz / HT20 WPA2 station, six 30 s TCP windows | 2/2 clean: down 38.83/39.16 Mbit/s = 90.1/90.9% of same-day Linux GT (43.1); up 19.36/18.60 = 48.1-50.0% of GT (no hard up gate); no stalls, two-end <0.001%; see the 2026-12-16 8189 RUN |
+| `rk3568-8189fs-ap` / `-ap-wpa2` (SDIO, diagnostic) | RTL8189FTV | 2.4 GHz / ch5 HT20 open and encrypted WPA2-PSK/CCMP AP (vendor FullMAC AP MLME + hostapd seam) | open and WPA2 images A1-A3 2/2 clean: beacon/SSID, association, WPA2 4-way (PTK/GTK, EAPOL), client/server ARP and ping 20/20; client `wpa_state=COMPLETED`; no vendor/hostapd source changes |
+| `rk3568-8189fs-ap-tput` / `-ap-wpa2-tput` (SDIO, diagnostic) | RTL8189FTV | 2.4 GHz / ch5 HT20 AP throughput, six 30 s TCP windows (AP->client and client->AP) | encrypted WPA2 profile 2/2 clean: AP->client median 14.54/15.96 Mbit/s, client->AP 36.11/36.32 Mbit/s; open profile 1/2 clean (second boot incomplete after phase 2); the 10 Mbit/s AP->client floor is met on the clean boots; no same-day Linux AP GT, so ratio gate OPEN; the 30 min AP soak has not been run |
 
-Known limitation: the access point occasionally does not aggregate the
+Known limitations: the RTL8189FTV AP throughput profiles have no same-day
+Linux AP GT yet (the comparison gate is open, not passed) and the open
+profile is 1/2 clean (the WPA2 profile is 2/2); the 30 min AP soak has not
+been run.  No vendor driver or hostapd source was changed for this line.
+Separately, the access point occasionally does not aggregate the
 downlink for the RTL8822BU client (a driver/AP-side behaviour recorded during
 the throughput work).  When it happens the downlink sits at 42-45 Mbit/s; the
 throughput image still passes its acceptance window, and the number is reported
@@ -87,6 +93,13 @@ The RTL8189FTV line uses its own gate: 2/2 clean boots, 6x30 s TCP, at least
 measurement has 12/12 windows with `stall n=0` and two-end difference under
 0.001%.  The GT is one clean Linux boot on the same board/AP/card and is not a
 cross-day denominator.
+
+The RTL8189FTV AP profiles reuse that six-window shape with the direction
+mapped to the AP role: `tcpdn*` is AP->client and `tcpup*` is client->AP.
+The encrypted WPA2 AP profile is 2/2 clean (AP->client 14.54/15.96,
+client->AP 36.11/36.32 Mbit/s), while the open AP profile is 1/2 clean; both
+are diagnostic profiles and no ratio is claimed until a same-day Linux AP
+GT is measured.
 
 The RTL8822BU and RTL8821CU rows use different bands/APs and different same-day
 GT denominators, so they are not directly comparable to each other or to the

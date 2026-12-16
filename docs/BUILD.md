@@ -48,8 +48,9 @@ licence boundary is checked by `tools/check-license.sh`.
 
 ## The station passphrase
 
-The join and throughput images need the bench AP's WPA2 passphrase as a build
-input.  It is not a configuration value and is never committed:
+The station join/throughput images and the encrypted WPA2 AP images need the
+bench passphrase as a build input.  Open AP images do not.  It is not a
+configuration value and is never committed:
 
 ```sh
 install -m 0600 /dev/null build/sta_psk

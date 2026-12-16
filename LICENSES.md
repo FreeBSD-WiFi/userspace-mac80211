@@ -24,7 +24,7 @@
 | SDIO LinuxKPI adapter (BSP generic SDIO API) | `ports/sdio/` | BSD-3-Clause |
 | RTL8189FTV driver feature face (`driver_config.h`) | `ports/rtl8189fs/` | BSD-3-Clause |
 | direct CherryUSB adapter (A/B backend) | `ports/usb-cherryusb/` | BSD-3-Clause |
-| cases (probe / scan / full scan / join / throughput / 8189 station) | `apps/` | BSD-3-Clause |
+| cases (probe / scan / full scan / join / throughput / AP / 8189 station and AP) | `apps/` | BSD-3-Clause |
 | host-side regression | `tests/host/` | BSD-3-Clause |
 | build entry, generators and gates | `Makefile`, `make.rtos`, `Kconfig`, `configs/`, `tools/` | BSD-3-Clause |
 | documentation | `docs/`, `README.md`, `README_zh.md` | CC-BY-4.0 for prose, BSD-3-Clause for code samples |
