@@ -59,10 +59,14 @@ rtl8189f_diag_get(struct rtl8189f_diag *out)
 	out->txbuf_free = (unsigned int)adapter->xmitpriv.free_xmitbuf_cnt;
 	out->txframe_free = (unsigned int)adapter->xmitpriv.free_xmitframe_cnt;
 	out->tx_oqt_free = (unsigned int)hal->SdioTxOQTFreeSpace;
+	out->tx_oqt_max = (unsigned int)hal->SdioTxOQTMaxFreeSpace;
 	out->tx_pg_hi = (unsigned int)hal->SdioTxFIFOFreePage[0];
 	out->tx_pg_mid = (unsigned int)hal->SdioTxFIFOFreePage[1];
 	out->tx_pg_lo = (unsigned int)hal->SdioTxFIFOFreePage[2];
 	out->tx_pg_pub = (unsigned int)hal->SdioTxFIFOFreePage[3];
+	out->tx_bytes = (unsigned long)adapter->xmitpriv.tx_bytes;
+	out->tx_pkts = (unsigned long)adapter->xmitpriv.tx_pkts;
+	out->tx_drop = (unsigned long)adapter->xmitpriv.tx_drop;
 	out->cmd_issued = (unsigned int)adapter->cmdpriv.cmd_issued_cnt;
 	out->cmd_done = (unsigned int)adapter->cmdpriv.cmd_done_cnt;
 	out->rx_pkts = (unsigned int)adapter->recvpriv.rx_pkts;
@@ -75,6 +79,43 @@ rtl8189f_diag_get(struct rtl8189f_diag *out)
 	out->rx_crc_err = adapter->recvpriv.rx_largepacket_crcerr +
 	    adapter->recvpriv.rx_middlepacket_crcerr +
 	    adapter->recvpriv.rx_smallpacket_crcerr;
+	out->rx_dbg_ampdu_loss =
+	    (unsigned int)adapter->recvpriv.dbg_rx_ampdu_loss_count;
+	out->rx_dbg_ampdu_forced =
+	    (unsigned int)adapter->recvpriv.dbg_rx_ampdu_forced_indicate_count;
+	out->rx_dbg_ampdu_win_shift =
+	    (unsigned int)adapter->recvpriv.dbg_rx_ampdu_window_shift_cnt;
+	out->ld_num_tx_ok =
+	    (unsigned int)adapter->mlmepriv.LinkDetectInfo.NumTxOkInPeriod;
+	out->ld_num_rx_ok =
+	    (unsigned int)adapter->mlmepriv.LinkDetectInfo.NumRxOkInPeriod;
+	out->b_busy_traffic =
+	    adapter->mlmepriv.LinkDetectInfo.bBusyTraffic ? 1u : 0u;
+	out->b_higher_busy_tx =
+	    adapter->mlmepriv.LinkDetectInfo.bHigherBusyTxTraffic ? 1u : 0u;
+	out->sdio_hisr = (unsigned int)hal->sdio_hisr;
+	out->sdio_himr = (unsigned int)hal->sdio_himr;
+	{
+		struct sta_info *psta =
+		    rtw_get_stainfo(&adapter->stapriv,
+		    get_bssid(&adapter->mlmepriv));
+
+		if (psta != NULL) {
+			out->peer_valid = 1u;
+			out->peer_curr_tx_rate =
+			    (unsigned int)psta->cmn.ra_info.curr_tx_rate;
+			out->peer_curr_rx_rate =
+			    (unsigned int)psta->curr_rx_rate;
+			out->peer_curr_tx_bw =
+			    (unsigned int)psta->cmn.ra_info.curr_tx_bw;
+			out->peer_curr_retry_ratio =
+			    (unsigned int)psta->cmn.ra_info.curr_retry_ratio;
+			out->peer_sgi =
+			    (unsigned int)psta->cmn.ra_info.is_support_sgi;
+			out->peer_rate_id =
+			    (unsigned int)psta->cmn.ra_info.rate_id;
+		}
+	}
 	out->valid = 1u;
 }
 

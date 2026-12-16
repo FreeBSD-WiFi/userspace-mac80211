@@ -20,6 +20,7 @@ struct rtl8189f_diag {
 	unsigned int txbuf_free;
 	unsigned int txframe_free;
 	unsigned int tx_oqt_free;
+	unsigned int tx_oqt_max;
 	unsigned int tx_pg_hi;
 	unsigned int tx_pg_mid;
 	unsigned int tx_pg_lo;
@@ -33,6 +34,27 @@ struct rtl8189f_diag {
 	unsigned int rx_dbg_ampdu_drop;
 	unsigned int rx_icv_err;
 	unsigned int rx_crc_err;
+	unsigned int rx_dbg_ampdu_loss;
+	unsigned int rx_dbg_ampdu_forced;
+	unsigned int rx_dbg_ampdu_win_shift;
+	unsigned long tx_bytes;
+	unsigned long tx_pkts;
+	unsigned long tx_drop;
+	unsigned int ld_num_tx_ok;
+	unsigned int ld_num_rx_ok;
+	unsigned int b_busy_traffic;
+	unsigned int b_higher_busy_tx;
+	unsigned int sdio_hisr;
+	unsigned int sdio_himr;
+	/* The peer station as the driver's own rate control sees it (station
+	 * role: the AP peer; AP role: the linked client). */
+	unsigned int peer_valid;
+	unsigned int peer_curr_tx_rate;
+	unsigned int peer_curr_rx_rate;
+	unsigned int peer_curr_tx_bw;
+	unsigned int peer_curr_retry_ratio;
+	unsigned int peer_sgi;
+	unsigned int peer_rate_id;
 	unsigned int valid;
 };
 

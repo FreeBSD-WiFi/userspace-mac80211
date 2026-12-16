@@ -26,7 +26,12 @@
 #include "wifi_log.h"
 #include "generic_timer.h"
 #include "cpu_freq.h"
+#include "linux80211/rtl8189fs_view.h"
 #include "linuxkpi_sdio.h"
+
+#ifndef WIFI_TCPOBS
+#define WIFI_TCPOBS	0
+#endif
 
 /*
  * Measurement scenario.  The throughput profile selects CPU_OPP_TOP
@@ -188,6 +193,68 @@ tput_census(unsigned n)
 	}
 }
 
+#if WIFI_TCPOBS
+/*
+ * Diagnostic observer (CONFIG_DIAG_TCP_OBSERVER, never in a delivery
+ * profile): once every five seconds print the lwIP sender's own view and the
+ * vendor driver's TX/rate/queue gauges.  The previous up-gap analysis could
+ * tell the sender window, vendor queue depth/drops, hardware TX rate and RX
+ * drops apart only with these fields; reading them changes no data-path
+ * decision.  The console cost is bounded (four lines per five seconds).
+ */
+static void
+tput_observe(unsigned phase, const char *name, unsigned waited_ms)
+{
+	struct lkpinetif_tcp_state st[2];
+	struct lkpinetif_diag net;
+	struct lkpinetif_stack_diag sd;
+	struct rtl8189f_diag drv;
+	int cnt, i;
+
+	cnt = lkpinetif_get_tcp_state(st, 2u);
+	memset(&net, 0, sizeof(net));
+	memset(&sd, 0, sizeof(sd));
+	memset(&drv, 0, sizeof(drv));
+	lkpinetif_get_diag(&net);
+	lkpinetif_get_stack_diag(&sd);
+	(void)lkpi_rtl8189fs_diag_get(&drv);
+	WLOG_ALWAYS("wifi-tput: obs phase=%u name=%s t_ms=%u tcp_n=%d "
+	    "net_rx=%lu net_tx=%lu net_fail=%lu net_txb=%lu "
+	    "tcp_rterr=%lu tcp_memerr=%lu tcp_drop=%lu pbuf_err=%lu",
+	    phase, name, waited_ms, cnt, net.rx_frames, net.tx_frames,
+	    net.tx_fail, net.tx_bytes, sd.tcp_rterr, sd.tcp_memerr,
+	    sd.tcp_drop, sd.pbuf_err);
+	for (i = 0; i < cnt && i < 2; i++) {
+		if (!st[i].valid)
+			continue;
+		WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u tcp i=%d state=%d "
+		    "cwnd=%lu snd_wnd=%lu snd_buf=%lu sndq=%lu mss=%lu "
+		    "nrtx=%lu rterr=%lu", phase, waited_ms, i, st[i].state,
+		    st[i].cwnd, st[i].snd_wnd, st[i].snd_buf,
+		    st[i].snd_queuelen, st[i].mss, st[i].nrtx, st[i].rterr);
+	}
+	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u drv valid=%u "
+	    "tx_drop=%lu tx_pkts=%lu tx_bytes=%lu txframe_free=%u "
+	    "txbuf_free=%u tx_oqt_free=%u tx_oqt_max=%u "
+	    "pg=%u/%u/%u/%u", phase, waited_ms, drv.valid, drv.tx_drop,
+	    drv.tx_pkts, drv.tx_bytes, drv.txframe_free, drv.txbuf_free,
+	    drv.tx_oqt_free, drv.tx_oqt_max, drv.tx_pg_hi, drv.tx_pg_mid,
+	    drv.tx_pg_lo, drv.tx_pg_pub);
+	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u ld txok=%u rxok=%u "
+	    "busy=%u hbusy_tx=%u rx_drop=%u ampdu_drop=%u ampdu_loss=%u "
+	    "forced=%u win_shift=%u", phase, waited_ms, drv.ld_num_tx_ok,
+	    drv.ld_num_rx_ok, drv.b_busy_traffic, drv.b_higher_busy_tx,
+	    drv.rx_drops, drv.rx_dbg_ampdu_drop, drv.rx_dbg_ampdu_loss,
+	    drv.rx_dbg_ampdu_forced, drv.rx_dbg_ampdu_win_shift);
+	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u peer=%u tx_rate=%u "
+	    "rx_rate=%u tx_bw=%u retry=%u sgi=%u rate_id=%u "
+	    "hisr=0x%x himr=0x%x", phase, waited_ms, drv.peer_valid,
+	    drv.peer_curr_tx_rate, drv.peer_curr_rx_rate,
+	    drv.peer_curr_tx_bw, drv.peer_curr_retry_ratio, drv.peer_sgi,
+	    drv.peer_rate_id, drv.sdio_hisr, drv.sdio_himr);
+}
+#endif /* WIFI_TCPOBS */
+
 static int
 run_phase(unsigned n, const struct tput_phase *ph)
 {
@@ -260,6 +327,10 @@ run_phase(unsigned n, const struct tput_phase *ph)
 					stall_max = dur;
 			}
 		}
+#if WIFI_TCPOBS
+		if (waited % 5000u == 0u)
+			tput_observe(n, ph->name, waited);
+#endif
 	}
 
 	WLOG_ALWAYS("wifi-tput: phase %u stall n=%u max_ms=%u total_ms=%u "
