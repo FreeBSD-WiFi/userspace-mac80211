@@ -9,7 +9,7 @@ lists the reference repositories and the one-command helper.
 
 | Component | Source | Pin | Lands in | Licence |
 |---|---|---|---|---|
-| Linux wireless stack: `cfg80211`, `mac80211`, `rtw88`, 2 lib helpers, 76-header closure | Linux release tree | `b98a1dfd4661670b9e16d9c74da43e0389ef7e62` (v7.3-rc2) | `linux-wireless/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause) |
+| Linux wireless stack: `cfg80211`, `mac80211`, `rtw88`, `rtl8189fs`, 2 lib helpers, 76-header closure | Linux release tree | `b98a1dfd4661670b9e16d9c74da43e0389ef7e62` (v7.3-rc2) | `linux-wireless/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause); first-party GPL helpers for the 8189 line live in `linux-wireless/vendor/rtl8189fs/` |
 
 ## Fetched by this repository
 

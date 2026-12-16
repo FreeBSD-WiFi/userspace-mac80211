@@ -107,6 +107,8 @@ PROFILE_NAME="$(cfg PROFILE_NAME)"
 CONFIG_HASH="$(cfg CONFIG_HASH)"
 BSP_PROFILE="$(cfg BSP_PROFILE)"
 APP="$(cfg CASE_APP)"
+SDIO_LINE=0
+[ "$(cfg WLAN_LINE_RTL8189FS)" = "1" ] && SDIO_LINE=1
 LIBUSB=1
 [ "$(cfg BACKEND_CHERRYUSB)" = "1" ] && LIBUSB=0
 WIFI_CHIP=8822b
@@ -196,7 +198,11 @@ if [ "$(cfg CASE_USES_PSK)" = 1 ]; then
 		exit 2
 	}
 fi
-echo "build-image: profile=$PROFILE hash=$CONFIG_HASH chip=$WIFI_CHIP app=$APP backend=$([ "$LIBUSB" = 1 ] && echo libusb || echo cherryusb) netbuf=$NETBUF lwiperf=${LWIPERF}s"
+if [ "$SDIO_LINE" = 1 ]; then
+	echo "build-image: profile=$PROFILE hash=$CONFIG_HASH line=rtl8189fs app=$APP (SDIO; no USB backend in the stack) netbuf=$NETBUF lwiperf=${LWIPERF}s"
+else
+	echo "build-image: profile=$PROFILE hash=$CONFIG_HASH chip=$WIFI_CHIP app=$APP backend=$([ "$LIBUSB" = 1 ] && echo libusb || echo cherryusb) netbuf=$NETBUF lwiperf=${LWIPERF}s"
+fi
 
 # 1) BSP library.  The BSP builds itself into this build directory (BUILD is in
 # the environment), so the stack links THAT library and its flag file, never a
@@ -209,6 +215,10 @@ BUILD="$BUILD" "${BSP_MAKE[@]}"
 stamp="$BUILD/flags.stamp"
 grep -q "^BSP_USB_BITE := $BITE$" "$BSP_FLAGS" || {
 	echo "build-image: BSP BITE handshake mismatch in $BSP_FLAGS" >&2; exit 1; }
+if [ "$SDIO_LINE" = 1 ]; then
+	grep -q "^BSP_SDIO := 1$" "$BSP_FLAGS" || {
+		echo "build-image: BSP SDIO handshake mismatch in $BSP_FLAGS" >&2; exit 1; }
+fi
 [ -f "$stamp" ] || { echo "build-image: BSP did not write $stamp" >&2; exit 1; }
 grep -q "freeze=$FREEZE bite=$BITE" "$stamp" || {
 	echo "build-image: BSP flag stamp has the wrong freeze/bite arm" >&2; exit 1; }
@@ -241,7 +251,9 @@ fi
 if [ "$RUN_CHECK" = 1 ]; then
 	BIN_MAX="${BIN_MAX:-}"
 	if [ -z "$BIN_MAX" ]; then
-		if [ "$(cfg HOSTAP_AP)" = 1 ] || [ "$(cfg WPA_STA)" = 1 ]; then
+		if [ "$SDIO_LINE" = 1 ]; then
+			BIN_MAX=4194304
+		elif [ "$(cfg HOSTAP_AP)" = 1 ] || [ "$(cfg WPA_STA)" = 1 ]; then
 			BIN_MAX=4194304
 		else
 			BIN_MAX=2097152
@@ -285,7 +297,9 @@ data = {
     "schema": 1,
     "profile": profile,
     "config_hash": cfg.get("CONFIG_HASH") or json.loads(manifest.read_text())["config_hash"],
-    "backend": "cherryusb" if cfg.get("BACKEND_CHERRYUSB") == "1" else "libusb",
+    "line": "rtl8189fs" if cfg.get("WLAN_LINE_RTL8189FS") == "1" else "rtw88",
+    "backend": "sdio" if cfg.get("WLAN_LINE_RTL8189FS") == "1" else
+               ("cherryusb" if cfg.get("BACKEND_CHERRYUSB") == "1" else "libusb"),
     "case": cfg.get("CASE_APP"),
     "bsp_profile": cfg.get("BSP_PROFILE"),
     "pins": {

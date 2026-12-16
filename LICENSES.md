@@ -21,8 +21,10 @@
 | LinuxKPI face overlay | `ports/linuxkpi-overlay/`, `ports/gpl-shim/` | BSD-3-Clause |
 | OS glue | `ports/freertos/` | BSD-3-Clause |
 | netdev-to-lwIP egress | `ports/netdev/` | BSD-3-Clause |
+| SDIO LinuxKPI adapter (BSP generic SDIO API) | `ports/sdio/` | BSD-3-Clause |
+| RTL8189FTV driver feature face (`driver_config.h`) | `ports/rtl8189fs/` | BSD-3-Clause |
 | direct CherryUSB adapter (A/B backend) | `ports/usb-cherryusb/` | BSD-3-Clause |
-| cases (probe / scan / full scan / join / throughput) | `apps/` | BSD-3-Clause |
+| cases (probe / scan / full scan / join / throughput / 8189 station) | `apps/` | BSD-3-Clause |
 | host-side regression | `tests/host/` | BSD-3-Clause |
 | build entry, generators and gates | `Makefile`, `make.rtos`, `Kconfig`, `configs/`, `tools/` | BSD-3-Clause |
 | documentation | `docs/`, `README.md`, `README_zh.md` | CC-BY-4.0 for prose, BSD-3-Clause for code samples |
@@ -33,7 +35,8 @@
 |---|---|---|
 | BSD LinuxKPI compatibility layer | `linuxkpi/` | BSD-3-Clause / Apache-2.0 / MIT per file SPDX |
 | GPL used-surface header overlay (18 headers) | `linuxkpi-gpl/` | GPL-2.0 (see `linuxkpi-gpl/COPYING`) |
-| GPL wireless stack: cfg80211 + mac80211, rtw88, 2 lib helpers, GPL headers | `linux-wireless/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause); see `linux-wireless/COPYING` |
+| GPL wireless stack: cfg80211 + mac80211, rtw88, rtl8189fs, 2 lib helpers, GPL headers | `linux-wireless/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause); see `linux-wireless/COPYING` |
+| 8189 first-party GPL helper (group-key privacy fixup, diagnostic accessors) | `linux-wireless/vendor/rtl8189fs/` | GPL-2.0-only (it includes the GPL driver headers; see `linux-wireless/vendor/rtl8189fs/README.md`) |
 
 ## Vendored, committed
 
@@ -74,7 +77,9 @@ carries GPL obligations as described in
 4. The BSP source tree does not reference this repository's sources.
 5. The recorded pins are checked (`tools/fetch-*.sh --check`).
 
-The GPL wireless stack, driver and headers are tracked in `linux-wireless/`
-(provenance Linux `b98a1dfd4661`); the used-surface overlay is in
-`linuxkpi-gpl/`.  See `docs/LICENSE-BOUNDARY.md` for the per-layer table and
-`docs/PATCH-POLICY.md` for the maintenance rules.
+The GPL wireless stack, drivers (`rtw88` and the in-tree `rtl8189fs`) and
+headers are tracked in `linux-wireless/` (provenance Linux `b98a1dfd4661`); the
+used-surface overlay is in `linuxkpi-gpl/`, and the first-party GPL helper for
+the 8189 line is in `linux-wireless/vendor/rtl8189fs/`.  See
+`docs/LICENSE-BOUNDARY.md` for the per-layer table and `docs/PATCH-POLICY.md`
+for the maintenance rules.

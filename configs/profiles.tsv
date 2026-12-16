@@ -37,3 +37,7 @@ rk3568-8821cu-tput-phases-tcpobs	diagnostic	RTL8821CU six-phase diagnostic with 
 rk3568-8821cu-tput-down	diagnostic	RTL8821CU 360 s downlink-only throughput profile (uplink fatal is a separate open item)
 rk3568-8821cu-tput-phases-d2	diagnostic	RTL8821CU six-phase diagnostic with USB_EP_DEPTH_2 (EHCI toggle control check)
 rk3568-8821cu-tput-phases-upba	diagnostic	RTL8821CU six-phase diagnostic: TX BA armed, TID0-last, depth4 EHCI shared QH
+rk3568-8189fs-sdio	diagnostic	RTL8189FTV SDIO attach: card, in-tree rtl8189fs probe/firmware, wiphy/netdev/MAC (M1/M2)
+rk3568-8189fs-sta	diagnostic	RTL8189FTV station: scan, open join, lwIP netif, ping (M3)
+rk3568-8189fs-sta-wpa2	diagnostic	RTL8189FTV WPA2-PSK/CCMP station via the NXP supplicant, lwIP ping
+rk3568-8189fs-tput	diagnostic	RTL8189FTV throughput: six 30 s TCP phases after WPA2 join (8189 gate, same-chip Linux GT denominator)

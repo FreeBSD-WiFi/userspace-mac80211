@@ -616,6 +616,21 @@ kill_pid(struct pid *pid, int sig, int priv)
 	return -ESRCH;
 }
 
+struct task_struct;
+
+/*
+ * The signal seam has no signal delivery here (see signal_pending() in
+ * linux/sched/signal.h): clearing a kernel thread's pending signals is the
+ * empty answer, which is what the vendor driver's flush_signals_thread()
+ * asks for after a failed command wait.
+ */
+void
+flush_signals(struct task_struct *p)
+{
+
+	(void)p;
+}
+
 void
 kernel_sigaction(int sig, __sighandler_t handler)
 {

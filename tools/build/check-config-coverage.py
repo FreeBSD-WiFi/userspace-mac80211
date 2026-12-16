@@ -96,16 +96,26 @@ def check_profile(profile: str) -> None:
 
     backend_chu = values.get("BACKEND_CHERRYUSB") == "1"
     backend_libusb = values.get("BACKEND_LIBUSB") == "1"
-    if backend_chu == backend_libusb:
-        fail(f"{profile}: exactly one backend must be selected")
-    if ("CONFIG_USBHOST_LIBUSB" in defines) != backend_libusb:
-        fail(f"{profile}: CONFIG_USBHOST_LIBUSB must be defined only on libusb images")
-    if ("CONFIG_USBHOST_NO_LIBUSB" in defines) != backend_chu:
-        fail(f"{profile}: CONFIG_USBHOST_NO_LIBUSB must be defined only on "
-             f"direct-CherryUSB images")
-    for name, _sym, _mode, _gate in wifi_config.CHERRYUSB_ALIASES:
-        if (name in defines) != backend_chu:
-            fail(f"{profile}: {name} must follow the direct-CherryUSB backend")
+    sdio_line = values.get("WLAN_LINE_RTL8189FS") == "1"
+    if sdio_line:
+        if backend_chu or backend_libusb:
+            fail(f"{profile}: the SDIO line must not select a USB backend")
+        if "CONFIG_USBHOST_LIBUSB" in defines or "CONFIG_USBHOST_NO_LIBUSB" in defines:
+            fail(f"{profile}: the SDIO line must not carry a USB host presence macro")
+        for name, _sym, _mode, _gate in wifi_config.CHERRYUSB_ALIASES:
+            if name in defines:
+                fail(f"{profile}: {name} must not be defined on the SDIO line")
+    else:
+        if backend_chu == backend_libusb:
+            fail(f"{profile}: exactly one backend must be selected")
+        if ("CONFIG_USBHOST_LIBUSB" in defines) != backend_libusb:
+            fail(f"{profile}: CONFIG_USBHOST_LIBUSB must be defined only on libusb images")
+        if ("CONFIG_USBHOST_NO_LIBUSB" in defines) != backend_chu:
+            fail(f"{profile}: CONFIG_USBHOST_NO_LIBUSB must be defined only on "
+                 f"direct-CherryUSB images")
+        for name, _sym, _mode, _gate in wifi_config.CHERRYUSB_ALIASES:
+            if (name in defines) != backend_chu:
+                fail(f"{profile}: {name} must follow the direct-CherryUSB backend")
 
     for name, symbol, _mode in wifi_config.PRESENCE_ALIASES:
         want = values.get(symbol) == "1"

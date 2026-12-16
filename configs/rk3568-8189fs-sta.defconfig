@@ -1,0 +1,22 @@
+# RTL8189FTV open-join profile (M3): SDIO attach, scan and open-network
+# association through the real cfg80211/nl80211 handler path, the lwIP netif
+# and the ping arms.  The bench AP is switched to an open configuration for
+# this gate with its configuration hash recorded, then restored to WPA2.
+#
+# Edit this file, or run ./make.rtos menuconfig PROFILE=rk3568-8189fs-sta.
+
+# --- wireless line and BSP handshake ---------------------------------------
+CONFIG_WLAN_LINE_RTL8189FS=y
+CONFIG_BSP_PROFILE="rk3568-itx-wifi-bsp-sdio"
+
+# --- memory and platform ----------------------------------------------------
+CONFIG_SKB_POOL_STD=y
+CONFIG_BSP_NETBUF_STD=y
+CONFIG_CPU_OPP_BOOT=y
+
+# --- case ------------------------------------------------------------------
+CONFIG_CASE_8189_STA=y
+CONFIG_LWIPERF_CLIENT_DURATION_S=30
+
+# --- diagnostics -----------------------------------------------------------
+CONFIG_WIFI_DIAG=n

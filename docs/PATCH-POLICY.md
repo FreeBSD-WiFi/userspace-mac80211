@@ -9,7 +9,7 @@ maintained in-tree, and fetched firmware has a pin verifier.
 
 | Tree | Default path | Rule |
 |---|---|---|
-| GPL wireless stack / driver / GPL headers | `linux-wireless/` | imported from Linux `b98a1dfd4661`; **zero patches**; committed |
+| GPL wireless stack / driver / GPL headers | `linux-wireless/` | imported from Linux `b98a1dfd4661`; **zero patches**; committed. Includes the in-tree `rtl8189fs` FullMAC driver; first-party GPL helpers for that line live only in `linux-wireless/vendor/rtl8189fs/` and are not part of the imported Linux bytes |
 | firmware blob | `external/firmware/` | fetched by URL/hash; never committed |
 
 The imported `linux-wireless/` tree is not edited in place, not even for a

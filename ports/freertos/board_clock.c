@@ -19,13 +19,10 @@
 #include <stdint.h>
 
 #include "generic_timer.h"
-/* The clockid_t workaround header ships with the libusb backend; the direct
- * CherryUSB backend does not need it, and its port directory is not on that
- * arm's include path. The two symbols below are consumed by whichever backend
- * is linked; their prototypes live in that backend's header. */
-#if !WIFI_BACKEND_CHERRYUSB
-#include "lkpi_usb_libusb.h"
-#endif
+/* The two symbols below are consumed by whichever bus backend is linked; their
+ * prototypes live in that backend's header.  This translation unit itself only
+ * reads the BSP timer, so it deliberately does not include a USB backend header
+ * (the 8189 SDIO line links neither USB backend). */
 
 uint64_t
 lkpi_port_now_ticks(void)

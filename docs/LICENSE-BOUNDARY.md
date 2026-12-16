@@ -2,8 +2,9 @@
 
 First-party code in this repository is permissively licensed; the BSD LinuxKPI
 compatibility layer and its 18 GPL-2.0 used-surface headers are maintained
-in-tree (`linuxkpi/`, `linuxkpi-gpl/`).  The wireless stack and rtw88 driver
-are also tracked in-tree (`linux-wireless/`) and are GPL-2.0 (rtw88 dual
+in-tree (`linuxkpi/`, `linuxkpi-gpl/`).  The wireless stack, the rtw88 driver
+and the opt-in rtl8189fs FullMAC driver are also tracked in-tree
+(`linux-wireless/`) and are GPL-2.0 (rtw88 dual
 GPL-2.0/BSD-3-Clause).  The final image therefore carries GPL-2.0 obligations
 that are the user's to decide.  This page states the boundary; it is not legal
 advice.
@@ -21,6 +22,8 @@ advice.
 | GPL used-surface header overlay | `linuxkpi-gpl/` | GPL-2.0 (see `linuxkpi-gpl/COPYING`) | yes |
 | Wireless stack (`cfg80211`+`mac80211`) | `linux-wireless/` | GPL-2.0 | yes (in-tree; provenance `b98a1dfd4661`) |
 | `rtw88` driver | `linux-wireless/` | GPL-2.0 OR BSD-3-Clause per file | yes (in-tree; provenance `b98a1dfd4661`) |
+| `rtl8189fs` FullMAC driver (opt-in SDIO line) | `linux-wireless/` | GPL-2.0 | yes (in-tree; provenance `b98a1dfd4661`, zero patches) |
+| 8189 first-party GPL helper | `linux-wireless/vendor/rtl8189fs/` | GPL-2.0-only | yes (group-key privacy fixup and diagnostic accessors) |
 | Firmware blob | `external/firmware/` | vendor redistribution terms | no (fetched by hash) |
 | Board support package, CherryUSB | sibling repository | Apache-2.0 (imported files keep their notices) | no |
 
@@ -28,11 +31,17 @@ advice.
 
 The wireless stack and driver are tracked in `linux-wireless/`:
 
-- `net/wireless/`, `net/mac80211/`, `drivers/net/wireless/realtek/rtw88/`,
+- `net/wireless/`, `net/mac80211/`,
+  `drivers/net/wireless/realtek/rtw88/`,
+  `drivers/net/wireless/realtek/rtl8189fs/` (the opt-in SDIO FullMAC line),
   `lib/math/reciprocal_div.c`, `lib/crypto/aes.c`, the 76-header closure under
   `include/` and `COPYING` are imported bytes from Linux `b98a1dfd4661`; they
-  are kept verbatim and the compiled subset is frozen in
-  `manifests/linux-wireless.sources`;
+  are kept verbatim; the rtw88 compiled subset is frozen in
+  `manifests/linux-wireless.sources`, the 8189 driver subset in
+  `manifests/rtl8189fs.sources`;
+- the first-party 8189 GPL helper under `linux-wireless/vendor/rtl8189fs/`
+  (the group-key privacy fixup the driver's station key path needs) is tracked
+  there, not in the permissive KPI or BSP world;
 - the BSD compatibility layer and its 18 GPL used-surface headers are
   maintained in `linuxkpi/` and `linuxkpi-gpl/`;
 - the build no longer reads a Linux kernel source tree; nothing GPL is linked

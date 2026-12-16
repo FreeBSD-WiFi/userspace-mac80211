@@ -70,10 +70,50 @@ config CPU_HZ
 	  The clock the image requests, in Hz (0 = leave the boot OPP alone).
 	  Derived from CPU_OPP; not a separate knob.
 
+# --- wireless line ----------------------------------------------------------
+
+choice WLAN_LINE
+	prompt "Wi-Fi line"
+	default WLAN_LINE_RTW88
+	help
+	  One image belongs to one wireless line.  The rtw88 line is the
+	  existing RTL8822BU/RTL8821CU USB SoftMAC line.  The rtl8189fs line
+	  is the RTL8189FTV SDIO FullMAC line (ADR-0015): it uses the real
+	  cfg80211 stack and the Linux in-tree rtl8189fs driver, not mac80211
+	  and not a second cfg80211 face.
+
+config WLAN_LINE_RTW88
+	bool "RTL8822BU/RTL8821CU USB rtw88 (SoftMAC)"
+	help
+	  The existing USB SoftMAC line: rtw88 over the USB backend.
+
+config WLAN_LINE_RTL8189FS
+	bool "RTL8189FTV SDIO rtl8189fs (FullMAC)"
+	help
+	  The opt-in SDIO FullMAC line: the Linux in-tree rtl8189fs driver on
+	  the real cfg80211 stack with the SDIO LinuxKPI engine and the BSP's
+	  generic SDIO host support.  Its profiles stay diagnostic until the
+	  board gates pass.
+
+endchoice
+
+config WLAN_BUS_USB
+	bool
+	default y if WLAN_LINE_RTW88
+	help
+	  Hidden: the line's LinuxKPI bus engine is the USB one.
+
+config WLAN_BUS_SDIO
+	bool
+	default y if WLAN_LINE_RTL8189FS
+	help
+	  Hidden: the line's LinuxKPI bus engine is the SDIO one.
+
 # --- USB backend ------------------------------------------------------------
 
 choice BACKEND
 	prompt "USB backend implementation"
+	depends on WLAN_LINE_RTW88
 	default BACKEND_LIBUSB
 	help
 	  Two implementations of the LinuxKPI USB seam live in this repository.
@@ -100,6 +140,7 @@ endchoice
 
 choice WIFI_CHIP
 	prompt "Wi-Fi chip"
+	depends on WLAN_LINE_RTW88
 	default WIFI_CHIP_8822B
 	help
 	  One image is built for one chip.  The chip selects the rtw88 source
@@ -126,6 +167,7 @@ endchoice
 
 config USB_COMPLETION_POLL
 	bool "install the lost-completion poll seam"
+	depends on WLAN_LINE_RTW88
 	default y
 	help
 	  The engine has a 20 ms outstanding-transfer fallback that calls the
@@ -135,6 +177,7 @@ config USB_COMPLETION_POLL
 
 config USB_RECEIVE_RECOVERY
 	bool "bounded stuck-IN recovery on the poll seam"
+	depends on WLAN_LINE_RTW88
 	default y if BACKEND_CHERRYUSB
 	help
 	  Hands a receive URB armed past the recovery window to the HCD's cancel
@@ -147,7 +190,7 @@ config USB_RECEIVE_RECOVERY
 
 config USB_RECEIVE_RECOVERY_LATE
 	bool "late-enable RX recovery (forced-kill diagnostic)"
-	depends on BACKEND_LIBUSB
+	depends on BACKEND_LIBUSB && WLAN_LINE_RTW88
 	help
 	  Compiles the same watchdog with a runtime switch and exposes the
 	  setter, so a case can turn it on after the station is up instead of
@@ -156,6 +199,7 @@ config USB_RECEIVE_RECOVERY_LATE
 
 choice USB_EP_DEPTH
 	prompt "software depth per USB endpoint"
+	depends on WLAN_LINE_RTW88
 	default USB_EP_DEPTH_2
 	help
 	  The engine's per-endpoint software pipeline: one active transfer plus
@@ -194,6 +238,7 @@ config USB_EP_DEPTH
 
 choice STAGING_ALIGN
 	prompt "receive staging-block alignment"
+	depends on WLAN_LINE_RTW88
 	default STAGING_ALIGN_32768
 	help
 	  The xHCI port chunks one TD at 64 KB TRB boundaries.  A 32 KB receive
@@ -253,6 +298,7 @@ config CHERRYUSB_TRANSFER_SLOTS
 
 config USB_DRAIN_BAND
 	int "linuxkpi USB completion thread band"
+	depends on WLAN_LINE_RTW88
 	range 1 7
 	default 6
 	help
@@ -356,6 +402,7 @@ config LWIP_TCP_SND_BUF
 
 config BSP_USB_BITE
 	bool "completion-context census handed to the BSP (measurement)"
+	depends on WLAN_LINE_RTW88
 	default n
 	help
 	  Stamps the xHCI waitup entry and the libusb callback with CNTPCT in the
@@ -376,7 +423,8 @@ config LWIPERF_CLIENT_DURATION_S
 
 choice CASE
 	prompt "board case (the image application)"
-	default CASE_JOIN
+	default CASE_JOIN if WLAN_LINE_RTW88
+	default CASE_8189_SDIO if WLAN_LINE_RTL8189FS
 	help
 	  One image runs one case.  The case selects its own application
 	  directory and, through hidden symbols below, the shared translation
@@ -385,6 +433,7 @@ choice CASE
 
 config CASE_PROBE
 	bool "probe: bring the radio up and attach the driver"
+	depends on WLAN_LINE_RTW88
 	help
 	  Enumerate the selected chip (RTL8821CU additionally runs its ZeroCD
 	  switch), load no firmware and attach the libusb class hook; exercises
@@ -393,6 +442,7 @@ config CASE_PROBE
 
 config CASE_SCAN
 	bool "scan: scan the configured band"
+	depends on WLAN_LINE_RTW88
 	select CASE_USES_FIRMWARE
 	select CASE_USES_RADIO
 	help
@@ -401,6 +451,7 @@ config CASE_SCAN
 
 config CASE_FULLSCAN
 	bool "full scan: scan every supported channel"
+	depends on WLAN_LINE_RTW88
 	select CASE_USES_FIRMWARE
 	select CASE_USES_RADIO
 	help
@@ -409,6 +460,7 @@ config CASE_FULLSCAN
 
 config CASE_JOIN
 	bool "join: WPA2-PSK station bring-up and ping"
+	depends on WLAN_LINE_RTW88
 	select CASE_USES_STA
 	select CASE_USES_NETIF
 	select CASE_USES_FIRMWARE
@@ -419,6 +471,7 @@ config CASE_JOIN
 
 config CASE_TPUT
 	bool "throughput: phased TCP windows with per-layer censuses"
+	depends on WLAN_LINE_RTW88
 	select CASE_USES_STA
 	select CASE_USES_NETIF
 	select CASE_USES_FIRMWARE
@@ -430,6 +483,7 @@ config CASE_TPUT
 
 config CASE_AP
 	bool "AP: hostapd AP MLME (open or WPA2), one client, 2.4G ch5"
+	depends on WLAN_LINE_RTW88
 	select CASE_USES_RADIO
 	select CASE_USES_NETIF
 	select CASE_USES_FIRMWARE
@@ -441,6 +495,49 @@ config CASE_AP
 	  nl80211/cfg80211 face the station cases use.  The image brings the
 	  interface up with the hostapd entry, prints the case anchors and then
 	  serves one client.
+
+config CASE_8189_SDIO
+	bool "8189 probe: SDIO card, driver probe, wiphy/netdev"
+	depends on WLAN_LINE_RTL8189FS
+	select CASE_8189
+	help
+	  Bring the SDIO card up through the LinuxKPI SDIO engine and the BSP
+	  generic SDIO interface, run the in-tree rtl8189fs driver's probe and
+	  firmware load, and report the wiphy, netdev and MAC.  No scan, no
+	  association, no frames: the M1/M2 attach gate.
+
+config CASE_8189_STA
+	bool "8189 station: scan, open join, lwIP ping"
+	depends on WLAN_LINE_RTL8189FS
+	select CASE_8189
+	select CASE_USES_NETIF
+	help
+	  The 8189 attach followed by a scan and an open-network association
+	  through the real cfg80211/nl80211 handler path, the lwIP netif and the
+	  ping arms.  The M3 open-join gate; no supplicant is required.
+
+config CASE_8189_STA_WPA2
+	bool "8189 station: WPA2-PSK/CCMP via NXP supplicant"
+	depends on WLAN_LINE_RTL8189FS
+	select CASE_8189
+	select CASE_USES_NETIF
+	select CASE_USES_PSK
+	help
+	  The 8189 attach followed by the NXP wpa_supplicant's scan, association
+	  and 4-way handshake over the same real cfg80211/nl80211 face, the lwIP
+	  netif and the ping arms.  The WPA2 station gate.
+
+config CASE_8189_TPUT
+	bool "8189 throughput: 6x30 s TCP phases after WPA2 join"
+	depends on WLAN_LINE_RTL8189FS
+	select CASE_8189
+	select CASE_USES_NETIF
+	select CASE_USES_PSK
+	help
+	  The WPA2 station bring-up followed by the 8189 six-phase throughput
+	  case (three downlink and three uplink 30 s TCP windows) with the SDIO
+	  and driver counters.  The measurement image; the host harness applies
+	  the 8189 throughput gate.
 
 endchoice
 
@@ -490,6 +587,12 @@ config CASE_USES_FIRMWARE
 	  Hidden: this case loads the pinned firmware blob of the selected chip.
 	  Selected by the case; not a user knob.
 
+config CASE_8189
+	bool
+	help
+	  Hidden: this image is the 8189/rtl8189fs line's application
+	  (apps/wifi-8189).  Selected by the 8189 cases; not a user knob.
+
 config CASE_APP
 	string
 	default "wifi-probe" if CASE_PROBE
@@ -498,6 +601,7 @@ config CASE_APP
 	default "wifi-join" if CASE_JOIN
 	default "wifi-tput" if CASE_TPUT
 	default "wifi-ap" if CASE_AP
+	default "wifi-8189" if CASE_8189
 	help
 	  Hidden: the apps/<name>/ directory this case builds.  Derived from the
 	  case choice; not a user knob.
@@ -541,7 +645,7 @@ choice SUPP_STACK
 
 config SUPP_NXP_WPA_STA
 	bool "NXP wpa_supplicant STA (WPA2-PSK/CCMP)"
-	depends on CASE_JOIN || CASE_TPUT
+	depends on CASE_JOIN || CASE_TPUT || CASE_8189_STA_WPA2 || CASE_8189_TPUT
 	help
 	  The station role uses the imported wpa_supplicant: it scans, associates
 	  and runs the 4-way handshake.  EAPOL still reaches it through the local

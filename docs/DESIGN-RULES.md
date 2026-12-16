@@ -22,7 +22,9 @@ decision recorded in the private ledger, not just a commit.
   here; replacing a piece with a stub breaks the premise of the project.
 - Do not bypass the Linux driver model.  The driver is probed through the Linux
   `usb_driver` path; calling a driver probe function directly is a dead end.
-- Do not replace the real stack with a vendor FullMAC firmware path.
+- Do not replace the real stack with a vendor FullMAC firmware path.  An
+  opt-in FullMAC line on the real cfg80211 (the Linux in-tree rtl8189fs) is
+  not a replacement and does not create a second cfg80211 control path.
 - Do not change the libusb seam casually.  It is the one interface a backend
   implements; a change is an interface decision, with a migration note.
 - Do not add a second configuration channel.  Values live in `Kconfig`; a

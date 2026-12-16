@@ -88,3 +88,5 @@ STA_OPEN	make	0|1	0	STA_OPEN	-	new	STA open-network join: 5 GHz association gate
 TPUT_UP_BA	make	bool	-	CASE_TPUT_UP_BA	-	new	8821CU uplink diagnostic: keep TX BA sessions armed (default stops them before up)
 TPUT_NO_ZLP	make	bool	-	CASE_TPUT_NO_ZLP	-	new	throughput diagnostic: suppress the backend ZLP stage
 TPUT_DOWN_ONLY	make	bool	-	CASE_TPUT_DOWN_ONLY	-	new	360 s downlink-only T2 arm; diagnostic while the uplink fatal is open
+WLAN_LINE	make	new	rtw88	WLAN_LINE_RTW88/WLAN_LINE_RTL8189FS -> WLAN_BUS_USB,WLAN_BUS_SDIO	-	profile	ADR-0015: one wireless line per image; the 8189 line uses the SDIO LinuxKPI engine and the real cfg80211 stack
+8189_CASE	make	new	-	CASE_8189_SDIO/CASE_8189_STA/CASE_8189_STA_WPA2/CASE_8189_TPUT	-	profile	ADR-0015: 8189 SDIO attach, station/open join, WPA2 station and six-phase throughput cases

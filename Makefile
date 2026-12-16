@@ -88,7 +88,12 @@ APP := $(CONFIG_CASE_APP)
 
 # --- source sets -------------------------------------------------------------
 # The backend is a choice in Kconfig; one image links exactly one adapter.
-ifeq ($(CONFIG_BACKEND_CHERRYUSB),1)
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+# The 8189 line reaches its card through the SDIO LinuxKPI engine and the
+# BSP's generic sdio_host interface; it links no USB backend.
+BACKEND_INC :=
+BACKEND_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow.sdio
+else ifeq ($(CONFIG_BACKEND_CHERRYUSB),1)
 BACKEND_INC := \
 	-I$(ROOT)/ports/usb-cherryusb \
 	-I$(BSP)/cherryusb/core \
@@ -106,6 +111,7 @@ endif
 
 KPI_SRCS := \
 	linuxkpi_core.c \
+	linuxkpi_wext.c \
 	linuxkpi_compat.c \
 	linuxkpi_osdep.c \
 	linuxkpi_netdev.c \
@@ -124,8 +130,13 @@ KPI_SRCS := \
 	fw_registry.c \
 	net_egress.c \
 	skbuff/skbuff_pool.c \
-	bus/usb.c \
 	linuxkpi_nl80211_probe.c
+
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+KPI_SRCS += bus/sdio.c bus/sdio_be.c
+else
+KPI_SRCS += bus/usb.c
+endif
 
 KPI_OBJS := $(addprefix $(OBJ)/,$(KPI_SRCS:.c=.o))
 
@@ -141,7 +152,9 @@ endif
 ifeq ($(CONFIG_DIAG_HOSTAP_RX_CENSUS),1)
 PORT_SRCS += ports/hostap_rx_census.c
 endif
-ifeq ($(CONFIG_BACKEND_CHERRYUSB),1)
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+PORT_SRCS += ports/sdio/lkpi_sdio_bsp.c
+else ifeq ($(CONFIG_BACKEND_CHERRYUSB),1)
 PORT_SRCS += \
 	ports/usb-cherryusb/adapter.c \
 	ports/usb-cherryusb/lkpi_usbh_class.c
@@ -155,15 +168,74 @@ PORT_OBJS := $(addprefix $(PORT_OBJ)/,$(PORT_SRCS:ports/%.c=%.o))
 KPI_LIB := $(BUILD)/kpi/liblinuxkpi.a
 
 GPL_MANIFEST := $(ROOT)/manifests/linux-wireless.sources
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+GPL_CHIP_MANIFEST :=
+else
 ifeq ($(CONFIG_WIFI_CHIP_8821C),1)
 GPL_CHIP_MANIFEST := $(ROOT)/manifests/rtw88-8821c.sources
 else
 GPL_CHIP_MANIFEST := $(ROOT)/manifests/rtw88-8822b.sources
 endif
+endif
 GPL_SRCS := $(shell sed -e 's/#.*//' -e 's/[[:space:]]*$$//' \
 	$(GPL_MANIFEST) $(GPL_CHIP_MANIFEST) | grep -v '^$$')
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+# The 8189 line links the same real cfg80211/mac80211 stack but not the rtw88
+# driver: linux-wireless.sources carries the a/common rtw88 core for the USB
+# line, and those units would collide with the FullMAC driver's own symbols.
+GPL_SRCS := $(filter-out linux-wireless/drivers/net/wireless/realtek/rtw88/%,$(GPL_SRCS))
+endif
 GPL_OBJS := $(addprefix $(GPL_OBJ)/,$(GPL_SRCS:.c=.o))
 GPL_LIB := $(BUILD)/gpl/libwifi-gpl.a
+
+# The 8189 vendor driver world.  The Linux in-tree rtl8189fs is kernel code
+# with its own feature face (driver_config.h) and its own include roots; it
+# must see the real LinuxKPI + cfg80211 headers before its legacy copies, so
+# those roots are ordered before the driver's own include/ tree.  The GPL
+# helper next to it (the group-key privacy fixup) compiles in the same world.
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+VENDOR_MANIFEST := $(ROOT)/manifests/rtl8189fs.sources
+VENDOR_DRIVER_DIR := $(LINUX_WIRELESS_DIR)/drivers/net/wireless/realtek/rtl8189fs
+VENDOR_HELPER_DIR := $(LINUX_WIRELESS_DIR)/vendor/rtl8189fs
+VENDOR_SRCS := $(shell sed -e 's/#.*//' -e 's/[[:space:]]*$$//' \
+	$(VENDOR_MANIFEST) | grep -v '^$$')
+VENDOR_SRCS += linux-wireless/vendor/rtl8189fs/ports/rtos/obs.c
+VENDOR_OBJ := $(BUILD)/vendor/obj
+VENDOR_OBJS := $(addprefix $(VENDOR_OBJ)/,$(VENDOR_SRCS:.c=.o))
+VENDOR_INC := -I$(ROOT)/ports/freertos -I$(ROOT)/ports/gpl-shim/include \
+	-I$(LINUXKPI_DIR)/include -I$(LINUXKPI_DIR) \
+	-I$(LINUXKPI_DIR)/include/linux80211 -I$(LINUXKPI_DIR)/bus \
+	-I$(LINUXKPI_GPL_DIR)/include -I$(GEN) \
+	-I$(LINUX_WIRELESS_DIR)/include -I$(LINUX_WIRELESS_DIR)/include/uapi \
+	-I$(ROOT)/ports/rtl8189fs \
+	-I$(VENDOR_HELPER_DIR)/ports/rtos \
+	-I$(VENDOR_DRIVER_DIR) -I$(VENDOR_DRIVER_DIR)/include \
+	-I$(VENDOR_DRIVER_DIR)/platform -I$(VENDOR_DRIVER_DIR)/hal/phydm \
+	-I$(VENDOR_DRIVER_DIR)/hal/btc \
+	-I$(BSP)/platform -I$(BSP)/platform/os/cmsis2 \
+	-I$(BSP)/platform/os/cherryusb \
+	-I$(BSP)/third-party/CMSIS_6/CMSIS/RTOS2/Include \
+	-I$(BSP)/platform/arch/aarch64 -I$(BSP)/platform/board/rk3568-itx
+VENDOR_CFLAGS = $(COMMON) $(VENDOR_INC) -w \
+	-include $(ROOT)/ports/rtl8189fs/driver_config.h
+# The vendor driver and the imported hostap/supplicant world each define
+# ap_free_sta, omac1_aes_128, hexstr2bin and the AES tables with different
+# meanings; rename the vendor definitions (and their internal references) on
+# the object so hostap's calls keep binding to hostap.  Vendor sources stay
+# byte-identical to the Linux pin.
+VENDOR_RENAME := \
+	--redefine-sym ap_free_sta=rtw_ap_free_sta \
+	--redefine-sym omac1_aes_128=rtw_omac1_aes_128 \
+	--redefine-sym hexstr2bin=rtw_hexstr2bin \
+	--redefine-sym Te0=rtw_Te0 \
+	--redefine-sym Td0=rtw_Td0 \
+	--redefine-sym Td4s=rtw_Td4s \
+	--redefine-sym rcons=rtw_rcons
+GPL_OBJS += $(VENDOR_OBJS)
+else
+VENDOR_MANIFEST :=
+VENDOR_OBJS :=
+endif
 
 # --- hostap world (imported NXP wpa_supplicant / hostapd) --------------------
 # The BSD-3 tree carries both roles; one image links exactly one source set.
@@ -405,6 +477,10 @@ APP_CFLAGS := $(COMMON) \
 	-I$(ROOT)/ports/hostap/include \
 	-I$(APP_DIR) -I$(ROOT)/apps/wifi-join -I$(GEN) \
 	-I$(ROOT)/ports/netdev $(GPL_INC) $(BSP_INC) -Wall -Wextra
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+APP_CFLAGS += -I$(LINUX_WIRELESS_DIR)/vendor/rtl8189fs/ports/rtos \
+	-I$(ROOT)/ports/sdio
+endif
 
 ifeq ($(CONFIG_WIFI_CHIP_8821C),1)
 FW_BASE := rtw8821c_fw
@@ -482,13 +558,28 @@ $(GPL_OBJ)/%.o: $(ROOT)/%.c $(CONFIG_H) $(FLAG_STAMP)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(GPL_CFLAGS) -c $< -o $@
 
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+$(VENDOR_OBJ)/%.o: $(ROOT)/%.c $(CONFIG_H) $(FLAG_STAMP)
+	@mkdir -p $(dir $@)
+	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
+	@$(CC) $(VENDOR_CFLAGS) -c $< -o $@
+	@$(OBJCOPY) $(VENDOR_RENAME) $@
+endif
+
 $(GPL_LIB): $(GPL_OBJS)
 	@mkdir -p $(dir $@)
 	@rm -f $@
 	@$(AR) rcs $@ $^
 	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(GPL_OBJS))'
 
-gpl: $(GPL_LIB) $(GPL_MANIFEST) $(GPL_CHIP_MANIFEST)
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+GPL_EXTRA_DEPS := $(ROOT)/ports/rtl8189fs/driver_config.h
+else
+GPL_EXTRA_DEPS :=
+endif
+
+gpl: $(GPL_LIB) $(GPL_MANIFEST) $(GPL_CHIP_MANIFEST) $(VENDOR_MANIFEST) \
+	$(GPL_EXTRA_DEPS)
 
 # --- link-time observation arms ---------------------------------------------
 # These are link flags, not configuration macros: the switches that used to be
@@ -560,13 +651,15 @@ closure: kpi gpl
 	@if ! diff -u $(BUILD)/closure/allow.txt $(BUILD)/closure/nm-u.txt; then \
 		echo "undefined set differs from $(BACKEND_UNDEF_ALLOW)" >&2; exit 1; \
 	fi
-	@echo "undefined set (backend=$(if $(CONFIG_BACKEND_CHERRYUSB),1,0) cherryusb): matches $(patsubst $(ROOT)/%,%,$(BACKEND_UNDEF_ALLOW))"
+	@echo "undefined set (line=$(if $(CONFIG_WLAN_LINE_RTL8189FS),sdio-8189,usb)): matches $(patsubst $(ROOT)/%,%,$(BACKEND_UNDEF_ALLOW))"
 
 # The hostap world adds its own unresolved set (newlib/FreeRTOS calls plus the
 # console binding).  It gets its own allow-list rather than growing the
 # non-hostap one, so a hostap-less image still checks the exact same set it
 # always did.
-ifeq ($(CONFIG_HOSTAP_AP),1)
+ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
+HOSTAP_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow.hostap.sdio.sta
+else ifeq ($(CONFIG_HOSTAP_AP),1)
 HOSTAP_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow.hostap
 else
 HOSTAP_UNDEF_ALLOW := $(ROOT)/manifests/undefined.allow.hostap.sta
@@ -658,6 +751,7 @@ clean:
 # includes a header-only change (a face/overlay/shim) rebuilds nothing, which
 # is exactly how a stale object can certify the wrong bytes.
 -include $(KPI_OBJS:.o=.d) $(PORT_OBJS:.o=.d) $(GPL_OBJS:.o=.d) \
+	$(VENDOR_OBJS:.o=.d) \
 	$(HOSTAP_OBJS:.o=.d) $(APP_OBJS:.o=.d) $(NETIF_OBJS:.o=.d) $(FW_OBJ:.o=.d)
 
 .PHONY: kpi gpl hostap closure closure-hostap app image config check check-config \

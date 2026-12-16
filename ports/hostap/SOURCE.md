@@ -20,7 +20,7 @@ ported to this repository's own seams.
 | `include/hostap_config.h`, `include/hostap_config_sta.h` | same | added `LWIP_NETIF_API 1` so `lwip/netifapi.h` declares the one function the entry calls; the function is implemented in `netif_lkpi.c` |
 | `include/hostap_printf_bind.h` | same | none |
 | `include/hostap_symbols.h` | new here | renames hostap's `aes_encrypt`/`aes_decrypt`/`hmac_sha1` in the hostap compile world; this repository links Linux `lib/crypto/aes.c` for mac80211's AES-CMAC, so the names collide with different signatures |
-| `../hostap_nl80211.c` | `components/liblinux80211/hostap_nl80211.c` @ 57a7fb13 | trimmed the reference's 8189FTV-only weak group-key fixup (this repository has no rtl8189 driver); the AP/STA nl80211 seam is unchanged |
+| `../hostap_nl80211.c` | `components/liblinux80211/hostap_nl80211.c` @ 57a7fb13 | restored the reference's 8189FTV-only weak group-key fixup for the ADR-0015 rtl8189fs line (the weak reference is NULL in other images, so their key path is unchanged); the AP/STA nl80211 seam is otherwise unchanged |
 | `../hostap_rx_wrap.c` | same | none |
 
 The two `../hostap_*.c` files stay in the Linux/KPI world (`linuxkpi_core.h`,

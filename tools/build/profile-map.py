@@ -25,7 +25,7 @@ CONFIGS = REPO / "configs"
 INDEX = CONFIGS / "profiles.tsv"
 OUT = REPO / "docs" / "PROFILE-MAP.md"
 
-CASE_RE = re.compile(r"^CONFIG_CASE_([A-Z]+)=y$", re.M)
+CASE_RE = re.compile(r"^CONFIG_CASE_([A-Z0-9_]+)=y$", re.M)
 
 BACKEND = {
     "CONFIG_BACKEND_CHERRYUSB=y": "cherryusb (direct)",
@@ -38,6 +38,10 @@ CASE = {
     "JOIN": "join",
     "TPUT": "throughput",
     "AP": "AP (hostapd)",
+    "8189_SDIO": "8189 SDIO probe",
+    "8189_STA": "8189 open station",
+    "8189_STA_WPA2": "8189 WPA2 station",
+    "8189_TPUT": "8189 throughput",
 }
 
 
@@ -60,6 +64,8 @@ def read_index() -> dict[str, tuple[str, str]]:
 def read_profile(path: Path) -> dict[str, str]:
     text = path.read_text()
     backend = "libusb"
+    if "CONFIG_WLAN_LINE_RTL8189FS=y" in text:
+        backend = "sdio (BSP)"
     for marker, label in BACKEND.items():
         if marker in text:
             backend = label
