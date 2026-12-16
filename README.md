@@ -3,7 +3,9 @@
 Run the Linux wireless stack on FreeRTOS: the real `cfg80211`/`mac80211` and
 `rtw88` driver are compiled against a small BSD LinuxKPI compatibility layer and
 talk to a USB RTL8822BU (xHCI) or RTL8821CU (EHCI) through a libusb interface,
-on an RK3568 board.
+on an RK3568 board.  An opt-in SDIO line additionally runs the in-tree
+`rtl8189fs` FullMAC driver on the RTL8189FTV through the same `cfg80211` and the
+stack's SDIO engine; it has no USB backend.
 
 This repository is the radio-stack half of the project and is self-contained:
 the GPL wireless stack and driver are tracked in-tree under `linux-wireless/`,
@@ -59,6 +61,7 @@ AP.  The full transcripts are kept outside this repository; the excerpt in
 | `rk3568-8821cu-ap` / `-ap-wpa2` | RTL8821CU | 2.4 GHz AP hostapd | open/WPA2: each 1/1 PASS with client PS off (`soak 360/360`); default client PS soak fails; 2/2 not complete; see `docs/devices/rtl8821cu.md` |
 | `rk3568-8821cu-tput` / `-tput-down` | RTL8821CU | 2.4 GHz / HT20 throughput | 360 s downlink 2/2: 40.26/39.17 Mbit/s = 110.0% of same-day Linux GT (36.09); uplink 10.79 = 43.3%, and the down+up soak hits the KPI drain fatal in up; see the 2026-12-15 tput RUN |
 | `rk3568-8821cu-tput-phases-upba` (diagnostic) | RTL8821CU | 2.4 GHz / HT20, depth4 EHCI shared-QH + BA | 2/2 clean: down 40.12/41.52 Mbit/s = 111-115% of same-day Linux GT (36.09); up median 17.12/18.04, best clean phase 19.63; strict 90% up target (22.43) not met; see the 2026-12-16 RUN |
+| `rk3568-8189fs-tput` (SDIO) | RTL8189FTV | 2.4 GHz / HT20 WPA2 station, six 30 s TCP windows | 2/2 clean: down 38.83/39.16 Mbit/s = 90.1/90.9% of same-day Linux GT (43.1); up 19.36/18.60 = 48.1-50.0% of GT (no hard up gate); no stalls, two-end <0.001%; see the 2026-12-16 8189 RUN |
 
 Known limitation: the access point occasionally does not aggregate the
 downlink for the RTL8822BU client (a driver/AP-side behaviour recorded during
