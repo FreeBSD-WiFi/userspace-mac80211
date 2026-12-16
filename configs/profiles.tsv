@@ -36,4 +36,4 @@ rk3568-8821cu-tput-phases-nozlp	diagnostic	RTL8821CU six-phase diagnostic with t
 rk3568-8821cu-tput-phases-tcpobs	diagnostic	RTL8821CU six-phase diagnostic with the TCP sender snapshot / RTT probe
 rk3568-8821cu-tput-down	diagnostic	RTL8821CU 360 s downlink-only throughput profile (uplink fatal is a separate open item)
 rk3568-8821cu-tput-phases-d2	diagnostic	RTL8821CU six-phase diagnostic with USB_EP_DEPTH_2 (EHCI toggle control check)
-rk3568-8821cu-tput-phases-upba	diagnostic	RTL8821CU six-phase diagnostic with TX BA kept armed during uplink
+rk3568-8821cu-tput-phases-upba	diagnostic	RTL8821CU six-phase diagnostic: TX BA armed, TID0-last, depth4 EHCI shared QH

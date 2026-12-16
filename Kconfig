@@ -174,12 +174,20 @@ config USB_EP_DEPTH_2
 	  One active transfer plus one pending URB, so the engine can hand the
 	  next transfer to the backend without waiting for the completion.
 
+config USB_EP_DEPTH_4
+	bool "4 (diagnostic shared-QH pipeline)"
+	help
+	  Four transfers in flight per endpoint for the EHCI shared-QH diagnostic
+	  throughput arm.  The HCD enables the shared QH only when the KPI depth
+	  is greater than one; depth-1 images keep the historical QH path.
+
 endchoice
 
 config USB_EP_DEPTH
 	int
 	default 1 if USB_EP_DEPTH_1
 	default 2 if USB_EP_DEPTH_2
+	default 4 if USB_EP_DEPTH_4
 	help
 	  Derived from the choice; the KPI engine reads it as
 	  LKPI_USB_EP_DEPTH.

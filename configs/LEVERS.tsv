@@ -31,7 +31,7 @@ STAGE_SIZE	make+env	int	32768	CHERRYUSB_STAGE_SIZE (depends BACKEND_CHERRYUSB)	C
 STAGE_SLOTS	make+env	int	8	CHERRYUSB_STAGE_SLOTS	CONFIG_LKPI_USB_CHERRYUSB_STAGE_SLOTS	profile	direct backend only
 CHERRYUSB_SLOTS	make+env	int	16	CHERRYUSB_TRANSFER_SLOTS	CONFIG_LKPI_USB_CHERRYUSB_SLOTS	profile	direct backend only
 TDALIGN	make+env	64|32768	32768	STAGING_ALIGN_64/STAGING_ALIGN_32768 -> STAGING_ALIGN	LKPI_USB_TD_ALIGN	profile	64 is the phantom-TD trigger surface: rk3568-8822bu-diag-trace
-USBINFLIGHT	make+env	1|2	2	USB_EP_DEPTH_1/USB_EP_DEPTH_2 -> USB_EP_DEPTH	WIFI_USBINFLIGHT,LKPI_USB_EP_DEPTH	profile	tail-bite arm; delivery images use 2
+USBINFLIGHT	make+env	1|2|4	2	USB_EP_DEPTH_1/USB_EP_DEPTH_2/USB_EP_DEPTH_4 -> USB_EP_DEPTH	WIFI_USBINFLIGHT,LKPI_USB_EP_DEPTH	profile	tail-bite arm; delivery images use 2; 4 is the EHCI shared-QH diagnostic
 USBPOLL	make+env	0|1	1	USB_COMPLETION_POLL	WIFI_USBPOLL	profile	lost-completion seam; delivery keeps 1
 USBRECOVER	make+env	0|1	0 (libusb) / 1 (cherryusb)	USB_RECEIVE_RECOVERY	WIFI_USBRECOVER	profile	libusb delivery keeps it off (2026-12-11 join 1/9 lesson)
 USBRECOVER_LATE	make+env	0|1	0	USB_RECEIVE_RECOVERY_LATE (depends BACKEND_LIBUSB)	WIFI_USBRECOVER_LATE	profile	forced-kill diagnostic: rk3568-8822bu-diag-kill

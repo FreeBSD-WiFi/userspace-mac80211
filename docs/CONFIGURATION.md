@@ -39,7 +39,7 @@ without a separate configuration step.
 | identity | `BSP_PROFILE` | BSP image profile name handed to the BSP build |
 | radio | `WIFI_CHIP_8822B`/`WIFI_CHIP_8821C` (choice) | one chip per image: rtw88 source manifest, firmware blob and USB identity; 8821CU is libusb-only |
 | platform | `BOARD_RK3568_ITX`, `CPU_OPP_BOOT`/`CPU_OPP_TOP` (choice), `CPU_HZ` (derived) | the only board; whether the image requests the top CPU operating point |
-| backend | `BACKEND_LIBUSB`/`BACKEND_CHERRYUSB` (choice), `USB_COMPLETION_POLL`, `USB_RECEIVE_RECOVERY`, `USB_RECEIVE_RECOVERY_LATE`, `USB_EP_DEPTH_1`/`_2` (choice), `USB_DRAIN_BAND` | which adapter is compiled and how deep/stubborn its transfer pipeline is |
+| backend | `BACKEND_LIBUSB`/`BACKEND_CHERRYUSB` (choice), `USB_COMPLETION_POLL`, `USB_RECEIVE_RECOVERY`, `USB_RECEIVE_RECOVERY_LATE`, `USB_EP_DEPTH_1`/`_2`/`_4` (choice; 4 is the EHCI shared-QH diagnostic), `USB_DRAIN_BAND` | which adapter is compiled and how deep/stubborn its transfer pipeline is |
 | direct backend geometry | `CHERRYUSB_STAGE_SIZE`, `CHERRYUSB_STAGE_SLOTS`, `CHERRYUSB_TRANSFER_SLOTS` (depend on the direct backend) | staging block size and pool sizes of the direct adapter |
 | transfer alignment | `STAGING_ALIGN_64`/`STAGING_ALIGN_32768` (choice) | receive staging block alignment; 32768 never crosses a controller chunk boundary |
 | memory | `SKB_POOL_STD`/`SKB_POOL_BIG` (choice), derived pool sizes | fixed receive-path pool geometry |

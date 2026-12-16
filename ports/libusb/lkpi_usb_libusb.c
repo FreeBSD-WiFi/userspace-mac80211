@@ -17,6 +17,15 @@
 
 #include <linux/usb.h>
 
+/* The EHCI port's shared bulk QH is opt-in for stacks that really submit
+ * more than one URB per endpoint; depth-1 builds must keep the historical
+ * one-QH-per-URB path. */
+#if LKPI_USB_EP_DEPTH > 1
+int usbh_ehci_bulk_shared_enable = 1;
+#else
+int usbh_ehci_bulk_shared_enable = 0;
+#endif
+
 /* Transport counters (see lkpi_usb_libusb.h): observations only, read by the
  * join case's census. */
 static struct lkpi_usb_libusb_stats g_stats;
