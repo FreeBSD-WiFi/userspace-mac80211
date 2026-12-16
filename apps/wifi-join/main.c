@@ -31,6 +31,7 @@
 #endif
 #include "lkpinetif_seam.h"
 #include "wifi_sta.h"
+#include "wifi_log.h"
 
 static void
 wifi_join_counters(void)
@@ -77,19 +78,19 @@ wifi_join_counters(void)
 #endif
 	lkpinetif_get_diag(&diag);
 	lkpinetif_get_stack_diag(&sdiag);
-	usb_console_line("wifi-join: counters usb_submit=%lu usb_complete=%lu "
+	WLOG_INFO("wifi-join: counters usb_submit=%lu usb_complete=%lu "
 	    "usb_error=%lu usb_timeout=%lu usb_bytes_out=%llu usb_bytes_in=%llu",
 	    usb_submit, usb_complete, usb_error, usb_timeout,
 	    usb_bytes_out, usb_bytes_in);
-	usb_console_line("wifi-join: counters usb_zlp eligible=%lu submit=%lu "
+	WLOG_INFO("wifi-join: counters usb_zlp eligible=%lu submit=%lu "
 	    "complete=%lu error=%lu", zlp_eligible, zlp_submits,
 	    zlp_completions, zlp_errors);
-	usb_console_line("wifi-join: counters seam_rx=%lu seam_tx=%lu "
+	WLOG_INFO("wifi-join: counters seam_rx=%lu seam_tx=%lu "
 	    "eapol_rx=%lu rx_bytes=%lu tx_bytes=%lu rx_fail=%lu tx_fail=%lu",
 	    diag.rx_frames, diag.tx_frames, diag.rx_eapol, diag.rx_bytes,
 	    diag.tx_bytes, diag.rx_no_netif + diag.rx_alloc_fail +
 	    diag.rx_post_fail + diag.rx_input_fail, diag.tx_fail);
-	usb_console_line("wifi-join: counters lwip tcp_recv=%lu tcp_xmit=%lu "
+	WLOG_INFO("wifi-join: counters lwip tcp_recv=%lu tcp_xmit=%lu "
 	    "tcp_drop=%lu pbuf_err=%lu tcpseg_err=%lu ip_drop=%lu icmp=%lu/%lu",
 	    sdiag.tcp_recv, sdiag.tcp_xmit, sdiag.tcp_drop, sdiag.pbuf_err,
 	    sdiag.tcpseg_err, sdiag.ip_drop, sdiag.icmp_in, sdiag.icmp_out);
@@ -136,7 +137,6 @@ runner(void *arg)
 	struct lkpinetif_tcp_report tcp;
 
 	(void)arg;
-	uart_early_puts("wifi-join: boot\n");
 	if (wifi_sta_attach("wifi-join") != 0)
 		goto park;
 	if (wifi_sta_netif_up("wifi-join") != 0)
@@ -145,10 +145,10 @@ runner(void *arg)
 	if (wifi_sta_ping("wifi-join", 20u, 56u, 1000u, &ping) != 0 ||
 	    ping.rx != 20u) {
 		wifi_join_counters();
-		uart_early_puts("wifi-join: FAIL E4 ping\n");
+		WLOG_ALWAYS("wifi-join: FAIL E4 ping");
 		goto park;
 	}
-	uart_early_puts("wifi-join: PASS E4\n");
+	WLOG_ALWAYS("wifi-join: PASS E4");
 
 	/* The AP's iperf2 client sends to the board's lwiperf server: a single
 	 * direction over the same TCP path for 30 s. The uplink client variant
@@ -156,26 +156,28 @@ runner(void *arg)
 	 * firmware reports queue behind the RX C2H path); the downlink keeps
 	 * E5's one-way TCP judgement honest while that is investigated. */
 	if (lkpinetif_tcp_down_start(WIFI_STA_TCP_PORT) != 0) {
-		uart_early_puts("wifi-join: FAIL E5 tcp start\n");
+		WLOG_ALWAYS("wifi-join: FAIL E5 tcp start");
 		goto park;
 	}
-	usb_console_line("wifi-join: tcp server ready port=%u",
+	WLOG_ALWAYS("wifi-join: tcp server ready port=%u",
 	    WIFI_STA_TCP_PORT);
 	if (lkpinetif_tcp_down_wait(&tcp, 60000u) != 0 || tcp.ok == 0 ||
 	    tcp.bytes == 0) {
-		usb_console_line("wifi-join: tcp done=%d ok=%d type=%d "
+		WLOG_ALWAYS("wifi-join: tcp done=%d ok=%d type=%d "
 		    "bytes=%lu ms=%u",
 		    tcp.done, tcp.ok, tcp.type, tcp.bytes, tcp.ms);
-		uart_early_puts("wifi-join: FAIL E5 tcp\n");
+		WLOG_ALWAYS("wifi-join: FAIL E5 tcp");
 		goto park;
 	}
-	usb_console_line("wifi-join: tcp type=%d bytes=%lu ms=%u kbit=%u",
+	WLOG_ALWAYS("wifi-join: tcp type=%d bytes=%lu ms=%u kbit=%u",
 	    tcp.type, tcp.bytes, tcp.ms, tcp.kbit);
-	uart_early_puts("wifi-join: PASS E5\n");
-	usb_console_line("wifi-join: throughput kbit=%u bytes=%lu ms=%u "
+	wifi_log_iperf("wifi-join", "1", "tcp-down", tcp.bytes, tcp.ms,
+	    tcp.type);
+	WLOG_ALWAYS("wifi-join: PASS E5");
+	WLOG_INFO("wifi-join: throughput kbit=%u bytes=%lu ms=%u "
 	    "cond=ch5/HT20/WPA2-CCMP/static/tcp-down/paced-1Mbit/30s", tcp.kbit,
 	    tcp.bytes, tcp.ms);
-	uart_early_puts("wifi-join: E8 report (not a T1/T2 verdict)\n");
+	WLOG_INFO("wifi-join: E8 report (not a T1/T2 verdict)");
 	wifi_join_zlp_witness();
 
 	unsigned long usb_fault;
@@ -200,14 +202,14 @@ runner(void *arg)
 #endif
 	wifi_join_counters();
 	if (usb_fault != 0) {
-		uart_early_puts("wifi-join: FAIL E7 post-attach USB timeout\n");
+		WLOG_ALWAYS("wifi-join: FAIL E7 post-attach USB timeout");
 		goto park;
 	}
-	uart_early_puts("wifi-join: PASS E7\n");
-	uart_early_puts("wifi-join: PASS S5\n");
+	WLOG_ALWAYS("wifi-join: PASS E7");
+	WLOG_ALWAYS("wifi-join: PASS S5");
 
 park:
-	uart_early_puts("wifi-join: parked\n");
+	WLOG_INFO("wifi-join: parked");
 	for (;;)
 		(void)osDelay(1000u);
 }
@@ -222,12 +224,12 @@ main(void)
 	};
 
 	uart_early_init();
-	uart_early_puts("wifi-join: boot\n");
 	if (osKernelInitialize() != osOK)
 		for (;;) { }
 
-	/* create the console line mutex before any task can print */
-	console_line_init();
+	/* create the console sink before any task can print */
+	wifi_log_init();
+	WLOG_ALWAYS("wifi-join: boot");
 	if (osThreadNew(runner, NULL, &attr) == NULL)
 		for (;;) { }
 	if (osKernelStart() != osOK)

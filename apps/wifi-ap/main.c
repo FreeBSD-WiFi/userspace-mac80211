@@ -120,7 +120,7 @@ ap_rx_diag_line(void)
 	struct hostap_rx_census c;
 
 	hostap_rx_census_get(&c);
-	usb_console_line("wifi-ap: rxdiag entry_4=%lu entry_11=%lu "
+	WLOG_ALWAYS("wifi-ap: rxdiag entry_4=%lu entry_11=%lu "
 	    "entry_11_ap=%lu cfg_4=%lu cfg_11=%lu seam_q_4=%lu "
 	    "seam_q_11=%lu seam_d_4=%lu seam_d_11=%lu seam_drop_4=%lu "
 	    "seam_drop_11=%lu seam_qmax=%lu evt_ok=%lu evt_fail=%lu "
@@ -174,7 +174,7 @@ ap_lookup_station(struct net_device *dev, unsigned char peer[6])
 			hw = (struct ieee80211_hw *)wiphy_priv(wdev->wiphy);
 		if (hw != NULL)
 			ksta = ieee80211_find_sta_by_ifaddr(hw, sta_mac, NULL);
-		usb_console_line("wifi-ap: DIAG station mac=%02x:%02x:%02x:%02x:"
+		WLOG_INFO("wifi-ap: DIAG station mac=%02x:%02x:%02x:%02x:"
 		    "%02x:%02x cfg80211=1 find_sta=%d", sta_mac[0], sta_mac[1],
 		    sta_mac[2], sta_mac[3], sta_mac[4], sta_mac[5],
 		    ksta != NULL ? 1 : 0);
@@ -190,7 +190,7 @@ ap_diag_line(const char *tag, const char *what)
 
 	memset(&d, 0, sizeof(d));
 	lkpinetif_get_diag(&d);
-	usb_console_line("%s: %s rx_frames=%lu rx_eapol=%lu rx_bytes=%lu "
+	WLOG_INFO("%s: %s rx_frames=%lu rx_eapol=%lu rx_bytes=%lu "
 	    "tx_frames=%lu tx_fail=%lu eapol_sink_null=%lu", tag, what,
 	    d.rx_frames, d.rx_eapol, d.rx_bytes, d.tx_frames, d.tx_fail,
 	    d.eapol_sink_null);
@@ -205,11 +205,11 @@ ap_ping(const char *tag, unsigned payload)
 	memset(&r, 0, sizeof(r));
 	rc = lkpinetif_net_ping(AP_PEER_IP, AP_PING_COUNT, payload,
 	    AP_PING_TIMEOUT_MS, &r);
-	usb_console_line("%s: ping payload=%u tx=%u rx=%u "
+	WLOG_ALWAYS("%s: ping payload=%u tx=%u rx=%u "
 	    "rtt_ms=%u/%u/%u", tag, payload, r.tx, r.rx, r.rtt_min_ms,
 	    r.rtt_avg_ms, r.rtt_max_ms);
 	if (rc != 0 || r.rx != AP_PING_COUNT) {
-		usb_console_line("%s: FAIL ping payload=%u rx=%u", tag, payload,
+		WLOG_ALWAYS("%s: FAIL ping payload=%u rx=%u", tag, payload,
 		    r.rx);
 		return -1;
 	}
@@ -222,17 +222,18 @@ ap_tput_up(const char *tag)
 	struct lkpinetif_tcp_report r;
 	int rc;
 
-	usb_console_line("%s: tput up begin", tag);
+	WLOG_ALWAYS("%s: tput up begin", tag);
 	memset(&r, 0, sizeof(r));
 	if (lkpinetif_tcp_up_start(AP_PEER_IP, AP_TCP_PORT) != 0) {
-		usb_console_line("%s: FAIL tput up start", tag);
+		WLOG_ALWAYS("%s: FAIL tput up start", tag);
 		return -1;
 	}
 	rc = lkpinetif_tcp_up_wait(&r, AP_TPUT_TIMEOUT_MS);
-	usb_console_line("%s: tput up done type=%d bytes=%lu ms=%u kbit=%u",
+	WLOG_ALWAYS("%s: tput up done type=%d bytes=%lu ms=%u kbit=%u",
 	    tag, r.type, r.bytes, r.ms, r.kbit);
+	wifi_log_iperf(tag, "up", "tput-up", r.bytes, r.ms, r.type);
 	if (rc != 0 || r.ok == 0 || r.bytes == 0u) {
-		usb_console_line("%s: FAIL tput up", tag);
+		WLOG_ALWAYS("%s: FAIL tput up", tag);
 		return -1;
 	}
 	return 0;
@@ -244,15 +245,16 @@ ap_tput_down(const char *tag)
 	struct lkpinetif_tcp_report r;
 	int rc;
 
-	usb_console_line("%s: tput down begin", tag);
+	WLOG_ALWAYS("%s: tput down begin", tag);
 	memset(&r, 0, sizeof(r));
 	if (lkpinetif_tcp_down_start(AP_TCP_PORT) != 0) {
-		usb_console_line("%s: FAIL tput down server", tag);
+		WLOG_ALWAYS("%s: FAIL tput down server", tag);
 		return -1;
 	}
 	rc = lkpinetif_tcp_down_wait(&r, AP_TPUT_TIMEOUT_MS);
-	usb_console_line("%s: tput down done type=%d bytes=%lu ms=%u kbit=%u",
+	WLOG_ALWAYS("%s: tput down done type=%d bytes=%lu ms=%u kbit=%u",
 	    tag, r.type, r.bytes, r.ms, r.kbit);
+	wifi_log_iperf(tag, "down", "tput-down", r.bytes, r.ms, r.type);
 	/* report-only direction: no T6 verdict depends on this number */
 	(void)rc;
 	return 0;
@@ -265,7 +267,7 @@ ap_soak(const char *tag)
 	unsigned tx = 0u, rx = 0u;
 	unsigned char peer[6];
 
-	usb_console_line("%s: soak begin ms=%u", tag, AP_SOAK_MS);
+	WLOG_ALWAYS("%s: soak begin ms=%u", tag, AP_SOAK_MS);
 	while (waited < AP_SOAK_MS) {
 		struct lkpinetif_ping_report r;
 		unsigned start = waited;
@@ -282,12 +284,12 @@ ap_soak(const char *tag)
 		(void)osDelay(AP_SOAK_STEP_MS);
 		waited += AP_SOAK_STEP_MS;
 		if (waited - start >= 300000u) {
-			usb_console_line("%s: soak progress ms=%u station=%u "
+			WLOG_INFO("%s: soak progress ms=%u station=%u "
 			    "tx=%u rx=%u", tag, waited, n, tx, rx);
 			ap_diag_line(tag, "soak diag");
 		}
 	}
-	usb_console_line("%s: soak done tx=%u rx=%u lost=%u ms=%u", tag, tx,
+	WLOG_ALWAYS("%s: soak done tx=%u rx=%u lost=%u ms=%u", tag, tx,
 	    rx, tx - rx, waited);
 	return tx == rx ? 0 : -1;
 }
@@ -310,21 +312,20 @@ runner(void *arg)
 	int rc, freq;
 
 	(void)arg;
-	uart_early_puts("wifi-ap: boot\n");
 	rc = wifi_radio_attach("wifi-ap");
 	if (rc != 0)
 		goto park;
 	dev = g_dev;
 	wdev = dev->ieee80211_ptr;
 	if (wdev == NULL || wdev->wiphy == NULL) {
-		usb_console_line("wifi-ap: FAIL no wireless_dev");
+		WLOG_ALWAYS("wifi-ap: FAIL no wireless_dev");
 		goto park;
 	}
 	memcpy(mac, dev->dev_addr, 6);
 #if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
 	hostap_rx_census_set_ap_mac(mac);
 #endif
-	usb_console_line("wifi-ap: %s present=1 ifindex=%d "
+	WLOG_ALWAYS("wifi-ap: %s present=1 ifindex=%d "
 	    "mac=%02x:%02x:%02x:%02x:%02x:%02x iftype=%d",
 	    WIFI_CHIP_NETDEV, dev->ifindex,
 	    mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
@@ -336,28 +337,28 @@ runner(void *arg)
 		can_beacon = cfg80211_reg_can_beacon(wdev->wiphy, &chandef,
 		    NL80211_IFTYPE_AP) ? 1 : 0;
 	}
-	usb_console_line("wifi-ap: chan freq=%u present=%d flags=0x%08x "
+	WLOG_INFO("wifi-ap: chan freq=%u present=%d flags=0x%08x "
 	    "can_beacon=%d", AP_FREQ_MHZ, chan != NULL ? 1 : 0,
 	    chan != NULL ? (unsigned)chan->flags : 0u, can_beacon);
 	if (chan == NULL || !can_beacon) {
-		usb_console_line("wifi-ap: FAIL channel not beaconable");
+		WLOG_ALWAYS("wifi-ap: FAIL channel not beaconable");
 		goto park;
 	}
 
 	if (netif_running(dev))
 		(void)dev_close(dev);
 	rc = lkpi_nl80211_set_interface(dev, NL80211_IFTYPE_AP);
-	usb_console_line("wifi-ap: set_iface rc=%d type=%d", rc,
+	WLOG_INFO("wifi-ap: set_iface rc=%d type=%d", rc,
 	    lkpi_nl80211_iftype(dev));
 	if (rc != 0 || lkpi_nl80211_iftype(dev) != NL80211_IFTYPE_AP) {
-		usb_console_line("wifi-ap: FAIL set_iface rc=%d type=%d", rc,
+		WLOG_ALWAYS("wifi-ap: FAIL set_iface rc=%d type=%d", rc,
 		    lkpi_nl80211_iftype(dev));
 		goto park;
 	}
 	rc = dev_open(dev);
-	usb_console_line("wifi-ap: start rc=%d", rc);
+	WLOG_INFO("wifi-ap: start rc=%d", rc);
 	if (rc != 0) {
-		usb_console_line("wifi-ap: FAIL dev_open rc=%d", rc);
+		WLOG_ALWAYS("wifi-ap: FAIL dev_open rc=%d", rc);
 		goto park;
 	}
 
@@ -367,10 +368,10 @@ runner(void *arg)
 		rc = lkpi_net_wlan_up(AP_BOARD_IP, AP_BOARD_MASK, NULL,
 		    netif_mac);
 		if (rc != 0) {
-			usb_console_line("wifi-ap: FAIL netif up rc=%d", rc);
+			WLOG_ALWAYS("wifi-ap: FAIL netif up rc=%d", rc);
 			goto park;
 		}
-		usb_console_line("wifi-ap: netif up ip=" AP_BOARD_IP "/24 "
+		WLOG_ALWAYS("wifi-ap: netif up ip=" AP_BOARD_IP "/24 "
 		    "mac=%02x:%02x:%02x:%02x:%02x:%02x",
 		    (unsigned char)netif_mac[0], (unsigned char)netif_mac[1],
 		    (unsigned char)netif_mac[2], (unsigned char)netif_mac[3],
@@ -387,21 +388,21 @@ runner(void *arg)
 	cfg.freq_mhz = AP_FREQ_MHZ;
 	cfg.hw_mode = AP_FREQ_MHZ >= 5000u ? LKPI_HOSTAP_MODE_11A :
 	    LKPI_HOSTAP_MODE_11G;
-	usb_console_line("wifi-ap: security wpa2=%d ssid=%s channel=%u "
+	WLOG_ALWAYS("wifi-ap: security wpa2=%d ssid=%s channel=%u "
 	    "bcn_int=%u dtim_req=%u", AP_WPA2_ENABLED, AP_SSID,
 	    ap_channel, AP_BEACON_INT, AP_DTIM);
 	rc = lkpi_hostap_start(&cfg);
-	usb_console_line("wifi-ap: hostap start rc=%d ready=%d", rc,
+	WLOG_ALWAYS("wifi-ap: hostap start rc=%d ready=%d", rc,
 	    lkpi_hostap_ready());
 	if (rc != 0 || !lkpi_hostap_ready()) {
-		usb_console_line("wifi-ap: FAIL hostap start rc=%d", rc);
+		WLOG_ALWAYS("wifi-ap: FAIL hostap start rc=%d", rc);
 		goto park;
 	}
 	freq = lkpi_nl80211_link_freq(dev);
-	usb_console_line("wifi-ap: link freq=%d", freq);
-	usb_console_line("wifi-ap: PASS A1");
+	WLOG_INFO("wifi-ap: link freq=%d", freq);
+	WLOG_ALWAYS("wifi-ap: PASS A1");
 
-	usb_console_line("wifi-ap: waiting station ms=%u", AP_WAIT_MS);
+	WLOG_INFO("wifi-ap: waiting station ms=%u", AP_WAIT_MS);
 	{
 #if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
 		unsigned last_diag = 0u;
@@ -432,11 +433,11 @@ runner(void *arg)
 #endif
 	}
 	hostap_n = (unsigned)lkpi_hostap_sta_count();
-	usb_console_line("wifi-ap: sta n=%u hostap=%u mac=%02x:%02x:%02x:%02x:"
+	WLOG_ALWAYS("wifi-ap: sta n=%u hostap=%u mac=%02x:%02x:%02x:%02x:"
 	    "%02x:%02x", n, hostap_n, peer[0], peer[1], peer[2], peer[3],
 	    peer[4], peer[5]);
 	if (n == 0u) {
-		usb_console_line("wifi-ap: FAIL no station");
+		WLOG_ALWAYS("wifi-ap: FAIL no station");
 		goto park;
 	}
 
@@ -453,21 +454,21 @@ runner(void *arg)
 			(void)osDelay(AP_POLL_MS);
 			wpa_wait += AP_POLL_MS;
 		}
-		usb_console_line("wifi-ap: wpa2 station sta=%d ptk=%u gtk=%u "
+		WLOG_ALWAYS("wifi-ap: wpa2 station sta=%d ptk=%u gtk=%u "
 		    "fail=%u", lkpi_hostap_wpa2_sta_count(), ptk, gtk, fail);
 		if (lkpi_hostap_wpa2_sta_count() <= 0 || ptk == 0u) {
-			usb_console_line("wifi-ap: FAIL wpa2 4-way");
+			WLOG_ALWAYS("wifi-ap: FAIL wpa2 4-way");
 			goto park;
 		}
 	}
 #endif
-	usb_console_line("wifi-ap: PASS A2");
+	WLOG_ALWAYS("wifi-ap: PASS A2");
 #if defined(CONFIG_DIAG_HOSTAP_RX_CENSUS)
-	usb_console_line("wifi-ap: DIAG stop after A2");
+	WLOG_ALWAYS("wifi-ap: DIAG stop after A2");
 	goto park;
 #endif
 
-	usb_console_line("wifi-ap: peer window ms=%u", AP_PEER_WINDOW_MS);
+	WLOG_INFO("wifi-ap: peer window ms=%u", AP_PEER_WINDOW_MS);
 	(void)osDelay(AP_PEER_WINDOW_MS);
 	(void)osDelay(AP_SETTLE_MS);
 
@@ -489,7 +490,7 @@ runner(void *arg)
 	if (ap_ping("wifi-ap", AP_PING_LARGE) != 0)
 		goto park;
 	ap_diag_line("wifi-ap", "post-ping diag");
-	usb_console_line("wifi-ap: PASS A3");
+	WLOG_ALWAYS("wifi-ap: PASS A3");
 
 	/* T6.4: AP -> client is the board's lwIP sender against the Pi's iperf2
 	 * server; the client -> AP window is report-only. */
@@ -498,12 +499,12 @@ runner(void *arg)
 	(void)ap_tput_down("wifi-ap");
 
 	if (ap_soak("wifi-ap") != 0) {
-		usb_console_line("wifi-ap: FAIL soak ping loss");
+		WLOG_ALWAYS("wifi-ap: FAIL soak ping loss");
 		goto park;
 	}
-	usb_console_line("wifi-ap: PASS AP");
+	WLOG_ALWAYS("wifi-ap: PASS AP");
 park:
-	uart_early_puts("wifi-ap: parked\n");
+	WLOG_ALWAYS("wifi-ap: parked");
 	for (;;)
 		(void)osDelay(1000u);
 }
@@ -518,10 +519,10 @@ main(void)
 	};
 
 	uart_early_init();
-	uart_early_puts("wifi-ap: boot\n");
 	if (osKernelInitialize() != osOK)
 		for (;;) { }
-	console_line_init();
+	wifi_log_init();
+	WLOG_ALWAYS("wifi-ap: boot");
 	if (osThreadNew(runner, NULL, &attr) == NULL)
 		for (;;) { }
 	if (osKernelStart() != osOK)

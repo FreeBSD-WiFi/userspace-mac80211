@@ -203,6 +203,7 @@ under `linuxkpi-gpl/`; the BSD compatibility layer in `linuxkpi/` is not GPL.
 - [`docs/PINS.md`](docs/PINS.md) - every pin and where it lands
 - [`SETUP.md`](SETUP.md) - from-zero environment, repository/branch/pin table, one-command setup
 - [`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) - selected console anchors
+- [`docs/LOGGING.md`](docs/LOGGING.md) - console line format, levels and the print-site inventory
 - [`docs/HISTORY.md`](docs/HISTORY.md) - why the tree has its current shape
 - [`docs/ARCHIVE-ARMS.md`](docs/ARCHIVE-ARMS.md) - historical build settings and how they map now
 

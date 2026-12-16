@@ -30,6 +30,7 @@
 
 #include "linuxkpi_usb.h"
 #include "wifi_chip.h"
+#include "wifi_log.h"
 
 #include <linux/usb.h>
 
@@ -37,43 +38,12 @@
 #include "wifi_zerocd.h"
 #endif
 
-extern void lkpi_log_sink_register(void (*sink)(ulog_level_t level,
-    const char *line));
-
 static volatile int g_control_rc = -1;
-
-/* The BSP glue's log sink (platform/board/.../usb/log.h). The app owns the
- * console on a no-app BSP library, so this is the one symbol the platform
- * cannot provide itself. */
-void
-usb_console_line(const char *fmt, ...)
-{
-	char line[256];
-	va_list ap;
-
-	if (fmt == NULL)
-		return;
-	va_start(ap, fmt);
-	(void)vsnprintf(line, sizeof(line), fmt, ap);
-	va_end(ap);
-	uart_early_puts(line);
-	uart_early_putc('\n');
-}
-
-static void
-log_sink(ulog_level_t level, const char *line)
-{
-	(void)level;
-	uart_early_puts(line);
-	uart_early_putc('\n');
-}
 
 static void
 say_hex(const char *label, unsigned value)
 {
-	uart_early_puts(label);
-	uart_early_put_hex32((uint32_t)value);
-	uart_early_putc('\n');
+	WLOG_ALWAYS("%s%08x", label, value);
 }
 
 static int
@@ -84,7 +54,7 @@ probe(struct usb_interface *intf, const struct usb_device_id *id)
 	int rc;
 
 	(void)id;
-	usb_console_line("wifi-probe: probe chip=%s vid=%04x pid=%04x",
+	WLOG_INFO("wifi-probe: probe chip=%s vid=%04x pid=%04x",
 	    WIFI_CHIP_NAME, WIFI_CHIP_VID, WIFI_CHIP_PID);
 	say_hex("wifi-probe: intf=",
 	    (unsigned)intf->cur_altsetting->desc.bInterfaceNumber);
@@ -125,8 +95,7 @@ runner(void *arg)
 	int rc;
 
 	(void)arg;
-	uart_early_puts("wifi-probe: ready\n");
-	lkpi_log_sink_register(log_sink);
+	WLOG_INFO("wifi-probe: ready");
 	lkpi_core_init();
 	lkpi_usb_force_sync_set(false);
 	lkpi_usb_start();
@@ -136,7 +105,7 @@ runner(void *arg)
 	(void)lctx;
 
 	if (usb_board_init(WIFI_CHIP_BUS) != 0) {
-		uart_early_puts("wifi-probe: FAIL board init\n");
+		WLOG_ALWAYS("wifi-probe: FAIL board init");
 		goto park;
 	}
 	rc = usbh_initialize((uint8_t)WIFI_CHIP_BUS,
@@ -144,7 +113,7 @@ runner(void *arg)
 	    usb_board_event_handler);
 	say_hex("wifi-probe: usbh_initialize rc=", (unsigned)rc);
 	if (rc != 0) {
-		uart_early_puts("wifi-probe: FAIL usbh_initialize\n");
+		WLOG_ALWAYS("wifi-probe: FAIL usbh_initialize");
 		goto park;
 	}
 	usb_board_after_start((uint8_t)WIFI_CHIP_BUS);
@@ -156,7 +125,7 @@ runner(void *arg)
 		rc = wifi_zerocd_ensure("wifi-probe", &switched);
 		say_hex("wifi-probe: zerocd rc=", (unsigned)rc);
 		if (rc != 0) {
-			uart_early_puts("wifi-probe: FAIL M1 ZeroCD\n");
+			WLOG_ALWAYS("wifi-probe: FAIL M1 ZeroCD");
 			goto park;
 		}
 	}
@@ -175,15 +144,15 @@ runner(void *arg)
 	say_hex("wifi-probe: attach rc=", (unsigned)rc);
 	if (rc == 0 && g_control_rc == 18) {
 #if defined(CONFIG_WIFI_CHIP_8821C)
-		uart_early_puts("wifi-probe: PASS M1\n");
+		WLOG_ALWAYS("wifi-probe: PASS M1");
 #else
-		uart_early_puts("wifi-probe: PASS E2\n");
+		WLOG_ALWAYS("wifi-probe: PASS E2");
 #endif
 	} else {
 #if defined(CONFIG_WIFI_CHIP_8821C)
-		uart_early_puts("wifi-probe: FAIL M1\n");
+		WLOG_ALWAYS("wifi-probe: FAIL M1");
 #else
-		uart_early_puts("wifi-probe: FAIL E2\n");
+		WLOG_ALWAYS("wifi-probe: FAIL E2");
 #endif
 	}
 
@@ -202,9 +171,10 @@ main(void)
 	};
 
 	uart_early_init();
-	uart_early_puts("wifi-probe: boot\n");
 	if (osKernelInitialize() != osOK)
 		for (;;) { }
+	wifi_log_init();
+	WLOG_ALWAYS("wifi-probe: boot");
 	if (osThreadNew(runner, NULL, &attr) == NULL)
 		for (;;) { }
 	if (osKernelStart() != osOK)

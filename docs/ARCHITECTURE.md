@@ -27,7 +27,10 @@ the two backends that implement it.
 +------------------------------------------------------------------+
 ```
 
-The cases own the console and the phase logic.  The wireless stack is genuine
+The cases own the output and the phase logic: every post-boot line goes
+through the single timestamped, levelled sink in
+[`LOGGING.md`](LOGGING.md), together with LinuxKPI, hostap and the BSP USB
+glue output.  The wireless stack is genuine
 Linux code; it is not reimplemented here.  The LinuxKPI compatibility layer is the small
 compatibility surface that lets that code exist outside Linux.  The backend is
 the only part that talks to the board's USB stack, and it does so through the

@@ -44,7 +44,7 @@
 #include "freeze_probe.h"
 #include "freeze_rtos.h"
 
-void usb_console_line(const char *fmt, ...);
+#include "wifi_log.h"
 
 /* defined in main.c */
 extern volatile uint32_t g_mon_beat;
@@ -187,9 +187,7 @@ witness_task(void *arg)
 	(void)arg;
 	for (;;) {
 		g_wit_beat++;
-		uart_early_puts("WIT alive n=");
-		uart_early_put_hex32(g_wit_beat);
-		uart_early_puts("\n");
+		WLOG_INFO("WIT alive n=%08x", (unsigned int)g_wit_beat);
 		(void)osDelay(2000u);
 	}
 }
@@ -204,7 +202,7 @@ freeze_witness_start(void)
 	};
 
 	if (osThreadNew(witness_task, NULL, &attr) == NULL)
-		usb_console_line("WIT FAIL");
+		WLOG_ALWAYS("WIT FAIL");
 }
 
 /* ------------------------------------------------------------------ */
@@ -215,7 +213,7 @@ static void
 probe_report(const char *why, uint32_t pc, uint32_t nest, uint64_t pmr,
     uint32_t sched, int with_ring)
 {
-	usb_console_line("FREEZE %s n=%lu tick=%lu wit=%lu mon=%lu hb=%lu "
+	WLOG_ALWAYS("FREEZE %s n=%lu tick=%lu wit=%lu mon=%lu hb=%lu "
 	    "task=%s nest=%lu pmr=0x%lx sched=%lu pc=0x%lx",
 	    why, (unsigned long)probe_n,
 	    (unsigned long)g_freeze_tick_hb, (unsigned long)g_wit_beat,
@@ -228,7 +226,7 @@ probe_report(const char *why, uint32_t pc, uint32_t nest, uint64_t pmr,
 	 * a second console write. */
 	if (!with_ring)
 		return;
-	usb_console_line("FREEZE pc ring %lx %lx %lx %lx %lx %lx %lx %lx",
+	WLOG_ALWAYS("FREEZE pc ring %lx %lx %lx %lx %lx %lx %lx %lx",
 	    (unsigned long)pc_ring[(pc_head + 0u) & 7u],
 	    (unsigned long)pc_ring[(pc_head + 1u) & 7u],
 	    (unsigned long)pc_ring[(pc_head + 2u) & 7u],
@@ -375,16 +373,16 @@ freeze_probe_start(void)
 	uint32_t freq = gtimer_freq_get();
 
 	if (freq == 0u) {
-		usb_console_line("PROBE FAIL cntfrq=0");
+		WLOG_ALWAYS("PROBE FAIL cntfrq=0");
 		return -1;
 	}
 	probe_reload = freq / PROBE_HZ;
 	if (probe_reload == 0u) {
-		usb_console_line("PROBE FAIL reload=0");
+		WLOG_ALWAYS("PROBE FAIL reload=0");
 		return -1;
 	}
 	if (irq_register(BOARD_TICK_MON_INTID, probe_irq, 0) != 0) {
-		usb_console_line("PROBE FAIL irq_register");
+		WLOG_ALWAYS("PROBE FAIL irq_register");
 		return -1;
 	}
 	(void)irq_set_mode_level(BOARD_TICK_MON_INTID);
@@ -392,7 +390,7 @@ freeze_probe_start(void)
 	    BOARD_TICK_MON_PRIORITY_RAW);
 	(void)irq_clear_pending(BOARD_TICK_MON_INTID);
 	if (irq_enable(BOARD_TICK_MON_INTID) != 0) {
-		usb_console_line("PROBE FAIL irq_enable");
+		WLOG_ALWAYS("PROBE FAIL irq_enable");
 		return -1;
 	}
 
@@ -405,7 +403,7 @@ freeze_probe_start(void)
 	gtimer_ptimer_tval_set(probe_reload);
 	gtimer_ptimer_ctl_set(1u);
 
-	usb_console_line("PROBE armed intid=%u prio=0x%02x en=%d reload=%lu",
+	WLOG_INFO("PROBE armed intid=%u prio=0x%02x en=%d reload=%lu",
 	    (unsigned)BOARD_TICK_MON_INTID,
 	    (unsigned)BOARD_TICK_MON_PRIORITY_RAW,
 	    (int)gic_irq_is_enabled(BOARD_TICK_MON_INTID),

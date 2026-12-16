@@ -36,15 +36,13 @@ static volatile int g_scan_rc = -1;
 static void
 say_hex(const char *label, unsigned value)
 {
-	uart_early_puts(label);
-	uart_early_put_hex32((uint32_t)value);
-	uart_early_putc('\n');
+	WLOG_INFO("%s%08x", label, value);
 }
 
 static void
 say_mac(const char *label, const unsigned char *m)
 {
-	usb_console_line("%s%02x:%02x:%02x:%02x:%02x:%02x", label,
+	WLOG_ALWAYS("%s%02x:%02x:%02x:%02x:%02x:%02x", label,
 	    m[0], m[1], m[2], m[3], m[4], m[5]);
 }
 
@@ -58,29 +56,29 @@ runner(void *arg)
 	int rc, i;
 
 	(void)arg;
-	uart_early_puts("wifi-scan: ready\n");
+	WLOG_INFO("wifi-scan: ready");
 	if (wifi_radio_probe("wifi-scan") != 0) {
-		uart_early_puts("wifi-scan: FAIL E5 radio bring-up\n");
+		WLOG_ALWAYS("wifi-scan: FAIL E5 radio bring-up");
 		goto park;
 	}
 	dev = wifi_radio_netdev();
 	wiphy = wifi_radio_wiphy();
 	if (dev == NULL || wiphy == NULL) {
-		uart_early_puts("wifi-scan: FAIL E5 no netdev/wiphy\n");
+		WLOG_ALWAYS("wifi-scan: FAIL E5 no netdev/wiphy");
 		goto park;
 	}
 	say_hex("wifi-scan: wlan0 ifindex=", (unsigned)dev->ifindex);
-	uart_early_puts("wifi-scan: E5 wiphy/netdev registered\n");
+	WLOG_ALWAYS("wifi-scan: E5 wiphy/netdev registered");
 
 	if (dev_open(dev) != 0) {
-		uart_early_puts("wifi-scan: FAIL dev_open\n");
+		WLOG_ALWAYS("wifi-scan: FAIL dev_open");
 		goto park;
 	}
 	rc = lkpi_nl80211_trigger_scan(dev, AP_SSID, AP_FREQ_MHZ);
 	g_scan_rc = rc;
 	say_hex("wifi-scan: scan rc=", (unsigned)rc);
 	if (rc != 0) {
-		uart_early_puts("wifi-scan: FAIL E6 scan trigger\n");
+		WLOG_ALWAYS("wifi-scan: FAIL E6 scan trigger");
 		goto park;
 	}
 
@@ -96,9 +94,9 @@ runner(void *arg)
 		say_mac("wifi-scan: bssid=", bssid);
 		say_hex("wifi-scan: freq=", (unsigned)freq);
 		say_hex("wifi-scan: signal=", (unsigned)signal);
-		uart_early_puts("wifi-scan: PASS E6\n");
+		WLOG_ALWAYS("wifi-scan: PASS E6");
 	} else {
-		uart_early_puts("wifi-scan: FAIL E6 no BSS\n");
+		WLOG_ALWAYS("wifi-scan: FAIL E6 no BSS");
 	}
 	wifi_radio_usb_zlp("wifi-scan");
 
@@ -117,10 +115,10 @@ main(void)
 	};
 
 	uart_early_init();
-	uart_early_puts("wifi-scan: boot\n");
 	if (osKernelInitialize() != osOK)
 		for (;;) { }
-	console_line_init();
+	wifi_log_init();
+	WLOG_ALWAYS("wifi-scan: boot");
 	if (osThreadNew(runner, NULL, &attr) == NULL)
 		for (;;) { }
 	if (osKernelStart() != osOK)

@@ -37,7 +37,7 @@
 #include "skb_hold.h"
 #include "stab_probe.h"
 
-void usb_console_line(const char *fmt, ...);
+#include "wifi_log.h"
 
 #ifndef WIFI_SKBHOLD
 #define WIFI_SKBHOLD	0
@@ -324,7 +324,7 @@ hold_add(struct sk_buff *skb, const void *ra)
 	osCriticalExit(st);
 
 	if (reused && g_hold_reused <= SKBHOLD_PRINT)
-		usb_console_line("HOLD reused skb=%p old_ra=0x%lx old_tick=%lu "
+		WLOG_INFO("HOLD reused skb=%p old_ra=0x%lx old_tick=%lu "
 		    "new_ra=0x%lx tick=%lu gen=0x%08x task=%s",
 		    (void *)skb, (unsigned long)(uintptr_t)old_ra, old_tick,
 		    (unsigned long)(uintptr_t)ra, tick, skb->_gen, hold_task());
@@ -373,7 +373,7 @@ hold_del(struct sk_buff *skb, const void *ra)
 	osCriticalExit(st);
 
 	if (found && owned && g_hold_free_owned <= SKBHOLD_PRINT)
-		usb_console_line("HOLD free owned skb=%p owner=%p gen=0x%08x "
+		WLOG_INFO("HOLD free owned skb=%p owner=%p gen=0x%08x "
 		    "head=%p data=%p tail=%lu end=%lu len=%lu ra=0x%lx task=%s",
 		    (void *)skb, (void *)owner, (unsigned int)gen,
 		    (void *)head, (void *)data, (unsigned long)tail,
@@ -577,13 +577,13 @@ skb_watch_report(const void *skb)
 	unsigned int i;
 
 	if (e == NULL) {
-		usb_console_line("WATCH report skb=%p watched=0", skb);
+		WLOG_INFO("WATCH report skb=%p watched=0", skb);
 		return;
 	}
 	{
 		const struct sk_buff *s = skb;
 
-		usb_console_line("WATCH report skb=%p watched=1 alloc_ra=0x%lx "
+		WLOG_INFO("WATCH report skb=%p watched=1 alloc_ra=0x%lx "
 		    "tick=%lu gen=0x%08x head=%p data=%p tail=%lu end=%lu "
 		    "rx=%u queue=%p now_gen=0x%08x now_head=%p now_end=%lu",
 		    skb, (unsigned long)(uintptr_t)e->alloc_ra, e->tick,
@@ -597,7 +597,7 @@ skb_watch_report(const void *skb)
 
 		if (ev->skb != skb)
 			continue;
-		usb_console_line("WATCH ev kind=%s skb=%p ra=0x%lx tick=%lu "
+		WLOG_INFO("WATCH ev kind=%s skb=%p ra=0x%lx tick=%lu "
 		    "gen=0x%08x head=%p data=%p tail=%lu end=%lu queue=%p",
 		    ev->kind == 1u ? "realloc" : "free", ev->skb,
 		    (unsigned long)(uintptr_t)ev->ra, ev->tick, ev->gen,
@@ -652,7 +652,7 @@ skb_hold_report(unsigned int phase)
 			}
 		}
 	}
-	usb_console_line("wifi-tput: phase %u census hold live=%lu "
+	WLOG_INFO("wifi-tput: phase %u census hold live=%lu "
 	    "alloc=%lu free=%lu unmatched=%lu replaced=%lu free_owned=%lu "
 	    "reused=%lu grave=%u rows=%u wset=%lu wrealloc=%lu wfree=%lu",
 	    phase, total, g_hold_alloc, g_hold_free, g_hold_unmatched,
@@ -664,7 +664,7 @@ skb_hold_report(unsigned int phase)
 
 		if (ra[r] == NULL)
 			continue;
-		usb_console_line("wifi-tput: phase %u census hold ra=%08lx "
+		WLOG_INFO("wifi-tput: phase %u census hold ra=%08lx "
 		    "live=%lu", phase, (unsigned long)(uintptr_t)ra[r], cnt[r]);
 		/* the first few objects of the largest group, with their own
 		 * linkage: a chained object names the list owner, an orphaned
@@ -674,7 +674,7 @@ skb_hold_report(unsigned int phase)
 
 			if (snap[i].ra != ra[r])
 				continue;
-			usb_console_line("wifi-tput: phase %u census hold obj "
+			WLOG_INFO("wifi-tput: phase %u census hold obj "
 			    "skb=%08lx next=%08lx prev=%08lx queue=%08lx "
 			    "len=%u dev=%08lx proto=%04x pkt=%u age_ms=%lu",
 			    phase, (unsigned long)(uintptr_t)skb,
@@ -706,7 +706,7 @@ skb_hold_tick(unsigned int phase, unsigned int at_ms)
 	if (n == last)
 		return;
 	last = n;
-	usb_console_line("wifi-tput: phase %u hold at_ms=%u live=%u "
+	WLOG_INFO("wifi-tput: phase %u hold at_ms=%u live=%u "
 	    "alloc=%lu free=%lu unmatched=%lu", phase, at_ms, n,
 	    g_hold_alloc, g_hold_free, g_hold_unmatched);
 }
@@ -765,7 +765,7 @@ skb_hold_monitor_line(unsigned long t_ms)
 		if (cnt[r] > cnt[best])
 			best = r;
 	if (ra[best] == NULL) {
-		usb_console_line("wifi-tput: mon t=%lums hold live=%u alloc=%lu "
+		WLOG_INFO("wifi-tput: mon t=%lums hold live=%u alloc=%lu "
 		    "free=%lu unmatched=%lu free_owned=%lu reused=%lu", t_ms, n,
 		    g_hold_alloc, g_hold_free, g_hold_unmatched,
 		    g_hold_free_owned, g_hold_reused);
@@ -776,7 +776,7 @@ skb_hold_monitor_line(unsigned long t_ms)
 
 		if (snap[i].ra != ra[best])
 			continue;
-		usb_console_line("wifi-tput: mon t=%lums hold live=%u top=%08lx "
+		WLOG_INFO("wifi-tput: mon t=%lums hold live=%u top=%08lx "
 		    "top_n=%lu alloc=%lu free=%lu unmatched=%lu free_owned=%lu "
 		    "reused=%lu first skb=%08lx next=%08lx prev=%08lx "
 		    "queue=%08lx len=%u dev=%08lx proto=%04x pkt=%u age_ms=%lu",

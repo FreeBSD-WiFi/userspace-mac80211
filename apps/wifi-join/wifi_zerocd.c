@@ -17,6 +17,7 @@
 
 #include "os/cmsis2/cmsis2.h"
 #include "wifi_chip.h"
+#include "wifi_log.h"
 #include "wifi_zerocd.h"
 
 #if WIFI_CHIP_HAS_ZEROCD
@@ -82,7 +83,7 @@ zcd_presence(const char *tag, int *target, int *zerocd)
 	*zerocd = 0;
 	n = libusb_get_device_list(NULL, &list);
 	if (n < 0) {
-		usb_console_line("%s: zcd list rc=%d", tag, (int)n);
+		WLOG_ALWAYS("%s: zcd list rc=%d", tag, (int)n);
 		return -1;
 	}
 	for (i = 0; i < n; i++) {
@@ -110,16 +111,16 @@ zcd_wait_for(const char *tag, int want_target, unsigned int timeout_ms)
 
 		if (zcd_presence(tag, &target, &zerocd) == 0) {
 			if (want_target && target) {
-				usb_console_line("%s: zcd target vid=%04x pid=%04x",
+				WLOG_INFO("%s: zcd target vid=%04x pid=%04x",
 				    tag, WIFI_CHIP_VID, WIFI_CHIP_PID);
 				return 1;
 			}
 			if (!want_target && (zerocd || target)) {
 				if (target)
-					usb_console_line("%s: zcd target vid=%04x pid=%04x",
+					WLOG_INFO("%s: zcd target vid=%04x pid=%04x",
 					    tag, WIFI_CHIP_VID, WIFI_CHIP_PID);
 				else
-					usb_console_line("%s: zcd zero-cd vid=%04x pid=%04x",
+					WLOG_INFO("%s: zcd zero-cd vid=%04x pid=%04x",
 					    tag, WIFI_CHIP_ZEROCD_VID,
 					    WIFI_CHIP_ZEROCD_PID);
 				return 1;
@@ -191,7 +192,7 @@ zcd_eject(const char *tag)
 
 	n = libusb_get_device_list(NULL, &list);
 	if (n < 0) {
-		usb_console_line("%s: zcd open list rc=%d", tag, (int)n);
+		WLOG_ALWAYS("%s: zcd open list rc=%d", tag, (int)n);
 		return -1;
 	}
 	for (i = 0; i < n; i++) {
@@ -206,22 +207,22 @@ zcd_eject(const char *tag)
 		}
 	}
 	if (ldev == NULL) {
-		usb_console_line("%s: zcd device disappeared before open", tag);
+		WLOG_ALWAYS("%s: zcd device disappeared before open", tag);
 		libusb_free_device_list(list, 1);
 		return -1;
 	}
 	if (zcd_find_endpoints(ldev, &out_ep, &in_ep, &if_class, &if_no) != 0) {
-		usb_console_line("%s: zcd no bulk endpoints on interface 0", tag);
+		WLOG_ALWAYS("%s: zcd no bulk endpoints on interface 0", tag);
 		libusb_free_device_list(list, 1);
 		return -1;
 	}
-	usb_console_line("%s: zcd interface=%u class=%02x out=%02x in=%02x",
+	WLOG_INFO("%s: zcd interface=%u class=%02x out=%02x in=%02x",
 	    tag, if_no, if_class, out_ep, in_ep);
 
 	handle = libusb_open_device_with_vid_pid(NULL, WIFI_CHIP_ZEROCD_VID,
 	    WIFI_CHIP_ZEROCD_PID);
 	if (handle == NULL) {
-		usb_console_line("%s: zcd open failed", tag);
+		WLOG_ALWAYS("%s: zcd open failed", tag);
 		libusb_free_device_list(list, 1);
 		return -1;
 	}
@@ -229,7 +230,7 @@ zcd_eject(const char *tag)
 	list = NULL;
 
 	if (libusb_claim_interface(handle, (int)if_no) != 0) {
-		usb_console_line("%s: zcd claim interface %u failed", tag, if_no);
+		WLOG_ALWAYS("%s: zcd claim interface %u failed", tag, if_no);
 		goto out;
 	}
 
@@ -243,25 +244,25 @@ zcd_eject(const char *tag)
 		int src;
 
 		if (hex_to_bytes(zcd_messages[m], msg, ZCD_MSG_LEN) != 0) {
-			usb_console_line("%s: zcd message %u malformed", tag, m + 1U);
+			WLOG_ALWAYS("%s: zcd message %u malformed", tag, m + 1U);
 			goto out;
 		}
 		src = libusb_bulk_transfer(handle, out_ep, msg, (int)ZCD_MSG_LEN,
 		    &transferred, ZCD_BULK_TIMEOUT_MS);
 		if (src != 0 || transferred != (int)ZCD_MSG_LEN) {
-			usb_console_line("%s: zcd message %u send rc=%d len=%d",
+			WLOG_ALWAYS("%s: zcd message %u send rc=%d len=%d",
 			    tag, m + 1U, src, transferred);
 			break;
 		}
-		usb_console_line("%s: zcd message %u sent", tag, m + 1U);
+		WLOG_DEBUG("%s: zcd message %u sent", tag, m + 1U);
 		src = libusb_bulk_transfer(handle, in_ep, csw, (int)ZCD_CSW_LEN,
 		    &got, ZCD_BULK_TIMEOUT_MS);
 		if (src != 0 || got < (int)ZCD_CSW_LEN) {
-			usb_console_line("%s: zcd csw %u rc=%d len=%d",
+			WLOG_ALWAYS("%s: zcd csw %u rc=%d len=%d",
 			    tag, m + 1U, src, got);
 			break;
 		}
-		usb_console_line("%s: zcd csw %u status=%u", tag, m + 1U,
+		WLOG_DEBUG("%s: zcd csw %u status=%u", tag, m + 1U,
 		    csw[ZCD_CSW_LEN - 1U]);
 	}
 
@@ -289,34 +290,34 @@ wifi_zerocd_ensure(const char *tag, int *switched)
 	/* The hub thread enumerates asynchronously after after_start(); wait
 	 * for the card to show either personality before deciding. */
 	if (!zcd_wait_for(tag, 0, ZCD_FIRST_WAIT_MS)) {
-		usb_console_line("%s: zcd FAIL no device on bus", tag);
+		WLOG_ALWAYS("%s: zcd FAIL no device on bus", tag);
 		return -1;
 	}
 	if (zcd_presence(tag, &target, &zerocd) != 0) {
-		usb_console_line("%s: zcd FAIL presence read", tag);
+		WLOG_ALWAYS("%s: zcd FAIL presence read", tag);
 		return -1;
 	}
 	if (target) {
-		usb_console_line("%s: zcd already target, skip eject", tag);
+		WLOG_INFO("%s: zcd already target, skip eject", tag);
 		return 0;
 	}
 	if (!zerocd) {
-		usb_console_line("%s: zcd FAIL neither target nor zero-cd", tag);
+		WLOG_ALWAYS("%s: zcd FAIL neither target nor zero-cd", tag);
 		return -1;
 	}
 
-	usb_console_line("%s: zcd eject begin", tag);
+	WLOG_INFO("%s: zcd eject begin", tag);
 	if (zcd_eject(tag) != 0) {
-		usb_console_line("%s: zcd FAIL eject transport", tag);
+		WLOG_ALWAYS("%s: zcd FAIL eject transport", tag);
 		return -1;
 	}
 	if (switched != NULL)
 		*switched = 1;
 	if (!zcd_wait_for(tag, 1, ZCD_REENUM_WAIT_MS)) {
-		usb_console_line("%s: zcd FAIL target did not re-enumerate", tag);
+		WLOG_ALWAYS("%s: zcd FAIL target did not re-enumerate", tag);
 		return -1;
 	}
-	usb_console_line("%s: zcd switched to c820", tag);
+	WLOG_INFO("%s: zcd switched to c820", tag);
 	return 0;
 }
 

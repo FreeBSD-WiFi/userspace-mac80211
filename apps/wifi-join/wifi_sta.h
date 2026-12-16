@@ -4,7 +4,7 @@
  * @brief   The station bring-up shared by the board cases (selected chip).
  *
  * One home for the sequence every radio case needs before it can measure or
- * judge anything: log sink, KPI init, firmware registration, USB bring-up
+ * judge anything: KPI init, firmware registration, USB bring-up
  * (the selected backend and chip), rtw88 probe and the radio netdev, the
  * WPA2-PSK/CCMP join (scan -> RSN check -> auth/assoc -> 4-way -> key install
  * -> port authorized) and the static netif.
@@ -38,25 +38,11 @@
  * rejected in wifi_chip.h. */
 #define WIFI_STA_BUS		WIFI_CHIP_BUS
 
-/* Case-facing console line: the BSP library's log macros and the USB host
- * stack's own log calls resolve to this symbol, so it must stay non-static and
- * be linked exactly once (this file supplies it for every radio case). */
-void usb_console_line(const char *fmt, ...);
 /* The wlan0 netdev and the joined AP's BSSID (for the cfg80211 station view,
  * i.e. the driver's rate-adaptation txrate and the mac80211's rxrate). */
 struct net_device;
 struct net_device *wifi_sta_netdev(void);
 const uint8_t *wifi_sta_bssid(void);
-/* Console lock for callers that must format AND write under one lock (the
- * hot-histogram builder).  Returns 0 in a restricted/pre-scheduler context. */
-int wifi_console_lock(void);
-void wifi_console_unlock(void);
-
-/* Create the console's line mutex.  Call once from the case's main() after
- * osKernelInitialize() and before the first task starts: the anchors this
- * console carries are consumed by the bench harness, and two tasks printing
- * at once split them (see console_line_write). */
-void console_line_init(void);
 
 /*
  * Everything up to and including the WPA2 join, with the anchors under `tag`:

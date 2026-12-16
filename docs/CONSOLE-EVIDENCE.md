@@ -5,6 +5,12 @@ excerpts, not full logs: the complete transcripts stay with the project's
 private records.  Edits are limited to removing repeated blank lines, internal
 stage tags and lab addresses; the `PASS` lines and counters are verbatim.
 
+The excerpts below predate the unified console sink and therefore show bare
+`tag:` lines.  Current images prefix every post-boot line with a
+boot-relative `[sec.mmm]` stamp, route KPI/hostap/BSP USB output through the
+same sink, keep judged anchors at `ALWAYS`, and print iperf-style result
+lines beside the machine anchors; see [`LOGGING.md`](LOGGING.md).
+
 The images in these excerpts were built before the configuration refactor, so
 their fingerprint line names the BSP profile and the source revision rather than
 the `wifi=<profile>+<hash>` identity the current build adds.  A current boot's

@@ -10,9 +10,6 @@
 #ifndef WIFI_ZEROCD_H
 #define WIFI_ZEROCD_H
 
-/* Non-static in every radio case (wifi_radio.c / wifi-probe/main.c). */
-void usb_console_line(const char *fmt, ...);
-
 /*
  * Wait for either the target c820 or the ZeroCD 1a2b, run StandardEject if the
  * ZeroCD personality is present, and wait for c820 to re-enumerate.

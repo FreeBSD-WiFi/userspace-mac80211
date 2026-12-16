@@ -41,7 +41,7 @@
 extern uint64_t lkpi_port_now_ticks(void);
 extern uint32_t lkpi_port_ticks_per_sec(void);
 
-void usb_console_line(const char *fmt, ...);
+#include "wifi_log.h"
 
 #ifndef WIFI_SEAM
 #define WIFI_SEAM	0
@@ -130,7 +130,7 @@ seam_origin(const char *tag, const struct sk_buff *skb)
 		state = "freed";
 	else
 		state = "unknown";
-	usb_console_line("%s origin skb=%p state=%s ra=0x%lx tick=%lu "
+	WLOG_INFO("%s origin skb=%p state=%s ra=0x%lx tick=%lu "
 	    "gen=0x%08x owner=%p head=%p data=%p tail=%lu end=%lu len=%lu",
 	    tag, (void *)skb, state, (unsigned long)(uintptr_t)hi.ra,
 	    hi.tick, (unsigned int)hi.gen, (void *)hi.queue,
@@ -185,7 +185,7 @@ seam_raw_take(struct seam_raw_evt *dst, struct seam_raw_evt *src)
 static void
 seam_raw_print(const char *kind, const struct seam_raw_evt *e)
 {
-	usb_console_line("%s owned raw=1 q=%p qlen=%u qnext=%p qprev=%p "
+	WLOG_INFO("%s owned raw=1 q=%p qlen=%u qnext=%p qprev=%p "
 	    "skb=%p owner=%p prev=%p next=%p gen=0x%08x len=%lu ra=0x%lx",
 	    kind, (void *)e->q, e->qlen, (void *)e->qnext, (void *)e->qprev,
 	    (void *)e->skb, (void *)e->owner, (void *)e->prev,
@@ -238,7 +238,7 @@ __wrap_lkpi_spin_unlock(spinlock_t *l)
 			g_seam_spin_long++;
 			if (seam_spin_printed < SEAM_PRINT_MAX) {
 				seam_spin_printed++;
-				usb_console_line("SPIN long ra=0x%lx lock=%p "
+				WLOG_INFO("SPIN long ra=0x%lx lock=%p "
 				    "us=%lu nest=%u task=%s",
 				    (unsigned long)(uintptr_t)hit.ra, (void *)l,
 				    (unsigned long)us, (unsigned)hit.nest,
@@ -297,7 +297,7 @@ __wrap_lkpi_spin_unlock_irqrestore(spinlock_t *l, unsigned long long flags)
 			g_seam_spin_long++;
 			if (seam_spin_printed < SEAM_PRINT_MAX) {
 				seam_spin_printed++;
-				usb_console_line("SPIN long ra=0x%lx lock=%p "
+				WLOG_INFO("SPIN long ra=0x%lx lock=%p "
 				    "us=%lu nest=%u task=%s irqsave=1",
 				    (unsigned long)(uintptr_t)hit.ra, (void *)l,
 				    (unsigned long)us, (unsigned)hit.nest,
@@ -338,12 +338,12 @@ seam_qtail_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
 	if (seam_qtail_printed >= SEAM_PRINT_MAX)
 		return;
 	seam_qtail_printed++;
-	usb_console_line("QTAIL owned skb=%p q=%p owner=%p prev=%p next=%p "
+	WLOG_INFO("QTAIL owned skb=%p q=%p owner=%p prev=%p next=%p "
 	    "gen=0x%08x len=%lu ra=0x%lx task=%s",
 	    (void *)skb, (void *)q, (void *)skb->_queue, (void *)skb->prev,
 	    (void *)skb->next, skb->_gen, (unsigned long)skb->len,
 	    (unsigned long)(uintptr_t)ra, seam_task());
-	usb_console_line("QTAIL queue q=%p qlen=%u next=%p prev=%p",
+	WLOG_INFO("QTAIL queue q=%p qlen=%u next=%p prev=%p",
 	    (void *)q, qlen, (void *)qnext, (void *)qprev);
 	seam_origin("QTAIL", skb);
 }
@@ -389,7 +389,7 @@ seam_deq_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
 	if (seam_deq_printed >= SEAM_PRINT_MAX)
 		return;
 	seam_deq_printed++;
-	usb_console_line("DEQ owned fn=deq q=%p qlen=%u qnext=%p skb=%p "
+	WLOG_INFO("DEQ owned fn=deq q=%p qlen=%u qnext=%p skb=%p "
 	    "owner=%p prev=%p next=%p gen=0x%08x len=%lu ra=0x%lx task=%s",
 	    (void *)q, qlen, (void *)qnext, (void *)skb,
 	    (void *)skb->_queue, (void *)skb->prev, (void *)skb->next,
@@ -448,7 +448,7 @@ seam_unlink_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
 	if (seam_unlink_printed >= SEAM_PRINT_MAX)
 		return;
 	seam_unlink_printed++;
-	usb_console_line("UNLINK owned fn=unlink q=%p skb=%p owner=%p "
+	WLOG_INFO("UNLINK owned fn=unlink q=%p skb=%p owner=%p "
 	    "prev=%p next=%p gen=0x%08x len=%lu ra=0x%lx task=%s",
 	    (void *)q, (void *)skb, (void *)skb->_queue, (void *)skb->prev,
 	    (void *)skb->next, skb->_gen, (unsigned long)skb->len,
@@ -562,7 +562,7 @@ __wrap_rtw_fw_c2h_cmd_handle(struct rtw_dev *rtwdev, struct sk_buff *skb)
 		g_seam_c2h_bad++;
 		if (seam_c2h_printed < SEAM_PRINT_MAX) {
 			seam_c2h_printed++;
-			usb_console_line("C2H bad why=%s skb=%p data=%p "
+			WLOG_INFO("C2H bad why=%s skb=%p data=%p "
 			    "head=%p off=%lu len=%lu gen=0x%08x q=%p "
 			    "tail=%lu end=%lu ra=0x%lx",
 			    why, (void *)skb,

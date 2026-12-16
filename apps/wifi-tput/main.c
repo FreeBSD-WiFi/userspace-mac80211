@@ -70,6 +70,7 @@ extern void lkpi_rtw_txrate(struct ieee80211_sta *sta,
 #include "lkpinetif_seam.h"
 #include "usb_glue.h"
 #include "wifi_sta.h"
+#include "wifi_log.h"
 #include "tx_health.h"
 #include "freeze_probe.h"
 #include "freeze_rtos.h"
@@ -348,7 +349,7 @@ ping_soak_run(void)
 	    (unsigned)WIFI_PING_GAP_MS : 1000u;
 	int rc;
 
-	usb_console_line("wifi-tput: ping soak begin count=%d gap_ms=%d",
+	WLOG_ALWAYS("wifi-tput: ping soak begin count=%d gap_ms=%d",
 	    WIFI_PINGSOAK, WIFI_PING_GAP_MS);
 	memset(&rep, 0, sizeof(rep));
 	/* One call, not one call per ping: the shared entry pays a 500 ms ARP
@@ -360,7 +361,7 @@ ping_soak_run(void)
 	 * stretch the 120 s shape. */
 	rc = lkpinetif_net_ping_gap(WIFI_STA_GW, (unsigned)WIFI_PINGSOAK,
 	    56u, timeout, (unsigned)WIFI_PING_GAP_MS, &rep);
-	usb_console_line("wifi-tput: ping soak result tx=%u rx=%u loss=%u "
+	WLOG_ALWAYS("wifi-tput: ping soak result tx=%u rx=%u loss=%u "
 	    "rtt_min_ms=%u rtt_avg_ms=%u rtt_max_ms=%u rc=%d",
 	    rep.tx, rep.rx, rep.tx - rep.rx, rep.rtt_min_ms, rep.rtt_avg_ms,
 	    rep.rtt_max_ms, rc);
@@ -708,7 +709,7 @@ snap_print(unsigned phase, const struct tput_stall *st,
 	if (tput_snap_n >= 3u)
 		return;
 	tput_snap_n++;
-	usb_console_line("wifi-tput: snap n=%u phase=%u at_ms=%u frontier=%s "
+	WLOG_INFO("wifi-tput: snap n=%u phase=%u at_ms=%u frontier=%s "
 	    "usb_active_in=%lu usb_active_out=%lu usb_in=%lu usb_out=%lu "
 	    "poll=%lu/%lu age=%lu recover=%lu/%lu polls=%lu drained=%lu "
 	    "in_flight=%lu qlen=%lu done_pending=%lu idle_queued=%lu irq=%lu "
@@ -740,7 +741,7 @@ stall_note(unsigned phase, struct tput_stall *st, int kind,
 #if WIFI_SCHEDOBS
 			schedobs_stop();
 #endif
-			usb_console_line("wifi-tput: phase %u stall end "
+			WLOG_INFO("wifi-tput: phase %u stall end "
 			    "at_ms=%u dur_ms=%lu", phase, at_ms,
 			    st->stalled_ms);
 			if (st->stalled_ms > st->max_ms)
@@ -760,7 +761,7 @@ stall_note(unsigned phase, struct tput_stall *st, int kind,
 		schedobs_start();
 #endif
 		st->frontier = stall_classify(kind, a, b);
-		usb_console_line("wifi-tput: phase %u stall begin at_ms=%u "
+		WLOG_INFO("wifi-tput: phase %u stall begin at_ms=%u "
 		    "frontier=%s usb_active_in=%lu usb_active_out=%lu "
 		    "usb_in=%lu usb_out=%lu seam_rx=%lu tcp_recv=%lu "
 		    "deq=%lu", phase, at_ms, st->frontier,
@@ -780,7 +781,7 @@ stall_close(unsigned phase, struct tput_stall *st, unsigned at_ms)
 #if WIFI_SCHEDOBS
 	schedobs_stop();
 #endif
-	usb_console_line("wifi-tput: phase %u stall end at_ms=%u dur_ms=%lu",
+	WLOG_INFO("wifi-tput: phase %u stall end at_ms=%u dur_ms=%lu",
 	    phase, at_ms, st->stalled_ms);
 	if (st->stalled_ms > st->max_ms)
 		st->max_ms = st->stalled_ms;
@@ -806,10 +807,10 @@ print_skbq(unsigned phase, const char *when)
 
 	memset(cen, 0, sizeof(cen));
 	n = lkpi_skb_queue_census(cen, LKPI_SKBQ_CENSUS_MAX);
-	usb_console_line("wifi-tput: phase %u skbq %s rows=%u", phase, when,
+	WLOG_INFO("wifi-tput: phase %u skbq %s rows=%u", phase, when,
 	    n);
 	for (i = 0u; i < n; i++)
-		usb_console_line("wifi-tput: phase %u skbq row q=%08lx "
+		WLOG_ALWAYS("wifi-tput: phase %u skbq row q=%08lx "
 		    "items=%lu bytes=%lu", phase,
 		    (unsigned long)(uintptr_t)cen[i].q,
 		    (unsigned long)cen[i].items,
@@ -819,7 +820,7 @@ print_skbq(unsigned phase, const char *when)
 	for (i = 0u; i < m; i++) {
 		const struct lkpi_skbq_owner *o = &own[i];
 
-		usb_console_line("wifi-tput: phase %u skbq own q=%08lx "
+		WLOG_ALWAYS("wifi-tput: phase %u skbq own q=%08lx "
 		    "enq=%08lx deq=%08lx qlen=%lu owned=%lu len=%lu "
 		    "head=%02x%02x%02x%02x%02x%02x%02x%02x", phase,
 		    (unsigned long)(uintptr_t)o->q,
@@ -875,7 +876,7 @@ print_station_rates(unsigned phase)
 			vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
 		if (vif != NULL)
 			sta = ieee80211_find_sta(vif, bssid);
-		usb_console_line("wifi-tput: phase %u census stad diag dev=%p "
+		WLOG_ALWAYS("wifi-tput: phase %u census stad diag dev=%p "
 		    "wdev=%p vif=%p sta=%p rc=%d sdata=%p vif_wdev=%p "
 		    "sta_addr=%02x:%02x:%02x:%02x:%02x:%02x "
 		    "bssid=%02x:%02x:%02x:%02x:%02x:%02x",
@@ -908,7 +909,7 @@ print_station_rates(unsigned phase)
 
 			memset(&rinfo, 0, sizeof(rinfo));
 			lkpi_rtw_txrate(rtwsta, &rinfo);
-			usb_console_line("wifi-tput: phase %u census rtw "
+			WLOG_ALWAYS("wifi-tput: phase %u census rtw "
 			    "tx=%s mcs=%u nss=%u bw=%u sgi=%u",
 			    phase, sta_rate_mode(rinfo.flags), rinfo.mcs,
 			    rinfo.nss, rinfo.bw,
@@ -918,11 +919,11 @@ print_station_rates(unsigned phase)
 	}
 #endif /* WIFI_AIR */
 	if (rc != 0) {
-		usb_console_line("wifi-tput: phase %u census sta rc=%d",
+		WLOG_ALWAYS("wifi-tput: phase %u census sta rc=%d",
 		    phase, rc);
 		return;
 	}
-	usb_console_line("wifi-tput: phase %u census sta tx=%s mcs=%u nss=%u "
+	WLOG_ALWAYS("wifi-tput: phase %u census sta tx=%s mcs=%u nss=%u "
 	    "bw=%u rx=%s mcs=%u nss=%u bw=%u tx_filled=%u rx_filled=%u",
 	    phase, sta_rate_mode(sinfo.txrate.flags), sinfo.txrate.mcs,
 	    sinfo.txrate.nss, sinfo.txrate.bw,
@@ -951,12 +952,12 @@ tcp_state_print(unsigned phase)
 
 	n = lkpinetif_get_tcp_state(st, 2u);
 	if (n <= 0) {
-		usb_console_line("wifi-tput: phase %u census tcp valid=0 rc=%d",
+		WLOG_ALWAYS("wifi-tput: phase %u census tcp valid=0 rc=%d",
 		    phase, n);
 		return;
 	}
 	for (i = 0; i < n; i++) {
-		usb_console_line("wifi-tput: phase %u census tcp i=%d "
+		WLOG_ALWAYS("wifi-tput: phase %u census tcp i=%d "
 		    "valid=%d state=%d lport=%u rport=%u cwnd=%lu snd_wnd=%lu "
 		    "snd_buf=%lu sndq=%lu mss=%lu rttest=%lu nrtx=%lu "
 		    "rterr=%lu rcv_wnd=%lu", phase, i, st[i].valid,
@@ -999,7 +1000,7 @@ rtt_probe_task(void *arg)
 			loss++;
 		}
 		if ((n + loss) % (RTT_WIN_MS / 1000u) == 0u) {
-			usb_console_line("wifi-tput: rtt win n=%lu loss=%lu "
+			WLOG_INFO("wifi-tput: rtt win n=%lu loss=%lu "
 			    "min_ms=%lu avg_ms=%lu max_ms=%lu", n, loss,
 			    min_ms, n != 0ul ? sum_ms / n : 0ul, max_ms);
 			n = 0ul;
@@ -1027,7 +1028,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 	 * this is the task context that may print it. */
 	qledger_flush();
 	stab_flush();
-	usb_console_line("wifi-tput: phase %u census usb sub=%lu done=%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u census usb sub=%lu done=%lu "
 	    "err=%lu to=%lu in=%lu out=%lu active_in=%lu/%lu "
 	    "active_out=%lu/%lu bounce=%lu b=%lu aligned=%lu "
 	    "poll=%lu/%lu age=%lu "
@@ -1063,7 +1064,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 	 * this line and the lat line below are the pair that gives the RX
 	 * completion rate and bytes per completion without hand arithmetic
 	 * over the combined sub/done counters (the T2 single-flight account). */
-	usb_console_line("wifi-tput: phase %u census iopath "
+	WLOG_ALWAYS("wifi-tput: phase %u census iopath "
 	    "in_n=%lu in_b=%lu in_avg_us=%lu out_n=%lu out_b=%lu "
 	    "out_avg_us=%lu", phase,
 	    b->lat_in_n - a->lat_in_n, b->usb_in - a->usb_in,
@@ -1076,7 +1077,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    (b->lat_out_n - a->lat_out_n) : 0u);
 #endif
 #if WIFI_BACKEND_CHERRYUSB
-	usb_console_line("wifi-tput: phase %u census chu sub=%lu done=%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u census chu sub=%lu done=%lu "
 	    "refused=%lu slots_x=%lu stage_x=%lu stage_ovf=%lu staged=%lu "
 	    "pass=%lu drop=%lu zlp=%lu rx_c=%lu rx_err=%lu tx_c=%lu "
 	    "tx_err=%lu rx_b=%lu tx_b=%lu active_in=%lu/%lu "
@@ -1094,12 +1095,12 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    st->active_max_out, b->chu_stage_size, b->chu_stage_slots);
 	/* The libusb seam-entry census (P1) is a property of that backend; the
 	 * direct backend keeps the backend-neutral first-site counters. */
-	usb_console_line("wifi-tput: phase %u census seam qtail=%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u census seam qtail=%lu "
 	    "deq_owned=%lu unlink_owned=%lu spin_long=%lu c2h=%lu", phase,
 	    g_seam_qtail_owned, g_seam_deq_owned, g_seam_unlink_owned,
 	    g_seam_spin_long, g_seam_c2h_bad);
 #else
-	usb_console_line("wifi-tput: phase %u census seam in_crit=%lu/%lu/%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u census seam in_crit=%lu/%lu/%lu "
 	    "max_us sub=%lu kill=%lu ctrl=%lu bounce=%lu dup=%lu "
 	    "qtail=%lu deq_owned=%lu unlink_owned=%lu spin_long=%lu "
 	    "c2h=%lu", phase,
@@ -1111,7 +1112,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    g_seam_qtail_owned, g_seam_deq_owned, g_seam_unlink_owned,
 	    g_seam_spin_long, g_seam_c2h_bad);
 #endif
-	usb_console_line("wifi-tput: phase %u census net seam_rx=%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u census net seam_rx=%lu "
 	    "seam_tx=%lu rx_b=%lu tx_b=%lu fail=%lu tcp_recv=%lu tcp_xmit=%lu "
 	    "tcp_drop=%lu pbuf_err=%lu lat_in=%lu/%lu lat_out=%lu/%lu", phase,
 	    b->seam_rx - a->seam_rx, b->seam_tx - a->seam_tx,
@@ -1126,19 +1127,19 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->lat_out_n - a->lat_out_n != 0u ?
 	    (b->lat_out_us - a->lat_out_us) / (b->lat_out_n - a->lat_out_n) :
 	    0u);
-	usb_console_line("wifi-tput: phase %u census pool skb=%lu/%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u census pool skb=%lu/%lu "
 	    "data=%lu/%lu fail=%lu/%lu/%lu heap=%lu/%lu scrub=%u", phase,
 	    b->pool_skb, b->pool_high_skb, b->pool_data, b->pool_high_data,
 	    b->fail_hdr - a->fail_hdr, b->fail_small - a->fail_small,
 	    b->fail_large - a->fail_large, b->heap_live, b->heap_cap,
 	    lkpi_skb_scrub_count());
-	usb_console_line("wifi-tput: phase %u census stab alloc_in_crit=%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u census stab alloc_in_crit=%lu "
 	    "free_in_crit=%lu portnest0=%lu portnest_ok=%lu daif_open=%lu "
 	    "pool_pn0=%lu pool_ok=%lu", phase, g_stab_alloc_in_crit,
 	    g_stab_free_in_crit, g_stab_portnest0, g_stab_portnest_ok,
 	    g_stab_daif_open, g_stab_pool_portnest0,
 	    g_stab_pool_portnest_ok);
-	usb_console_line("wifi-tput: phase %u txhealth tx_irq=%lu tx_skb=%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u txhealth tx_irq=%lu tx_skb=%lu "
 	    "mgmt=%lu data=%lu deq_calls=%lu deq_frames=%lu purged=%lu", phase,
 	    b->tx_irq - a->tx_irq, b->tx_skb - a->tx_skb,
 	    b->tx_mgmt - a->tx_mgmt, b->tx_data - a->tx_data,
@@ -1177,7 +1178,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 		 * full histogram would come from the air capture was wrong:
 		 * the Pi monitors deliver no other-station unicast data, see
 		 * 2026-12-13 RUN §0). */
-		usb_console_line("wifi-tput: phase %u census airhist "
+		WLOG_ALWAYS("wifi-tput: phase %u census airhist "
 		    "rx_h0=%lu h1=%lu h2=%lu h3=%lu h4=%lu h5=%lu h6=%lu "
 		    "h7=%lu h8=%lu h9=%lu h10=%lu h11=%lu h12=%lu h13=%lu "
 		    "h14=%lu h15=%lu rx_sgi=%lu rx_legacy=%lu", phase,
@@ -1199,7 +1200,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 		    b->air_rx_mcs[15] - a->air_rx_mcs[15],
 		    b->air_rx_sgi - a->air_rx_sgi,
 		    b->air_rx_legacy - a->air_rx_legacy);
-		usb_console_line("wifi-tput: phase %u census air tx_n=%lu "
+		WLOG_ALWAYS("wifi-tput: phase %u census air tx_n=%lu "
 		    "tx_ht_n=%lu tx_mcs_ht=%lu tx_max=%lu tx_ampdu=%lu "
 		    "tx_legacy=%lu deq_ampdu=%lu rx_n=%lu rx_ht_n=%lu "
 		    "rx_mcs_ht=%lu rx_max=%lu rx_ampdu=%lu rx_legacy=%lu",
@@ -1211,14 +1212,14 @@ print_census(unsigned phase, const struct tput_sample *a,
 		    b->air_rx_ampdu - a->air_rx_ampdu,
 		    b->air_rx_legacy - a->air_rx_legacy);
 	}
-	usb_console_line("wifi-tput: phase %u census timer mods=%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u census timer mods=%lu "
 	    "fail=%lu fires=%lu new_fail=%lu hb=%lu hb_d=%lu fn0=%08lx "
 	    "n0=%lu fn1=%08lx n1=%lu", phase, b->timer_mods - a->timer_mods,
 	    b->timer_fail - a->timer_fail, b->timer_fires - a->timer_fires,
 	    b->timer_new_fail - a->timer_new_fail, b->timer_hb,
 	    b->timer_hb - a->timer_hb, b->timer_fn[0], b->timer_fn_n[0],
 	    b->timer_fn[1], b->timer_fn_n[1]);
-	usb_console_line("wifi-tput: phase %u census eng polls=%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u census eng polls=%lu "
 	    "drained=%lu recover=%lu/%lu giveup=%lu streak_max=%lu "
 	    "recovered=%lu in_flight=%lu qlen=%lu "
 	    "done_pending=%lu idle_queued=%lu irq=%lu "
@@ -1231,7 +1232,7 @@ print_census(unsigned phase, const struct tput_sample *a,
 	    b->eng_idle_queued, b->irq - a->irq,
 	    lkpi_usb_drain_state(), lkpi_usb_drain_phase(),
 	    lkpi_usb_drain_done_count());
-	usb_console_line("wifi-tput: phase %u stall n=%lu max_ms=%lu "
+	WLOG_ALWAYS("wifi-tput: phase %u stall n=%lu max_ms=%lu "
 	    "total_ms=%lu frontier=%s", phase, st->n, st->max_ms,
 	    st->total_ms, st->frontier);
 	tcp_state_print(phase);
@@ -1243,21 +1244,12 @@ print_census(unsigned phase, const struct tput_sample *a,
  * backend has no submit-to-completion histogram (its completion is handed over
  * from the controller context), so this line belongs to the libusb arm only. */
 #if !WIFI_BACKEND_CHERRYUSB
-extern void uart_early_puts(const char *s);
-extern void uart_early_putc(char c);
-
 static void
 print_lat_hot(const char *dir, const struct lkpi_usb_lat *lat)
 {
 	char buf[256];
 	unsigned int i, pos = 0u;
 
-	/* Format AND write under the one console lock: the histogram is built
-	 * with a stack snprintf, and the monitor's line formatting shares the
-	 * newlib reent (a 2026-12-12 fatal class).  This runs at the end of a
-	 * boot, task context, so the lock is available. */
-	if (!wifi_console_lock())
-		return;
 	/* bucket i is the population of [2^i, 2^(i+1)) microseconds (bucket 0
 	 * is 0-1 us).  One line per direction so the mode (a few hundred us vs
 	 * a multi-ms tail) is readable without re-running the boot. */
@@ -1269,16 +1261,10 @@ print_lat_hot(const char *dir, const struct lkpi_usb_lat *lat)
 		if (pos >= sizeof(buf) - 24u)
 			break;
 	}
-	if (pos == 0u) {
-		wifi_console_unlock();
+	if (pos == 0u)
 		return;
-	}
 	buf[pos] = '\0';
-	uart_early_puts("wifi-tput: lat hot ");
-	uart_early_puts(dir);
-	uart_early_puts(buf);
-	uart_early_putc('\n');
-	wifi_console_unlock();
+	WLOG_INFO("wifi-tput: lat hot %s%s", dir, buf);
 }
 
 static void
@@ -1287,11 +1273,11 @@ print_lat(void)
 	struct lkpi_usb_libusb_stats usb;
 
 	lkpi_usb_libusb_stats_get(&usb);
-	usb_console_line("wifi-tput: lat in n=%lu avg_us=%lu max_us=%lu",
+	WLOG_ALWAYS("wifi-tput: lat in n=%lu avg_us=%lu max_us=%lu",
 	    usb.lat_in.n, usb.lat_in.n != 0u ?
 	    (unsigned long)(usb.lat_in.total_us / usb.lat_in.n) : 0u,
 	    usb.lat_in.max_us);
-	usb_console_line("wifi-tput: lat out n=%lu avg_us=%lu max_us=%lu",
+	WLOG_ALWAYS("wifi-tput: lat out n=%lu avg_us=%lu max_us=%lu",
 	    usb.lat_out.n, usb.lat_out.n != 0u ?
 	    (unsigned long)(usb.lat_out.total_us / usb.lat_out.n) : 0u,
 	    usb.lat_out.max_us);
@@ -1308,7 +1294,7 @@ print_lat(void)
 		uint32_t hit = 0u, miss = 0u, kill = 0u;
 
 		usbh_xhci_pending_stats(&hit, &miss, &kill);
-		usb_console_line("wifi-tput: pending hit=%u miss=%u kill=%u",
+		WLOG_INFO("wifi-tput: pending hit=%u miss=%u kill=%u",
 		    hit, miss, kill);
 	}
 #endif
@@ -1316,7 +1302,7 @@ print_lat(void)
 	 * waitup_to_cb = HCD interrupt waitup entry -> adapter completion
 	 * callback; cb_to_evt = that callback -> event-thread dispatch.  Both
 	 * are cumulative for the boot; a zero n is the delivery build. */
-	usb_console_line("wifi-tput: bite n=%lu waitup_to_cb=%llu/%lu avg=%lu "
+	WLOG_INFO("wifi-tput: bite n=%lu waitup_to_cb=%llu/%lu avg=%lu "
 	    "cb_to_evt=%llu/%lu avg=%lu",
 	    usb.bite_n, usb.bite_waitup_to_cb_us, usb.bite_waitup_to_cb_max_us,
 	    usb.bite_n != 0ul ?
@@ -1326,7 +1312,7 @@ print_lat(void)
 	    (unsigned long)(usb.bite_cb_to_evt_us / usb.bite_n) : 0ul);
 	/* the D2/D3 boot-wide summary: completion->next-submit, and the staging
 	 * allocation's own cost.  Both are read-only observations. */
-	usb_console_line("wifi-tput: rearm in n=%lu avg_us=%lu max_us=%lu "
+	WLOG_INFO("wifi-tput: rearm in n=%lu avg_us=%lu max_us=%lu "
 	    "out n=%lu avg_us=%lu max_us=%lu bounce n=%lu avg_us=%lu "
 	    "total_us=%lu", usb.rearm_in_n, usb.rearm_in_n != 0u ?
 	    (unsigned long)(usb.rearm_in_us / usb.rearm_in_n) : 0u,
@@ -1400,7 +1386,7 @@ monitor_task(void *arg)
 		 * 32 bits undefined, which is how F2's mod_fail=4095 printed
 		 * as 0xa5a5a5a500000fff */
 		qledger_flush();
-		usb_console_line("wifi-tput: mon t=%lums pool=%lu/%lu heap=%lu/%lu "
+		WLOG_INFO("wifi-tput: mon t=%lums pool=%lu/%lu heap=%lu/%lu "
 		    "fail=%lu usb=%lu/%lu/%lu in=%lu out=%lu act=%lu/%lu "
 		    "eng=%lu/%lu rx=%lu tcp=%lu "
 		    "tx_deq=%lu tx_irq=%lu tx_skb=%lu timer_fail=%lu hb=%lu "
@@ -1430,7 +1416,7 @@ monitor_task(void *arg)
 		 * independent witness, the DAIF section census, the geometry
 		 * probe and the raw-priority sampler.  A frozen mon line next
 		 * to a live watch line is a monitor problem, not a dead board. */
-		usb_console_line("wifi-tput: watch t=%lums tick=%lu wit=%lu "
+		WLOG_INFO("wifi-tput: watch t=%lums tick=%lu wit=%lu "
 		    "crit=%lu/%lu/%lu last_ra=0x%lx geo=%lu probe=%lu",
 		    t, (unsigned long)g_freeze_tick_hb,
 		    (unsigned long)g_wit_beat, (unsigned long)os_crit_nest,
@@ -1446,7 +1432,7 @@ monitor_task(void *arg)
 			int tn = lkpinetif_get_tcp_state(tst, 2u);
 
 			if (tn > 0)
-				usb_console_line("wifi-tput: mon tcp t=%lums "
+				WLOG_INFO("wifi-tput: mon tcp t=%lums "
 				    "cwnd=%lu snd_wnd=%lu snd_buf=%lu "
 				    "sndq=%lu rttest=%lu nrtx=%lu rterr=%lu",
 				    t, tst[0].cwnd, tst[0].snd_wnd,
@@ -1458,7 +1444,7 @@ monitor_task(void *arg)
 		 * masks the xHCI line (0xd0) for the console write.  Its
 		 * liveness anchor is this task-context line, one per 10 s. */
 		if ((t % 10000u) == 0u)
-			usb_console_line("PROBE hb n=%lu tick=%lu wit=%lu "
+			WLOG_INFO("PROBE hb n=%lu tick=%lu wit=%lu "
 			    "mon=%lu hb=%lu crit=%lu/%lu/%lu geo=%lu",
 			    (unsigned long)freeze_probe_count(),
 			    (unsigned long)g_freeze_tick_hb,
@@ -1488,10 +1474,10 @@ schedobs_print(void)
 	unsigned int sn = schedobs_dump(srows, SCHEDOBS_SLOTS);
 	unsigned int si;
 
-	usb_console_line("wifi-tput: witness sched n=%u total=%u other=%u",
+	WLOG_INFO("wifi-tput: witness sched n=%u total=%u other=%u",
 	    sn, schedobs_total_count(), schedobs_other_count());
 	for (si = 0u; si < sn; si++)
-		usb_console_line("wifi-tput: witness sched %s=%u",
+		WLOG_INFO("wifi-tput: witness sched %s=%u",
 		    srows[si].name != NULL ? srows[si].name : "?",
 		    srows[si].n);
 }
@@ -1702,7 +1688,7 @@ witness_print(unsigned phase, unsigned at_ms, int full)
 
 	memset(&wc, 0, sizeof(wc));
 	token = witness_token(&rx, &wc);
-	usb_console_line("wifi-tput: witness phase=%u at_ms=%u full=%d "
+	WLOG_INFO("wifi-tput: witness phase=%u at_ms=%u full=%d "
 	    "token=%s rx flight=%u qlen=%u done=%u/%u parked=%u err=%u "
 	    "comp=%u slot_active=%lu slot_completing=%lu", phase, at_ms,
 	    full, token, rx.in_flight, rx.qlen, rx.done_pending,
@@ -1716,7 +1702,7 @@ witness_print(unsigned phase, unsigned at_ms, int full)
 	for (i = 0u; i < n; i++) {
 		if (rows[i].state == 0)
 			continue;
-		usb_console_line("wifi-tput: witness slot=%u state=%d ep=%02x "
+		WLOG_INFO("wifi-tput: witness slot=%u state=%d ep=%02x "
 		    "dir_in=%d len=%u age_us=%lu be=%08lx sub=%lu cb=%lu "
 		    "st=%d", rows[i].slot, rows[i].state, rows[i].ep,
 		    rows[i].dir_in, rows[i].len, rows[i].age_us,
@@ -1732,7 +1718,7 @@ witness_print(unsigned phase, unsigned at_ms, int full)
 		int ne = lkpi_usb_libusb_ev_dump(evs, 16);
 
 		for (i = 0u; i < (unsigned int)ne; i++) {
-			usb_console_line("wifi-tput: witness ev kind=%u slot=%u "
+			WLOG_INFO("wifi-tput: witness ev kind=%u slot=%u "
 			    "ep=%02x dir=%u len=%u status=%d be=%08lx",
 			    evs[i].kind, evs[i].slot, evs[i].ep, evs[i].dir,
 			    evs[i].len, evs[i].status,
@@ -1810,7 +1796,7 @@ witness_print_chu(unsigned phase, unsigned at_ms, int full)
 
 	memset(&rx, 0, sizeof(rx));
 	token = witness_token_chu(&rx, &active, &completing);
-	usb_console_line("wifi-tput: witness phase=%u at_ms=%u full=%d "
+	WLOG_INFO("wifi-tput: witness phase=%u at_ms=%u full=%d "
 	    "token=%s rx flight=%u qlen=%u done=%u/%u "
 	    "slot_active=%lu slot_completing=%lu", phase, at_ms, full,
 	    token, rx.in_flight, rx.qlen, rx.done_pending, rx.done_listed,
@@ -1826,7 +1812,7 @@ witness_print_chu(unsigned phase, unsigned at_ms, int full)
 	for (i = 0u; i < n; i++) {
 		if (rows[i].in_use == 0)
 			continue;
-		usb_console_line("wifi-tput: witness chuslot=%u in_use=%d "
+		WLOG_INFO("wifi-tput: witness chuslot=%u in_use=%d "
 		    "delivered=%d kill=%d in=%d ep=%02x len=%u be=%08lx",
 		    rows[i].slot, rows[i].in_use, rows[i].delivered,
 		    rows[i].kill_in_flight, rows[i].is_in, rows[i].ep,
@@ -1838,7 +1824,7 @@ witness_print_chu(unsigned phase, unsigned at_ms, int full)
 		int ne = lkpi_chu_urb_ev_dump(evs, 16);
 
 		for (i = 0u; i < (unsigned int)ne; i++)
-			usb_console_line("wifi-tput: witness chuev s=%lu k=%u "
+			WLOG_INFO("wifi-tput: witness chuev s=%lu k=%u "
 			    "sl=%u ep=%02x d=%u l=%u st=%d be=%08lx",
 			    (unsigned long)evs[i].seq, evs[i].kind,
 			    evs[i].slot, evs[i].ep, evs[i].dir,
@@ -1985,7 +1971,7 @@ stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
 	witness_print_chu(phase, at_ms, full);
 	st->frontier = g_witness_token_chu;
 #endif
-	usb_console_line("wifi-tput: stall snap phase=%u at_ms=%u "
+	WLOG_INFO("wifi-tput: stall snap phase=%u at_ms=%u "
 	    "parked_ms=%u usb_in=%lu seam_rx=%lu tcp_recv=%lu active_in=%lu "
 	    "eng=%lu/%lu irq=%lu timer_fail=%lu hb=%lu drain=%u",
 	    phase, at_ms, parked_ms, b->usb_in, b->seam_rx, b->tcp_recv,
@@ -1998,7 +1984,7 @@ stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
 			continue;
 		if (ep.enqueued == 0u && ep.in_flight == 0u && ep.qlen == 0u)
 			continue;
-		usb_console_line("wifi-tput: stall snap ep i=%u addr=%02x "
+		WLOG_INFO("wifi-tput: stall snap ep i=%u addr=%02x "
 		    "qlen=%u inflight=%u parked=%u done=%u/%u enq=%u "
 		    "kicks=%u comp=%u parks=%u res=%u err=%u rec=%u "
 		    "idle=%u last_in_len=%u words=%08x %08x %08x %08x",
@@ -2015,7 +2001,7 @@ stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
 	 * snapshot asks the BSP for it on the libusb arm too.  Read-only:
 	 * usbh_xhci_stall_dump() writes no register.  EHCI (8821CU) has no
 	 * xHCI ring/context to ask for. */
-	usb_console_line("wifi-tput: stall snap xhci phase=%u", phase);
+	WLOG_INFO("wifi-tput: stall snap xhci phase=%u", phase);
 	usb_board_xhci_stall_dump(WIFI_STA_BUS);
 #endif
 #if WIFI_STOPPROBE
@@ -2027,7 +2013,7 @@ stallsnap_dump(unsigned phase, unsigned at_ms, unsigned parked_ms,
 	 * silence = the TD never reached the fetch stage (port/doorbell side). */
 	if ((snap_shots == 2u) && (stop_probe_phase != phase)) {
 		stop_probe_phase = phase;
-		usb_console_line("wifi-tput: stop probe phase=%u at_ms=%u", phase,
+		WLOG_INFO("wifi-tput: stop probe phase=%u at_ms=%u", phase,
 		    at_ms);
 		usb_board_xhci_stop_probe(WIFI_STA_BUS);
 	}
@@ -2082,16 +2068,16 @@ run_phase(unsigned n, const struct tput_phase *ph)
 		 * peer already connected).  Instrument fix only; the data path
 		 * is unchanged. */
 		if (lkpinetif_tcp_down_window_arm(ph->port) != 0) {
-			usb_console_line("wifi-tput: phase %u done ok=0", n);
+			WLOG_ALWAYS("wifi-tput: phase %u done ok=0", n);
 			return -1;
 		}
 		sample_take(&before);
 		print_skbq(n, "before");
-		usb_console_line("wifi-tput: phase %u begin proto=tcp role=%s "
+		WLOG_ALWAYS("wifi-tput: phase %u begin proto=tcp role=%s "
 		    "port=%u window_ms=%u arm_ms=%u name=%s", n, role, ph->port,
 		    ph->window_ms, ph->arm_ms, ph->name);
 	} else {
-		usb_console_line("wifi-tput: phase %u begin proto=tcp role=%s "
+		WLOG_ALWAYS("wifi-tput: phase %u begin proto=tcp role=%s "
 		    "port=%u window_ms=%u arm_ms=%u name=%s", n, role, ph->port,
 		    ph->window_ms, ph->arm_ms, ph->name);
 		delay_ms(ph->arm_ms);
@@ -2100,7 +2086,7 @@ run_phase(unsigned n, const struct tput_phase *ph)
 		sample_take(&before);
 		print_skbq(n, "armed");
 		if (lkpinetif_tcp_up_window_start(WIFI_STA_GW, ph->port) != 0) {
-			usb_console_line("wifi-tput: phase %u done ok=0", n);
+			WLOG_ALWAYS("wifi-tput: phase %u done ok=0", n);
 			return -1;
 		}
 	}
@@ -2153,12 +2139,19 @@ run_phase(unsigned n, const struct tput_phase *ph)
 	sample_take(&cur);
 	print_skbq(n, "end");
 
-	usb_console_line("wifi-tput: phase %u report bytes=%lu ms=%u "
+	WLOG_ALWAYS("wifi-tput: phase %u report bytes=%lu ms=%u "
 	    "kbit=%u type=%d", n, rep.bytes, rep.ms, rep.kbit,
 	    rep.done != 0 ? rep.type : -1);
+	{
+		char label[8];
+
+		(void)snprintf(label, sizeof(label), "%u", n);
+		wifi_log_iperf("wifi-tput", label, ph->name, rep.bytes,
+		    rep.ms, rep.done != 0 ? rep.type : -1);
+	}
 	print_census(n, &before, &cur, &st);
 	print_station_rates(n);
-	usb_console_line("wifi-tput: phase %u done ok=%d", n,
+	WLOG_ALWAYS("wifi-tput: phase %u done ok=%d", n,
 	    rep.done != 0 ? 1 : 0);
 	return rep.done != 0 ? 0 : -1;
 }
@@ -2236,7 +2229,7 @@ wifi_cpu_setup(void)
 	if (WIFI_CPU_HZ != 0u &&
 	    (set_ret != 0 || mhz_x100 < WIFI_CPU_MIN_MHZ_X100))
 		pass = 0;
-	usb_console_line("wifi-tput: cpu boot_hz=%u req_hz=%u "
+	WLOG_ALWAYS("wifi-tput: cpu boot_hz=%u req_hz=%u "
 	    "readback_hz=%u mhz_x100=%u probe=%d set=%d pass=%d",
 	    boot_hz, (unsigned)WIFI_CPU_HZ, readback_hz, mhz_x100,
 	    probe, set_ret, pass);
@@ -2264,8 +2257,7 @@ runner(void *arg)
 	int ok = 1;
 
 	(void)arg;
-	uart_early_puts("wifi-tput: boot\n");
-	usb_console_line("wifi-tput: boot pool=%d/%d/%d soak=%d ladder=%d "
+	WLOG_ALWAYS("wifi-tput: boot pool=%d/%d/%d soak=%d ladder=%d "
 	    "skbq=%d usbpoll=%d usbrecover=%d freeze=%d geochk=%d "
 	    "seam=%d skbhold=%d stab=%d stallsnap=%d urblebger=%d "
 	    "stopprobe=%d schedobs=%d urbprobe=%d pingsoak=%d "
@@ -2281,16 +2273,16 @@ runner(void *arg)
 	/* The CPU scenario is part of the measurement identity: record what the
 	 * firmware delivered before any radio/stack work can hide it. */
 	if (wifi_cpu_setup() != 0) {
-		usb_console_line("wifi-tput: END ok=0 reason=cpu");
+		WLOG_ALWAYS("wifi-tput: END ok=0 reason=cpu");
 		park();
 	}
 
 	if (wifi_sta_attach("wifi-tput") != 0) {
-		usb_console_line("wifi-tput: END ok=0 reason=attach");
+		WLOG_ALWAYS("wifi-tput: END ok=0 reason=attach");
 		park();
 	}
 	if (wifi_sta_netif_up("wifi-tput") != 0) {
-		usb_console_line("wifi-tput: END ok=0 reason=netif");
+		WLOG_ALWAYS("wifi-tput: END ok=0 reason=netif");
 		park();
 	}
 #if WIFI_USBRECOVER_LATE && !WIFI_BACKEND_CHERRYUSB
@@ -2301,9 +2293,9 @@ runner(void *arg)
 	 * kill+deliver handoff the ADR-0008 residual lives on.
 	 */
 	if (lkpi_usb_libusb_recover_late_enable(1) == 0)
-		usb_console_line("wifi-tput: late recover arm on");
+		WLOG_INFO("wifi-tput: late recover arm on");
 	else
-		usb_console_line("wifi-tput: late recover arm unavailable");
+		WLOG_INFO("wifi-tput: late recover arm unavailable");
 #endif
 #if WIFI_FREEZE
 	/* The independent witness starts before the load so its line is the
@@ -2315,7 +2307,7 @@ runner(void *arg)
 	 * verdict. */
 	if (wifi_sta_ping("wifi-tput", 10u, 56u, 1000u, &ping) != 0 ||
 	    ping.rx != 10u) {
-		usb_console_line("wifi-tput: END ok=0 reason=ping");
+		WLOG_ALWAYS("wifi-tput: END ok=0 reason=ping");
 		park();
 	}
 	hb_start();
@@ -2350,7 +2342,7 @@ runner(void *arg)
 	/* The raw-priority sampler starts after the monitor so its first
 	 * heartbeat already has a live monitor counter to compare against. */
 	if (freeze_probe_start() != 0)
-		usb_console_line("PROBE start failed");
+		WLOG_ALWAYS("PROBE start failed");
 #endif
 #if WIFI_PINGSOAK > 0
 	if (ping_soak_run() != 0)
@@ -2366,7 +2358,7 @@ runner(void *arg)
 		if (g_phases[i].kind == TPUT_DOWN && i > 0u &&
 		    g_phases[i - 1u].kind == TPUT_UP) {
 			wifi_sta_ba_start("wifi-tput");
-			usb_console_line("wifi-tput: ba rearm phase=%u "
+			WLOG_INFO("wifi-tput: ba rearm phase=%u "
 			    "settle_ms=%u", i + 1u,
 			    TPUT_BA_REARM_SETTLE_MS);
 			delay_ms(TPUT_BA_REARM_SETTLE_MS);
@@ -2388,7 +2380,7 @@ runner(void *arg)
 #endif
 
 	sample_take(&end);
-	usb_console_line("wifi-tput: final pool skb=%lu/%lu data=%lu/%lu "
+	WLOG_INFO("wifi-tput: final pool skb=%lu/%lu data=%lu/%lu "
 	    "fail=%lu/%lu/%lu heap=%lu/%lu timer_fail=%lu giveup=%lu "
 	    "recovered=%lu", end.pool_skb, end.pool_high_skb,
 	    end.pool_data, end.pool_high_data, end.fail_hdr, end.fail_small,
@@ -2397,7 +2389,7 @@ runner(void *arg)
 #if !WIFI_BACKEND_CHERRYUSB
 	print_lat();
 #endif
-	usb_console_line("wifi-tput: END ok=%d reason=%s", ok,
+	WLOG_ALWAYS("wifi-tput: END ok=%d reason=%s", ok,
 	    ok != 0 ? "phases" : "phase");
 	park();
 }
@@ -2412,12 +2404,12 @@ main(void)
 	};
 
 	uart_early_init();
-	uart_early_puts("wifi-tput: boot\n");
 	if (osKernelInitialize() != osOK)
 		for (;;) { }
 
-	/* create the console line mutex before any task can print */
-	console_line_init();
+	/* create the console sink before any task can print */
+	wifi_log_init();
+	WLOG_ALWAYS("wifi-tput: boot");
 	if (osThreadNew(runner, NULL, &attr) == NULL)
 		for (;;) { }
 	if (osKernelStart() != osOK)

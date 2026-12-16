@@ -33,7 +33,7 @@
 #include "skbuff/skbuff_pool.h"
 #include "skb_hold.h"
 
-void usb_console_line(const char *fmt, ...);
+#include "wifi_log.h"
 
 #ifndef WIFI_GEOCHK
 #define WIFI_GEOCHK	0
@@ -66,7 +66,7 @@ geo_origin(const struct sk_buff *skb)
 		state = "freed";
 	else
 		state = "unknown";
-	usb_console_line("GEO origin skb=%p state=%s ra=0x%lx tick=%lu "
+	WLOG_INFO("GEO origin skb=%p state=%s ra=0x%lx tick=%lu "
 	    "gen=0x%08x owner=%p head=%p data=%p tail=%lu end=%lu len=%lu",
 	    (void *)skb, state, (unsigned long)(uintptr_t)hi.ra, hi.tick,
 	    (unsigned int)hi.gen, (void *)hi.queue, (void *)hi.head,
@@ -94,7 +94,7 @@ geo_note(struct sk_buff *skb, unsigned int len, const char *op, void *ra)
 
 	if (skb == NULL) {
 		if (said_null++ < 4u)
-			usb_console_line("GEO bad op=%s skb=NULL ra=0x%lx",
+			WLOG_INFO("GEO bad op=%s skb=NULL ra=0x%lx",
 			    op, (unsigned long)(uintptr_t)ra);
 		return;
 	}
@@ -104,7 +104,7 @@ geo_note(struct sk_buff *skb, unsigned int len, const char *op, void *ra)
 	addr = (uintptr_t)skb;
 	if (addr < base || addr >= top) {
 		if (said_outside++ < 4u)
-			usb_console_line("GEO bad op=%s skb=%p outside-pool "
+			WLOG_INFO("GEO bad op=%s skb=%p outside-pool "
 			    "ra=0x%lx", op, (void *)skb,
 			    (unsigned long)(uintptr_t)ra);
 		return;
@@ -131,7 +131,7 @@ geo_note(struct sk_buff *skb, unsigned int len, const char *op, void *ra)
 	if ((*said)++ >= 4u)
 		return;
 
-	usb_console_line("GEO bad op=%s skb=%p gen=0x%08x head=%p data=%p "
+	WLOG_INFO("GEO bad op=%s skb=%p gen=0x%08x head=%p data=%p "
 	    "tail=%lu end=%lu len=%lu dlen=%lu q=%p rx=%u next=%p prev=%p "
 	    "truesize=%lu ra=0x%lx",
 	    op, (void *)skb, skb->_gen, (void *)skb->head, (void *)skb->data,

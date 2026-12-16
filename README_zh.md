@@ -138,6 +138,7 @@ used-surface 头；`linuxkpi/` 的 BSD 兼容层不是 GPL。
 - [`docs/DESIGN-RULES.md`](docs/DESIGN-RULES.md) - 本仓刻意不做的事
 - [`docs/PINS.md`](docs/PINS.md) - 每个 pin 与落点
 - [`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) - 精选串口锚点
+- [`docs/LOGGING.md`](docs/LOGGING.md) - 串口行格式、等级与打印点盘点
 - [`docs/HISTORY.md`](docs/HISTORY.md) - 树为什么是现在这个形状
 - [`docs/ARCHIVE-ARMS.md`](docs/ARCHIVE-ARMS.md) - 历史构建开关与今天的映射
 

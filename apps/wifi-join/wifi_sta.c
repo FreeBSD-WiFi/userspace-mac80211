@@ -74,7 +74,8 @@
 static uint8_t g_bssid[6];
 static int g_netif_up;
 
-/* the console/lock, g_dev and g_wiphy live in wifi_radio.c */
+/* g_dev, g_wiphy and the radio probe live in wifi_radio.c; the console sink
+ * lives in wifi_log.c */
 static uint8_t g_ap[6];
 static uint8_t g_sta[6];
 static int g_freq;
@@ -127,12 +128,12 @@ wifi_sta_ba_stop(const char *tag)
 		return;
 	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
 	if (vif == NULL) {
-		usb_console_line("%s: ba stop vif=absent", tag);
+		WLOG_DEBUG("%s: ba stop vif=absent", tag);
 		return;
 	}
 	sta = ieee80211_find_sta(vif, g_bssid);
 	if (sta == NULL) {
-		usb_console_line("%s: ba stop sta=absent", tag);
+		WLOG_DEBUG("%s: ba stop sta=absent", tag);
 		return;
 	}
 	for (tid = 0u; tid < 8u; tid++) {
@@ -140,9 +141,9 @@ wifi_sta_ba_stop(const char *tag)
 
 		if (rc == 0)
 			stopped++;
-		usb_console_line("%s: ba stop tid=%u rc=%d", tag, tid, rc);
+		WLOG_DEBUG("%s: ba stop tid=%u rc=%d", tag, tid, rc);
 	}
-	usb_console_line("%s: ba stopped n=%u", tag, stopped);
+	WLOG_INFO("%s: ba stopped n=%u", tag, stopped);
 }
 
 void
@@ -162,12 +163,12 @@ wifi_sta_ba_start(const char *tag)
 		return;
 	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
 	if (vif == NULL) {
-		usb_console_line("%s: ba vif=absent", tag);
+		WLOG_DEBUG("%s: ba vif=absent", tag);
 		return;
 	}
 	sta = ieee80211_find_sta(vif, g_bssid);
 	if (sta == NULL) {
-		usb_console_line("%s: ba sta=absent", tag);
+		WLOG_DEBUG("%s: ba sta=absent", tag);
 		return;
 	}
 	for (i = 0u; i < 8u; i++) {
@@ -176,9 +177,9 @@ wifi_sta_ba_start(const char *tag)
 
 		if (rc == 0)
 			started++;
-		usb_console_line("%s: ba start tid=%u rc=%d", tag, tid, rc);
+		WLOG_DEBUG("%s: ba start tid=%u rc=%d", tag, tid, rc);
 	}
-	usb_console_line("%s: ba started n=%u", tag, started);
+	WLOG_INFO("%s: ba started n=%u", tag, started);
 }
 #else
 void
@@ -231,7 +232,7 @@ wifi_sta_attach(const char *tag)
 		cfg.freq_mhz = (int)WIFI_STA_AP_FREQ_MHZ;
 		rc = lkpi_sta_start(&cfg);
 		if (rc != 0) {
-			usb_console_line("%s: FAIL E1 supplicant start rc=%d",
+			WLOG_ALWAYS("%s: FAIL E1 supplicant start rc=%d",
 			    tag, rc);
 			return -1;
 		}
@@ -244,23 +245,23 @@ wifi_sta_attach(const char *tag)
 		}
 		lkpi_sta_counts(&eapol_tx, &eapol_rx, &drop, &ptk, &gtk,
 		    &key_fail);
-		usb_console_line("%s: sta state=%d waited_ms=%u", tag, state,
+		WLOG_INFO("%s: sta state=%d waited_ms=%u", tag, state,
 		    waited);
-		usb_console_line("%s: eapol tx=%u rx=%u drop=%u", tag,
+		WLOG_INFO("%s: eapol tx=%u rx=%u drop=%u", tag,
 		    eapol_tx, eapol_rx, drop);
-		usb_console_line("%s: key ptk=%u gtk=%u fail=%u", tag, ptk, gtk,
+		WLOG_INFO("%s: key ptk=%u gtk=%u fail=%u", tag, ptk, gtk,
 		    key_fail);
 		if (!lkpi_sta_ready()) {
-			usb_console_line("%s: FAIL E1 wpa_state=%d", tag, state);
+			WLOG_ALWAYS("%s: FAIL E1 wpa_state=%d", tag, state);
 			return -1;
 		}
 		memset(bssid, 0, sizeof(bssid));
 		(void)lkpi_sta_drv_connected(bssid);
 		memcpy(g_bssid, bssid, 6);
 		freq = lkpi_nl80211_link_freq(g_dev);
-		usb_console_line("%s: PASS E1", tag);
-		usb_console_line("%s: PASS E2", tag);
-		usb_console_line("%s: join done mac=%02x:%02x:%02x:%02x:%02x:%02x "
+		WLOG_ALWAYS("%s: PASS E1", tag);
+		WLOG_ALWAYS("%s: PASS E2", tag);
+		WLOG_ALWAYS("%s: join done mac=%02x:%02x:%02x:%02x:%02x:%02x "
 		    "bssid=%02x:%02x:%02x:%02x:%02x:%02x freq=%d", tag,
 		    g_dev->dev_addr[0], g_dev->dev_addr[1], g_dev->dev_addr[2],
 		    g_dev->dev_addr[3], g_dev->dev_addr[4], g_dev->dev_addr[5],
@@ -278,7 +279,7 @@ wifi_sta_netif_up(const char *tag)
 	if (tag == NULL)
 		return -1;
 	if (g_netif_up) {
-		usb_console_line("%s: netif up already ip=" WIFI_STA_IP,
+		WLOG_INFO("%s: netif up already ip=" WIFI_STA_IP,
 		    tag);
 		/* The NXP path brings the netif up before the supplicant starts
 		 * (the entry needs it); the BA sessions belong after the join,
@@ -288,13 +289,13 @@ wifi_sta_netif_up(const char *tag)
 	}
 	if (lkpi_net_wlan_up(WIFI_STA_IP, WIFI_STA_MASK, WIFI_STA_GW,
 	    mac) != 0) {
-		usb_console_line("%s: FAIL E3 netif up", tag);
+		WLOG_ALWAYS("%s: FAIL E3 netif up", tag);
 		return -1;
 	}
 	wifi_say_tag_mac(tag, "netif up mac=", (const unsigned char *)mac);
-	usb_console_line("%s: netif up ip=" WIFI_STA_IP " mask=" WIFI_STA_MASK,
+	WLOG_ALWAYS("%s: netif up ip=" WIFI_STA_IP " mask=" WIFI_STA_MASK,
 	    tag);
-	usb_console_line("%s: PASS E3", tag);
+	WLOG_ALWAYS("%s: PASS E3", tag);
 	g_netif_up = 1;
 	/* BA after the netdev is up: the 2026-12-13 T2 air round's working
 	 * kick ran at this point (attach + netif up, then the first data),
@@ -316,7 +317,7 @@ wifi_sta_ping(const char *tag, unsigned count, unsigned payload_len,
 		return -1;
 	rc = lkpinetif_net_ping(WIFI_STA_GW, count, payload_len, timeout_ms,
 	    out);
-	usb_console_line("%s: ping tx=%u rx=%u rtt_ms=%u/%u/%u", tag, out->tx,
+	WLOG_ALWAYS("%s: ping tx=%u rx=%u rtt_ms=%u/%u/%u", tag, out->tx,
 	    out->rx, out->rtt_min_ms, out->rtt_avg_ms, out->rtt_max_ms);
 	return rc;
 }

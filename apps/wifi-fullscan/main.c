@@ -33,9 +33,7 @@ int lkpi_nl80211_bss_find(struct wiphy *wiphy, const char *ssid,
 static void
 say_hex(const char *label, unsigned value)
 {
-	uart_early_puts(label);
-	uart_early_put_hex32((uint32_t)value);
-	uart_early_putc('\n');
+	WLOG_INFO("%s%08x", label, value);
 }
 
 static void
@@ -46,29 +44,29 @@ runner(void *arg)
 	int rc, i;
 
 	(void)arg;
-	uart_early_puts("fullscan: ready\n");
+	WLOG_INFO("fullscan: ready");
 	if (wifi_radio_probe("fullscan") != 0) {
-		uart_early_puts("fullscan: FAIL E5 radio bring-up\n");
+		WLOG_ALWAYS("fullscan: FAIL E5 radio bring-up");
 		goto park;
 	}
 	dev = wifi_radio_netdev();
 	wiphy = wifi_radio_wiphy();
 	if (dev == NULL || wiphy == NULL) {
-		uart_early_puts("fullscan: FAIL E5 no netdev/wiphy\n");
+		WLOG_ALWAYS("fullscan: FAIL E5 no netdev/wiphy");
 		goto park;
 	}
 	say_hex("fullscan: wlan0 ifindex=", (unsigned)dev->ifindex);
-	uart_early_puts("fullscan: E5 wiphy/netdev registered\n");
+	WLOG_ALWAYS("fullscan: E5 wiphy/netdev registered");
 
 	if (dev_open(dev) != 0) {
-		uart_early_puts("fullscan: FAIL dev_open\n");
+		WLOG_ALWAYS("fullscan: FAIL dev_open");
 		goto park;
 	}
 	/* Wildcard, all supported channels: no SSID and no FREQUENCIES attr. */
 	rc = lkpi_nl80211_trigger_scan(dev, NULL, 0);
 	say_hex("fullscan: scan rc=", (unsigned)rc);
 	if (rc != 0) {
-		uart_early_puts("fullscan: FAIL scan trigger\n");
+		WLOG_ALWAYS("fullscan: FAIL scan trigger");
 		goto park;
 	}
 
@@ -121,7 +119,7 @@ runner(void *arg)
 		if (slen == 0)
 			strcpy(ssid, "<hidden>");
 
-		usb_console_line("fullscan: bss[%u] ssid=%s bssid=%02x:%02x:%02x:%02x:%02x:%02x freq=%d ch=%d signal=%d priv=%u",
+		WLOG_ALWAYS("fullscan: bss[%u] ssid=%s bssid=%02x:%02x:%02x:%02x:%02x:%02x freq=%d ch=%d signal=%d priv=%u",
 		    count, ssid, pub->bssid[0], pub->bssid[1], pub->bssid[2],
 		    pub->bssid[3], pub->bssid[4], pub->bssid[5], freq_mhz, chan,
 		    pub->signal, (pub->capability & 0x10) != 0);
@@ -129,9 +127,9 @@ runner(void *arg)
 	}
 	say_hex("fullscan: count=", count);
 	if (count > 0)
-		uart_early_puts("fullscan: PASS\n");
+		WLOG_ALWAYS("fullscan: PASS");
 	else
-		uart_early_puts("fullscan: FAIL no BSS\n");
+		WLOG_ALWAYS("fullscan: FAIL no BSS");
 	wifi_radio_usb_zlp("fullscan");
 
 park:
@@ -149,10 +147,10 @@ main(void)
 	};
 
 	uart_early_init();
-	uart_early_puts("fullscan: boot\n");
 	if (osKernelInitialize() != osOK)
 		for (;;) { }
-	console_line_init();
+	wifi_log_init();
+	WLOG_ALWAYS("fullscan: boot");
 	if (osThreadNew(runner, NULL, &attr) == NULL)
 		for (;;) { }
 	if (osKernelStart() != osOK)

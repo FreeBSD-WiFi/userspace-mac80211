@@ -385,6 +385,10 @@ endif
 # case shares it.  When the case itself is wifi-join its own sources are
 # already in APP_SRCS_REL, so only the missing ones are added (another case's
 # main.c is never pulled in).
+# The console/level sink is shared by every case, including the no-radio
+# probe image; it is the symbol the BSP USB stack's console binds to.
+LOG_SRCS := wifi-join/wifi_log.c
+APP_SRCS_REL += $(filter-out $(APP_SRCS_REL),$(LOG_SRCS))
 ifeq ($(CONFIG_CASE_USES_RADIO),1)
 RADIO_SRCS := wifi-join/wifi_radio.c
 APP_SRCS_REL += $(filter-out $(APP_SRCS_REL),$(RADIO_SRCS))

@@ -1531,7 +1531,7 @@ lkpi_usb_kick(struct lkpi_usb_ep *ep)
 
 			if (bc < 6) {
 				bc++;
-				lkpi_printf(ULOG_ERROR_LEVEL,
+				lkpi_printf(ULOG_DEBUG_LEVEL,
 				    "BC: kick claim addr=0x%02x pipe=0x%08x len=%u\n",
 				    ep->ep_addr, (unsigned)urb->pipe,
 				    (unsigned)urb->transfer_buffer_length);
@@ -1552,7 +1552,7 @@ lkpi_usb_kick(struct lkpi_usb_ep *ep)
 
 			if (bc < 6) {
 				bc++;
-				lkpi_printf(ULOG_ERROR_LEVEL,
+				lkpi_printf(ULOG_DEBUG_LEVEL,
 				    "BC: kick submit addr=0x%02x ret=%d\n",
 				    ep->ep_addr, ret);
 			}
@@ -1671,7 +1671,7 @@ lkpi_usb_kick(struct lkpi_usb_ep *ep)
 
 			if (bc < 6) {
 				bc++;
-				lkpi_printf(ULOG_ERROR_LEVEL,
+				lkpi_printf(ULOG_DEBUG_LEVEL,
 				    "BC: kick claim addr=0x%02x pipe=0x%08x len=%u\n",
 				    ep->ep_addr, (unsigned)urb->pipe,
 				    (unsigned)urb->transfer_buffer_length);
@@ -1692,7 +1692,7 @@ lkpi_usb_kick(struct lkpi_usb_ep *ep)
 
 			if (bc < 6) {
 				bc++;
-				lkpi_printf(ULOG_ERROR_LEVEL,
+				lkpi_printf(ULOG_DEBUG_LEVEL,
 				    "BC: kick submit addr=0x%02x ret=%d\n",
 				    ep->ep_addr, ret);
 			}
@@ -2371,7 +2371,7 @@ usb_free_urb(struct urb *urb)
 	/* trace-gated: once a receive path flows this fires per completed
 	 * frame and swamps the console */
 	if (lkpi_usb_trace)
-		lkpi_printf(ULOG_DEBUG_LEVEL, "usbkpi: free_urb %p id=%u refs %d\n",
+		lkpi_printf(ULOG_VERBOSE_LEVEL, "usbkpi: free_urb %p id=%u refs %d\n",
 		    (void *)urb, urb->_alloc_id, urb->_refs);
 	/* the seam guard: a released pointer (or one this seam never
 	 * handed out) is named and refused before any field is read */
@@ -2634,7 +2634,7 @@ usb_submit_urb(struct urb *urb, gfp_t mem_flags)
 		lkpi_usb_start();
 
 	if (lkpi_usb_trace)
-		lkpi_printf(ULOG_DEBUG_LEVEL, "usb: urb#%u ep%02x len%u\n",
+		lkpi_printf(ULOG_VERBOSE_LEVEL, "usb: urb#%u ep%02x len%u\n",
 		    ++lkpi_usb_trace_n,
 		    usb_pipeendpoint(urb->pipe) |
 		    (usb_pipein(urb->pipe) ? 0x80 : 0),

@@ -33,7 +33,7 @@
 #include "freeze_probe.h"
 #include "stab_probe.h"
 
-void usb_console_line(const char *fmt, ...);
+#include "wifi_log.h"
 
 #ifndef WIFI_STAB
 #define WIFI_STAB	0
@@ -119,7 +119,7 @@ stab_flush(void)
 		if (!e->armed)
 			continue;
 		e->armed = 0u;
-		usb_console_line("STAB open ra=0x%lx tick=%lu nest=%u "
+		WLOG_INFO("STAB open ra=0x%lx tick=%lu nest=%u "
 		    "portnest=%llu daif=%02llx->%02llx task=%s",
 		    (unsigned long)(uintptr_t)e->ra, e->tick, e->in_crit,
 		    (unsigned long long)e->portnest,
