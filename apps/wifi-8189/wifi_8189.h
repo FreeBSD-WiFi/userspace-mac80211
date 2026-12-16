@@ -96,6 +96,11 @@ void	wifi_8189_diag(const char *tag);
 /* Throughput case: six 30 s interleaved TCP windows after the WPA2 join. */
 int	wifi_8189_tput_run(const char *tag, struct wifi_8189_link *link);
 
+/* Throughput measurement scenario: request the profile's CPU OPP before radio
+ * work and report the boot/requested/readback/measured clocks.  Returns 0 when
+ * the request succeeded (or the profile asks for the boot OPP). */
+int	wifi_8189_cpu_setup(void);
+
 /* AP cases: bring the AP up, print the wifi-ap: anchors (A1/A2/A3) and, when
  * CONFIG_AP_STOP_AFTER_A3 is off, run the AP six-phase throughput table. */
 int	wifi_8189_ap_run(const char *tag);

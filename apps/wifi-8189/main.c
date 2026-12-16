@@ -119,6 +119,10 @@ runner(void *arg)
 	WLOG_ALWAYS("%s: PASS WPA2", g_tag);
 	park();
 #elif defined(CONFIG_CASE_8189_TPUT)
+	if (wifi_8189_cpu_setup() != 0) {
+		WLOG_ALWAYS("wifi-tput: END ok=0 reason=cpu");
+		park();
+	}
 	rc = wifi_8189_attach(g_tag, &link, 0);
 	if (rc != 0) {
 		WLOG_ALWAYS("%s: FAIL ATTACH", g_tag);
