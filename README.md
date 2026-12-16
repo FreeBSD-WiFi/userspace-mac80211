@@ -39,9 +39,10 @@ directly; it is used for A/B comparison, not as the main line.
 
 ## Status
 
-Measured on the reference bench (RK3568 E4AP5G1-ITX, RTL8822BU `0bda:b82c`,
-5 GHz AP).  The full transcripts are kept outside this repository; the excerpt
-in [`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) shows the anchors.
+Measured on the reference bench (RK3568 E4AP5G1-ITX) with both supported
+chips: RTL8822BU `0bda:b82c` on the 5 GHz AP and RTL8821CU on the 2.4 GHz/HT20
+AP.  The full transcripts are kept outside this repository; the excerpt in
+[`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) shows the anchors.
 
 | Image | Device | State | Measured |
 |---|---|---|---|
@@ -55,12 +56,34 @@ in [`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) shows the anchors.
 | `rk3568-8821cu-join` | RTL8821CU | scan, WPA2 join, netif, ping, ZLP witness | 2/2 cold boots; PASS (join), ping 20/20, TCP 30 s, ZLP 1/1 |
 | `rk3568-8821cu-ap` / `-ap-wpa2` | RTL8821CU | 2.4 GHz AP hostapd | open/WPA2: each 1/1 PASS with client PS off (`soak 360/360`); default client PS soak fails; 2/2 not complete; see `docs/devices/rtl8821cu.md` |
 | `rk3568-8821cu-tput` / `-tput-down` | RTL8821CU | 2.4 GHz / HT20 throughput | 360 s downlink 2/2: 40.26/39.17 Mbit/s = 110.0% of same-day Linux GT (36.09); uplink 10.79 = 43.3%, and the down+up soak hits the KPI drain fatal in up; see the 2026-12-15 tput RUN |
+| `rk3568-8821cu-tput-phases-upba` (diagnostic) | RTL8821CU | 2.4 GHz / HT20, depth4 EHCI shared-QH + BA | 2/2 clean: down 40.12/41.52 Mbit/s = 111-115% of same-day Linux GT (36.09); up median 17.12/18.04, best clean phase 19.63; strict 90% up target (22.43) not met; see the 2026-12-16 RUN |
 
 Known limitation: the access point occasionally does not aggregate the
-downlink for this client (a driver/AP-side behaviour recorded during the
-throughput work).  When it happens the downlink sits at 42-45 Mbit/s; the
+downlink for the RTL8822BU client (a driver/AP-side behaviour recorded during
+the throughput work).  When it happens the downlink sits at 42-45 Mbit/s; the
 throughput image still passes its acceptance window, and the number is reported
 as measured.
+
+## Throughput
+
+Same-day Linux ground truth on the reference bench (iperf, same AP):
+RTL8822BU on 5 GHz **85.67 Mbit/s down / 95.81 up**; RTL8821CU on 2.4 GHz/HT20
+**36.09 down / 24.92 up**.  The 90% targets are 77.10/86.23 and 32.48/22.43
+respectively.
+
+| Chip | Link / backend | Down | Up | vs 90% target |
+|---|---|---|---|---|
+| RTL8822BU | 5 GHz, xHCI, libusb | best delivery down **76.4** = 89.2% of GT (the down side was clean; that boot's up window was bench-INVALID; clean 360/360 boots 42.1-45.6 when the AP does not aggregate TID 0) | delivery **28.5-30.4** = 29.7-31.8% of GT | down close (89.2%), up far |
+| RTL8821CU | 2.4 GHz/HT20, EHCI, libusb depth4 shared QH + BA | **40.1-41.5** = 111-115% of GT | median **17.1-18.0**, best clean phase **19.6** = 69-79% of GT | down pass, up short |
+
+The two rows use different bands/APs and different same-day GT denominators,
+so they are not directly comparable.  The RTL8821CU depth1 delivery image
+(`rk3568-8821cu-tput`) measures 10.79 Mbit/s up (43.3% of GT) and hits the
+KPI-drain fatal in the down+up soak; the RTL8821CU row above is the committed
+depth4 shared-QH profile (`rk3568-8821cu-tput-phases-upba`).  A
+BA-rearm variant reached 20.32 Mbit/s in one uplink phase, but it hit the
+same fatal and is not a deliverable.  The strict 90% uplink target is still
+open.
 
 ## Supported configurations
 
