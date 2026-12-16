@@ -112,12 +112,12 @@ external/                    仅拉取的固件（gitignored，永不提交）
 | 命令 | 覆盖什么 | 需要 |
 |---|---|---|
 | `./make.rtos check-static` | 配置重生、许可边界、no-D 规则、文档门、profile 表 | 只要 python3 |
-| `./make.rtos check` | 上述 + closure（undefined 白名单）+ host 测试 + 已构建镜像的门 | 外部树、工具链 |
+| `./make.rtos check` | 上述 + closure（undefined 白名单）+ host 测试 + 已构建镜像的门 | BSP、固件、工具链 |
 | `tools/ci.sh full` | 第一方 profile 的干净构建矩阵、镜像门、复现性 | 实验室 |
 | bench harness | 板上测量 | 台架，在仓外 |
 
-公开 CI 跑 `./make.rtos check-static`。完整构建与任何板上数字都在实验室侧：外部 pin 与
-station 口令不在本仓。见 [`docs/TESTING.md`](docs/TESTING.md)。
+公开 CI 跑 `./make.rtos check-static`。完整构建与任何板上数字都在实验室侧：BSP、固件
+与 station 口令不在本仓。见 [`docs/TESTING.md`](docs/TESTING.md)。
 
 ## 许可
 
