@@ -9,7 +9,7 @@
  * one-tick callout instead). Without this hook jiffies stays 0: mac80211's
  * MLME time comparisons then never see a timeout, the association timer
  * re-arms at the 1 ms clamp forever, and the assoc never leaves. The defect
- * and its mechanism are recorded in external/linuxkpi/linuxkpi_core.c next to
+ * and its mechanism are recorded in linuxkpi/linuxkpi_core.c next to
  * lkpi_tick_advance() ("2026-11-11 C5-open").
  *
  * The BSP's FreeRTOSConfig enables configUSE_TICK_HOOK and exports a weak

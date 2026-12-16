@@ -27,7 +27,7 @@ The two `../hostap_*.c` files stay in the Linux/KPI world (`linuxkpi_core.h`,
 `net/cfg80211.h`); the files in this directory carry hostap's headers and the
 NXP OSA shims and are compiled in their own flag world (see the Makefile's
 `HOSTAP_CFLAGS`).  The two worlds meet only through the plain-C headers in
-`external/linuxkpi/include/linux80211/` (`hostap_ap.h`, `hostap_drv.h`,
+`linuxkpi/include/linux80211/` (`hostap_ap.h`, `hostap_drv.h`,
 `sta_drv.h`, `sta_wpa.h`) and `ports/netdev/lkpinetif_seam.h`.
 
 The imported tree is unchanged except for

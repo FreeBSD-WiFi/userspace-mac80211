@@ -2,7 +2,7 @@
 /*
  * lkpi_usb_libusb.c - lkpi_usb_be_ops over the BSP libusb API.
  *
- * The engine (external/linuxkpi/bus/usb.c) owns urbs and deferred
+ * The engine (linuxkpi/bus/usb.c) owns urbs and deferred
  * completions; this backend only moves one transfer and reports its outcome.
  * The one subtle rule is the completion handoff: a driver's completion may
  * resubmit the same endpoint, so the slot is freed for the next submit only

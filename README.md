@@ -7,9 +7,11 @@ on an RK3568 board.
 
 This repository is the radio-stack half of the project.  The GPL wireless stack
 and driver are not part of it: they are fetched from their pins into an ignored
-`external/` directory and linked into the final image.  The board support
-package, USB host controller ports and the upstream CherryUSB checkout live in
-the sibling BSP repository.
+`external/` directory and linked into the final image.  The BSD LinuxKPI
+compatibility layer and its 18 GPL used-surface headers are maintained in-tree
+(`linuxkpi/`, `linuxkpi-gpl/`).  The board support package, USB host
+controller ports and the upstream CherryUSB checkout live in the sibling BSP
+repository.
 
 New to this repository?  Start with [`SETUP.md`](SETUP.md): it lists every
 repository, branch and pin, and `tools/setup-dev.sh` clones the BSP and the
@@ -22,7 +24,7 @@ first image in one command.
 GPL components (fetched at pins, not in this repository)
   cfg80211 + mac80211 + rtw88
         | Linux kernel API
-BSD LinuxKPI compatibility layer (fetched at a pin)
+BSD LinuxKPI compatibility layer (maintained in linuxkpi/)
   core/netdev/skb + the USB engine
         | lkpi_usb_be_ops   <- the stable seam this repository owns
 this repository (BSD-3-Clause)
@@ -114,8 +116,8 @@ Prerequisites:
 - `aarch64-none-elf-gcc` toolchain on `PATH`;
 - the BSP repository checked out as a sibling of this repository (or `BSP=<dir>`);
 - the external trees materialized from their pins:
-  `tools/fetch-linux.sh` (Linux wireless stack), `tools/fetch-linuxkpi.sh`
-  (BSD compatibility layer), `tools/fetch-firmware.sh` (firmware blob);
+  `tools/fetch-linux.sh` (Linux wireless stack) and
+  `tools/fetch-firmware.sh` (firmware blob); the LinuxKPI layer is in-tree;
 - a station passphrase file for the join/throughput images: `build/sta_psk`
   (mode 0600) or `STA_PSK_FILE=<path>`.  It is a build input and is never
   committed.
@@ -144,7 +146,8 @@ ports/                       first-party adapters: libusb, netdev, freertos glue
 apps/                        one directory per case; shared station bring-up lives in wifi-join/
 tests/host/                  host-side regression (supplicant crypto/4-way, libusb backend)
 manifests/                   source pins, the fixed stack feature set, closure allow-lists, firmware hash
-patches/linuxkpi/            recorded patch series for the fetched BSD compatibility layer
+linuxkpi/                    maintained BSD LinuxKPI compatibility layer
+linuxkpi-gpl/                its 18 GPL used-surface headers (GPL-2.0, see COPYING)
 tools/                       fetch/verify/patch/closure/image gates, generators and checks
 external/                    fetched trees, firmware (gitignored; never committed)
 ```
@@ -184,7 +187,8 @@ First-party code is BSD-3-Clause ([`LICENSE`](LICENSE)).  [`LICENSES.md`](LICENS
 lists every unit, the external pins and their licences.  The GPL wireless stack
 and driver are fetched from their pins, never committed, and linked into the
 final image; the licence of that image depends on the components a user chooses
-to link.  Nothing in this repository is GPL.
+to link.  The only GPL files in this repository are the 18 used-surface headers
+under `linuxkpi-gpl/`; the BSD compatibility layer in `linuxkpi/` is not GPL.
 
 ## Documentation
 
@@ -205,5 +209,7 @@ to link.  Nothing in this repository is GPL.
 ## Contributing
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md).  In short: one profile per change,
-no `-D` on a command line, no GPL or vendor binaries in git, commits prefixed
-with `wifi:`, `docs:`, `runs:` or `skills:`.
+no `-D` on a command line, no GPL wireless-stack source or vendor binaries in
+git, commits prefixed
+with `wifi:`, `docs:`, `runs:` or `skills:`.  The tracked GPL exception is
+limited to `linuxkpi-gpl/`.

@@ -6,8 +6,9 @@
 # From a fresh clone of rtos-wifi-stack this:
 #   * clones the sibling cherryusb_rk3568 BSP (branch dev),
 #   * materializes the pinned CherryUSB tree inside it,
-#   * clones the pinned Linux, freewificam and CherryUSB reference checkouts,
-#   * fetches the Linux wireless stack, BSD LinuxKPI and the firmware blobs,
+#   * clones the pinned Linux and CherryUSB reference checkouts,
+#   * fetches the Linux wireless stack and the firmware blobs (the BSD LinuxKPI
+#     layer and its GPL used-surface overlay are in this repository),
 #   * installs the pinned xPack aarch64-none-elf-gcc when no cross compiler
 #     is on PATH (or uses AARCH64_CROSS_PATH),
 #   * installs the WPA2 passphrase as build/sta_psk when asked, and
@@ -39,13 +40,11 @@ FIRMWARE_DIR=""
 
 BSP_BRANCH="${BSP_BRANCH:-dev}"
 LINUX_BRANCH="${LINUX_BRANCH:-v7.3-rc2}"
-FREEWIFICAM_BRANCH="${FREEWIFICAM_BRANCH:-linux-dev}"
 CHERRYUSB_BRANCH="${CHERRYUSB_BRANCH:-master}"
 
 # Source pins.  These are the same values recorded in docs/PINS.md and in the
 # fetch scripts; a move must update all three in one change.
 LINUX_PIN="${LINUX_PIN:-b98a1dfd4661670b9e16d9c74da43e0389ef7e62}"
-FREEWIFICAM_PIN="${FREEWIFICAM_PIN:-57a7fb1307bba0c9b54279d915a348ea9274c009}"
 
 # xPack GNU AArch64 Embedded GCC 13.2.1-1.1 (Linux x86_64), the toolchain the
 # reproducibility checks were run with.  The archive hash is the release asset
@@ -75,7 +74,7 @@ Options:
                             (mode 0600); required for tput/join/WPA2-AP images
   --firmware-dir DIR        copy the two pinned firmware blobs from DIR
                             instead of downloading them
-  --reference-dir DIR       reuse DIR/{linux-upstream,freewificam,CherryUSB}
+  --reference-dir DIR       reuse DIR/{linux-upstream,CherryUSB}
                             checkouts instead of cloning them
   --toolchain-archive FILE  install the pinned xPack archive from a local file
   --no-toolchain            use PATH/AARCH64_CROSS_PATH only; do not download
@@ -88,9 +87,9 @@ Options:
   -h, --help                this help
 
 Environment overrides:
-  BSP_URL, LINUX_URL, FREEWIFICAM_URL, CHERRYUSB_URL
-  BSP_BRANCH, LINUX_BRANCH, FREEWIFICAM_BRANCH, CHERRYUSB_BRANCH
-  LINUX_PIN, FREEWIFICAM_PIN
+  BSP_URL, LINUX_URL, CHERRYUSB_URL
+  BSP_BRANCH, LINUX_BRANCH, CHERRYUSB_BRANCH
+  LINUX_PIN
   GIT_TERMINAL_PROMPT=1     allow an interactive git credential prompt
 
 Examples:
@@ -172,7 +171,6 @@ if [ -z "$GH_BASE" ]; then
 fi
 BSP_URL="${BSP_URL:-$GH_BASE/cherryusb_rk3568.git}"
 LINUX_URL="${LINUX_URL:-$GH_BASE/linux.git}"
-FREEWIFICAM_URL="${FREEWIFICAM_URL:-$GH_BASE/freewificam.git}"
 CHERRYUSB_URL="${CHERRYUSB_URL:-$GH_BASE/CherryUSB.git}"
 
 say "workspace: $WORKDIR"
@@ -275,17 +273,14 @@ check_reference_pin() {
 
 if [ -n "$REFERENCE_DIR" ]; then
 	check_reference_pin linux-upstream "$REF_ROOT/linux-upstream" "$LINUX_PIN"
-	check_reference_pin freewificam "$REF_ROOT/freewificam" "$FREEWIFICAM_PIN"
 	check_reference_pin CherryUSB "$REF_ROOT/CherryUSB" "$CHERRYUSB_PIN"
 else
 	ensure_pinned linux-upstream "$LINUX_URL" "$LINUX_BRANCH" "$LINUX_PIN" \
 		"$REF_ROOT/linux-upstream" 1
-	ensure_pinned freewificam "$FREEWIFICAM_URL" "$FREEWIFICAM_BRANCH" \
-		"$FREEWIFICAM_PIN" "$REF_ROOT/freewificam" 0
 	ensure_pinned CherryUSB "$CHERRYUSB_URL" "$CHERRYUSB_BRANCH" \
 		"$CHERRYUSB_PIN" "$REF_ROOT/CherryUSB" 0
 fi
-say "references: linux=$LINUX_PIN freewificam=$FREEWIFICAM_PIN cherryusb=$CHERRYUSB_PIN"
+say "references: linux=$LINUX_PIN cherryusb=$CHERRYUSB_PIN"
 
 # --- cross toolchain --------------------------------------------------------
 TOOLCHAIN_BIN=""
@@ -347,11 +342,8 @@ else
 fi
 
 # --- external trees and firmware -------------------------------------------
-say "fetching Linux wireless stack, BSD LinuxKPI and firmware"
+say "fetching Linux wireless stack and firmware"
 "$STACK/tools/fetch-linux.sh" --from "$REF_ROOT/linux-upstream"
-"$STACK/tools/fetch-linuxkpi.sh" --from "$REF_ROOT/freewificam"
-"$STACK/tools/fetch-linuxkpi.sh" --check --from "$REF_ROOT/freewificam"
-"$STACK/tools/apply-linuxkpi-patches.sh"
 if [ -n "$FIRMWARE_DIR" ]; then
 	"$STACK/tools/fetch-firmware.sh" --from "$FIRMWARE_DIR"
 else
@@ -359,7 +351,6 @@ else
 fi
 
 "$STACK/tools/fetch-linux.sh" --check
-"$STACK/tools/apply-linuxkpi-patches.sh" --check --from "$REF_ROOT/freewificam"
 "$STACK/tools/fetch-firmware.sh" --check
 "$BSP/tools/fetch_cherryusb.sh" --check
 
@@ -377,7 +368,6 @@ fi
 
 # --- build -----------------------------------------------------------------
 export BSP
-export LINUXKPI_SRC="$REF_ROOT/freewificam"
 if [ "$DO_BUILD" = 0 ]; then
 	say "environment is ready; --no-build requested"
 else

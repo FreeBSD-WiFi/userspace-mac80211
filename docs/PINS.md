@@ -10,12 +10,15 @@ one-command helper that checks these pins out from a fresh workspace.
 | Component | Source | Pin | Lands in | Licence |
 |---|---|---|---|---|
 | Linux wireless stack: `cfg80211`, `mac80211`, `rtw88`, GPL headers | Linux release tree | `b98a1dfd4661670b9e16d9c74da43e0389ef7e62` (v7.3-rc2) | `external/linux/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause) |
-| BSD LinuxKPI compatibility layer | `project_linux_wcam/freewificam` | `57a7fb1307bba0c9b54279d915a348ea9274c009` | `external/linuxkpi/` | BSD-3/Apache-2.0/MIT per file SPDX |
-| GPL used-surface header overlay (18 headers) | same repository | `57a7fb1307bba0c9b54279d915a348ea9274c009` | `external/linuxkpi-gpl/` | GPL-2.0 |
 | `rtw8822b` firmware | linux-firmware (kernel.org) | sha256 `a72da690597bfa99d8eb6fc2ab090d18d8ad92ac2befd35db1c9e3662d8d8418` | `external/firmware/rtw88/rtw8822b_fw.bin` | vendor redistribution terms |
 
+The BSD LinuxKPI compatibility layer is maintained in this repository under
+`linuxkpi/`; its 18 GPL-2.0 used-surface headers are in `linuxkpi-gpl/` with
+the licence text in `linuxkpi-gpl/COPYING`.  They are not fetched and have no
+external pin.  The initial import came from `freewificam@57a7fb1307bb`, but the
+build and the repository no longer depend on freewificam.
+
 The source pins are also recorded in `manifests/pins.md`; the per-file
-disposition of the compatibility layer is in `manifests/linuxkpi.tsv`; the
 firmware hash is in `manifests/firmware.sha256`.
 
 ## Vendored, committed
@@ -44,13 +47,13 @@ never depends on remembering which BSP checkout was next to it.
 
 ```sh
 tools/fetch-linux.sh --check
-tools/fetch-linuxkpi.sh --check
 tools/fetch-firmware.sh --check
-tools/apply-linuxkpi-patches.sh --check
 tools/check-nxp-hostap.sh
 ```
 
-The first four run in `tools/ci.sh full` and in the lab gate; the last one also
-runs in `make check` and `check-static` (it needs no external tree).  A tree
-that does not match its pin (or the pin plus the recorded patch series) fails
-the check, and the build is not allowed to proceed on it.
+The external-tree checks run in `tools/ci.sh full` and in the lab gate; the
+licence boundary check (`tools/check-license.sh`) verifies the in-tree
+LinuxKPI and its GPL overlay; `check-nxp-hostap.sh` also runs in `make check`
+and `check-static` (it needs no external tree).  A tree that does not match
+its pin (or the recorded external bytes) fails the check, and the build is
+not allowed to proceed on it.

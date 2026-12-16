@@ -20,8 +20,10 @@ installs a cross compiler if none is on `PATH`, builds the default
 
 ## 1. Repositories and pins
 
-There are three repositories and two fetched source references.  Only this
-repository is cloned by hand; `tools/setup-dev.sh` handles the rest.
+There are two repositories and two fetched source references.  Only this
+repository is cloned by hand; `tools/setup-dev.sh` handles the rest.  The BSD
+LinuxKPI compatibility layer and its 18 GPL used-surface headers are maintained
+in this repository (`linuxkpi/`, `linuxkpi-gpl/`) and are not fetched.
 
 | Repository | Default URL | Branch | Pin / identity | Role |
 |---|---|---|---|---|
@@ -29,7 +31,6 @@ repository is cloned by hand; `tools/setup-dev.sh` handles the rest.
 | `cherryusb_rk3568` | `https://github.com/KevinACoder/cherryusb_rk3568.git` | `dev` | `dev` head | BSP, board glue, FreeRTOS/lwIP platform, CherryUSB patches |
 | `CherryUSB` | `https://github.com/KevinACoder/CherryUSB.git` | `master` | `8de1d6a62735cb9e830162a7a019993a3602a6d1` from the BSP `PIN` | upstream USB host stack; materialized inside the BSP |
 | `linux` | `https://github.com/KevinACoder/linux.git` | `v7.3-rc2` | `b98a1dfd4661670b9e16d9c74da43e0389ef7e62` | GPL wireless stack (`cfg80211`, `mac80211`, `rtw88`, GPL headers) |
-| `freewificam` | `https://github.com/KevinACoder/freewificam.git` | `linux-dev` | `57a7fb1307bba0c9b54279d915a348ea9274c009` | BSD LinuxKPI compatibility layer and its GPL used-surface overlay |
 | `linux-firmware` | fetched files from `git.kernel.org` | n/a | sha256 in `manifests/firmware.sha256` | `rtw8822b_fw.bin` and `rtw8821c_fw.bin`; no git clone |
 
 Notes:
@@ -50,15 +51,18 @@ Notes:
 ### Dependency graph
 
 ```text
-rtos-wifi-stack  (Kconfig, ports/, apps/, tools/)
+rtos-wifi-stack  (Kconfig, linuxkpi/, linuxkpi-gpl/, ports/, apps/, tools/)
   |--- sibling BSP: cherryusb_rk3568  (platform/, boards, build gates)
   |       `--- CherryUSB             (upstream checkout + BSP patches)
   |--- linux                         (cfg80211 + mac80211 + rtw88 + GPL headers)
   |       `--- external/linux        (sparse checkout at the pin)
-  |--- freewificam                   (BSD LinuxKPI + 18-header GPL overlay)
-  |       `--- external/linuxkpi     (materialized by split-linuxkpi.sh)
   `--- linux-firmware                (two firmware blobs)
 ```
+
+The LinuxKPI layer is part of the repository: `linuxkpi/` is the BSD
+compatibility layer and `linuxkpi-gpl/` is its 18-header GPL-2.0 used-surface
+overlay.  Freewificam is no longer a dependency; its `57a7fb13` face is only
+the recorded initial-import provenance.
 
 The stack is configured by `configs/<profile>.defconfig`.  A build first asks
 the BSP for `libbsp.a` with a small handshake, then links the KPI, GPL and
@@ -111,15 +115,14 @@ What it does, in order:
 1. checks host tools (and installs the apt line only with `--install-deps`);
 2. clones `cherryusb_rk3568` as a sibling of this checkout if it is missing,
    on branch `dev` (or uses `--bsp-dir` / an existing `BSP`);
-3. clones the `linux`, `freewificam` and `CherryUSB` references under
+3. clones the `linux` and `CherryUSB` references under
    `<workspace>/reference/` if they are missing, or reuses an existing
    checkout at the pinned commit; fetches a missing pin by commit when the
    remote allows it;
 4. installs the cross compiler when needed (section 2);
 5. materializes `cherryusb/` in the BSP with the recorded BSP patch series;
-6. runs the three fetch/materialize scripts:
+6. runs the two fetch/materialize scripts:
    - `tools/fetch-linux.sh --from <reference/linux-upstream>`
-   - `tools/fetch-linuxkpi.sh --from <reference/freewificam>`
    - `tools/fetch-firmware.sh`
 7. installs `--sta-psk-file` (if given) as `build/sta_psk` with mode 0600;
 8. runs `./make.rtos check-static` and `./make.rtos check PROFILE=<profile>`,
@@ -134,7 +137,6 @@ The default workspace is the parent of this checkout:
     cherryusb/                     materialized upstream + BSP patches
   reference/
     linux-upstream/                pinned Linux reference (git)
-    freewificam/                   pinned freewificam reference (git)
     CherryUSB/                     pinned CherryUSB reference (git)
   toolchain/                       only if the script downloaded the compiler
 ```
@@ -164,7 +166,7 @@ with `--force` to remove and re-materialize it.
 | `--profile NAME` | profile to build and check (default `rk3568-8822bu-scan`) |
 | `--sta-psk-file FILE` | install the WPA2 passphrase as `build/sta_psk` (0600) |
 | `--firmware-dir DIR` | copy the two firmware blobs from `DIR` instead of downloading |
-| `--reference-dir DIR` | reuse existing `linux-upstream`, `freewificam`, `CherryUSB` checkouts under `DIR` |
+| `--reference-dir DIR` | reuse existing `linux-upstream`, `CherryUSB` checkouts under `DIR` |
 | `--toolchain-archive FILE` | install the pinned xPack archive from a local file |
 | `--no-toolchain` | do not download a compiler; require one on `PATH`/`AARCH64_CROSS_PATH` |
 | `--no-build` | fetch and verify, stop before building |
@@ -172,7 +174,7 @@ with `--force` to remove and re-materialize it.
 | `--ssh` | use `git@github.com:KevinACoder/...` clone URLs for private repositories |
 | `--force` | replace a stale BSP `cherryusb/` materialization |
 
-`BSP_URL`, `LINUX_URL`, `FREEWIFICAM_URL`, `CHERRYUSB_URL` and the branch/pin
+`BSP_URL`, `LINUX_URL`, `CHERRYUSB_URL` and the branch/pin
 variables can also be overridden from the environment.  HTTPS clone failures
 are reported immediately; set `GIT_TERMINAL_PROMPT=1` if you want git's
 interactive credential prompt instead.
@@ -197,11 +199,6 @@ git -C reference/linux-upstream sparse-checkout set \
 git -C reference/linux-upstream checkout --detach \
   b98a1dfd4661670b9e16d9c74da43e0389ef7e62
 
-git clone --depth 1 --branch linux-dev --single-branch \
-  https://github.com/KevinACoder/freewificam.git reference/freewificam
-git -C reference/freewificam checkout --detach \
-  57a7fb1307bba0c9b54279d915a348ea9274c009
-
 git clone --depth 1 --branch master --single-branch \
   https://github.com/KevinACoder/CherryUSB.git reference/CherryUSB
 git -C reference/CherryUSB checkout --detach \
@@ -211,15 +208,11 @@ git -C reference/CherryUSB checkout --detach \
 ../cherryusb_rk3568/tools/fetch_cherryusb.sh \
   --from reference/CherryUSB
 tools/fetch-linux.sh --from reference/linux-upstream
-tools/fetch-linuxkpi.sh --from reference/freewificam
-tools/fetch-linuxkpi.sh --check --from reference/freewificam
-tools/apply-linuxkpi-patches.sh
 tools/fetch-firmware.sh
 
 # 4. Verify every pin and the licence boundary
 ../cherryusb_rk3568/tools/fetch_cherryusb.sh --check
 tools/fetch-linux.sh --check
-tools/apply-linuxkpi-patches.sh --check --from reference/freewificam
 tools/fetch-firmware.sh --check
 
 # 5. Build and gate one profile
@@ -295,7 +288,6 @@ fails with an explicit message in two cases:
   git -C cherryusb_rk3568       push origin dev
   git -C rtos-wifi-stack        push origin dev
   git -C linux-upstream         push <remote> v7.3-rc2       # b98a1dfd...
-  git -C freewificam            push github linux-dev        # 57a7fb13...
   # CherryUSB master at 8de1d6a6 is the public upstream pin
   ```
 

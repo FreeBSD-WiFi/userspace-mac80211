@@ -26,8 +26,8 @@ never committed here.
 ```
 
 `./make.rtos check-static` is what public CI runs.  The full gate needs the
-fetched external trees (`tools/fetch-linux.sh`, `tools/fetch-linuxkpi.sh`,
-`tools/fetch-firmware.sh`) and the `aarch64-none-elf-*` toolchain, so it runs in
+fetched external trees (`tools/fetch-linux.sh`, `tools/fetch-firmware.sh`) and
+the `aarch64-none-elf-*` toolchain, so it runs in
 the lab rather than on a public runner.  Board measurements are taken with the
 bench harness and recorded outside this repository.
 
@@ -61,5 +61,6 @@ internal stage identifiers in public files.
 
 By contributing you agree your first-party code is licensed BSD-3-Clause.  Do
 not paste GPL sources, GPL headers or vendor firmware into this repository; the
-external trees are materialized by pins.  See `LICENSES.md` and
-`docs/PATCH-POLICY.md`.
+GPL wireless stack is materialized by pins.  The exception is the 18 GPL-2.0
+used-surface headers in `linuxkpi-gpl/`, which are maintained in-tree.  See
+`LICENSES.md` and `docs/PATCH-POLICY.md`.

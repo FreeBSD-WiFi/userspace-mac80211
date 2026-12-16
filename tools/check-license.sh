@@ -1,11 +1,12 @@
 #!/bin/bash
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# License boundary gate (ADR-0003 / ADR-0005):
+# License boundary gate (ADR-0003 / ADR-0005 / ADR-0013):
 #   1. external/ is never tracked by the stack repo;
-#   2. tracked files carry no GPL SPDX and no GPL source/header path;
-#   3. the extracted BSD LinuxKPI tree (external/linuxkpi) has no GPL file;
-#   4. the old tracked linuxkpi/ (if still present) has no GPL 802.11 header;
+#   2. tracked GPL is confined to linuxkpi-gpl/ (the 18 used-surface headers);
+#      every other tracked file carries no GPL SPDX or GPL source path;
+#   3. the in-tree BSD LinuxKPI tree (linuxkpi/) has no GPL file;
+#   4. the GPL overlay carries its 18 headers and the GPL text;
 #   5. the BSP source tree does not reach into wifi-stack-rtos/.
 set -eu
 
@@ -26,13 +27,20 @@ else
 	note "ok: git ls-files external is empty"
 fi
 
-# 2a) No tracked file declares a GPL SPDX. The GPL tree lives outside git.
+# 2a) Tracked GPL is confined to the used-surface overlay directory.
 if git -C "$ROOT" grep -lIE 'SPDX-License-Identifier:[[:space:]]*GPL' -- . \
 	> /tmp/wifi-gpl-tracked.$$ 2>/dev/null; then
-	bad "tracked file carries a GPL SPDX:"
-	cat /tmp/wifi-gpl-tracked.$$ >&2
+	grep -v '^linuxkpi-gpl/' /tmp/wifi-gpl-tracked.$$ \
+		> /tmp/wifi-gpl-tracked-outside.$$ || true
+	if [ -s /tmp/wifi-gpl-tracked-outside.$$ ]; then
+		bad "tracked file outside linuxkpi-gpl/ carries a GPL SPDX:"
+		cat /tmp/wifi-gpl-tracked-outside.$$ >&2
+	else
+		note "ok: tracked GPL is confined to linuxkpi-gpl/"
+	fi
+	rm -f /tmp/wifi-gpl-tracked-outside.$$
 else
-	note "ok: tracked files carry no GPL SPDX"
+	note "ok: no tracked file carries a GPL SPDX"
 fi
 rm -f /tmp/wifi-gpl-tracked.$$
 
@@ -47,46 +55,24 @@ else
 fi
 rm -f /tmp/wifi-gpl-paths.$$
 
-# 3) The extracted BSD KPI tree contains no GPL file.
-if [ -d "$ROOT/external/linuxkpi" ]; then
-	if grep -rlE 'SPDX-License-Identifier:[[:space:]]*GPL' "$ROOT/external/linuxkpi" \
-		> /tmp/wifi-gpl-linuxkpi.$$ 2>/dev/null; then
-		bad "external/linuxkpi contains GPL:"
-		cat /tmp/wifi-gpl-linuxkpi.$$ >&2
-	else
-		note "ok: external/linuxkpi has no GPL file"
-	fi
-	rm -f /tmp/wifi-gpl-linuxkpi.$$
-	# A tree that carries this repository's recorded patches is verified as
-	# "pin + patches" (the clean-pin check would reject the patched files);
-	# the patches/linuxkpi/ record is then the manifest of the delta.  With
-	# no patches the tree must equal the clean pin manifest exactly.
-	if [ -x "$ROOT/tools/fetch-linuxkpi.sh" ]; then
-		if compgen -G "$ROOT/patches/linuxkpi/*.patch" > /dev/null; then
-			"$ROOT/tools/apply-linuxkpi-patches.sh" --check ||
-				bad "external/linuxkpi is not the pin plus patches/linuxkpi"
-		else
-			"$ROOT/tools/fetch-linuxkpi.sh" --check ||
-				bad "external/linuxkpi does not match manifests/linuxkpi.tsv"
-		fi
-	fi
-elif [ ! -f "$ROOT/manifests/linuxkpi.tsv" ]; then
-	bad "neither external/linuxkpi nor manifests/linuxkpi.tsv exists"
+# 3) The BSD KPI layer is in-tree and contains no GPL; its GPL overlay is
+#    confined to linuxkpi-gpl/ and carries the licence text.
+[ -d "$ROOT/linuxkpi" ] || bad "in-tree linuxkpi/ is missing"
+[ -d "$ROOT/linuxkpi-gpl" ] || bad "in-tree linuxkpi-gpl/ is missing"
+if grep -rlE 'SPDX-License-Identifier:[[:space:]]*GPL' "$ROOT/linuxkpi" \
+	> /tmp/wifi-gpl-linuxkpi.$$ 2>/dev/null; then
+	bad "in-tree linuxkpi/ contains GPL:"
+	cat /tmp/wifi-gpl-linuxkpi.$$ >&2
 else
-	note "note: external/linuxkpi not materialized; manifest only"
+	note "ok: in-tree linuxkpi/ has no GPL file"
 fi
-
-# 4) Transitional: the old tracked linuxkpi/ must not name a GPL stack header.
-if [ -d "$ROOT/linuxkpi" ]; then
-	if grep -rnE "^[[:space:]]*#[[:space:]]*include[[:space:]]*<(net/(cfg80211|mac80211|regulatory)\.h|linux/(ieee80211|nl80211)\.h)>" \
-		"$ROOT/linuxkpi" > /tmp/wifi-gpl-hits.$$ 2>/dev/null; then
-		bad "old linuxkpi/ includes a GPL 802.11 header:"
-		cat /tmp/wifi-gpl-hits.$$ >&2
-	else
-		note "ok: old linuxkpi/ has no GPL 802.11 include"
-	fi
-	rm -f /tmp/wifi-gpl-hits.$$
-fi
+rm -f /tmp/wifi-gpl-linuxkpi.$$
+gpl_headers="$(git -C "$ROOT" ls-files 'linuxkpi-gpl/include/**/*.h' | wc -l | tr -d ' ')"
+[ "$gpl_headers" = 18 ] || bad "linuxkpi-gpl/include must carry the 18 used-surface headers (found $gpl_headers)"
+[ -s "$ROOT/linuxkpi-gpl/COPYING" ] || bad "linuxkpi-gpl/COPYING is missing"
+grep -q 'GNU GENERAL PUBLIC LICENSE' "$ROOT/linuxkpi-gpl/COPYING" ||
+	bad "linuxkpi-gpl/COPYING is not the GPL text"
+note "ok: linuxkpi-gpl/ has $gpl_headers GPL used-surface headers and COPYING"
 
 # 5) BSP must not reach into the stack's sources.
 if grep -rn --exclude-dir=wifi-stack-rtos --include='*.c' --include='*.h' --include='*.S' --include='*.mk' \
@@ -98,14 +84,6 @@ else
 	note "ok: BSP has no wifi-stack-rtos include"
 fi
 rm -f /tmp/wifi-bsp-hits.$$
-
-# 6) The extracted tree records its source pin.
-if [ -f "$ROOT/external/linuxkpi/PIN" ]; then
-	grep -q '^source project_linux_wcam/freewificam$' "$ROOT/external/linuxkpi/PIN" ||
-		bad "external/linuxkpi/PIN has no source"
-	grep -qE '^pin [0-9a-f]{40}$' "$ROOT/external/linuxkpi/PIN" ||
-		bad "external/linuxkpi/PIN has no full pin"
-fi
 
 [ "$fail" = 0 ] && note "license gate: PASS"
 exit "$fail"

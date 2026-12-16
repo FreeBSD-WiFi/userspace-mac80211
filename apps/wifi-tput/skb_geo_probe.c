@@ -9,7 +9,7 @@
  *   invariant refused
  * lines and no further output.  The KPI's refusal line names the class but
  * not the object or the caller; the pool's slot/free_ra fields are private to
- * the BSD face, and editing external/linuxkpi would break the pin check.  So
+ * the in-tree BSD face.  So
  * this is a link-time wrapper instead: --wrap=lkpi_skb_put/push/reserve
  * redirects the GPL/vendor call sites here, this file reads the object's
  * public fields and the caller's return address, and the real function still

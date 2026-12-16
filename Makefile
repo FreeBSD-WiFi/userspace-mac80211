@@ -18,8 +18,8 @@
 #
 # External inputs, never committed:
 #   LINUX_KERNEL_DIR  GPL stack/driver/GPL headers (default external/linux)
-#   LINUXKPI_DIR      BSD-3 LinuxKPI compatibility layer (default external/linuxkpi)
-#   LINUXKPI_GPL_DIR  the 18 used-surface GPL headers (default external/linuxkpi-gpl)
+#   LINUXKPI_DIR      BSD-3 LinuxKPI compatibility layer (default linuxkpi)
+#   LINUXKPI_GPL_DIR  the 18 used-surface GPL headers (default linuxkpi-gpl)
 #   BSP               the BSP repository (default the sibling directory)
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
@@ -30,8 +30,8 @@ BSP ?= $(if $(wildcard $(ROOT)/../cherryusb_rk3568/PIN),$(ROOT)/../cherryusb_rk3
 BSP_FLAGS ?= $(BSP)/build/bsp-flags.mk
 -include $(BSP_FLAGS)
 LINUX_KERNEL_DIR ?= $(ROOT)/external/linux
-LINUXKPI_DIR ?= $(ROOT)/external/linuxkpi
-LINUXKPI_GPL_DIR ?= $(ROOT)/external/linuxkpi-gpl
+LINUXKPI_DIR ?= $(ROOT)/linuxkpi
+LINUXKPI_GPL_DIR ?= $(ROOT)/linuxkpi-gpl
 LINUX := $(LINUX_KERNEL_DIR)
 BUILD ?= $(ROOT)/build
 OPT ?= -O2
@@ -204,7 +204,7 @@ HOSTAP_INC := \
 	-I$(HOSTAP_DIR)/src/eapol_auth -I$(HOSTAP_DIR)/src/rsn_supp \
 	-I$(HOSTAP_DIR)/src/l2_packet -I$(HOSTAP_DIR)/hostapd \
 	-I$(HOSTAP_DIR)/wpa_supplicant -I$(HOSTAP_DIR)/freertos/src \
-	-I$(ROOT)/external/linuxkpi/include \
+	-I$(LINUXKPI_DIR)/include \
 	-I$(ROOT)/ports/netdev \
 	-I$(BSP)/third-party/lwip/src/include -I$(BSP)/platform/net \
 	-I$(BSP)/third-party/FreeRTOS-Kernel/include \
@@ -320,7 +320,7 @@ FORCE:
 config: $(WIFI_CONFIG_MK) $(CONFIG_H)
 
 # --- targets -----------------------------------------------------------------
-$(OBJ)/%.o: $(LINUXKPI_DIR)/%.c $(FLAG_STAMP) $(KPI_PATCH_ORDER)
+$(OBJ)/%.o: $(LINUXKPI_DIR)/%.c $(FLAG_STAMP)
 	@mkdir -p $(dir $@)
 	@printf '  CC  %s\n' '$(patsubst $(ROOT)/%,%,$<)'
 	@$(CC) $(KPI_CFLAGS) -c $< -o $@
@@ -336,7 +336,7 @@ $(KPI_LIB): $(KPI_OBJS) $(PORT_OBJS)
 	@$(AR) rcs $@ $^
 	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(KPI_OBJS) $(PORT_OBJS))'
 
-kpi: $(KPI_LIB) $(KPI_PATCH_ORDER)
+kpi: $(KPI_LIB)
 
 # --- hostap objects ----------------------------------------------------------
 ifeq ($(filter 1,$(CONFIG_HOSTAP_AP) $(CONFIG_WPA_STA)),1)
@@ -485,7 +485,7 @@ $(GPL_LIB): $(GPL_OBJS)
 	@$(AR) rcs $@ $^
 	@printf '  AR  %s (%s objects)\n' '$(patsubst $(ROOT)/%,%,$@)' '$(words $(GPL_OBJS))'
 
-gpl: $(GPL_LIB) $(GPL_MANIFEST) $(GPL_CHIP_MANIFEST) $(KPI_PATCH_ORDER)
+gpl: $(GPL_LIB) $(GPL_MANIFEST) $(GPL_CHIP_MANIFEST)
 
 # --- link-time observation arms ---------------------------------------------
 # These are link flags, not configuration macros: the switches that used to be
@@ -609,15 +609,15 @@ check: config check-config
 	@bash $(ROOT)/tools/check-license.sh
 	@bash $(ROOT)/tools/check-nxp-hostap.sh
 	@test -d '$(LINUX_KERNEL_DIR)' || { echo "LINUX_KERNEL_DIR missing: $(LINUX_KERNEL_DIR) (run make fetch)" >&2; exit 1; }
-	@test -d '$(LINUXKPI_DIR)' || { echo "LINUXKPI_DIR missing: $(LINUXKPI_DIR) (run make fetch)" >&2; exit 1; }
-	@test -d '$(LINUXKPI_GPL_DIR)' || { echo "LINUXKPI_GPL_DIR missing: $(LINUXKPI_GPL_DIR) (run make fetch)" >&2; exit 1; }
+	@test -d '$(LINUXKPI_DIR)' || { echo "LINUXKPI_DIR missing: $(LINUXKPI_DIR)" >&2; exit 1; }
+	@test -d '$(LINUXKPI_GPL_DIR)' || { echo "LINUXKPI_GPL_DIR missing: $(LINUXKPI_GPL_DIR)" >&2; exit 1; }
 ifeq ($(filter 1,$(CONFIG_HOSTAP_AP) $(CONFIG_WPA_STA)),1)
 	@$(MAKE) --no-print-directory closure-hostap
 else
 	@$(MAKE) --no-print-directory closure
 endif
 	@$(MAKE) --no-print-directory host-tests
-	@echo "kpi sources: $(words $(KPI_SRCS)) external + $(words $(PORT_SRCS)) ports"
+	@echo "kpi sources: $(words $(KPI_SRCS)) in-tree + $(words $(PORT_SRCS)) ports"
 	@echo "gpl sources: $(words $(GPL_SRCS))"
 
 check-static: check-config
@@ -647,8 +647,6 @@ host-tests:
 
 fetch:
 	@$(ROOT)/tools/fetch-linux.sh
-	@$(ROOT)/tools/fetch-linuxkpi.sh
-	@$(ROOT)/tools/apply-linuxkpi-patches.sh
 	@$(ROOT)/tools/fetch-firmware.sh
 
 clean:

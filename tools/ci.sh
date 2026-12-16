@@ -39,10 +39,6 @@ fi
 
 say "external pins"
 ./tools/fetch-linux.sh --check || die "external/linux pin"
-# The compatibility-layer tree carries this repository's recorded patch series,
-# so the exact-pin check cannot apply to the patched files; the series checker
-# verifies "pin + series" and reverses a copy to prove it.
-./tools/apply-linuxkpi-patches.sh --check || die "linuxkpi pin + patch series"
 ./tools/fetch-firmware.sh --check || die "firmware pin"
 
 say "in-repo gate (license, closure, host tests)"

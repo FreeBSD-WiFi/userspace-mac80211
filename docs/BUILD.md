@@ -1,15 +1,18 @@
 # Building and running an image
 
-An image is built from one profile.  The build has three external inputs, all
-fetched from recorded pins and never committed:
+An image is built from one profile.  The BSD LinuxKPI layer and its GPL
+used-surface headers are maintained in this repository; the remaining external
+inputs are fetched from recorded pins and never committed:
 
 | Input | Environment | Fetched by |
 |---|---|---|
 | GPL wireless stack and driver (Linux tree) | `LINUX_KERNEL_DIR` (default `external/linux`) | `tools/fetch-linux.sh` |
-| BSD LinuxKPI compatibility layer | `LINUXKPI_DIR` (default `external/linuxkpi`) | `tools/fetch-linuxkpi.sh` |
-| Used-surface GPL header overlay | `LINUXKPI_GPL_DIR` (default `external/linuxkpi-gpl`) | same script |
 | RTL8822B / RTL8821C firmware blobs | - | `tools/fetch-firmware.sh` (`--chip 8822b|8821c`) |
 | Board support package | `BSP` (default the sibling directory) | separate repository |
+
+The in-tree inputs are `LINUXKPI_DIR` (default `linuxkpi/`) and
+`LINUXKPI_GPL_DIR` (default `linuxkpi-gpl/`).  They are tracked; no fetch or
+patch step materializes them.
 
 ## Prerequisites
 
@@ -33,19 +36,16 @@ fetched from recorded pins and never committed:
 
 ```sh
 tools/fetch-linux.sh --from <linux-reference-tree>     # GPL stack/driver/headers
-tools/fetch-linuxkpi.sh --from <freewificam-checkout>  # BSD layer + GPL overlay
-tools/apply-linuxkpi-patches.sh                         # patches on the LinuxKPI compatibility layer
 tools/fetch-firmware.sh                                 # firmware blob
 ```
 
 Every script has a `--check` mode; the build does not re-fetch anything by
-itself.  `make fetch` runs all four steps with their defaults.  The KPI clean
-pin check is `fetch-linuxkpi.sh --check`; after the patch series is applied
-the matching check is `apply-linuxkpi-patches.sh --check`.  A standalone
+itself.  `make fetch` runs both steps with their defaults.  A standalone
 checkout with references under `reference/` finds them; a custom location can
-be selected by passing `--from` to the fetch/check commands or setting
-`LINUXKPI_SRC`.  The trees are gitignored: `git ls-files external` must stay
-empty, and the licence gate enforces it.
+be selected by passing `--from` to the fetch/check commands.  The trees are
+gitignored: `git ls-files external` must stay empty, and the licence gate
+enforces it.  The in-tree LinuxKPI layer needs no fetch or pin check; its
+licence boundary is checked by `tools/check-license.sh`.
 
 ## The station passphrase
 

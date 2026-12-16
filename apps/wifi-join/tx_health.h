@@ -11,7 +11,7 @@
 #ifndef WIFI_TX_HEALTH_H
 #define WIFI_TX_HEALTH_H
 
-/* The face's own struct (external/linuxkpi/include/linux80211/hostap_ap.h) has
+/* The face's own struct (linuxkpi/include/linux80211/hostap_ap.h) has
  * no field for the driver->mac80211 handoff, and the pinned external face is
  * not ours to edit, so the census is stated here instead of being squeezed
  * into the face's iwl-specific slots. */

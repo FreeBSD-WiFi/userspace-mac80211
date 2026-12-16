@@ -1,17 +1,49 @@
 # Patch policy
 
-This repository keeps its own code in the tree and everything GPL outside it.
-The policy has three parts: external trees are read-only, first-party
-adaptations are recorded patch series, and every pin has a verifier.
+This repository keeps its own code in the tree, the GPL wireless stack outside
+it, and maintains the BSD LinuxKPI compatibility layer and its GPL used-surface
+headers in the tree.  The policy has three parts: external GPL trees are
+read-only and never committed, the LinuxKPI layer is maintained in-tree, and
+the pinned external trees have a verifier.
 
 ## The external trees
 
 | Tree | Default path | Rule |
 |---|---|---|
 | GPL wireless stack / driver / GPL headers | `external/linux` | fetched at the Linux pin; **zero patches**; never committed |
-| BSD LinuxKPI compatibility layer | `external/linuxkpi` | fetched at the compatibility-layer pin, then this repository's recorded series under `patches/linuxkpi/` is applied; never committed |
-| GPL used-surface header overlay | `external/linuxkpi-gpl` | fetched with that layer; never committed |
 | firmware blob | `external/firmware/` | fetched by URL/hash; never committed |
+
+The external GPL tree is not edited, not even for a diagnostic.  When a
+mechanism can only be observed by changing it, the change is made on a scratch
+copy and the finding is recorded as an external-tree observation, not as a
+patch to the GPL source.
+
+## The in-tree LinuxKPI layer
+
+| Tree | Default path | Rule |
+|---|---|---|
+| BSD LinuxKPI compatibility layer | `linuxkpi/` | maintained here; per-file BSD-3/Apache-2.0/MIT; initial import from freewificam `57a7fb13`; no GPL |
+| GPL used-surface headers (18) | `linuxkpi-gpl/` | maintained here; GPL-2.0; `COPYING` is the licence text; this is the only tracked GPL directory |
+
+These trees are tracked, not fetched.  The changes formerly recorded under
+`patches/linuxkpi/` are folded into `linuxkpi/`; there is no patch series to
+apply.  A change to the LinuxKPI layer is a normal reviewed commit:
+
+1. Reproduce the problem first; record the observation (which profile, which
+   console line, which image hash).
+2. Keep the BSD layer free of GPL files and keep GPL text confined to
+   `linuxkpi-gpl/`.
+3. Update `linuxkpi/README.md` or `linuxkpi-gpl/README.md` and
+   `docs/LICENSE-BOUNDARY.md` if the licence inventory changes.
+4. `tools/check-license.sh`, `make check`, `./make.rtos check-no-d` and the
+   affected profile's build must pass.  A board measurement is separate and is
+   recorded outside this repository.
+5. A change that only makes a number look better without a recorded mechanism
+   is not a patch.
+
+The remaining 58 GPL headers are byte-identical to the Linux pin and are
+resolved from `LINUX_KERNEL_DIR/include`; they are not copied into
+`linuxkpi-gpl/`.
 
 ## The vendored third-party tree
 
@@ -34,54 +66,22 @@ Rules for this tree:
    `src/utils/radiotap.c` is upstream dual GPL-2.0/ISC: it is retained for
    upstream fidelity but is not in any build source list.
 4. The tree is committed; it is not a pin to fetch.  `VENDOR` is the provenance
-   and `LICENSES.md` states its licence.  GPL sources still live only in
-   `external/`.
-
-The GPL tree is not edited, not even for a diagnostic.  When a mechanism can
-only be observed by changing it, the change is made on a scratch copy and the
-finding is recorded as an external-tree observation, not as a patch to the GPL
-source.  The BSD tree may be patched because its licence permits it, but the
-patch is a recorded series applied by a script, not an in-place edit.
-
-## The recorded series
-
-`patches/linuxkpi/` holds one patch per change, with a README that explains
-each.  The series is applied by:
-
-```sh
-tools/apply-linuxkpi-patches.sh          # apply (idempotent)
-tools/apply-linuxkpi-patches.sh --check  # verify the tree is exactly pin + series
-```
-
-Rules for adding a patch:
-
-1. Reproduce the problem first; record the observation (which profile, which
-   console line, which image hash).
-2. Edit the extracted tree only as a scratch copy; export the diff with a
-   descriptive filename `NNNN-<area>-<why>.patch`.
-3. The patch body explains the mechanism and the failure it prevents, not just
-   the change.
-4. `tools/apply-linuxkpi-patches.sh --check` must pass on a clean extraction.
-5. `make check`, `./make.rtos check-no-d` and the affected profile's build must
-   pass.  A board measurement is separate and is recorded outside this
-   repository.
-6. Update the patch README and `docs/PINS.md` if the compatibility-layer pin changes.
-
-A change to the external tree that is not in the series is a broken tree; the
-verifier fails and the build stops.
+   and `LICENSES.md` states its licence.  GPL wireless-stack sources still live
+   only in `external/`; the only tracked GPL is `linuxkpi-gpl/`.
 
 ## Pins
 
-- The Linux pin, the compatibility-layer pin and the firmware hash are in `docs/PINS.md` and
-  are checked by `tools/fetch-*.sh --check`.
+- The Linux pin and the firmware hash are in `docs/PINS.md` and are checked by
+  `tools/fetch-*.sh --check`.  LinuxKPI has no external pin: it is maintained
+  in `linuxkpi/` and `linuxkpi-gpl/`.
 - The BSP pin (and its CherryUSB pin) belongs to the BSP repository; the image
   build records the values it saw in `build/image-manifest.json`.
 - Updating a pin is its own change: read the diff, re-run the checks, rebuild
   the first-class matrix, and state in the commit what moved and why.
 
-## What does not belong in either tree
+## What does not belong in the tree
 
-- GPL sources or GPL headers in this repository;
+- GPL sources or GPL headers outside `linuxkpi-gpl/`;
 - firmware blobs in git;
 - the station passphrase or any lab credential;
 - a patch that only exists to make a number look better without a recorded

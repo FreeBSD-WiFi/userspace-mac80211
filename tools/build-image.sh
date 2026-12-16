@@ -295,7 +295,7 @@ data = {
     },
     "external": {
         "linux": "b98a1dfd4661670b9e16d9c74da43e0389ef7e62",
-        "linuxkpi": "57a7fb1307bba0c9b54279d915a348ea9274c009",
+        "linuxkpi": "in-tree",
     },
     "firmware_name": fw_name,
     "firmware_sha256": hashlib.sha256(fw_path.read_bytes()).hexdigest()

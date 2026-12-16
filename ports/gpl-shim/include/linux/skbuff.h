@@ -3,7 +3,7 @@
  * @file    linux/skbuff.h
  * @brief   Restore skb_share_check()'s failure contract for the GPL world.
  *
- * The BSD KPI face's skb_share_check() (external/linuxkpi/include/linux/
+ * The BSD KPI face's skb_share_check() (linuxkpi/include/linux/
  * skbuff.h) returns NULL when the private copy fails and leaves the caller's
  * buffer allocated.  Linux frees it, and mac80211's callers are written to
  * that contract:

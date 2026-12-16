@@ -4,7 +4,9 @@
 精简的 BSD LinuxKPI 兼容层上，通过 libusb 接口驱动 RK3568 板上的 USB RTL8822BU。
 
 本仓是无线电栈这一半。GPL 无线栈与驱动不在仓内：按 pin 拉到被忽略的 `external/`，再链接进
-最终镜像。板级 BSP、USB 主机控制器移植与上游 CherryUSB 检出在同级的 BSP 仓。
+最终镜像。BSD LinuxKPI 兼容层及其 18 个 GPL used-surface 头在仓内维护
+（`linuxkpi/`、`linuxkpi-gpl/`）。板级 BSP、USB 主机控制器移植与上游 CherryUSB 检出在
+同级的 BSP 仓。
 
 ## 这是什么
 
@@ -12,7 +14,7 @@
 GPL 组件（按 pin 拉取，不入本仓）
   cfg80211 + mac80211 + rtw88
         | Linux 内核 API
-BSD LinuxKPI 兼容层（按 pin 拉取）
+BSD LinuxKPI 兼容层（仓内 linuxkpi/ 维护）
   core/netdev/skb + USB engine
         | lkpi_usb_be_ops   <- 本仓拥有的稳定接缝
 本仓（BSD-3-Clause）
@@ -59,8 +61,8 @@ BSP 仓（Apache-2.0）
 
 - `PATH` 上有 `aarch64-none-elf-gcc` 工具链；
 - BSP 仓检出在本仓同级（或用 `BSP=<dir>` 指定）；
-- 按 pin 物化外部树：`tools/fetch-linux.sh`（Linux 无线栈）、
-  `tools/fetch-linuxkpi.sh`（BSD 兼容层）、`tools/fetch-firmware.sh`（固件）；
+- 按 pin 物化外部树：`tools/fetch-linux.sh`（Linux 无线栈）与
+  `tools/fetch-firmware.sh`（固件）；LinuxKPI 层在仓内；
 - join/throughput 镜像需要 station 口令文件：`build/sta_psk`（0600）或
   `STA_PSK_FILE=<path>`。它是构建输入，永不入库。
 
@@ -86,7 +88,8 @@ ports/                       第一方适配：libusb、netdev、FreeRTOS 胶水
 apps/                        一个用例一个目录；共享 station 起链在 wifi-join/
 tests/host/                  host 侧回归（supplicant 密码学/4-way、libusb 后端）
 manifests/                   源码 pin、固定栈特性集、closure 白名单、固件 hash
-patches/linuxkpi/            BSD 兼容层的记录补丁系列
+linuxkpi/                    仓内维护的 BSD LinuxKPI 兼容层
+linuxkpi-gpl/                它的 18 个 GPL used-surface 头（GPL-2.0，见 COPYING）
 tools/                       fetch/校验/打补丁/closure/镜像门、生成器与检查器
 external/                    拉取的外部树与固件（gitignored，永不提交）
 ```
@@ -120,7 +123,8 @@ station 口令不在本仓。见 [`docs/TESTING.md`](docs/TESTING.md)。
 
 第一方代码 BSD-3-Clause（[`LICENSE`](LICENSE)）。[`LICENSES.md`](LICENSES.md) 逐项列出
 每个单元、外部 pin 与其许可。GPL 无线栈与驱动按 pin 拉取、永不提交、链接进最终镜像；该镜像
-的许可取决于使用者选择链接的组件。本仓没有 GPL 代码。
+的许可取决于使用者选择链接的组件。本仓内唯一的 GPL 文件是 `linuxkpi-gpl/` 下的 18 个
+used-surface 头；`linuxkpi/` 的 BSD 兼容层不是 GPL。
 
 ## 文档
 
@@ -140,4 +144,5 @@ station 口令不在本仓。见 [`docs/TESTING.md`](docs/TESTING.md)。
 ## 参与
 
 先读 [`CONTRIBUTING.md`](CONTRIBUTING.md)。一句话：一次一个 profile，命令行不放 `-D`，
-GPL 与厂商二进制不入 git，提交前缀用 `wifi:`、`docs:`、`runs:` 或 `skills:`。
+无线栈 GPL 源码与厂商二进制不入 git（`linuxkpi-gpl/` 是唯一例外），提交前缀用
+`wifi:`、`docs:`、`runs:` 或 `skills:`。

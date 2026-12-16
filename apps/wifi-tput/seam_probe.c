@@ -21,7 +21,7 @@
  * case's task context.  This keeps console I/O out of the locked caller.
  *
  * All probes are link-time wrappers: the wrapped function still decides the
- * behaviour and its return value.  external/linuxkpi and the rtw88 tree stay
+ * behaviour and its return value.  linuxkpi/ and the rtw88 tree stay
  * byte-identical.
  */
 
