@@ -956,3 +956,13 @@ config DIAG_TCP_OBSERVER
 	  and runs a 1 Hz ICMP RTT probe on the same air path.
 
 endif # WIFI_DIAG
+
+config WIFI_KEEPALIVE
+	bool "1 Hz ICMP keepalive task for the 8189 tput"
+	help
+	  Starts only the 1 Hz ICMP RTT/keepalive task of the TCP observer,
+	  without the observer prints or the TCP-state snapshots.  The D12
+	  WND512 delivery arm hit 5 s downlink stalls without it; the D13
+	  observer (which includes the same 1 Hz probe) was clean.  This arm
+	  tests whether the probe alone stabilizes WND512 at the clean-window
+	  90% downlink; it is not the full observer.

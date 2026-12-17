@@ -33,6 +33,9 @@
 #ifndef WIFI_TCPOBS
 #define WIFI_TCPOBS	0
 #endif
+#ifndef WIFI_KEEPALIVE
+#define WIFI_KEEPALIVE	0
+#endif
 
 /*
  * Measurement scenario.  The throughput profile selects CPU_OPP_TOP
@@ -282,7 +285,9 @@ tput_observe(unsigned phase, const char *name, unsigned waited_ms)
 	    drv.peer_curr_tx_bw, drv.peer_curr_retry_ratio, drv.peer_sgi,
 	    drv.peer_rate_id, drv.sdio_hisr, drv.sdio_himr);
 }
+#endif /* WIFI_TCPOBS */
 
+#if WIFI_TCPOBS || WIFI_KEEPALIVE
 /*
  * The loaded RTT, measured on the same air path with one ICMP echo per second
  * (56 B: far below the datapath load).  The 8822BU up-gap study used the same
@@ -328,7 +333,7 @@ tput_rtt_task(void *arg)
 		(void)osDelay(1000u);
 	}
 }
-#endif /* WIFI_TCPOBS */
+#endif /* WIFI_TCPOBS || WIFI_KEEPALIVE */
 
 static int
 run_phase(unsigned n, const struct tput_phase *ph)
@@ -457,7 +462,7 @@ wifi_8189_tput_run(const char *tag, struct wifi_8189_link *link)
 	WLOG_ALWAYS("wifi-tput: join done mac=%s bssid=%s freq=%d",
 	    mac, bssid, link->freq_mhz);
 
-#if WIFI_TCPOBS
+#if WIFI_TCPOBS || WIFI_KEEPALIVE
 	{
 		const osThreadAttr_t rtt_attr = {
 			.name = "tput-rtt",

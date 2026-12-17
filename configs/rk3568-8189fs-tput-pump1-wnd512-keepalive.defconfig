@@ -1,0 +1,29 @@
+# RTL8189FTV WND512 keepalive arm: pump priority 1 + receive window 512 KiB
+# (send 128 KiB) at the top OPP, no observer, with the 1 Hz ICMP keepalive
+# task.  Single variable against D12 (same shape without the keepalive, which
+# hit 5 s downlink stalls) and against D13 (same WND512 with the full
+# observer, which was clean): the 1 Hz probe alone is the delivery-side
+# stabilizer candidate; the clean D12 down window reached 89.9% of GT.
+#
+# Edit this file, or run ./make.rtos menuconfig PROFILE=rk3568-8189fs-tput-pump1-wnd512-keepalive.
+
+# --- wireless line and BSP handshake ---------------------------------------
+CONFIG_WLAN_LINE_RTL8189FS=y
+CONFIG_BSP_PROFILE="rk3568-itx-wifi-bsp-sdio"
+
+# --- memory and platform ----------------------------------------------------
+CONFIG_SKB_POOL_STD=y
+CONFIG_BSP_NETBUF_WND512=y
+CONFIG_CPU_OPP_TOP=y
+
+# --- case ------------------------------------------------------------------
+CONFIG_SUPP_NXP_WPA_STA=y
+CONFIG_CASE_8189_TPUT=y
+CONFIG_LWIPERF_CLIENT_DURATION_S=30
+
+# --- diagnostics -----------------------------------------------------------
+CONFIG_WIFI_DIAG=n
+CONFIG_WIFI_KEEPALIVE=y
+
+# --- scheduling arm ---------------------------------------------------------
+CONFIG_SDIO_PUMP_PRIO=1
