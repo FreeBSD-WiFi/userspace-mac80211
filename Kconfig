@@ -382,6 +382,15 @@ config BSP_NETBUF_XL
 	  alone did not move the uplink, so the sender is not the wall.  Kept so
 	  the arm can be rebuilt.
 
+config BSP_NETBUF_WND256
+	bool "wnd256 (TCP wnd 256 KiB, snd 128 KiB)"
+	help
+	  The downlink receive-window arm: the window is doubled while the send
+	  buffer stays at the measured 128 KiB.  The D4 boot's downlink loaded
+	  RTT was ~26 ms with a 128 KiB window and an MCS7 AP, close to the
+	  128 KiB/RTT bound; this arm tests whether the down gap is the window
+	  without touching the uplink sender.
+
 endchoice
 
 config LWIP_TCP_WND
@@ -389,6 +398,7 @@ config LWIP_TCP_WND
 	default 131072 if BSP_NETBUF_STD
 	default 262144 if BSP_NETBUF_BIG
 	default 131072 if BSP_NETBUF_XL
+	default 262144 if BSP_NETBUF_WND256
 	help
 	  Derived; the stack's lwIP half compiles it as LWIP_TCP_WND.
 
@@ -397,6 +407,7 @@ config LWIP_TCP_SND_BUF
 	default 131072 if BSP_NETBUF_STD
 	default 262144 if BSP_NETBUF_BIG
 	default 524288 if BSP_NETBUF_XL
+	default 131072 if BSP_NETBUF_WND256
 	help
 	  Derived; the stack's lwIP half compiles it as LWIP_TCP_SND_BUF.
 

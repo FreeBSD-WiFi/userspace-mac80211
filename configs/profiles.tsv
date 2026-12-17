@@ -46,6 +46,7 @@ rk3568-8189fs-tput-diag	diagnostic	RTL8189FTV throughput + read-only TCP-sender/
 rk3568-8189fs-tput-diag-rtt	diagnostic	RTL8189FTV throughput D4: read-only sender observer + 1 Hz RTT + MIB2 TCP retransmit counter, boot OPP
 rk3568-8189fs-tput-diag-rtt-pump2	diagnostic	RTL8189FTV throughput D4 + SDIO pump priority level 2 (above normal) arm
 rk3568-8189fs-tput-diag-rtt-pump1	diagnostic	RTL8189FTV throughput D4 + SDIO pump priority level 1 (normal) arm
+rk3568-8189fs-tput-diag-rtt-pump1-wnd256	diagnostic	RTL8189FTV throughput D4 + pump priority 1 + receive window 256 KiB (snd 128 KiB) arm
 rk3568-8189fs-ap	diagnostic	RTL8189FTV open AP bring-up: vendor native AP MLME + hostapd beacon/key seam (A1-A3, parks after A3)
 rk3568-8189fs-ap-wpa2	diagnostic	RTL8189FTV WPA2-PSK/CCMP AP bring-up: vendor native AP MLME + hostapd 4-way seam (A1-A3, parks after A3)
 rk3568-8189fs-ap-tput	diagnostic	RTL8189FTV open AP throughput: 6x30 s TCP phases (AP->client and client->AP), same-day Linux AP GT

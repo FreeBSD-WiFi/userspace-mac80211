@@ -38,7 +38,7 @@ USBRECOVER_LATE	make+env	0|1	0	USB_RECEIVE_RECOVERY_LATE (depends BACKEND_LIBUSB
 DRAINBAND	make+env	0..7	6	USB_DRAIN_BAND (range 1..7)	WIFI_USB_DRAIN_BAND	profile	0 meant "no -D, code default 6"; the range drops the redundant 0 arm
 POOL	make+env	std|big	std	SKB_POOL_STD/SKB_POOL_BIG -> SKB_POOL_NUM, SKB_DATA_POOL_NUM, SKB_HEAP_HDR_MAX	CONFIG_LKPI_SKB_POOL_NUM,CONFIG_LKPI_SKB_DATA_POOL_NUM,CONFIG_LKPI_SKB_HEAP_HDR_MAX	profile	pool size was a measured non-lever on this line
 CPUOPP	make+env	boot|top	top	CPU_OPP_BOOT/CPU_OPP_TOP -> CPU_HZ	WIFI_CPU_HZ	profile	top = request 1992 MHz (~1.70 GHz measured); functional images use boot
-NETBUF	env	std|big|xl	std	BSP_NETBUF_STD/BSP_NETBUF_BIG/BSP_NETBUF_XL -> LWIP_TCP_WND, LWIP_TCP_SND_BUF	LWIP_TCP_WND,LWIP_TCP_SND_BUF	profile	BSP handshake keeps the name; xl is the measured negative arm
+NETBUF	env	std|big|xl|wnd256	std	BSP_NETBUF_STD/BSP_NETBUF_BIG/BSP_NETBUF_XL/BSP_NETBUF_WND256 -> LWIP_TCP_WND, LWIP_TCP_SND_BUF	LWIP_TCP_WND,LWIP_TCP_SND_BUF	profile	BSP handshake keeps the name; xl is the measured negative arm; wnd256 doubles only the receive window
 SDIO_PUMP_PRIO	env	0..4	0	SDIO_PUMP_PRIO	WIFI_SDIO_PUMP_PRIO	profile	8189 D4 pump-priority arm; 0 is the below-normal default, 2 above normal
 BITE	make+env	0|1	0	BSP_USB_BITE	WIFI_BITE	profile	completion-context census handed to the BSP
 LWIPERF_CLIENT_SEC	make+env	int	360 (soak) / 30 (phases)	LWIPERF_CLIENT_DURATION_S	LWIPERF_CLIENT_DURATION_S	profile	the soak arm needs 360 or the uplink client ends the window at 30 s
