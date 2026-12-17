@@ -400,6 +400,16 @@ config BSP_NETBUF_WND512
 	  same-day GT; this arm tests whether the remaining gap is still
 	  receive-window bound without touching the uplink sender.
 
+config BSP_NETBUF_WND512MEM
+	bool "wnd512mem (TCP wnd 512 KiB, snd 128 KiB, 2 MiB heap, 768 pbufs, 256 mbox)"
+	help
+	  The lwIP configuration arm: WND512 (D12's clean down window reached
+	  89.9% of GT) with the lwIP heap (2 MiB), pbuf pool (768), tcpip
+	  mailbox/msg (256) and receive path sized up so the 512 KiB window
+	  does not starve under the D12 down stalls.  The AP-side ss on D11
+	  showed the 256 KiB window limited the AP sender (rwnd_limited 52.8%);
+	  this arm tests the window plus the memory/queue configuration.
+
 endchoice
 
 config LWIP_TCP_WND
@@ -409,6 +419,7 @@ config LWIP_TCP_WND
 	default 131072 if BSP_NETBUF_XL
 	default 262144 if BSP_NETBUF_WND256
 	default 524288 if BSP_NETBUF_WND512
+	default 524288 if BSP_NETBUF_WND512MEM
 	help
 	  Derived; the stack's lwIP half compiles it as LWIP_TCP_WND.
 
@@ -419,6 +430,7 @@ config LWIP_TCP_SND_BUF
 	default 524288 if BSP_NETBUF_XL
 	default 131072 if BSP_NETBUF_WND256
 	default 131072 if BSP_NETBUF_WND512
+	default 131072 if BSP_NETBUF_WND512MEM
 	help
 	  Derived; the stack's lwIP half compiles it as LWIP_TCP_SND_BUF.
 
