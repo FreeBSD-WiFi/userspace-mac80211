@@ -164,6 +164,9 @@ lkpinetif_get_stack_diag(struct lkpinetif_stack_diag *out)
 	out->tcp_drop = lwip_stats.tcp.drop;
 	out->tcp_memerr = lwip_stats.tcp.memerr;
 	out->tcp_rterr = lwip_stats.tcp.rterr;
+#if defined(MIB2_STATS) && MIB2_STATS
+	out->tcp_retrans = lwip_stats.mib2.tcpretranssegs;
+#endif
 	if (lwip_stats.memp[MEMP_TCP_PCB] != NULL) {
 		out->pcb_avail =
 		    (unsigned long)lwip_stats.memp[MEMP_TCP_PCB]->avail;
@@ -228,6 +231,8 @@ lkpinetif_get_tcp_state(struct lkpinetif_tcp_state *out, unsigned max)
 		s->rttest = (unsigned long)pcb->rttest;
 		s->nrtx = (unsigned long)pcb->nrtx;
 		s->rterr = (unsigned long)lwip_stats.tcp.rterr;
+		s->dupacks = (unsigned long)pcb->dupacks;
+		s->flags = (unsigned long)pcb->flags;
 		s->rcv_wnd = (unsigned long)pcb->rcv_wnd;
 		n++;
 	}

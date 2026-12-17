@@ -84,6 +84,7 @@ int lkpinetif_deliver(const uint8_t *frame, size_t len);
 /* The stack's own counters (lwIP MIB), as plain integers. */
 struct lkpinetif_stack_diag {
 	unsigned long tcp_recv, tcp_xmit, tcp_drop, tcp_memerr, tcp_rterr;
+	unsigned long tcp_retrans;	/* MIB2 tcpretranssegs (MIB2_STATS=1) */
 	unsigned long pcb_avail, pcb_err;
 	unsigned long pbuf_avail, pbuf_err;
 	unsigned long tcpseg_avail, tcpseg_err;
@@ -94,13 +95,18 @@ struct lkpinetif_stack_diag {
 
 void lkpinetif_get_stack_diag(struct lkpinetif_stack_diag *out);
 
-/* The TCP sender's own view (T2 up-gap arm, 2026-12-13).  The throughput
- * case's uplink window is sender-limited, not USB-limited: the phase census
- * showed deq_frames == tcp_xmit while the USB OUT pipeline was only ~20%
- * busy, so the classifier needs the sender's own state.  cwnd/snd_wnd answer
- * "window or ACK clock", nrtx/rterr answer "loss", snd_queuelen answers "the
- * stack is holding frames", mss/rttest give the window's unit.  Observation
- * only; no field feeds a data-path decision. */
+/* The TCP sender's own view (T2 up-gap arm, 2026-12-13; 8189 TX-gap arm,
+ * 2026-12-17).  The throughput case's uplink window is sender-limited, not
+ * driver-limited, so the classifier needs the sender's own state.
+ * cwnd/snd_wnd answer "window or ACK clock", snd_queuelen answers "the stack
+ * is holding frames", mss gives the window's unit.  Observation only; no
+ * field feeds a data-path decision.
+ *
+ * Loss accounting caveats (2026-12-17): pcb->nrtx is reset to 0 on every new
+ * ACK (lwIP core/tcp_in.c), and lwip_stats.tcp.rterr is a routing-error
+ * counter, not an RTO counter.  Use the cumulative MIB2 retransmission
+ * counter in lkpinetif_stack_diag.tcp_retrans and the ping RTT window for
+ * loss/RTT evidence; nrtx/rterr here are snapshots only. */
 struct lkpinetif_tcp_state {
 	int		valid;
 	int		state;		/* lwIP tcp_state (ESTABLISHED = 4) */
@@ -111,9 +117,11 @@ struct lkpinetif_tcp_state {
 	unsigned long	snd_buf;	/* send window still available */
 	unsigned long	snd_queuelen;	/* queued segments */
 	unsigned long	mss;
-	unsigned long	rttest;		/* lwIP's coarse RTT ticks (500 ms) */
-	unsigned long	nrtx;		/* retransmissions on this pcb */
-	unsigned long	rterr;		/* retransmission-timeout MIB */
+	unsigned long	rttest;		/* last-RTT-timestamp ticks, not an RTT */
+	unsigned long	nrtx;		/* retransmits on this pcb (resets on ACK) */
+	unsigned long	rterr;		/* stats.tcp routing-error MIB */
+	unsigned long	dupacks;	/* duplicate ACK count */
+	unsigned long	flags;		/* lwIP tcpflags_t (TF_INFR/TF_RTO) */
 	unsigned long	rcv_wnd;
 };
 
