@@ -778,6 +778,19 @@ config CASE_OBSERVER_TASK
 	  observer crashed 2 of 3 delivery boots in _svfprintf_r on 2026-12-13);
 	  the phase censuses are printed by the case's own thread either way.
 
+config SDIO_PUMP_PRIO
+	int "SDIO RX pump priority level (0 below normal .. 4 realtime)"
+	default 0
+	range 0 4
+	help
+	  Runtime priority of the LinuxKPI SDIO RX pump thread.  0 is the
+	  measured default (below the normal band, so consumers such as the
+	  TX thread and the workqueue preempt the pump); 1 normal, 2 above
+	  normal, 3 high (the lwIP tcpip band), 4 realtime.  The 2026-12-17
+	  8189 TCP-sender study found pending HISR and RTOs under uplink load
+	  with the pump at its default, so the observation arm sets 2.  This
+	  changes scheduling only; no data-path semantics.
+
 # --- diagnostic arms --------------------------------------------------------
 
 config WIFI_DIAG

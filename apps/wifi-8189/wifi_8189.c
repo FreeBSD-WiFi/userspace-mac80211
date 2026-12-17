@@ -174,6 +174,11 @@ wifi_8189_attach_ex(const char *tag, struct wifi_8189_link *link, int verbose,
 	 * polled-host fixed shape that stalled the earlier line. */
 	lkpi_sdio_pump_mode_set(LKPI_SDIO_PUMP_MODE_ADAPTIVE);
 	lkpi_sdio_pump_yield_set(true);
+	if (WIFI_SDIO_PUMP_PRIO > 0) {
+		lkpi_sdio_pump_prio_level_set((unsigned int)WIFI_SDIO_PUMP_PRIO);
+		WLOG_ALWAYS("%s: sdio pump prio level=%u", tag,
+		    (unsigned int)WIFI_SDIO_PUMP_PRIO);
+	}
 
 	return wifi_8189_wait_netdev(tag, link, WIFI_8189_WAIT_MS, verbose, open);
 }

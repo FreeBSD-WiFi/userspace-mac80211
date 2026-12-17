@@ -48,6 +48,7 @@ VALUE_ALIASES = [
     ("WIFI_AIR", "DIAG_AIR_CENSUS", "bool"),
     ("WIFI_STAD", "DIAG_STAD", "bool"),
     ("WIFI_TCPOBS", "DIAG_TCP_OBSERVER", "bool"),
+    ("WIFI_SDIO_PUMP_PRIO", "SDIO_PUMP_PRIO", "int"),
     ("WIFI_FREEZE", "DIAG_FREEZE_PROBE", "bool"),
     ("WIFI_GEOCHK", "DIAG_GEO_CHECK", "bool"),
     ("WIFI_SKBHOLD", "DIAG_SKB_HOLDER", "bool"),
