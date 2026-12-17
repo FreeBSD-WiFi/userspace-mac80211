@@ -391,6 +391,15 @@ config BSP_NETBUF_WND256
 	  128 KiB/RTT bound; this arm tests whether the down gap is the window
 	  without touching the uplink sender.
 
+config BSP_NETBUF_WND512
+	bool "wnd512 (TCP wnd 512 KiB, snd 128 KiB)"
+	help
+	  Second downlink receive-window arm: the window is doubled again
+	  (256 -> 512 KiB) while the send buffer stays at 128 KiB.  The D7/D10/
+	  D11 delivery arms with wnd256 still left the down direction below the
+	  same-day GT; this arm tests whether the remaining gap is still
+	  receive-window bound without touching the uplink sender.
+
 endchoice
 
 config LWIP_TCP_WND
@@ -399,6 +408,7 @@ config LWIP_TCP_WND
 	default 262144 if BSP_NETBUF_BIG
 	default 131072 if BSP_NETBUF_XL
 	default 262144 if BSP_NETBUF_WND256
+	default 524288 if BSP_NETBUF_WND512
 	help
 	  Derived; the stack's lwIP half compiles it as LWIP_TCP_WND.
 
@@ -408,6 +418,7 @@ config LWIP_TCP_SND_BUF
 	default 262144 if BSP_NETBUF_BIG
 	default 524288 if BSP_NETBUF_XL
 	default 131072 if BSP_NETBUF_WND256
+	default 131072 if BSP_NETBUF_WND512
 	help
 	  Derived; the stack's lwIP half compiles it as LWIP_TCP_SND_BUF.
 

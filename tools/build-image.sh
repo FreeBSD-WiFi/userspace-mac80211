@@ -142,6 +142,7 @@ if [ "$(cfg BSP_NETBUF_STD)" = "1" ]; then NETBUF=std
 elif [ "$(cfg BSP_NETBUF_BIG)" = "1" ]; then NETBUF=big
 elif [ "$(cfg BSP_NETBUF_XL)" = "1" ]; then NETBUF=xl
 elif [ "$(cfg BSP_NETBUF_WND256)" = "1" ]; then NETBUF=wnd256
+elif [ "$(cfg BSP_NETBUF_WND512)" = "1" ]; then NETBUF=wnd512
 else
 	echo "build-image: no BSP netbuf choice in configs/$PROFILE.defconfig" >&2
 	exit 1
