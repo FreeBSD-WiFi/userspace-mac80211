@@ -243,6 +243,16 @@ tput_observe(unsigned phase, const char *name, unsigned waited_ms)
 	    drv.tx_pkts, drv.tx_bytes, drv.txframe_free, drv.txbuf_free,
 	    drv.tx_oqt_free, drv.tx_oqt_max, drv.tx_pg_hi, drv.tx_pg_mid,
 	    drv.tx_pg_lo, drv.tx_pg_pub);
+	/* Vendor RX side (existing rtl8189f_diag fields): where the frame is
+	 * counted and whether the RX frame/buffer pool is exhausted at the
+	 * high-throughput stall.  recvbuf_free is the driver's init-time
+	 * count (not live); recvfree is the live free recvframe count. */
+	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u rxvend "
+	    "recvfree=%u recvbuf_free=%u rxfifo=%u "
+	    "rx_vpkts=%u rx_vbytes=%u crc=%u icv=%u dbgdrop=%u",
+	    phase, waited_ms, drv.recv_free, drv.recvbuf_free, drv.rx_fifo,
+	    drv.rx_pkts, drv.rx_bytes, drv.rx_crc_err, drv.rx_icv_err,
+	    drv.rx_dbg_drop);
 	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u ld txok=%u rxok=%u "
 	    "busy=%u hbusy_tx=%u rx_drop=%u ampdu_drop=%u ampdu_loss=%u "
 	    "forced=%u win_shift=%u", phase, waited_ms, drv.ld_num_tx_ok,
