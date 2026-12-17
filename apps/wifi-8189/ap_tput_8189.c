@@ -19,8 +19,6 @@
 #include "os/cmsis2/cmsis2.h"
 #include "wifi_log.h"
 #include "linuxkpi_sdio.h"
-#include "cpu_freq.h"
-#include "generic_timer.h"
 
 enum {
 	TPUT_DOWN = 0,	/* AP -> client */
@@ -53,57 +51,6 @@ static const struct tput_phase g_phases[] = {
 #define TPUT_STALL_MS		5000u
 #define TPUT_DOWN_GRACE_MS	15000u
 #define TPUT_UP_GRACE_MS	15000u
-
-/*
- * The AP tput profiles keep the same CPU OPP setting as rk3568-8189fs-tput;
- * the SCMI readback reports the request, so record the cycle-counter
- * measurement as well (the wifi-tput app's E0 shape).  This is observation
- * only: the app does not change the OPP.
- */
-static int g_pmccntr_ok;
-
-static inline uint64_t
-ap_read_pmccntr(void)
-{
-	uint64_t v;
-
-	__asm__ volatile("mrs %0, pmccntr_el0" : "=r"(v));
-	return v;
-}
-
-static void
-ap_pmccntr_init(void)
-{
-	uint64_t v = 0u;
-
-	__asm__ volatile("mrs %0, pmcr_el0" : "=r"(v));
-	v |= (1ull << 0) | (1ull << 2) | (1ull << 6);
-	__asm__ volatile("msr pmcr_el0, %0" : : "r"(v));
-	__asm__ volatile("msr pmcntenset_el0, %0" : : "r"(1ull << 31));
-	__asm__ volatile("isb");
-	__asm__ volatile("mrs %0, pmcr_el0" : "=r"(v));
-	g_pmccntr_ok = ((v & 1ull) != 0ull) ? 1 : 0;
-}
-
-static uint32_t
-ap_spin_mhz_x100(uint32_t ms)
-{
-	uint64_t t0, want, c0, t1, c1, hz;
-
-	if (!g_pmccntr_ok || gtimer_freq_get() == 0u)
-		return 0u;
-	t0 = gtimer_count_get();
-	want = ((uint64_t)gtimer_freq_get() * ms) / 1000u;
-	c0 = ap_read_pmccntr();
-	while ((gtimer_count_get() - t0) < want) {
-	}
-	t1 = gtimer_count_get();
-	c1 = ap_read_pmccntr();
-	if (t1 == t0)
-		return 0u;
-	hz = ((c1 - c0) * (uint64_t)gtimer_freq_get()) / (t1 - t0);
-	return (uint32_t)((hz * 100u) / 1000000u);
-}
 
 static unsigned long
 progress_of(int kind)
@@ -248,10 +195,10 @@ wifi_8189_ap_tput_run(const char *tag, struct wifi_8189_link *link)
 	if (tag == NULL || link == NULL)
 		return -1;
 	link->freq_mhz = (int)WIFI_8189_AP_FREQ_MHZ;
-	ap_pmccntr_init();
-	(void)cpu_freq_probe();
-	WLOG_ALWAYS("wifi-ap: cpu boot_hz=%u readback_hz=%u mhz_x100=%u",
-	    cpu_freq_get_hz(), cpu_freq_get_hz(), ap_spin_mhz_x100(100u));
+	if (wifi_8189_cpu_setup() != 0) {
+		WLOG_ALWAYS("wifi-tput: END ok=0 reason=cpu");
+		return -1;
+	}
 	for (j = 0u, k = 0u; j < 6u; j++) {
 		mac[k++] = hex[(link->mac[j] >> 4) & 0x0fu];
 		mac[k++] = hex[link->mac[j] & 0x0fu];

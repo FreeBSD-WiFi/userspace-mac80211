@@ -322,10 +322,12 @@ lkpinetif_net_ping(const char *dst, unsigned count, unsigned payload_len,
  * closes: its report then arrives on the shared callback while a later window
  * is running and would be counted in the wrong window (the 2026-12-10 E1
  * baseline showed exactly that: phase 3 read the late report of phase 1's
- * session, 67.7 s after it started). The report channel is therefore split per
- * window - one lwiperf listener per downlink port, and a fresh report slot per
- * uplink client - so a late report can only land in the slot of the window
- * that produced it.
+ * session, 67.7 s after it started; the 2026-12-16 A4 AP open boot 2 showed
+ * phase 4 reading phase 2's late report). The report channel is therefore
+ * split per window - one lwiperf listener per downlink port, and a distinct
+ * report slot per uplink window - so a late report can only land in the slot
+ * of the window that produced it.  All uplink phases may reuse the same TCP
+ * port: the slot is selected per window, not per port.
  *
  * The S5 join case keeps its one-window API (start/wait); it is the same code
  * path with one slot.
@@ -341,7 +343,9 @@ struct lkpinetif_tcp_slot {
 };
 
 static struct lkpinetif_tcp_slot g_down_slots[LKPINETIF_TCP_SLOTS];
-static struct lkpinetif_tcp_slot g_up_slot;
+static struct lkpinetif_tcp_slot g_up_slots[LKPINETIF_TCP_SLOTS];
+static unsigned int g_up_next;
+static struct lkpinetif_tcp_slot *g_last_up;
 static struct lkpinetif_tcp_slot *g_last_down;
 
 static void
@@ -455,18 +459,23 @@ lkpinetif_tcp_up_window_start(const char *peer, unsigned port)
 {
 	ip_addr_t addr;
 	void *session;
+	struct lkpinetif_tcp_slot *slot;
 
 	if (peer == NULL || port == 0u || port > 65535u)
 		return -1;
 	if (!ipaddr_aton(peer, &addr))
 		return -1;
-	memset(&g_up_slot, 0, sizeof(g_up_slot));
-	g_up_slot.port = port;
-	g_up_slot.used = 1;
-	/* a fresh slot per window: the client's report arg names this window */
+	slot = &g_up_slots[g_up_next % LKPINETIF_TCP_SLOTS];
+	g_up_next++;
+	memset(slot, 0, sizeof(*slot));
+	slot->port = port;
+	slot->used = 1;
+	g_last_up = slot;
+	/* a distinct slot per window: the client's report arg names this window,
+	 * so a stale session's late report lands in its own old slot */
 	LOCK_TCPIP_CORE();
 	session = lwiperf_start_tcp_client(&addr, (u16_t)port, LWIPERF_CLIENT,
-	    tcp_report, &g_up_slot);
+	    tcp_report, slot);
 	UNLOCK_TCPIP_CORE();
 	return session != NULL ? 0 : -1;
 }
@@ -474,10 +483,10 @@ lkpinetif_tcp_up_window_start(const char *peer, unsigned port)
 int
 lkpinetif_tcp_up_window_poll(struct lkpinetif_tcp_report *out)
 {
-	if (out == NULL)
+	if (out == NULL || g_last_up == NULL)
 		return -1;
-	*out = g_up_slot.rep;
-	return g_up_slot.rep.done ? 0 : 1;
+	*out = g_last_up->rep;
+	return g_last_up->rep.done ? 0 : 1;
 }
 
 /* --- the S5 join case's one-window API (same code path) ------------------- */
