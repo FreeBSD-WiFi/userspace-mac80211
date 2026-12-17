@@ -28,6 +28,7 @@
 #include "cpu_freq.h"
 #include "linux80211/rtl8189fs_view.h"
 #include "linuxkpi_sdio.h"
+#include "linuxkpi_core.h"
 
 #ifndef WIFI_TCPOBS
 #define WIFI_TCPOBS	0
@@ -209,15 +210,18 @@ tput_observe(unsigned phase, const char *name, unsigned waited_ms)
 	struct lkpinetif_diag net;
 	struct lkpinetif_stack_diag sd;
 	struct rtl8189f_diag drv;
+	struct lkpi_timer_stats tim;
 	int cnt, i;
 
 	cnt = lkpinetif_get_tcp_state(st, 2u);
 	memset(&net, 0, sizeof(net));
 	memset(&sd, 0, sizeof(sd));
 	memset(&drv, 0, sizeof(drv));
+	memset(&tim, 0, sizeof(tim));
 	lkpinetif_get_diag(&net);
 	lkpinetif_get_stack_diag(&sd);
 	(void)lkpi_rtl8189fs_diag_get(&drv);
+	lkpi_timer_stats_get(&tim);
 	WLOG_ALWAYS("wifi-tput: obs phase=%u name=%s t_ms=%u tcp_n=%d "
 	    "net_rx=%lu net_tx=%lu net_fail=%lu net_txb=%lu "
 	    "tcp_routeerr=%lu tcp_retrans=%lu tcp_memerr=%lu tcp_drop=%lu "
@@ -253,6 +257,18 @@ tput_observe(unsigned phase, const char *name, unsigned waited_ms)
 	    phase, waited_ms, drv.recv_free, drv.recvbuf_free, drv.rx_fifo,
 	    drv.rx_pkts, drv.rx_bytes, drv.rx_crc_err, drv.rx_icv_err,
 	    drv.rx_dbg_drop);
+	/* The AP-peer RX A-MPDU reorder window and the KPI timer daemon:
+	 * a lost/blocked reorder window holds the TCP ACKs at the vendor RX
+	 * before lwIP; the timer counters separate "timer not firing" from
+	 * "timer firing but the window not advancing". */
+	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u reorder "
+	    "en_mask=0x%x pend_tid0=%u pend_total=%u ind=%u wsize=%u "
+	    "wend=%u wait=%u timer_mods=%u timer_modfail=%u timer_fires=%u",
+	    phase, waited_ms, drv.peer_reorder_enable_mask,
+	    drv.peer_reorder_pending_tid0, drv.peer_reorder_pending_total,
+	    drv.peer_reorder_indicate_seq, drv.peer_reorder_wsize_b,
+	    drv.peer_reorder_wend_b, drv.peer_reorder_waiting,
+	    tim.mods, tim.mod_fail, tim.fires);
 	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u ld txok=%u rxok=%u "
 	    "busy=%u hbusy_tx=%u rx_drop=%u ampdu_drop=%u ampdu_loss=%u "
 	    "forced=%u win_shift=%u", phase, waited_ms, drv.ld_num_tx_ok,

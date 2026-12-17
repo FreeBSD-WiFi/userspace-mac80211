@@ -55,6 +55,14 @@ struct rtl8189f_diag {
 	unsigned int peer_curr_retry_ratio;
 	unsigned int peer_sgi;
 	unsigned int peer_rate_id;
+	/* AP-peer RX A-MPDU reorder state (the AP's TX BA for the TCP ACKs). */
+	unsigned int peer_reorder_enable_mask;
+	unsigned int peer_reorder_pending_tid0;
+	unsigned int peer_reorder_pending_total;
+	unsigned int peer_reorder_indicate_seq;
+	unsigned int peer_reorder_wsize_b;
+	unsigned int peer_reorder_wend_b;
+	unsigned int peer_reorder_waiting;
 	unsigned int valid;
 };
 

@@ -28,6 +28,25 @@
  * engine defines this exact prototype (lkpi_sdio_func in linuxkpi/bus/sdio.c). */
 struct sdio_func *lkpi_sdio_func(unsigned int num);
 
+/* Count one _queue's list under the caller's queue lock. */
+static unsigned int
+obs_queue_count(_queue *q)
+{
+	_list *head;
+	_list *plist;
+	unsigned int n = 0;
+
+	if (q == NULL)
+		return 0u;
+	head = get_list_head(q);
+	plist = get_next(head);
+	while (rtw_end_of_queue_search(head, plist) == _FALSE) {
+		n++;
+		plist = get_next(plist);
+	}
+	return n;
+}
+
 void
 rtl8189f_diag_get(struct rtl8189f_diag *out)
 {
@@ -114,6 +133,43 @@ rtl8189f_diag_get(struct rtl8189f_diag *out)
 			    (unsigned int)psta->cmn.ra_info.is_support_sgi;
 			out->peer_rate_id =
 			    (unsigned int)psta->cmn.ra_info.rate_id;
+			{
+				struct recv_reorder_ctrl *rc0 =
+				    &psta->recvreorder_ctrl[0];
+				unsigned int pend_total = 0u;
+				unsigned int tid;
+				_irqL irql;
+
+				for (tid = 0u; tid < TID_NUM; tid++) {
+					struct recv_reorder_ctrl *rc =
+					    &psta->recvreorder_ctrl[tid];
+					unsigned int n;
+
+					if (rc->enable)
+						out->peer_reorder_enable_mask |=
+						    (1u << tid);
+					_enter_critical_bh(
+					    &rc->pending_recvframe_queue.lock,
+					    &irql);
+					n = obs_queue_count(
+					    &rc->pending_recvframe_queue);
+					_exit_critical_bh(
+					    &rc->pending_recvframe_queue.lock,
+					    &irql);
+					if (tid == 0u)
+						out->peer_reorder_pending_tid0 = n;
+					pend_total += n;
+				}
+				out->peer_reorder_pending_total = pend_total;
+				out->peer_reorder_indicate_seq =
+				    (unsigned int)rc0->indicate_seq;
+				out->peer_reorder_wsize_b =
+				    (unsigned int)rc0->wsize_b;
+				out->peer_reorder_wend_b =
+				    (unsigned int)rc0->wend_b;
+				out->peer_reorder_waiting =
+				    rc0->bReorderWaiting ? 1u : 0u;
+			}
 		}
 	}
 	out->valid = 1u;
