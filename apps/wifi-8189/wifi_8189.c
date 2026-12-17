@@ -179,6 +179,13 @@ wifi_8189_attach_ex(const char *tag, struct wifi_8189_link *link, int verbose,
 		WLOG_ALWAYS("%s: sdio pump prio level=%u", tag,
 		    (unsigned int)WIFI_SDIO_PUMP_PRIO);
 	}
+	if (WIFI_SDIO_PUMP_IRQ) {
+		int irq_st;
+
+		irq_st = lkpi_sdio_pump_irq_set(true);
+		WLOG_ALWAYS("%s: sdio pump irq=%s st=%d", tag,
+		    irq_st == 0 ? "on" : "refused", irq_st);
+	}
 
 	return wifi_8189_wait_netdev(tag, link, WIFI_8189_WAIT_MS, verbose, open);
 }

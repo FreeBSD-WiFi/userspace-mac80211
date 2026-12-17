@@ -1,0 +1,31 @@
+# RTL8189FTV RX pump card-interrupt arm: the stable D11 delivery shape
+# (pump priority 1 + receive window 256 KiB at top OPP, no observer) with the
+# SDIO engine's card-interrupt pump mode enabled.  Single variable against
+# D11: the pump switches from adaptive polling + fairness yield to the card's
+# SDIO interrupt wake (and no fairness yield); no TCP/window/priority change.
+# Hypothesis: the down direction is stuck at 35-37 Mbit/s (82-84% of GT) with
+# loaded down RTT 30-37 ms; card-IRQ wake should lower the RX/ACK latency
+# without touching the up direction.
+#
+# Edit this file, or run ./make.rtos menuconfig PROFILE=rk3568-8189fs-tput-pump1-wnd256-pumpirq.
+
+# --- wireless line and BSP handshake ---------------------------------------
+CONFIG_WLAN_LINE_RTL8189FS=y
+CONFIG_BSP_PROFILE="rk3568-itx-wifi-bsp-sdio"
+
+# --- memory and platform ----------------------------------------------------
+CONFIG_SKB_POOL_STD=y
+CONFIG_BSP_NETBUF_WND256=y
+CONFIG_CPU_OPP_TOP=y
+
+# --- case ------------------------------------------------------------------
+CONFIG_SUPP_NXP_WPA_STA=y
+CONFIG_CASE_8189_TPUT=y
+CONFIG_LWIPERF_CLIENT_DURATION_S=30
+
+# --- diagnostics -----------------------------------------------------------
+CONFIG_WIFI_DIAG=n
+
+# --- scheduling / pump arms -------------------------------------------------
+CONFIG_SDIO_PUMP_PRIO=1
+CONFIG_SDIO_PUMP_IRQ=y

@@ -48,6 +48,7 @@ rk3568-8189fs-tput-diag-rtt-pump2	diagnostic	RTL8189FTV throughput D4 + SDIO pum
 rk3568-8189fs-tput-diag-rtt-pump1	diagnostic	RTL8189FTV throughput D4 + SDIO pump priority level 1 (normal) arm
 rk3568-8189fs-tput-diag-rtt-pump1-wnd256	diagnostic	RTL8189FTV throughput D4 + pump priority 1 + receive window 256 KiB (snd 128 KiB) arm
 rk3568-8189fs-tput-pump1-wnd256	diagnostic	RTL8189FTV throughput delivery candidate: pump priority 1 + WND256 at top OPP, no observer
+rk3568-8189fs-tput-pump1-wnd256-pumpirq	diagnostic	RTL8189FTV RX pump card-interrupt arm: D11 delivery shape + SDIO pump IRQ wake mode
 rk3568-8189fs-tput-pump1-wnd512	diagnostic	RTL8189FTV throughput receive-window arm 2: pump priority 1 + WND512 at top OPP, no observer
 rk3568-8189fs-tput-diag-rtt-pump1-wnd512	diagnostic	RTL8189FTV WND512 downlink-stall diagnostic: pump priority 1 + WND512 + sender/RTT/vendor RX/reorder/timer observer (D13)
 rk3568-8189fs-tput-pump1-wnd512-keepalive	diagnostic	RTL8189FTV WND512 keepalive arm: pump priority 1 + WND512 at top OPP + 1 Hz ICMP keepalive, no observer
