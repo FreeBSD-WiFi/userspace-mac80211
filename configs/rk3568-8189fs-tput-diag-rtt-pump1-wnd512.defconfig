@@ -1,0 +1,29 @@
+# RTL8189FTV WND512 downlink-stall diagnostic: pump priority 1 + receive
+# window 512 KiB (send 128 KiB) at the top OPP with the read-only sender,
+# 1 Hz RTT, vendor RX, AP-peer reorder and KPI-timer observer.  Single
+# variable against D12 (pump1+WND512, top OPP, no observer, INVALID with two
+# down stalls and one clean 39.0 window): the diagnostic observer is the only
+# difference.  The D8/D10 observer data path is unchanged.
+#
+# Edit this file, or run ./make.rtos menuconfig PROFILE=rk3568-8189fs-tput-diag-rtt-pump1-wnd512.
+
+# --- wireless line and BSP handshake ---------------------------------------
+CONFIG_WLAN_LINE_RTL8189FS=y
+CONFIG_BSP_PROFILE="rk3568-itx-wifi-bsp-sdio"
+
+# --- memory and platform ----------------------------------------------------
+CONFIG_SKB_POOL_STD=y
+CONFIG_BSP_NETBUF_WND512=y
+CONFIG_CPU_OPP_TOP=y
+
+# --- case ------------------------------------------------------------------
+CONFIG_SUPP_NXP_WPA_STA=y
+CONFIG_CASE_8189_TPUT=y
+CONFIG_LWIPERF_CLIENT_DURATION_S=30
+
+# --- diagnostics -----------------------------------------------------------
+CONFIG_WIFI_DIAG=y
+CONFIG_DIAG_TCP_OBSERVER=y
+
+# --- scheduling arm ---------------------------------------------------------
+CONFIG_SDIO_PUMP_PRIO=1
