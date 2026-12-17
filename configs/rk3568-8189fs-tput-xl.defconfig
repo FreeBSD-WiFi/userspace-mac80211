@@ -1,0 +1,25 @@
+# RTL8189FTV throughput NETBUF=xl arm: the delivery tput shape with the TCP
+# send buffer raised to 512 KiB (TCP_WND stays 128 KiB), at the boot OPP so
+# the only functional delta from the clean 2026-12-17 baseline is NETBUF.
+# WPA2 station bring-up, then the six-phase TCP case (three 30 s downlink and
+# three 30 s uplink windows) with the SDIO and driver counters.  The host
+# harness applies the 8189 stability + same-chip Linux GT gate.
+#
+# Edit this file, or run ./make.rtos menuconfig PROFILE=rk3568-8189fs-tput-xl.
+
+# --- wireless line and BSP handshake ---------------------------------------
+CONFIG_WLAN_LINE_RTL8189FS=y
+CONFIG_BSP_PROFILE="rk3568-itx-wifi-bsp-sdio"
+
+# --- memory and platform ----------------------------------------------------
+CONFIG_SKB_POOL_STD=y
+CONFIG_BSP_NETBUF_XL=y
+CONFIG_CPU_OPP_BOOT=y
+
+# --- case ------------------------------------------------------------------
+CONFIG_SUPP_NXP_WPA_STA=y
+CONFIG_CASE_8189_TPUT=y
+CONFIG_LWIPERF_CLIENT_DURATION_S=30
+
+# --- diagnostics -----------------------------------------------------------
+CONFIG_WIFI_DIAG=n
