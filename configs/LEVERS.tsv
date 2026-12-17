@@ -40,7 +40,6 @@ POOL	make+env	std|big	std	SKB_POOL_STD/SKB_POOL_BIG -> SKB_POOL_NUM, SKB_DATA_PO
 CPUOPP	make+env	boot|top	top	CPU_OPP_BOOT/CPU_OPP_TOP -> CPU_HZ	WIFI_CPU_HZ	profile	top = request 1992 MHz (~1.70 GHz measured); functional images use boot
 NETBUF	env	std|big|xl|wnd256|wnd512|wnd512mem	std	BSP_NETBUF_STD/BSP_NETBUF_BIG/BSP_NETBUF_XL/BSP_NETBUF_WND256/BSP_NETBUF_WND512/BSP_NETBUF_WND512MEM -> LWIP_TCP_WND, LWIP_TCP_SND_BUF	LWIP_TCP_WND,LWIP_TCP_SND_BUF	profile	BSP handshake keeps the name; xl is the measured negative arm; wnd256 doubles only the receive window; wnd512 doubles it again; wnd512mem adds the lwIP heap/pbuf/mbox size-up
 SDIO_PUMP_PRIO	env	0..4	0	SDIO_PUMP_PRIO	WIFI_SDIO_PUMP_PRIO	profile	8189 D4 pump-priority arm; 0 is the below-normal default, 2 above normal
-SDIO_PUMP_IRQ	env	0|1	0	SDIO_PUMP_IRQ	WIFI_SDIO_PUMP_IRQ	profile	8189 RX pump card-interrupt wake mode arm; default is adaptive polling + fairness yield
 BITE	make+env	0|1	0	BSP_USB_BITE	WIFI_BITE	profile	completion-context census handed to the BSP
 LWIPERF_CLIENT_SEC	make+env	int	360 (soak) / 30 (phases)	LWIPERF_CLIENT_DURATION_S	LWIPERF_CLIENT_DURATION_S	profile	the soak arm needs 360 or the uplink client ends the window at 30 s
 BA	make+env	0|1	1	STATION_BA	WIFI_BA	profile	TX BA kick owned by the first-party station bring-up (ADR-0010)
@@ -54,7 +53,6 @@ DIAG_HOSTAP_RX_CENSUS	make	0|1	0	DIAG_HOSTAP_RX_CENSUS (inside WIFI_DIAG)	-	prof
 AIR	make+env	0|1	0	DIAG_AIR_CENSUS (inside WIFI_DIAG)	WIFI_AIR	archived	T2 air census; observation arm
 STAD	make+env	0|1	0	DIAG_STAD	WIFI_STAD	archived	cfg80211 station-view first scene
 TCPOBS	make+env	0|1	0	DIAG_TCP_OBSERVER	WIFI_TCPOBS	archived	TCP sender snapshot + RTT probe
-KEEPALIVE	make+env	0|1	0	WIFI_KEEPALIVE	WIFI_KEEPALIVE	profile	8189 tput: 1 Hz ICMP keepalive task only (no observer prints); WND512 down-stall stabilizer arm
 FATALHOOK	make+env	0|1	0	DIAG_FATAL_HOOK	WIFI_FATAL_WITNESS	profile	fault-context witness: rk3568-8822bu-diag-soak/-trace
 URBLEDGER	make+env	0|1	0	DIAG_URB_LEDGER (depends BACKEND_LIBUSB)	WIFI_URBLEDGER	profile	libusb URB transition ring
 URBPROBE	make+env	0|1	0	DIAG_URB_PROBE (depends BACKEND_CHERRYUSB)	WIFI_URBPROBE	archived	direct backend URB transition ring

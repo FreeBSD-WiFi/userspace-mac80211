@@ -26,16 +26,7 @@
 #include "wifi_log.h"
 #include "generic_timer.h"
 #include "cpu_freq.h"
-#include "linux80211/rtl8189fs_view.h"
 #include "linuxkpi_sdio.h"
-#include "linuxkpi_core.h"
-
-#ifndef WIFI_TCPOBS
-#define WIFI_TCPOBS	0
-#endif
-#ifndef WIFI_KEEPALIVE
-#define WIFI_KEEPALIVE	0
-#endif
 
 /*
  * Measurement scenario.  The throughput profile selects CPU_OPP_TOP
@@ -197,144 +188,6 @@ tput_census(unsigned n)
 	}
 }
 
-#if WIFI_TCPOBS
-/*
- * Diagnostic observer (CONFIG_DIAG_TCP_OBSERVER, never in a delivery
- * profile): once every five seconds print the lwIP sender's own view and the
- * vendor driver's TX/rate/queue gauges.  The previous up-gap analysis could
- * tell the sender window, vendor queue depth/drops, hardware TX rate and RX
- * drops apart only with these fields; reading them changes no data-path
- * decision.  The console cost is bounded (four lines per five seconds).
- */
-static void
-tput_observe(unsigned phase, const char *name, unsigned waited_ms)
-{
-	struct lkpinetif_tcp_state st[2];
-	struct lkpinetif_diag net;
-	struct lkpinetif_stack_diag sd;
-	struct rtl8189f_diag drv;
-	struct lkpi_timer_stats tim;
-	int cnt, i;
-
-	cnt = lkpinetif_get_tcp_state(st, 2u);
-	memset(&net, 0, sizeof(net));
-	memset(&sd, 0, sizeof(sd));
-	memset(&drv, 0, sizeof(drv));
-	memset(&tim, 0, sizeof(tim));
-	lkpinetif_get_diag(&net);
-	lkpinetif_get_stack_diag(&sd);
-	(void)lkpi_rtl8189fs_diag_get(&drv);
-	lkpi_timer_stats_get(&tim);
-	WLOG_ALWAYS("wifi-tput: obs phase=%u name=%s t_ms=%u tcp_n=%d "
-	    "net_rx=%lu net_tx=%lu net_fail=%lu net_txb=%lu "
-	    "tcp_routeerr=%lu tcp_retrans=%lu tcp_memerr=%lu tcp_drop=%lu "
-	    "pbuf_err=%lu",
-	    phase, name, waited_ms, cnt, net.rx_frames, net.tx_frames,
-	    net.tx_fail, net.tx_bytes, sd.tcp_rterr, sd.tcp_retrans,
-	    sd.tcp_memerr, sd.tcp_drop, sd.pbuf_err);
-	for (i = 0; i < cnt && i < 2; i++) {
-		if (!st[i].valid)
-			continue;
-		WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u tcp i=%d state=%d "
-		    "cwnd=%lu snd_wnd=%lu snd_buf=%lu sndq=%lu mss=%lu "
-		    "nrtx=%lu rterr=%lu dupacks=%lu flags=0x%lx",
-		    phase, waited_ms, i, st[i].state, st[i].cwnd,
-		    st[i].snd_wnd, st[i].snd_buf, st[i].snd_queuelen,
-		    st[i].mss, st[i].nrtx, st[i].rterr, st[i].dupacks,
-		    st[i].flags);
-	}
-	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u drv valid=%u "
-	    "tx_drop=%lu tx_pkts=%lu tx_bytes=%lu txframe_free=%u "
-	    "txbuf_free=%u tx_oqt_free=%u tx_oqt_max=%u "
-	    "pg=%u/%u/%u/%u", phase, waited_ms, drv.valid, drv.tx_drop,
-	    drv.tx_pkts, drv.tx_bytes, drv.txframe_free, drv.txbuf_free,
-	    drv.tx_oqt_free, drv.tx_oqt_max, drv.tx_pg_hi, drv.tx_pg_mid,
-	    drv.tx_pg_lo, drv.tx_pg_pub);
-	/* Vendor RX side (existing rtl8189f_diag fields): where the frame is
-	 * counted and whether the RX frame/buffer pool is exhausted at the
-	 * high-throughput stall.  recvbuf_free is the driver's init-time
-	 * count (not live); recvfree is the live free recvframe count. */
-	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u rxvend "
-	    "recvfree=%u recvbuf_free=%u rxfifo=%u "
-	    "rx_vpkts=%u rx_vbytes=%u crc=%u icv=%u dbgdrop=%u",
-	    phase, waited_ms, drv.recv_free, drv.recvbuf_free, drv.rx_fifo,
-	    drv.rx_pkts, drv.rx_bytes, drv.rx_crc_err, drv.rx_icv_err,
-	    drv.rx_dbg_drop);
-	/* The AP-peer RX A-MPDU reorder window and the KPI timer daemon:
-	 * a lost/blocked reorder window holds the TCP ACKs at the vendor RX
-	 * before lwIP; the timer counters separate "timer not firing" from
-	 * "timer firing but the window not advancing". */
-	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u reorder "
-	    "en_mask=0x%x pend_tid0=%u pend_total=%u ind=%u wsize=%u "
-	    "wend=%u wait=%u timer_mods=%u timer_modfail=%u timer_fires=%u",
-	    phase, waited_ms, drv.peer_reorder_enable_mask,
-	    drv.peer_reorder_pending_tid0, drv.peer_reorder_pending_total,
-	    drv.peer_reorder_indicate_seq, drv.peer_reorder_wsize_b,
-	    drv.peer_reorder_wend_b, drv.peer_reorder_waiting,
-	    tim.mods, tim.mod_fail, tim.fires);
-	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u ld txok=%u rxok=%u "
-	    "busy=%u hbusy_tx=%u rx_drop=%u ampdu_drop=%u ampdu_loss=%u "
-	    "forced=%u win_shift=%u", phase, waited_ms, drv.ld_num_tx_ok,
-	    drv.ld_num_rx_ok, drv.b_busy_traffic, drv.b_higher_busy_tx,
-	    drv.rx_drops, drv.rx_dbg_ampdu_drop, drv.rx_dbg_ampdu_loss,
-	    drv.rx_dbg_ampdu_forced, drv.rx_dbg_ampdu_win_shift);
-	WLOG_ALWAYS("wifi-tput: obs phase=%u t_ms=%u peer=%u tx_rate=%u "
-	    "rx_rate=%u tx_bw=%u retry=%u sgi=%u rate_id=%u "
-	    "hisr=0x%x himr=0x%x", phase, waited_ms, drv.peer_valid,
-	    drv.peer_curr_tx_rate, drv.peer_curr_rx_rate,
-	    drv.peer_curr_tx_bw, drv.peer_curr_retry_ratio, drv.peer_sgi,
-	    drv.peer_rate_id, drv.sdio_hisr, drv.sdio_himr);
-}
-#endif /* WIFI_TCPOBS */
-
-#if WIFI_TCPOBS || WIFI_KEEPALIVE
-/*
- * The loaded RTT, measured on the same air path with one ICMP echo per second
- * (56 B: far below the datapath load).  The 8822BU up-gap study used the same
- * probe; a 5 s window aligns with the observer's 5 s prints.  A timeout is
- * counted as loss, not dropped, so a starved ACK path shows up here too.
- */
-#define TPUT_RTT_WIN_MS	5000u
-
-static void
-tput_rtt_task(void *arg)
-{
-	struct lkpinetif_ping_report rep;
-	unsigned long n = 0ul, loss = 0ul, min_ms = 0ul, max_ms = 0ul;
-	unsigned long sum_ms = 0ul;
-
-	(void)arg;
-	for (;;) {
-		int rc;
-
-		memset(&rep, 0, sizeof(rep));
-		rc = lkpinetif_net_ping(WIFI_8189_AP_IP, 1u, 56u, 900u, &rep);
-		if (rc == 0 && rep.rx == 1u) {
-			if (n == 0ul || rep.rtt_min_ms < min_ms)
-				min_ms = rep.rtt_min_ms;
-			if (rep.rtt_max_ms > max_ms)
-				max_ms = rep.rtt_max_ms;
-			sum_ms += rep.rtt_avg_ms;
-			n++;
-		} else {
-			loss++;
-		}
-		if ((n + loss) != 0ul &&
-		    (n + loss) % (TPUT_RTT_WIN_MS / 1000u) == 0u) {
-			WLOG_ALWAYS("wifi-tput: obs rtt win n=%lu loss=%lu "
-			    "min_ms=%lu avg_ms=%lu max_ms=%lu", n, loss,
-			    min_ms, n != 0ul ? sum_ms / n : 0ul, max_ms);
-			n = 0ul;
-			loss = 0ul;
-			min_ms = 0ul;
-			max_ms = 0ul;
-			sum_ms = 0ul;
-		}
-		(void)osDelay(1000u);
-	}
-}
-#endif /* WIFI_TCPOBS || WIFI_KEEPALIVE */
-
 static int
 run_phase(unsigned n, const struct tput_phase *ph)
 {
@@ -407,10 +260,6 @@ run_phase(unsigned n, const struct tput_phase *ph)
 					stall_max = dur;
 			}
 		}
-#if WIFI_TCPOBS
-		if (waited % 5000u == 0u)
-			tput_observe(n, ph->name, waited);
-#endif
 	}
 
 	WLOG_ALWAYS("wifi-tput: phase %u stall n=%u max_ms=%u total_ms=%u "
@@ -461,18 +310,6 @@ wifi_8189_tput_run(const char *tag, struct wifi_8189_link *link)
 	/* The existing throughput harness and judge key on this anchor shape. */
 	WLOG_ALWAYS("wifi-tput: join done mac=%s bssid=%s freq=%d",
 	    mac, bssid, link->freq_mhz);
-
-#if WIFI_TCPOBS || WIFI_KEEPALIVE
-	{
-		const osThreadAttr_t rtt_attr = {
-			.name = "tput-rtt",
-			.priority = osPriorityLow,
-			.stack_size = 4096u,
-		};
-
-		(void)osThreadNew(tput_rtt_task, NULL, &rtt_attr);
-	}
-#endif
 
 	for (i = 0u; i < sizeof(g_phases) / sizeof(g_phases[0]); i++) {
 		if (run_phase(i + 1u, &g_phases[i]) != 0)

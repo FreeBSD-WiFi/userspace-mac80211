@@ -825,19 +825,6 @@ config SDIO_PUMP_PRIO
 	  with the pump at its default, so the observation arm sets 2.  This
 	  changes scheduling only; no data-path semantics.
 
-config SDIO_PUMP_IRQ
-	bool "SDIO RX pump card-interrupt wake mode"
-	default n
-	help
-	  Arms the SDIO engine's card-interrupt mode (lkpi_sdio_pump_irq_set):
-	  the card's SDIO interrupt wakes the RX pump instead of the adaptive
-	  polling cadence, and the pump runs the cycle without the fairness
-	  yield.  The 8189 station default is adaptive polling + yield; this
-	  arm tests whether card-IRQ wake lowers the down RX/ACK latency
-	  (D14: down 35.6, up 37.4, loaded down RTT 30-37 ms, no loss).  The
-	  engine refuses the switch when the backend has no card-interrupt
-	  path; the app logs that refusal.
-
 # --- diagnostic arms --------------------------------------------------------
 
 config WIFI_DIAG
@@ -981,13 +968,3 @@ config DIAG_TCP_OBSERVER
 	  and runs a 1 Hz ICMP RTT probe on the same air path.
 
 endif # WIFI_DIAG
-
-config WIFI_KEEPALIVE
-	bool "1 Hz ICMP keepalive task for the 8189 tput"
-	help
-	  Starts only the 1 Hz ICMP RTT/keepalive task of the TCP observer,
-	  without the observer prints or the TCP-state snapshots.  The D12
-	  WND512 delivery arm hit 5 s downlink stalls without it; the D13
-	  observer (which includes the same 1 Hz probe) was clean.  This arm
-	  tests whether the probe alone stabilizes WND512 at the clean-window
-	  90% downlink; it is not the full observer.

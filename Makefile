@@ -154,7 +154,7 @@ PORT_SRCS += ports/hostap_rx_census.c
 endif
 ifeq ($(CONFIG_WLAN_LINE_RTL8189FS),1)
 PORT_SRCS += ports/sdio/lkpi_sdio_bsp.c
-ifneq ($(filter 1,$(CONFIG_CASE_8189_AP) $(CONFIG_DIAG_TCP_OBSERVER)),)
+ifneq ($(filter 1,$(CONFIG_CASE_8189_AP)),)
 PORT_SRCS += ports/rtl8189fs/lkpi_rtl8189fs_view.c
 endif
 else ifeq ($(CONFIG_BACKEND_CHERRYUSB),1)
