@@ -22,10 +22,10 @@
  *             skb_set_tail_pointer, skb_is_nonlinear, skb_cloned) and the
  *             shared-information record reached through skb_shinfo(), each with the
  *             port's real answer stated at its site: the pool hands out one linear
- *             payload per buffer with no trailing block, so the fragment-list and
- *             segmentation fields are the values a linear buffer has, and the one field
- *             the interface lets a caller write (frag_list) is written only from a
- *             branch that a false fragment-list test never enters.
+ *             payload per buffer with a trailing shared-info record, and mac80211's
+ *             A-MSDU aggregation chains subframe skbs through that record's frag_list.
+ *             Page fragments remain outside this port's receive model; segment fields
+ *             are the values a linear buffer has.
  *           - the entry points whose bodies belong to the sk_buff seam rather than to a
  *             header (skb_copy_bits, skb_add_rx_frag, kfree_skb_list), declared as the
  *             interface declares them.
@@ -288,10 +288,12 @@ skb_is_nonlinear(const struct sk_buff *skb)
 	return skb->data_len;
 }
 
-/* [LNX] include/linux/skbuff.h:4234-4237: the fragment-list test, in the interface's own
- * shape. frag_list chains whole skbs, and nothing in this port builds one - the receive
- * path's extra data rides the frags array (see skb_shinfo above), not a chain - so the
- * answer stays false, which is the branch the vendored transmit path's cleanup expects. */
+/*
+ * [LNX] include/linux/skbuff.h:4234-4237: the fragment-list test, in the
+ * interface's own shape.  mac80211's TX A-MSDU aggregation chains subframe
+ * skbs through this field; the receive path's extra data still rides the
+ * frags array, which this port does not support.
+ */
 static __always_inline __unused bool
 skb_has_frag_list(const struct sk_buff *skb)
 {
@@ -320,7 +322,8 @@ skb_cloned(const struct sk_buff *skb)
  * [LNX] include/linux/skbuff.h:4286: `int skb_copy_bits(const struct sk_buff *skb, int
  * offset, void *to, int len)`. Declared, not defined: the body lives with the sk_buff
  * seam the pool owns, next to the other copy operations there, and it walks the same
- * two parts the interface does - the linear area, then the buffer's fragment array.
+ * parts the interface does - the linear area, the page-fragment array, then any
+ * A-MSDU frag_list.
  */
 int skb_copy_bits(const struct sk_buff *skb, int offset, void *to, int len);
 
@@ -361,26 +364,26 @@ pskb_copy(struct sk_buff *skb, gfp_t gfp_mask)
 /*
  * [LNX] include/linux/skbuff.h:4040-4043: `static inline int skb_linearize(struct
  * sk_buff *skb) { return skb_is_nonlinear(skb) ? __skb_linearize(skb) : 0; }`.
- * The same fixed-head boundary as __skb_linearize above: an already linear buffer
- * answers 0, a fragmented one cannot be pulled in here and gets the interface's
- * "does not fit" answer.
+ * The fragment-list case is implemented by the pool, which can allocate the
+ * larger linear buffer A-MSDU needs; page-fragmented buffers still get -ENOMEM.
  */
+static __always_inline __unused int __skb_linearize(struct sk_buff *skb);
+
 static __always_inline __unused int
 skb_linearize(struct sk_buff *skb)
 {
-	return skb_is_nonlinear(skb) ? -ENOMEM : 0;
+	return skb_is_nonlinear(skb) ? __skb_linearize(skb) : 0;
 }
 
 /*
  * [LNX] include/linux/skbuff.h:4244-4245: `#define skb_walk_frags(skb, iter) for (iter =
  * skb_shinfo(skb)->frag_list; iter; iter = iter->next)`. The walk visits the fragment
- * *list*, which chains whole skbs and is never built here - the receive path's extra
- * data rides the frags array (skb_add_rx_frag), not a chain - so the range stays empty;
- * stated as the interface's loop shape so the call site's body stays a loop body, with
- * the empty range being the port's real answer rather than a silent skip.
+ * *list*, which chains whole skbs; mac80211's TX A-MSDU aggregation is its
+ * producer here.
  */
 #define	skb_walk_frags(skb, iter)					\
-	for ((iter) = NULL; (iter) != NULL; (iter) = (iter)->next)
+	for ((iter) = skb_shinfo(skb)->frag_list;			\
+	     (iter) != NULL; (iter) = (iter)->next)
 
 /*
  * [LNX] include/linux/skbuff.h:5476-5479: `return skb->kcov_handle;`.  This port
@@ -405,11 +408,8 @@ skb_get_kcov_handle(struct sk_buff *skb)
  * and the interface's field semantics once a caller records one.
  */
 
-/*
- * [LNX] include/linux/skbuff.h:4253-4256: the buffer-list walk a transmit path
- * uses to step a segmented list. Same empty range as skb_walk_frags above, stated
- * as the interface's loop shape so the call site's body stays a loop body.
- */
+/* [LNX] include/linux/skbuff.h:4253-4256: the buffer-list walk a transmit path
+ * uses to step a segmented list. */
 #define	skb_list_walk_safe(first, skb, next_skb)			\
 	for ((skb) = (first), (next_skb) = (skb) ? (skb)->next : NULL;	\
 	     (skb) != NULL;						\
@@ -425,20 +425,13 @@ skb_mark_not_on_list(struct sk_buff *skb)
 /*
  * [LNX] include/linux/skbuff.h:4028-4031: `static inline int __skb_linearize(
  * struct sk_buff *skb) { return __pskb_pull_tail(skb, skb->data_len) ? 0 :
- * -ENOMEM; }`. The interface pulls the paged tail into the linear head, which
- * fails only when the data does not fit. This port's heads are fixed by the
- * allocation and there is no reallocation here, so a fragmented buffer cannot be
- * pulled in: the honest answer is the interface's "does not fit" (-ENOMEM)
- * rather than success on a buffer that still holds fragments. The PCIe transmit
- * path (pcie/gen1_2/tx.c:2140, tx-gen2.c:737) guards the call behind
- * skb_is_nonlinear() and this port hands it linear frames, so its "already
- * linear" branch is the one taken; the linear path is the substitute's own
- * receive entry (linuxkpi_80211.c), which rebuilds a full frame instead.
+ * -ENOMEM; }`. The pool implementation folds a fragment list (A-MSDU) into a
+ * larger linear buffer and frees the subframe skbs; page frags are refused.
  */
 static __always_inline __unused int
 __skb_linearize(struct sk_buff *skb)
 {
-	return skb_is_nonlinear(skb) ? -ENOMEM : 0;
+	return lkpi_skb_linearize(skb);
 }
 
 /*
@@ -572,9 +565,8 @@ skb_checksum_start_offset(const struct sk_buff *skb)
 }
 
 /* [LNX] include/linux/skbuff.h: the device's offload features decide whether a
- * nonlinear buffer must be linearised first.  This port has no fragment store
- * (data_len is always 0, skb_is_nonlinear() is false), so the interface's test
- * reduces to that predicate. */
+ * nonlinear buffer must be linearised first.  Page-frag features are not
+ * modeled here, so the test reduces to the interface's nonlinear predicate. */
 static __always_inline __unused bool
 skb_needs_linearize(struct sk_buff *skb, netdev_features_t features)
 {

@@ -157,6 +157,28 @@ configuration hash (`wifi=<profile>+<hash>`), so a transcript always says which
 configuration produced the bytes.  Transfer/flash steps are bench-specific and
 described in [`docs/BUILD.md`](docs/BUILD.md).
 
+## Linux userspace port
+
+The same in-tree wireless stack can also run as a Linux x86_64 userspace
+process, with its own `cfg80211`/`mac80211`/`rtw88` and libusb driving an
+RTL8822BU or RTL8821CU.  The scan path remains available.  In connect mode the
+host runs the imported NXP wpa_supplicant STA port, completes WPA2-PSK
+association and the four-way handshake, and exposes the station through a TAP
+interface so the normal Linux stack can run DHCP and ping:
+
+```sh
+make -C host -j"$(nproc)"
+sudo ./build/linux-host/wifi-host --timeout 12
+sudo ./build/linux-host/wifi-host --connect --ssid '<ssid>' \
+    --psk-file /root/sta_psk --tap uwifi0
+```
+
+The in-process `wlan0` is not a kernel `net_device` and there is no standard
+`iw`/`wpa_supplicant` control interface; the TAP is the kernel-facing data
+interface.  See [`host/README.md`](host/README.md) for hardware ownership,
+firmware paths, TAP and network-namespace setup, DHCP/ping examples, options
+and the current limits.
+
 ## Repository layout
 
 ```
@@ -166,6 +188,7 @@ make.rtos                    single entry: list/config/menuconfig/image/check/..
 Makefile                     inner build: KPI, GPL, application, link
 docs/                        architecture, build, configuration, testing, policy
 ports/                       first-party adapters: libusb, netdev, freertos glue, A/B backend
+host/                        Linux x86_64 userspace port (see host/README.md)
 apps/                        one directory per case; shared station bring-up lives in wifi-join/
 tests/host/                  host-side regression (supplicant crypto/4-way, libusb backend)
 manifests/                   source pins, the fixed stack feature set, closure allow-lists, firmware hash

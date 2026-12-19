@@ -160,7 +160,7 @@ struct lkpi_skb_pool_stats {
 	uint32_t	stray_free;		/* pointer outside the pool */
 	uint32_t	uaf_write;		/* put/push on a freed slot */
 	uint32_t	fence_bad;		/* free-slot integrity scan */
-	uint32_t	frag_bad;		/* release of a skb with page frags */
+	uint32_t	frag_bad;		/* page frags or invalid frag_list refused */
 	uint32_t	stale_geom;		/* free refused: header geometry is not ours */
 	/* The supply side, split by what a refusal means: a header refusal is
 	 * "every skb slot and every heap header is held", a small-data
@@ -196,6 +196,9 @@ struct sk_buff *lkpi_skb_alloc(unsigned int size, unsigned int gfp);
 struct sk_buff *lkpi_dev_alloc_skb(unsigned int size, unsigned int gfp);
 void lkpi_skb_free(struct sk_buff *skb);
 void lkpi_skb_tx_free(struct sk_buff *skb);
+/* skb_linearize() backend: fold a mac80211 A-MSDU frag_list into the linear
+ * buffer.  Page-fragmented skbs remain unsupported and return -ENOMEM. */
+int lkpi_skb_linearize(struct sk_buff *skb);
 struct sk_buff *lkpi_skb_alloc_rx(unsigned int size, unsigned int gfp);
 
 void lkpi_skb_pool_stats(struct lkpi_skb_pool_stats *out);

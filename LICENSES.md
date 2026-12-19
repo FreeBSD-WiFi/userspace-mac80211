@@ -24,6 +24,8 @@
 | SDIO LinuxKPI adapter (BSP generic SDIO API) | `ports/sdio/` | BSD-3-Clause |
 | RTL8189FTV driver feature face (`driver_config.h`) | `ports/rtl8189fs/` | BSD-3-Clause |
 | direct CherryUSB adapter (A/B backend) | `ports/usb-cherryusb/` | BSD-3-Clause |
+| POSIX OS facade (CMSIS-RTOS2 on pthreads) | `ports/posix/` | BSD-3-Clause |
+| Linux x86_64 userspace port (build, host app, libusb backend) | `host/` | BSD-3-Clause |
 | cases (probe / scan / full scan / join / throughput / AP / 8189 station and AP) | `apps/` | BSD-3-Clause |
 | host-side regression | `tests/host/` | BSD-3-Clause |
 | build entry, generators and gates | `Makefile`, `make.rtos`, `Kconfig`, `configs/`, `tools/` | BSD-3-Clause |
@@ -53,6 +55,13 @@ retained for upstream fidelity and is **not compiled** by any image.  The image
 links the in-tree GPL wireless stack from `linux-wireless/`, so the final image
 carries GPL obligations as described in
 `docs/LICENSE-BOUNDARY.md`.
+
+The Linux userspace binary built from `host/` likewise links the GPL-2.0
+`cfg80211`/`mac80211` stack, the GPL-2.0-or-BSD-3-Clause rtw88 driver from
+`linux-wireless/`, and (in connect mode) the BSD-3-Clause NXP
+`wpa_supplicant-rtos` station tree.  Its first-party host/OS sources are
+BSD-3-Clause, but a distributed binary of it carries the GPL-2.0 obligations
+of the linked stack.
 
 ## Fetched, never committed (`external/`, `git ls-files external` must stay empty)
 

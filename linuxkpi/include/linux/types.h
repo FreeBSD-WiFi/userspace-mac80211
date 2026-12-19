@@ -39,12 +39,13 @@ typedef unsigned long long	__aligned_u64;
  * interface keeps for old sources; the vendored bridge extension's DHCP record is
  * written with them. */
 /*
- * FreeBSD's <sys/types.h> already provides these spellings (the 64-bit one as
- * unsigned long, not unsigned long long); redefining them would be a typedef
- * conflict, and the only consumer of the legacy spellings is the bridge
- * extension, which this port does not build.
+ * FreeBSD's and hosted Linux's <sys/types.h> already provide these spellings
+ * (the 64-bit one as unsigned long, not unsigned long long); redefining them
+ * would be a typedef conflict, and the only consumer of the legacy spellings is
+ * the bridge extension, which this port does not build.  The bare-metal
+ * targets have no system header and still get the definitions here.
  */
-#if !defined(__FreeBSD__)
+#if !defined(__FreeBSD__) && !defined(__linux__)
 typedef u8		u_int8_t;
 typedef u16		u_int16_t;
 typedef u32		u_int32_t;

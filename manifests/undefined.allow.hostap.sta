@@ -87,6 +87,7 @@ pcTaskGetName
 pvPortMalloc
 pxCurrentTCB
 qsort
+rtl8189f_grp_privacy_fixup
 setvbuf
 snprintf
 sprintf

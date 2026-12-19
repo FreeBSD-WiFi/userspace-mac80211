@@ -3528,11 +3528,11 @@ skb_inner_transport_header(const struct sk_buff *skb)
 }
 
 /*
- * [LNX] include/linux/skbuff.h:3958-3972: pull the linear part up to len.  This
- * port has no fragment store - data_len is always 0 - so skb_headlen() is the
- * whole frame and "the linear part is enough" is the only branch that can
- * answer yes.  A caller that would have pulled a fragment up gets the
- * interface's "cannot" answer (0), never a silently partial frame.
+ * [LNX] include/linux/skbuff.h:3958-3972: test whether the linear part reaches
+ * len.  A-MSDU frag_list can make data_len nonzero, but this helper still
+ * answers only from the linear head and never pulls fragments; a caller that
+ * would have pulled one up gets the interface's "cannot" answer (0), never a
+ * silently partial frame.
  */
 static __always_inline __unused int
 pskb_may_pull(struct sk_buff *skb, unsigned int len)
@@ -3627,9 +3627,9 @@ skb_header_pointer(const struct sk_buff *skb, int offset, int len, void *buffer)
  * body is the port's (S1c). */
 void skb_complete_wifi_ack(struct sk_buff *skb, bool acked);
 
-/* [LNX] include/linux/skbuff.h:4040-4050: trim the buffer to len.  This port
- * carries no fragment store (data_len is 0), so the interface's trim is the
- * tail adjustment: a longer len is the interface's -EINVAL answer. */
+/* [LNX] include/linux/skbuff.h:4040-4050: trim a linear buffer to len.  This
+ * implementation performs only the tail adjustment; callers with an A-MSDU
+ * frag_list must linearize first.  A longer len is -EINVAL. */
 static __always_inline __unused int
 pskb_trim(struct sk_buff *skb, unsigned int len)
 {
@@ -3650,8 +3650,9 @@ __skb_pull(struct sk_buff *skb, unsigned int len)
 	return skb->data += len;
 }
 
-/* [LNX] include/linux/skbuff.h:2840-2870: the pull that first makes the bytes
- * linear.  No fragment store here, so it is the bounds test plus skb_pull. */
+/* [LNX] include/linux/skbuff.h:2840-2870: the linear pull.  Fragment data is
+ * not pulled in by this implementation; callers must linearize first when
+ * their requested length crosses skb_headlen(). */
 static __always_inline __unused unsigned char *
 pskb_pull(struct sk_buff *skb, unsigned int len)
 {

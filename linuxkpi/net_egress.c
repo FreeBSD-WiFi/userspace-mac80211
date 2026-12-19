@@ -86,6 +86,18 @@ lkpi_netdev_xmit(struct net_device *dev, const void *frame, size_t len)
 	memcpy(skb->data, frame, len);
 	skb->dev = dev;
 	skb->protocol = htons((u16)(((u16)f[12] << 8) | f[13]));
+	/*
+	 * The frame is Ethernet, so its network header is the payload after
+	 * the 14-byte Ethernet header.  The IP stack stamps this on locally
+	 * generated packets before they reach ndo_start_xmit; this path
+	 * builds the skb from the frame bytes instead.  mac80211's queue
+	 * classifier reads the IPv4/IPv6 DSCP through skb_network_header()
+	 * (and its fallback treats an unstamped skb as an 802.11 frame), so
+	 * leaving it unset made the first IPv6 packet dereference a NULL
+	 * network header.  Keep the offset consistent with the head-relative
+	 * convention skb_set_network_header() and skb_network_offset() use.
+	 */
+	skb_set_network_header(skb, ETH_HLEN);
 
 	ret = dev->netdev_ops->ndo_start_xmit(skb, dev);
 	return ret == NETDEV_TX_OK ? 0 : -EIO;

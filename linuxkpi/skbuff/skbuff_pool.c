@@ -34,6 +34,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <limits.h>
 
 #include "linuxkpi_core.h"
 #include "linuxkpi_txq_audit.h"
@@ -409,6 +410,78 @@ static void buf_ref_put(const struct lkpi_skb_buf_rec *rec, struct sk_buff *skb)
 	}
 }
 
+/* Would the next buf_ref_put() release the payload? */
+static int buf_rec_is_last(const struct lkpi_skb_buf_rec *rec)
+{
+	if (rec->kind == LKPI_SKB_BUF_POOL) {
+		if (rec->idx >= cfg_n_data)
+			return 0;
+		return skb_data[rec->idx].ref == 1;
+	}
+	if (rec->kind == LKPI_SKB_BUF_HEAP && rec->heap != NULL) {
+		uint32_t *ref = (uint32_t *)(void *)((unsigned char *)rec->heap - 8);
+
+		return *ref == 1;
+	}
+	return 0;
+}
+
+/* geometry of a wholly linear skb; the fragment-chain validator below uses it
+ * on every subframe before reading or copying its bytes */
+static int linear_geom_ok(const struct sk_buff *skb)
+{
+	uintptr_t h, d;
+
+	if (skb == NULL || skb->head == NULL || skb->data == NULL ||
+	    skb->data_len != 0)
+		return 0;
+	h = (uintptr_t)skb->head;
+	d = (uintptr_t)skb->data;
+	if (d < h || d > h + skb->end)
+		return 0;
+	if (skb->tail < (uint32_t)(d - h) || skb->tail > skb->end)
+		return 0;
+	if (skb->len > skb->end - (uint32_t)(d - h))
+		return 0;
+	return 1;
+}
+
+/*
+ * Validate the A-MSDU fragment chain.  Each entry is a live linear skb owned
+ * by the head, and the chain's total length must equal the head's data_len.
+ * Positive fragment lengths + the running sum bound the walk even if a
+ * corrupt chain contains a cycle; every pointer is checked against the live
+ * object records before its fields are read.
+ */
+static int frag_list_ok(const struct sk_buff *skb)
+{
+	const struct skb_shared_info *sh = skb_shinfo(skb);
+	struct sk_buff *frag = sh->frag_list;
+	unsigned int sum = 0;
+	unsigned int count = 0;
+
+	if (frag == NULL || skb->data_len == 0 || sh->nr_frags != 0)
+		return 0;
+	while (frag != NULL) {
+		struct lkpi_skb_buf_rec rec;
+
+		if (frag == skb)
+			return 0;
+		if (!object_buf_rec(frag, &rec) ||
+		    rec.kind == LKPI_SKB_BUF_NONE)
+			return 0;
+		if (frag->len == 0 || !linear_geom_ok(frag))
+			return 0;
+		if (frag->len > skb->data_len - sum)
+			return 0;
+		sum += frag->len;
+		if (++count > LKPI_SKB_SLOT_MAX + CONFIG_LKPI_SKB_HEAP_HDR_MAX)
+			return 0;
+		frag = frag->next;
+	}
+	return sum == skb->data_len;
+}
+
 /*
  * pskb_expand_head: grow the linear buffer by `nhead` bytes of headroom and
  * `ntail` bytes of tailroom, preserving the payload and the shared record.
@@ -420,9 +493,10 @@ static void buf_ref_put(const struct lkpi_skb_buf_rec *rec, struct sk_buff *skb)
  * heap record, and dropping the old buffer's reference.  A clone of the old
  * buffer keeps the old payload; the expanded skb owns the new one.
  *
- * Fragmented buffers are refused: their page references would have to move,
- * and no compiled caller in this image hands one here.  The callers treat
- * -ENOMEM as Linux's allocation failure, which is exactly what it is.
+ * Page-fragmented and frag_list buffers are refused here; the A-MSDU
+ * linearization path has its own expansion helper (lkpi_skb_linearize) that
+ * can consume a frag_list.  The callers treat -ENOMEM as Linux's allocation
+ * failure, which is exactly what it is.
  */
 int
 pskb_expand_head(struct sk_buff *skb, int nhead, int ntail, gfp_t gfp)
@@ -505,6 +579,126 @@ pskb_expand_head(struct sk_buff *skb, int nhead, int ntail, gfp_t gfp)
 	buf_ref_put(&oldrec, skb);
 
 	lkpi_spl_irqrestore(flags);
+	return 0;
+}
+
+/*
+ * skb_linearize()/__skb_linearize() backend.  mac80211's A-MSDU aggregation
+ * leaves the first subframe in the head's linear buffer and chains the rest
+ * through skb_shinfo(head)->frag_list.  rtw88 cannot take a fragment list
+ * (it does not advertise IEEE80211_HW_TX_FRAG_LIST), so mac80211 calls
+ * skb_linearize() before handing the frame to the driver.  The head's pool
+ * buffer is private, so replace it with a heap buffer large enough for the
+ * whole A-MSDU, copy the linear part and every subframe, then release the
+ * subframe skbs.  Page-fragmented buffers are still refused.
+ */
+int lkpi_skb_linearize(struct sk_buff *skb)
+{
+	struct lkpi_skb_buf_rec oldrec, newrec;
+	struct skb_shared_info *old_sh, *new_sh;
+	struct sk_buff *frag, *frags;
+	unsigned char *newbuf, *newpayload, *dst;
+	unsigned int old_end, data_off, headlen, need;
+	unsigned long flags;
+	int slot, hi;
+
+	if (skb == NULL)
+		return -ENOMEM;
+	if (!skb_is_nonlinear(skb))
+		return 0;
+
+	flags = lkpi_spl_irqsave();
+	if (!object_buf_rec(skb, &oldrec) || !buf_rec_is_last(&oldrec) ||
+	    skb->head == NULL || skb->data == NULL ||
+	    skb->data_len > skb->len ||
+	    (uintptr_t)skb->data < (uintptr_t)skb->head ||
+	    (uintptr_t)skb->data > (uintptr_t)skb->head + skb->end) {
+		lkpi_spl_irqrestore(flags);
+		return -ENOMEM;
+	}
+	old_end = skb->end;
+	data_off = (unsigned int)(skb->data - skb->head);
+	headlen = skb->len - skb->data_len;
+	if (headlen > old_end - data_off ||
+	    skb->tail < data_off + headlen || skb->tail > old_end ||
+	    !frag_list_ok(skb)) {
+		lkpi_spl_irqrestore(flags);
+		return -ENOMEM;
+	}
+	old_sh = skb_shinfo(skb);
+
+	if (old_end > UINT_MAX - skb->data_len ||
+	    old_end + skb->data_len >
+	    UINT_MAX - 8u - (unsigned int)LKPI_SKB_SHINFO_MAXSZ) {
+		lkpi_spl_irqrestore(flags);
+		return -ENOMEM;
+	}
+	need = old_end + skb->data_len;
+	newbuf = lkpi_spl_malloc(8u + need + LKPI_SKB_SHINFO_MAXSZ);
+	if (newbuf == NULL) {
+		stats.alloc_fail++;
+		lkpi_spl_irqrestore(flags);
+		return -ENOMEM;
+	}
+	*(uint32_t *)(void *)newbuf = 1;
+	newpayload = newbuf + 8;
+
+	/* Keep the headroom and linear payload; the subframes follow. */
+	memcpy(newpayload, skb->head, data_off + headlen);
+	dst = newpayload + data_off + headlen;
+	frags = old_sh->frag_list;
+	for (frag = frags; frag != NULL; frag = frag->next) {
+		memcpy(dst, frag->data, frag->len);
+		dst += frag->len;
+	}
+	if (dst != newpayload + data_off + skb->len) {
+		lkpi_spl_free(newbuf);
+		lkpi_spl_irqrestore(flags);
+		return -ENOMEM;
+	}
+
+	new_sh = (struct skb_shared_info *)(((uintptr_t)newpayload + need + 7u) &
+	    ~(uintptr_t)7u);
+	memcpy(new_sh, old_sh, sizeof(*new_sh));
+	new_sh->nr_frags = 0;
+	new_sh->frag_list = NULL;
+
+	newrec.kind = LKPI_SKB_BUF_HEAP;
+	newrec.pad = 0;
+	newrec.idx = 0;
+	newrec.heap = newpayload;
+
+	slot = pool_slot_index(skb);
+	if (slot >= 0 && slot < (int)cfg_n_header &&
+	    skb_slots[slot]._gen != 0 &&
+	    skb_slots[slot]._gen != LKPI_SKB_FREED_MAGIC) {
+		slot_buf[slot] = newrec;
+	} else {
+		hi = heap_live_find(skb);
+		if (hi < 0) {
+			lkpi_spl_free(newbuf);
+			lkpi_spl_irqrestore(flags);
+			return -ENOMEM;
+		}
+		heap_live[hi].buf = newrec;
+	}
+
+	old_sh->frag_list = NULL;
+	skb->head = newpayload;
+	skb->data = newpayload + data_off;
+	skb->tail = data_off + skb->len;
+	skb->end = need;
+	skb->data_len = 0;
+	skb->truesize = (unsigned int)sizeof(*skb) + need;
+
+	stats.dyalloc_live++;
+	if (need > cfg_data_sz)
+		stats.dyalloc_oversize++;
+
+	buf_ref_put(&oldrec, skb);
+	lkpi_spl_irqrestore(flags);
+
+	kfree_skb_list(frags);
 	return 0;
 }
 
@@ -978,11 +1172,11 @@ out:
 
 /*
  * Copy a run of bytes out of a buffer. [LNX] include/linux/skbuff.h:4286: the
- * interface's body copies from the linear area and then walks the fragment list,
- * answering -EFAULT when the range does not fit. This port's fragments are the
- * buffer's own record entries (linux/skbuff.h, skb_shinfo), and the walk below is
- * the interface's: the linear part first, then the fragments in order. The
- * vendored transmit path reads a management frame's bytes through this
+ * interface's body copies from the linear area and then walks the fragment
+ * list, answering -EFAULT when the range does not fit. This port's page-frag
+ * entries ride the buffer's own shared record and its A-MSDU subframes ride
+ * frag_list; the walk below covers both after the linear part. The vendored
+ * transmit path reads a management frame's bytes through this
  * (third-party/rtl8189fs/os_dep/linux/xmit_linux.c:46).
  */
 int skb_copy_bits(const struct sk_buff *skb, int offset, void *to, int len)
@@ -992,6 +1186,7 @@ int skb_copy_bits(const struct sk_buff *skb, int offset, void *to, int len)
 	unsigned int left;
 	unsigned char *dst = to;
 	unsigned int i;
+	struct sk_buff *frag;
 
 	if (skb == NULL || to == NULL || len < 0)
 		return -EFAULT;
@@ -1028,6 +1223,25 @@ int skb_copy_bits(const struct sk_buff *skb, int offset, void *to, int len)
 			n = left;
 		memcpy(dst, (const unsigned char *)page_address(frag->bv_page) +
 		    frag->bv_offset + from, n);
+		dst += n;
+		off += n;
+		left -= n;
+		headlen += flen;
+	}
+	for (frag = sh->frag_list; left > 0 && frag != NULL; frag = frag->next) {
+		unsigned int flen = frag->len;
+		unsigned int from, n;
+
+		if (off >= headlen + flen) {
+			headlen += flen;
+			continue;
+		}
+		from = off > headlen ? off - headlen : 0;
+		n = flen - from;
+		if (n > left)
+			n = left;
+		if (skb_copy_bits(frag, (int)from, dst, (int)n) != 0)
+			return -EFAULT;
 		dst += n;
 		off += n;
 		left -= n;
@@ -1081,16 +1295,18 @@ void skb_add_rx_frag(struct sk_buff *skb, int i, struct page *page, int off,
  * A free is only meaningful for an skb whose header still describes a live
  * buffer.  A stale pointer into a reused header slot has another owner's
  * head/end/tail/len (the TCP-down panics wrote through data == NULL after a
- * stale free released a live RX slot), and a nonzero nr_frags on a path with
- * no fragment producer means the shared-info record is somebody else's bytes.
- * Refuse both before the slot is released: leaking one slot is recoverable,
- * handing a live slot to the next allocator is not.
+ * stale free released a live RX slot), a nonzero nr_frags still has no
+ * fragment producer on this port, and a frag_list must contain only live,
+ * linear subframe skbs whose lengths add up to data_len.  Refuse all three
+ * before the slot is released: leaking one slot is recoverable, handing a
+ * live slot to the next allocator is not.
  */
 static int lkpi_skb_free_guard(struct sk_buff *skb, void *ra)
 {
 	uintptr_t h = (uintptr_t)skb->head;
 	uintptr_t d = (uintptr_t)skb->data;
 	struct skb_shared_info *sh;
+	unsigned int headlen;
 
 	if (skb->_gen == LKPI_SKB_FREED_MAGIC)
 		return (0);	/* the slot path names the double free */
@@ -1104,16 +1320,11 @@ static int lkpi_skb_free_guard(struct sk_buff *skb, void *ra)
 	 */
 	if (skb->head == NULL || skb->data == NULL || d < h ||
 	    d > h + skb->end || skb->tail < (uint32_t)(d - h) ||
-	    skb->tail > skb->end ||
-	    skb->len > skb->end - (uint32_t)(d - h)) {
-		stats.stale_geom++;
-		if (stats.stale_geom <= 8u)
-			lkpi_spl_log("stale/corrupt skb %p geometry refused: "
-			    "head=%p data=%p tail=%u end=%u len=%u ra=%p",
-			    (void *)skb, (void *)skb->head, (void *)skb->data,
-			    skb->tail, skb->end, skb->len, ra);
-		return (1);
-	}
+	    skb->tail > skb->end || skb->data_len > skb->len)
+		goto stale_geom;
+	headlen = skb->len - skb->data_len;
+	if (headlen > skb->end - (uint32_t)(d - h))
+		goto stale_geom;
 	sh = skb_shinfo(skb);
 	if (sh->nr_frags != 0) {
 		stats.frag_bad++;
@@ -1125,7 +1336,28 @@ static int lkpi_skb_free_guard(struct sk_buff *skb, void *ra)
 			    ra);
 		return (1);
 	}
+	if ((skb->data_len != 0 || sh->frag_list != NULL) &&
+	    !frag_list_ok(skb)) {
+		stats.frag_bad++;
+		if (stats.frag_bad <= 4u)
+			lkpi_spl_log("skb %p frag_list refused: data_len=%u "
+			    "frag_list=%p nr_frags=%u head=%p end=%u tail=%u "
+			    "len=%u ra=%p", (void *)skb, skb->data_len,
+			    (void *)sh->frag_list, (unsigned)sh->nr_frags,
+			    (void *)skb->head, skb->end, skb->tail, skb->len,
+			    ra);
+		return (1);
+	}
 	return (0);
+
+stale_geom:
+	stats.stale_geom++;
+	if (stats.stale_geom <= 8u)
+		lkpi_spl_log("stale/corrupt skb %p geometry refused: "
+		    "head=%p data=%p tail=%u end=%u len=%u data_len=%u ra=%p",
+		    (void *)skb, (void *)skb->head, (void *)skb->data,
+		    skb->tail, skb->end, skb->len, skb->data_len, ra);
+	return (1);
 }
 
 /*
@@ -1153,6 +1385,7 @@ void lkpi_skb_tx_free(struct sk_buff *skb)
 
 void lkpi_skb_free(struct sk_buff *skb)
 {
+	struct sk_buff *frags = NULL;
 	unsigned long flags;
 	int slot;
 	int hi;
@@ -1192,6 +1425,11 @@ void lkpi_skb_free(struct sk_buff *skb)
 			lkpi_txq_audit_free_linked(skb->_queue, skb, ra);
 			lkpi_skb_do_unlink(skb, skb->_queue);
 		}
+		if (skb_shinfo(skb)->frag_list != NULL &&
+		    buf_rec_is_last(&slot_buf[slot])) {
+			frags = skb_shinfo(skb)->frag_list;
+			skb_shinfo(skb)->frag_list = NULL;
+		}
 		buf_ref_put(&slot_buf[slot], skb);
 		/* The buffer record stays: a released slot without its head pointer
 		 * can still be integrity-scanned through this record (the fence scan
@@ -1215,6 +1453,11 @@ void lkpi_skb_free(struct sk_buff *skb)
 			lkpi_txq_audit_free_linked(skb->_queue, skb, ra);
 			lkpi_skb_do_unlink(skb, skb->_queue);
 		}
+		if (skb_shinfo(skb)->frag_list != NULL &&
+		    buf_rec_is_last(&heap_live[hi].buf)) {
+			frags = skb_shinfo(skb)->frag_list;
+			skb_shinfo(skb)->frag_list = NULL;
+		}
 		buf_ref_put(&heap_live[hi].buf, skb);
 		lkpi_spl_free(skb);
 		tomb_add(addr);
@@ -1229,6 +1472,8 @@ void lkpi_skb_free(struct sk_buff *skb)
 	}
 out:
 	lkpi_spl_irqrestore(flags);
+	if (frags != NULL)
+		kfree_skb_list(frags);
 }
 
 /* ------------------------------------------------------------------ */

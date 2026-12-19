@@ -91,7 +91,11 @@ lkpinetif_tx_frame(const uint8_t *frame, size_t len)
 	ret = lkpi_netdev_xmit(g_dev, frame, len);
 	if (ret != 0) {
 		g_diag.tx_fail++;
-		return -1;
+		/* Preserve -ENOMEM: the frame was not consumed because no skb
+		 * could be allocated, so a caller may apply backpressure and
+		 * retry it.  Other errors mean the driver consumed and dropped
+		 * the frame. */
+		return ret;
 	}
 	g_diag.tx_frames++;
 	g_diag.tx_bytes += (unsigned long)len;

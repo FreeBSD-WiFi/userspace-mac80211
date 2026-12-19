@@ -81,6 +81,26 @@ open 镜像只有 1/2（WPA2 镜像 2/2）；30 min AP soak 未跑；本轮未�
 配置 hash（`wifi=<profile>+<hash>`），所以任何一份串口记录都能说清是哪个配置产生的字节。
 传输/烧写步骤与台架相关，见 [`docs/BUILD.md`](docs/BUILD.md)。
 
+## Linux 用户态端口
+
+同一套仓内无线栈也可以作为 Linux x86_64 用户态进程运行：进程内是真实的
+`cfg80211`/`mac80211`/`rtw88`，通过 libusb 接管 RTL8822BU 或 RTL8821CU。
+扫描路径保持不变；连接模式下由仓内导入的 NXP wpa_supplicant STA 端口完成
+WPA2-PSK 关联与四次握手，再用 TAP 接口把站点接入 Linux 网络栈，供 DHCP、
+ARP、IP 和 ping 使用：
+
+```sh
+make -C host -j"$(nproc)"
+sudo ./build/linux-host/wifi-host --timeout 12
+sudo ./build/linux-host/wifi-host --connect --ssid '<ssid>' \
+    --psk-file /root/sta_psk --tap uwifi0
+```
+
+进程内的 `wlan0` 仍不是内核 `net_device`，也没有标准的
+`iw`/`wpa_supplicant` 控制接口；内核看到的是 TAP 数据接口。硬件归属、固件
+路径、TAP 与网络命名空间配置、DHCP/ping 示例、选项和当前限制见
+[`host/README.md`](host/README.md)。
+
 ## 仓库布局
 
 ```
@@ -90,6 +110,7 @@ make.rtos                    单入口：list/config/menuconfig/image/check/...
 Makefile                     内层构建：KPI、GPL、应用、链接
 docs/                        架构、构建、配置、测试、边界与策略
 ports/                       第一方适配：libusb、netdev、FreeRTOS 胶水、A/B 后端
+host/                        Linux x86_64 用户态端口（见 host/README.md）
 apps/                        一个用例一个目录；共享 station 起链在 wifi-join/
 tests/host/                  host 侧回归（supplicant 密码学/4-way、libusb 后端）
 manifests/                   源码 pin、固定栈特性集、closure 白名单、固件 hash

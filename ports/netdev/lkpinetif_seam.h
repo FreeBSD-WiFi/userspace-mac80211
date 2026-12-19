@@ -42,7 +42,10 @@ int lkpinetif_hwaddr(uint8_t addr[6]);
 
 /* Hand one whole Ethernet frame to the driver's transmit entry - the path
  * lwIP's linkoutput takes and the path the supplicant's EAPOL takes. The
- * netdev owns the frame once the entry returns. 0 when the driver took it. */
+ * netdev owns the frame once the entry returns. 0 when the driver took it; a
+ * negative errno otherwise. -ENOMEM means no skb was available and the frame
+ * was not consumed (a caller may back off and retry); other errors mean the
+ * frame was dropped. */
 int lkpinetif_tx_frame(const uint8_t *frame, size_t len);
 
 /* The supplicant's EAPOL receive: called with the source address and the

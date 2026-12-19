@@ -130,6 +130,22 @@ lkpi_sta_start(const struct lkpi_sta_cfg *cfg)
 	if (ssid->ssid == NULL)
 		return -1;
 	ssid->ssid_len = len;
+#ifdef HOST_LINUX_PORT
+	/*
+	 * Host-only scan hint.  The STA driver glue returns one matching BSS
+	 * to wpa_supplicant; on an SSID served by several BSSs (for example a
+	 * dual-band AP) that is whichever BSS the scan machinery finds first.
+	 * The host CLI --freq restricts the scan to the intended channel so a
+	 * pinned --bssid can be found.
+	 */
+	if (cfg->freq_mhz > 0) {
+		ssid->scan_freq = os_zalloc(2 * sizeof(int));
+		if (ssid->scan_freq == NULL)
+			return -1;
+		ssid->scan_freq[0] = cfg->freq_mhz;
+		ssid->scan_freq[1] = 0;
+	}
+#endif
 	if (cfg->psk == NULL) {
 		/* Open: the supplicant associates and enters WPA_COMPLETED from
 		 * its own assoc event (events.c), so no PSK state is set here. */
