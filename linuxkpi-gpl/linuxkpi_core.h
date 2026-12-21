@@ -1,1 +1,0 @@
-../linuxkpi/linuxkpi_core.h
