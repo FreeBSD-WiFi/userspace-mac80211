@@ -26,7 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef __FreeBSD__
+#if defined(__FreeBSD__) && !defined(LKPI_USERSPACE)
 #include <sys/kernel.h>
 #endif
 
@@ -2403,7 +2403,13 @@ lkpi_rcu_barrier(void)
  * jiffies from their tick hook (freertos_hooks.c), so the callout and the
  * FreeBSD-only headers stay inside this guard.
  */
-#ifdef __FreeBSD__
+/*
+ * A FreeBSD *userland* build also defines __FreeBSD__, but it has no kernel
+ * callout API and its host platform owns the tick.  LKPI_USERSPACE is the
+ * explicit marker for that environment; the RTOS images and a FreeBSD kernel
+ * build do not define it.
+ */
+#if defined(__FreeBSD__) && !defined(LKPI_USERSPACE)
 static struct callout lkpi_jiffies_co;
 
 static void
@@ -2423,7 +2429,7 @@ lkpi_jiffies_uninit(void *arg)
 
 SYSUNINIT(lkpi_jiffies_uninit, SI_SUB_DRIVERS, SI_ORDER_ANY,
     lkpi_jiffies_uninit, NULL);
-#endif /* __FreeBSD__ */
+#endif /* __FreeBSD__ && !LKPI_USERSPACE */
 
 void lkpi_core_init(void)
 {
@@ -2440,7 +2446,7 @@ void lkpi_core_init(void)
 	lkpi_bh_unbarrier = osSemaphoreNew(8u, 0u, NULL);
 	lkpi_work_init(&lkpi_rcu_reclaim_work, lkpi_rcu_reclaim);
 
-#ifdef __FreeBSD__
+#if defined(__FreeBSD__) && !defined(LKPI_USERSPACE)
 	callout_init(&lkpi_jiffies_co, 1);
 	callout_reset(&lkpi_jiffies_co, 1, lkpi_jiffies_tick, NULL);
 #endif

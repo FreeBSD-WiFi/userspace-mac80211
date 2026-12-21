@@ -1,19 +1,35 @@
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# Linux x86_64 host build of the real cfg80211/mac80211/rtw88 stack.
+# Host build of the real cfg80211/mac80211/rtw88 stack.
 #
 # The imported stack is the same source set the RTOS images compile; this
 # target only swaps the OS/transport below it.  It is deliberately separate
 # from the image Makefile: the image path stays BSP-coupled and byte-checked,
 # while this one is a normal hosted ELF.
+#
+# Two host targets share this file:
+#   Linux x86_64   (reference; /dev/net/tun + libusb-1.0)
+#   FreeBSD amd64  (validated on 15.1-RELEASE; /dev/tap + base libusb)
 
 ROOT		:= $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 PROFILE		?= rk3568-8822bu-join
-BUILD		?= $(ROOT)/build/linux-host
 CC		?= cc
 LD		:= $(CC)
 PYTHON		?= python3
 OPT		?= -O2
+UNAME_S		:= $(shell uname -s)
+
+ifeq ($(UNAME_S),FreeBSD)
+BUILD		?= $(ROOT)/build/freebsd-host
+TARGET_TAP_SRC	:= host/tap_freebsd.c
+TARGET_LDFLAGS	:=
+TARGET_LIBS	:= -lrt
+else
+BUILD		?= $(ROOT)/build/linux-host
+TARGET_TAP_SRC	:= host/tap_linux.c
+TARGET_LDFLAGS	:= -no-pie
+TARGET_LIBS	:=
+endif
 
 CONFIG_DIR	:= $(BUILD)/config/$(PROFILE)
 CONFIG_MK	:= $(CONFIG_DIR)/generated/config.mk
@@ -39,7 +55,7 @@ HOST_CFLAGS	:= $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding \
 	-fno-builtin -fno-stack-protector -fno-strict-aliasing \
 	-fno-strict-overflow -fno-delete-null-pointer-checks \
 	-ffunction-sections -fdata-sections -fno-pie \
-	-ffile-prefix-map=$(ROOT)=. -MMD -MP
+	-ffile-prefix-map=$(ROOT)=. -DLKPI_USERSPACE=1 -MMD -MP
 
 KPI_INC		:= -I$(ROOT)/ports/posix/include -I$(ROOT)/ports/posix \
 	-I$(ROOT)/host \
@@ -87,7 +103,7 @@ HOSTAP_SHIM_SRCS := host/osa_posix.c host/lwip_shim.c
 HOSTED_CFLAGS	:= $(OPT) -g -std=gnu11 -fms-extensions \
 	-fno-strict-aliasing -fno-strict-overflow \
 	-fno-delete-null-pointer-checks -ffunction-sections -fdata-sections \
-	-fno-pie -ffile-prefix-map=$(ROOT)=. -MMD -MP
+	-fno-pie -ffile-prefix-map=$(ROOT)=. -DLKPI_USERSPACE=1 -MMD -MP
 
 HOSTAP_INC	:= -I$(ROOT)/host/include -I$(ROOT)/ports/hostap/include \
 	-I$(HOSTAP_DIR) -I$(HOSTAP_DIR)/src -I$(HOSTAP_DIR)/src/utils \
@@ -159,6 +175,7 @@ HOSTAP_OBJ	:= $(addprefix $(BUILD)/hostap/obj/,$(HOSTAP_SRCS:.c=.o))
 HOSTAP_SHIM_OBJ := $(addprefix $(BUILD)/hostap/obj/,$(HOSTAP_SHIM_SRCS:.c=.o))
 HOST_OBJS	:= $(BUILD)/posix/cmsis2.o $(BUILD)/host/host_platform.o \
 	$(BUILD)/host/usb_libusb.o $(BUILD)/host/tap_netdev.o \
+	$(BUILD)/host/$(notdir $(TARGET_TAP_SRC:.c=.o)) \
 	$(BUILD)/host/tx_dequeue_context.o $(BUILD)/host/main.o
 
 BIN		:= $(BUILD)/wifi-host
@@ -168,11 +185,13 @@ all: $(BIN)
 $(BIN): $(KPI_OBJ) $(STACK_KPI_OBJ) $(GPL_OBJ) $(HOSTAP_OBJ) \
 	$(HOSTAP_SHIM_OBJ) $(HOST_OBJS) $(ROOT)/host/linux-host.ld
 	@mkdir -p $(dir $@)
-	$(LD) -no-pie -Wl,-T,$(ROOT)/host/linux-host.ld -Wl,--gc-sections \
+	$(LD) $(TARGET_LDFLAGS) -Wl,-T,$(ROOT)/host/linux-host.ld \
+		-Wl,--gc-sections \
 		-Wl,--wrap=ieee80211_tx_dequeue \
 		$(HOST_LDFLAGS) \
 		-o $@ $(KPI_OBJ) $(STACK_KPI_OBJ) $(GPL_OBJ) $(HOSTAP_OBJ) \
-		$(HOSTAP_SHIM_OBJ) $(HOST_OBJS) $(USB_LIBS) -lpthread -lm
+		$(HOSTAP_SHIM_OBJ) $(HOST_OBJS) $(USB_LIBS) -lpthread -lm \
+		$(TARGET_LIBS)
 
 $(BUILD)/kpi/%.o: $(KPI_DIR)/%.c
 	@mkdir -p $(dir $@)
@@ -213,7 +232,7 @@ $(BUILD)/host/tx_dequeue_context.o: $(ROOT)/host/tx_dequeue_context.c
 	$(CC) $(HOST_CFLAGS) $(APP_FORCE) $(KPI_INC) $(GPL_INC) \
 		-I$(ROOT)/host -c $< -o $@
 
-$(BUILD)/host/tap_netdev.o: $(ROOT)/host/tap_netdev.c
+$(BUILD)/host/tap_%.o: $(ROOT)/host/tap_%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTED_CFLAGS) -I$(ROOT)/host -I$(ROOT)/ports/netdev \
 		-c $< -o $@

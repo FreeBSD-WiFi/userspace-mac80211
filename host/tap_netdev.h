@@ -6,9 +6,10 @@
 #include <stdint.h>
 
 /*
- * Create the Linux TAP interface that stands in for the in-process mac80211
+ * Create the host TAP interface that stands in for the in-process mac80211
  * wlan0, set its MAC to the radio's address and bring it up.  Returns 0 and
- * writes the kernel's chosen name to actual/actual_len.
+ * writes the kernel's chosen name to actual/actual_len.  The OS-specific
+ * setup is in tap_linux.c or tap_freebsd.c.
  */
 int	host_tap_open(const char *name, const uint8_t mac[6],
 	    char *actual, size_t actual_len);

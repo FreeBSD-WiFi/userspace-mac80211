@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
- * Linux userspace entry: run the real cfg80211/mac80211/rtw88 stack from this
+ * Host userspace entry: run the real cfg80211/mac80211/rtw88 stack from this
  * process, claim a Realtek USB radio through libusb, and drive a scan through
  * cfg80211's own nl80211 handler chain.
  *
@@ -20,6 +20,11 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+
+#ifdef __FreeBSD__
+#include <sys/sysctl.h>
+#include <sys/types.h>
+#endif
 
 #include "os/cmsis2/cmsis2.h"
 #include "linuxkpi_core.h"
@@ -137,22 +142,46 @@ now_ms(void)
 /*
  * Find the firmware directory from the executable location so the binary works
  * when called from outside the source tree.  The build places the executable
- * under <repo>/build/linux-host/; walk up until the firmware files are found.
- * The fallback keeps the documented cwd-relative path.
+ * under <repo>/build/<host-target>/; walk up until the firmware files are
+ * found.  The fallback keeps the documented cwd-relative path.
  */
+static int
+host_executable_path(char *buf, size_t len)
+{
+#ifdef __FreeBSD__
+	int mib[4];
+	size_t size;
+
+	mib[0] = CTL_KERN;
+	mib[1] = KERN_PROC;
+	mib[2] = KERN_PROC_PATHNAME;
+	mib[3] = -1;
+	size = len;
+	if (sysctl(mib, 4, buf, &size, NULL, 0) != 0 || size == 0u)
+		return -1;
+	buf[len - 1u] = '\0';
+	return 0;
+#else
+	ssize_t n;
+
+	n = readlink("/proc/self/exe", buf, len - 1u);
+	if (n <= 0 || (size_t)n >= len)
+		return -1;
+	buf[n] = '\0';
+	return 0;
+#endif
+}
+
 static const char *
 default_fw_dir(void)
 {
 	static char dir[PATH_MAX];
 	char exe[PATH_MAX];
-	ssize_t n;
 	char *slash;
 	unsigned int i;
 
-	n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
-	if (n <= 0 || n >= (ssize_t)sizeof(exe))
+	if (host_executable_path(exe, sizeof(exe)) != 0)
 		return "external/firmware/rtw88";
-	exe[n] = '\0';
 	slash = strrchr(exe, '/');
 	if (slash == NULL)
 		return "external/firmware/rtw88";
@@ -353,7 +382,7 @@ wait_for_wlan(void)
 }
 
 /*
- * Claim the radio and let the Linux USB driver registry probe it.  Probe can
+ * Claim the radio and let the in-process USB driver registry probe it.  Probe can
  * trigger a USB 3 persona switch, where the probe returns without registering
  * the wiphy; the same loop the RTOS bring-up uses then closes the stale
  * handle, waits for the device to enumerate again and retries.
@@ -409,7 +438,7 @@ radio_open(const struct host_chip *want, const char *fw_dir, struct radio *out)
 			 * No registered netdev: either the mode switch reset the
 			 * device or the probe failed.  Drop the driver binding
 			 * before closing the handle so the next probe starts
-			 * from the Linux driver model's disconnected state.
+			 * from the in-process driver model's disconnected state.
 			 */
 			lkpi_usb_disconnect_drivers(intf);
 			uwifi_libusb_close(usb);
@@ -478,7 +507,7 @@ parse_bssid(const char *text, unsigned char out[6])
 
 /*
  * Join one network with the imported NXP supplicant, then publish the
- * resulting station through a Linux TAP interface.  The association/4-way
+ * resulting station through the host TAP interface.  The association/4-way
  * state machine and EAPOL are the NXP port's; the TAP bridge is only the
  * Ethernet presentation of the in-process mac80211 netdev.
  */
@@ -576,8 +605,8 @@ run_connect(struct net_device *dev, const char *ssid, const char *psk,
 	    "host: TAP %s is up mac=%02x:%02x:%02x:%02x:%02x:%02x\n",
 	    actual, mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 	fprintf(stderr,
-	    "host: configure %s in the Linux network stack (DHCP client, "
-	    "NetworkManager, or ip addr)\n", actual);
+	    "host: configure %s in the host network stack (DHCP client, "
+	    "or ifconfig/ip addr)\n", actual);
 	printf("host: READY tap=%s\n", actual);
 	fflush(stdout);
 

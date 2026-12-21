@@ -20,6 +20,10 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifdef __FreeBSD__
+#include <pthread_np.h>
+#endif
+
 #include "fsl_os_abstraction.h"
 
 /* ------------------------------------------------------------------ */
@@ -150,7 +154,11 @@ host_task_trampoline(void *arg)
 {
 	struct host_task *t = arg;
 
+#ifdef __FreeBSD__
+	pthread_set_name_np(pthread_self(), "wpa_supplicant");
+#else
 	(void)pthread_setname_np(pthread_self(), "wpa_supplicant");
+#endif
 	t->entry(t->arg);
 	return NULL;
 }

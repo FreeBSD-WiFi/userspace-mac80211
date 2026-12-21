@@ -4,23 +4,20 @@
  *
  * The netdev half in ports/netdev/lkpinetif.c already separates EAPOL (for
  * the supplicant) from the data path and calls lkpinetif_deliver() with each
- * complete Ethernet frame.  This file makes that deliver write the frame to a
- * Linux TAP device and runs the reverse path: Ethernet frames written by the
- * Linux network stack are read here and handed to lkpinetif_tx_frame(), which
- * enters mac80211's transmit path.
+ * complete Ethernet frame.  This file makes that deliver write the frame to
+ * the host's TAP device and runs the reverse path: Ethernet frames written by
+ * the host network stack are read here and handed to lkpinetif_tx_frame(),
+ * which enters mac80211's transmit path.
  *
  * The TAP interface is the kernel-visible face of the otherwise process-local
- * wlan0.  DHCP, ARP, IP and routing live in the normal Linux network stack;
- * this file is only the L2 bridge.
+ * wlan0.  DHCP, ARP, IP and routing live in the normal host network stack;
+ * this file is only the L2 bridge and the OS-independent reader/retry loop.
+ * Opening and configuring the TAP device itself is in tap_linux.c or
+ * tap_freebsd.c behind the tap_platform.h seam.
  */
 #define _GNU_SOURCE
-#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <linux/if_arp.h>
-#include <linux/if_tun.h>
-#include <linux/if.h>
-#include <linux/sockios.h>
 #include <poll.h>
 #include <pthread.h>
 #include <sched.h>
@@ -29,13 +26,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
-#include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
 
 #include "lkpinetif_seam.h"
 #include "tap_netdev.h"
+#include "tap_platform.h"
 
 #define TAP_READ_SIZE	65536
 #define TAP_TX_YIELD_SPINS	8u
@@ -50,61 +46,10 @@ static unsigned long g_tap_tx_retries;
 static unsigned long g_tap_tx_drops;
 static atomic_ulong g_tap_rx_errors;
 
-static int
-tap_set_mac(const char *name, const uint8_t mac[6])
-{
-	struct ifreq ifr;
-	int fd;
-	int rc;
-
-	fd = socket(AF_INET, SOCK_DGRAM, 0);
-	if (fd < 0)
-		return -1;
-	memset(&ifr, 0, sizeof(ifr));
-	(void)snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", name);
-	ifr.ifr_hwaddr.sa_family = ARPHRD_ETHER;
-	memcpy(ifr.ifr_hwaddr.sa_data, mac, 6);
-	rc = ioctl(fd, SIOCSIFHWADDR, &ifr);
-	close(fd);
-	if (rc != 0) {
-		fprintf(stderr, "host: cannot set %s MAC: %s\n", name,
-		    strerror(errno));
-		return -1;
-	}
-	return 0;
-}
-
-static int
-tap_set_up(const char *name)
-{
-	struct ifreq ifr;
-	int fd;
-	int rc;
-
-	fd = socket(AF_INET, SOCK_DGRAM, 0);
-	if (fd < 0)
-		return -1;
-	memset(&ifr, 0, sizeof(ifr));
-	(void)snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", name);
-	rc = ioctl(fd, SIOCGIFFLAGS, &ifr);
-	if (rc == 0) {
-		ifr.ifr_flags |= IFF_UP;
-		rc = ioctl(fd, SIOCSIFFLAGS, &ifr);
-	}
-	close(fd);
-	if (rc != 0) {
-		fprintf(stderr, "host: cannot bring %s up: %s\n", name,
-		    strerror(errno));
-		return -1;
-	}
-	return 0;
-}
-
 int
 host_tap_open(const char *name, const uint8_t mac[6], char *actual,
     size_t actual_len)
 {
-	struct ifreq ifr;
 	int fd;
 	int rc;
 
@@ -112,34 +57,15 @@ host_tap_open(const char *name, const uint8_t mac[6], char *actual,
 		return -1;
 	if (g_tap_fd >= 0)
 		return -1;
-	fd = open("/dev/net/tun", O_RDWR | O_CLOEXEC);
+	fd = host_tap_platform_open(name, mac, actual, actual_len);
 	if (fd < 0) {
-		fprintf(stderr, "host: open /dev/net/tun: %s\n",
-		    strerror(errno));
-		return -1;
-	}
-	memset(&ifr, 0, sizeof(ifr));
-	ifr.ifr_flags = IFF_TAP | IFF_NO_PI;
-	(void)snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", name);
-	rc = ioctl(fd, TUNSETIFF, &ifr);
-	if (rc != 0) {
-		fprintf(stderr, "host: TUNSETIFF(%s): %s\n", name,
-		    strerror(errno));
-		close(fd);
-		return -1;
-	}
-	if (actual != NULL && actual_len != 0u)
-		(void)snprintf(actual, actual_len, "%s", ifr.ifr_name);
-	if (tap_set_mac(ifr.ifr_name, mac) != 0 ||
-	    tap_set_up(ifr.ifr_name) != 0) {
-		close(fd);
 		return -1;
 	}
 	rc = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
 	if (rc < 0) {
 		fprintf(stderr, "host: cannot make TAP nonblocking: %s\n",
 		    strerror(errno));
-		close(fd);
+		host_tap_platform_close(fd);
 		return -1;
 	}
 	g_tap_fd = fd;
@@ -254,7 +180,7 @@ host_tap_stop(void)
 		g_tap_started = 0;
 	}
 	if (g_tap_fd >= 0) {
-		close(g_tap_fd);
+		host_tap_platform_close(g_tap_fd);
 		g_tap_fd = -1;
 	}
 }

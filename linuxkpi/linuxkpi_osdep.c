@@ -632,7 +632,7 @@ flush_signals(struct task_struct *p)
 }
 
 void
-kernel_sigaction(int sig, __sighandler_t handler)
+kernel_sigaction(int sig, lkpi_sighandler_t handler)
 {
 
 	/*
