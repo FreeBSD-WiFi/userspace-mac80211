@@ -1,10 +1,14 @@
-# Linux userspace mac80211 port
+# Userspace mac80211 host port
 
 This directory builds the real `cfg80211` + `mac80211` + `rtw88` stack into a
-normal Linux x86_64 process.  Unlike the Linux path in
-`userspace-wifi-hal`, where mac80211 stays in the kernel, here the wireless
-protocol stack itself runs in userspace.  The only hardware access is a
-libusb backend; the kernel wireless subsystem is not used.
+normal host process.  Linux x86_64 is the reference target; FreeBSD amd64 is
+the second target.  Unlike the Linux path in `userspace-wifi-hal`, where
+mac80211 stays in the kernel, here the wireless protocol stack itself runs in
+userspace.  The only hardware access is a libusb backend; the kernel wireless
+subsystem is not used.
+
+The FreeBSD target's design, implementation status and remaining gates are in
+[`docs/FREEBSD-PORT.md`](../docs/FREEBSD-PORT.md).
 
 The RTOS images and this port share the same imported `linux-wireless/`,
 `linuxkpi/`, `linuxkpi-gpl/` and GPL driver source trees, plus the imported NXP
@@ -13,11 +17,11 @@ ways to drive the stack:
 
 - **scan mode** injects a scan through cfg80211's own nl80211 handler chain;
 - **connect mode** starts the NXP wpa_supplicant STA task, joins a WPA2-PSK or
-  open network, and exposes the in-process station as a Linux TAP interface for
-  DHCP, ARP and IP.
+  open network, and exposes the in-process station as the host's TAP interface
+  for DHCP, ARP and IP.
 
 ```text
-Linux network stack (DHCP, ARP, IP, ping)
+Host network stack (Linux or FreeBSD; DHCP, ARP, IP, ping)
         |
     TAP uwifi0                         host/tap_netdev.c
         |  Ethernet frames
@@ -40,6 +44,31 @@ RTL8822BU / RTL8821CU USB radio
 
 ## Status
 
+- 2026-12-19: on FreeBSD 15.1-RELEASE amd64, the same stack built, initialised
+  the nl80211 family, loaded `rtw8822b_fw.bin`, handled the USB mode-switch
+  retry, probed the RTL8822BU and completed a wildcard scan (25 BSS).  The
+  FreeBSD TAP backend was exercised directly against the kernel: it created
+  `uwifi0` with the requested MAC, brought it up, and removed the transient
+  interface on close.
+- Later the same day the FreeBSD host completed a WPA2-PSK join on 2.4 GHz
+  (`PTK=CCMP GTK=CCMP`), brought `uwifi0` up, obtained a DHCP lease, passed
+  ping 4/4 through the TAP, and carried TCP through the AP: an SSH banner plus
+  a time-limited HTTPS download that moved several megabytes before the test
+  timeout.
+- A 2.4 GHz TCP throughput pass against an `iperf3` server on the same LAN,
+  with the route forced through `uwifi0`, measured two 15 s runs in each
+  direction: 6.84/8.22 Mbit/s client-to-AP and 15.0/15.2 Mbit/s AP-to-client
+  at the receiver.  A reverse UDP run capped at 20 Mbit/s had 0 packet loss.
+  The bridge shutdown line of the paired run was
+  `TAP tx frames=41940 backpressure_retries=43 drops=0 rx_errors=0`.
+- The connect path now passes `--freq` into the BSS lookup, so the dual-band
+  AP can be pinned to one band.  With `--freq 5200` the host joined
+  `44:df:65:e6:39:31` on 5 GHz; two 15 s runs in each direction measured
+  30.3/30.4 Mbit/s client-to-AP and 47.6/47.1 Mbit/s AP-to-client at the
+  receiver.  The bridge shutdown line was
+  `TAP tx frames=141962 backpressure_retries=18 drops=0 rx_errors=0`.  Long
+  stability runs are still open; see
+  [`docs/FREEBSD-PORT.md`](../docs/FREEBSD-PORT.md).
 - 2026-12-18: on Debian 12 x86_64 with an RTL8822BU (`0bda:b82c`), the host
   joined an existing WPA2-PSK access point through the imported NXP
   wpa_supplicant STA port.  The four-way handshake completed with
@@ -68,6 +97,8 @@ RTL8822BU / RTL8821CU USB radio
 
 ## Build
 
+### Linux
+
 Host prerequisites: `gcc`, `make`, `pkg-config`, the libusb development
 headers (`libusb-1.0-0-dev` on Debian/Ubuntu), and for connect mode
 `/dev/net/tun` plus `CAP_NET_ADMIN`.  No BSP, CherryUSB checkout or cross
@@ -83,11 +114,31 @@ The build uses the `rk3568-8822bu-join` generated profile
 Makefile is deliberately untouched.  The imported NXP tree is compiled as its
 own hostap world; its host shims are `host/include/fsl_os_abstraction.h`,
 `host/include/lwip/`, `host/osa_posix.c` and `host/lwip_shim.c`.  The TAP
-bridge is `host/tap_netdev.c`.
+bridge is `host/tap_netdev.c`, with the Linux device setup in
+`host/tap_linux.c`.
 
 Output: `build/linux-host/wifi-host`.
 
+### FreeBSD
+
+Validated on FreeBSD 15.1-RELEASE amd64 with the base clang, GNU make and the
+base libusb (`/usr/include/libusb.h`, linked with `-lusb`).  No package beyond
+the base system is required.  The TAP driver (`if_tuntap`) must be in the
+kernel; it is part of GENERIC.
+
+```sh
+gmake -C host -j"$(sysctl -n hw.ncpu)"
+```
+
+The Makefile selects the FreeBSD target from `uname -s`: it compiles
+`host/tap_freebsd.c` instead of the Linux TAP setup, links librt for the POSIX
+timer API, and writes the binary under `build/freebsd-host/`.
+
+Output: `build/freebsd-host/wifi-host`.
+
 ## Run
+
+### Linux run
 
 The adapter's kernel driver must not own the Wi-Fi interface.  On the
 development bench the kernel did not bind `rtw88_usb` to interface 2 of the
@@ -193,6 +244,46 @@ DHCP client or NetworkManager configure the TAP.  `--run-seconds N` exits after
 N seconds of link uptime, which is convenient for scripted runs.  The TAP
 disappears when the process exits.
 
+### FreeBSD run
+
+The adapter must not be claimed by a kernel driver.  On the tested FreeBSD
+15.1 host the RTL8822BU appeared as an unclaimed `ugen` device and
+`if_tuntap` was built in.  If an in-kernel USB wireless driver owns the
+adapter, unload or detach it first; `usbconfig list` and `kldstat` show what
+is bound.  The process needs access to the USB device and, in connect mode,
+to the TAP control device.  Opening `/dev/tap` and configuring or renaming the
+interface requires root unless the system is deliberately configured with
+`net.link.tap.user_open`; TAP cloning also requires the default
+`net.link.tap.devfs_cloning=1`.
+
+The command line is the same as on Linux:
+
+```sh
+sudo ./build/freebsd-host/wifi-host --init-only
+sudo ./build/freebsd-host/wifi-host --timeout 20
+sudo ./build/freebsd-host/wifi-host --chip rtl8822bu --connect \
+    --ssid '<ssid>' --psk-file /root/sta_psk --tap uwifi0
+```
+
+`--tap` creates or opens a FreeBSD `tap` clone, renames it to the requested
+name, installs the radio's MAC address and brings it up.  The name must fit in
+`IFNAMSIZ` (15 characters) and must not already exist.  The interface is
+marked transient, so it disappears when the process exits.
+
+After `host: READY tap=uwifi0`, configure the interface in the normal FreeBSD
+network stack from another terminal:
+
+```sh
+ifconfig uwifi0
+sudo dhclient uwifi0
+ping -c 3 <gateway-address>
+```
+
+For a static address, use `ifconfig uwifi0 inet <address>/<prefix>` and
+`route add default <gateway>` instead of `dhclient`.  A vnet jail is optional
+and is not required for the first bring-up.  `--run-seconds` works as on
+Linux; the TAP and its addresses disappear when the process exits.
+
 ## How it starts
 
 1. `host_log_init()` installs a stderr sink for the LinuxKPI log formatter and
@@ -246,19 +337,23 @@ that field.
   keys that do not exist yet; they are not association failures.
 - The adapter can enumerate as `0bda:1a2b` (ZeroCD) for RTL8821CU; the libusb
   backend performs the eject and waits for `0bda:c820` before claiming it.
-- TAP creation requires `/dev/net/tun` and `CAP_NET_ADMIN`.  The interface is
-  not persistent; exiting the process removes it.
+- Linux TAP creation requires `/dev/net/tun` and `CAP_NET_ADMIN`; the
+  interface is not persistent and exiting the process removes it.  FreeBSD
+  uses a transient `/dev/tap` clone and requires root or the corresponding
+  devfs/TAP permissions; it also disappears on exit.
 - Connect mode is one station and one network per run.  WPA2-PSK (CCMP) and
   open networks are what the NXP port here supports; there is no WPA3/SAE,
   EAP/802.1X or WPS.  There is no host AP mode.
-- The NXP STA driver glue currently returns one matching BSS per scan.  On an
-  SSID with several BSSs (such as a dual-band AP), a `--bssid` pin can
-  therefore miss its target unless `--freq` restricts the scan to that BSS's
-  channel.  The host-only scan hint above is not enabled in the RTOS images.
+- The NXP STA driver glue returns one matching BSS per scan.  The requested
+  `--freq` is now passed into the BSS lookup, so a dual-band SSID can be
+  pinned by channel.  `--bssid` is still not applied by the glue; the
+  supplicant's own BSSID filter only sees the one returned BSS, so it can
+  still miss if several BSS share the same SSID and frequency.  The host-only
+  scan hint above is not enabled in the RTOS images.
 - A-MSDU subframes are linearized into a temporary heap-backed buffer and the
   subframe skbs are released.  When the shared skb pool is exhausted, the TAP
   reader keeps the current frame and retries it instead of dropping it, so
-  the stack applies backpressure to the Linux network stack.  `alloc refused`
+  the stack applies backpressure to the host network stack.  `alloc refused`
   messages can still appear while the frame is retried; they are allocation
   attempts, not lost frames.  On shutdown the bridge prints
   `host: TAP tx frames=... backpressure_retries=... drops=... rx_errors=...`.
@@ -282,7 +377,9 @@ one already used by the RTOS port.
 
 The NXP `third-party/wpa_supplicant-rtos/` tree is used unchanged.  The host
 shims in `host/include/`, `host/osa_posix.c`, `host/lwip_shim.c` and the NXP
-port glue in `ports/hostap/` are BSD-3-Clause.  `host/tap_netdev.c`,
+port glue in `ports/hostap/` are BSD-3-Clause.  `host/tap_netdev.c` is the
+shared TAP reader/backpressure bridge; `host/tap_linux.c`,
+`host/tap_freebsd.c` and `host/tap_platform.h` are its platform halves.
 `host/tx_dequeue_context.c` and `host/udhcpc.sh` are first-party host code.
 The LinuxKPI, cfg80211, mac80211 and rtw88 trees are the same imported sources
 used by the RTOS images in this repository.

@@ -157,14 +157,14 @@ configuration hash (`wifi=<profile>+<hash>`), so a transcript always says which
 configuration produced the bytes.  Transfer/flash steps are bench-specific and
 described in [`docs/BUILD.md`](docs/BUILD.md).
 
-## Linux userspace port
+## Host userspace port
 
-The same in-tree wireless stack can also run as a Linux x86_64 userspace
-process, with its own `cfg80211`/`mac80211`/`rtw88` and libusb driving an
-RTL8822BU or RTL8821CU.  The scan path remains available.  In connect mode the
-host runs the imported NXP wpa_supplicant STA port, completes WPA2-PSK
-association and the four-way handshake, and exposes the station through a TAP
-interface so the normal Linux stack can run DHCP and ping:
+The same in-tree wireless stack can also run as a Linux x86_64 or FreeBSD
+amd64 userspace process, with its own `cfg80211`/`mac80211`/`rtw88` and libusb
+driving an RTL8822BU or RTL8821CU.  The scan path remains available.  In
+connect mode the host runs the imported NXP wpa_supplicant STA port, completes
+WPA2-PSK association and the four-way handshake, and exposes the station
+through a TAP interface so the normal host stack can run DHCP and ping:
 
 ```sh
 make -C host -j"$(nproc)"
@@ -172,6 +172,13 @@ sudo ./build/linux-host/wifi-host --timeout 12
 sudo ./build/linux-host/wifi-host --connect --ssid '<ssid>' \
     --psk-file /root/sta_psk --tap uwifi0
 ```
+
+On FreeBSD 15.1/amd64 the same sources build with
+`gmake -C host -j"$(sysctl -n hw.ncpu)"` into
+`build/freebsd-host/wifi-host`; the TAP side
+uses a transient `/dev/tap` clone instead of `/dev/net/tun`.  The FreeBSD
+target's status and remaining validation gates are in
+[`docs/FREEBSD-PORT.md`](docs/FREEBSD-PORT.md).
 
 The in-process `wlan0` is not a kernel `net_device` and there is no standard
 `iw`/`wpa_supplicant` control interface; the TAP is the kernel-facing data
@@ -240,6 +247,7 @@ BSD compatibility layer in `linuxkpi/` is not GPL.
 ## Documentation
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - layers, the libusb seam contract, both backends
+- [`docs/FREEBSD-PORT.md`](docs/FREEBSD-PORT.md) - userspace mac80211 on FreeBSD: implementation, validation status and remaining gates
 - [`docs/BUILD.md`](docs/BUILD.md) - toolchain, in-tree inputs and firmware, building and running an image
 - [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) - Kconfig, defconfigs, generated files, no-D rule
 - [`docs/PROFILE-MAP.md`](docs/PROFILE-MAP.md) - generated profile table

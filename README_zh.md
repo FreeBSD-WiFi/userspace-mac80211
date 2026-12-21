@@ -81,13 +81,13 @@ open 镜像只有 1/2（WPA2 镜像 2/2）；30 min AP soak 未跑；本轮未�
 配置 hash（`wifi=<profile>+<hash>`），所以任何一份串口记录都能说清是哪个配置产生的字节。
 传输/烧写步骤与台架相关，见 [`docs/BUILD.md`](docs/BUILD.md)。
 
-## Linux 用户态端口
+## 主机用户态端口
 
-同一套仓内无线栈也可以作为 Linux x86_64 用户态进程运行：进程内是真实的
-`cfg80211`/`mac80211`/`rtw88`，通过 libusb 接管 RTL8822BU 或 RTL8821CU。
-扫描路径保持不变；连接模式下由仓内导入的 NXP wpa_supplicant STA 端口完成
-WPA2-PSK 关联与四次握手，再用 TAP 接口把站点接入 Linux 网络栈，供 DHCP、
-ARP、IP 和 ping 使用：
+同一套仓内无线栈也可以作为 Linux x86_64 或 FreeBSD amd64 用户态进程运行：
+进程内是真实的 `cfg80211`/`mac80211`/`rtw88`，通过 libusb 接管 RTL8822BU
+或 RTL8821CU。扫描路径保持不变；连接模式下由仓内导入的 NXP
+wpa_supplicant STA 端口完成 WPA2-PSK 关联与四次握手，再用 TAP 接口把站点
+接入主机网络栈，供 DHCP、ARP、IP 和 ping 使用：
 
 ```sh
 make -C host -j"$(nproc)"
@@ -95,6 +95,12 @@ sudo ./build/linux-host/wifi-host --timeout 12
 sudo ./build/linux-host/wifi-host --connect --ssid '<ssid>' \
     --psk-file /root/sta_psk --tap uwifi0
 ```
+
+在 FreeBSD 15.1/amd64 上，同一套源码用
+`gmake -C host -j"$(sysctl -n hw.ncpu)"` 构建出
+`build/freebsd-host/wifi-host`；TAP 侧
+使用瞬态的 `/dev/tap` clone，而不是 `/dev/net/tun`。FreeBSD 目标的状态与
+仍需完成的验证项见 [`docs/FREEBSD-PORT.md`](docs/FREEBSD-PORT.md)。
 
 进程内的 `wlan0` 仍不是内核 `net_device`，也没有标准的
 `iw`/`wpa_supplicant` 控制接口；内核看到的是 TAP 数据接口。硬件归属、固件
@@ -156,6 +162,7 @@ used-surface 头；`linuxkpi/` 的 BSD 兼容层不是 GPL。
 ## 文档
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - 分层、libusb 接缝契约、两个后端
+- [`docs/FREEBSD-PORT.md`](docs/FREEBSD-PORT.md) - userspace mac80211 在 FreeBSD 上的实现、验证状态与剩余门禁
 - [`docs/BUILD.md`](docs/BUILD.md) - 工具链、仓内输入与固件、构建与运行一个镜像
 - [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) - Kconfig、defconfig、生成文件、no-D 规则
 - [`docs/PROFILE-MAP.md`](docs/PROFILE-MAP.md) - 生成的 profile 表
