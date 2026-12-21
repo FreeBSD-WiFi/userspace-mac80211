@@ -299,18 +299,25 @@ out:
  */
 int
 lkpi_nl80211_bss_get(struct wiphy *wiphy, const char *ssid,
-		     unsigned int ssid_len, unsigned char bssid[6],
+		     unsigned int ssid_len, unsigned int want_freq,
+		     unsigned char bssid[6],
 		     int *freq, int *signal, int *beacon_int,
 		     int *capability, unsigned char *ie,
 		     unsigned int ie_max, unsigned int *ie_len)
 {
 	struct cfg80211_bss *bss;
 	const struct cfg80211_bss_ies *ies;
+	struct ieee80211_channel *chan = NULL;
 	int rc = 0;
 
 	if (wiphy == NULL || ssid == NULL || ssid_len == 0u || bssid == NULL)
 		return -EINVAL;
-	bss = cfg80211_get_bss(wiphy, NULL, NULL, (const u8 *)ssid, ssid_len,
+	if (want_freq != 0u) {
+		chan = ieee80211_get_channel(wiphy, (int)want_freq);
+		if (chan == NULL)
+			return -ENOENT;
+	}
+	bss = cfg80211_get_bss(wiphy, chan, NULL, (const u8 *)ssid, ssid_len,
 			       IEEE80211_BSS_TYPE_ESS, IEEE80211_PRIVACY_ANY);
 	if (bss == NULL)
 		return -ENOENT;

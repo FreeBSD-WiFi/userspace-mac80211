@@ -46,7 +46,8 @@ int lkpi_nl80211_connect_ex(struct net_device *dev, const char *ssid,
 /* Copy one BSS's IEs and metadata for the supplicant's scan-result list.
  * Returns 0, -ENOENT, or -EMSGSIZE when `ie_max` is too small. */
 int lkpi_nl80211_bss_get(struct wiphy *wiphy, const char *ssid,
-			 unsigned int ssid_len, unsigned char bssid[6],
+			 unsigned int ssid_len, unsigned int want_freq,
+			 unsigned char bssid[6],
 			 int *freq, int *signal, int *beacon_int,
 			 int *capability, unsigned char *ie,
 			 unsigned int ie_max, unsigned int *ie_len);

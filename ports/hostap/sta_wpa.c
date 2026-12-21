@@ -134,9 +134,8 @@ lkpi_sta_start(const struct lkpi_sta_cfg *cfg)
 	/*
 	 * Host-only scan hint.  The STA driver glue returns one matching BSS
 	 * to wpa_supplicant; on an SSID served by several BSSs (for example a
-	 * dual-band AP) that is whichever BSS the scan machinery finds first.
-	 * The host CLI --freq restricts the scan to the intended channel so a
-	 * pinned --bssid can be found.
+	 * dual-band AP) the scan frequency narrows that lookup to the intended
+	 * channel.  The glue still does not apply --bssid itself.
 	 */
 	if (cfg->freq_mhz > 0) {
 		ssid->scan_freq = os_zalloc(2 * sizeof(int));

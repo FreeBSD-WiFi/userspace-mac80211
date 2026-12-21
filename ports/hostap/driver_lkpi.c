@@ -42,6 +42,7 @@ struct lkpi_sta_drv {
 	unsigned char		 mac[6];
 	char			 scan_ssid[33];
 	unsigned int		 scan_ssid_len;
+	unsigned int		 scan_freq;
 };
 
 static void *
@@ -124,12 +125,14 @@ lkpi_sta_scan2(void *priv, struct wpa_driver_scan_params *params)
 	os_memcpy(d->scan_ssid, ssid, ssid_len);
 	d->scan_ssid[ssid_len] = '\0';
 	d->scan_ssid_len = (unsigned int)ssid_len;
+	d->scan_freq = freq;
 
 	if (lkpi_sta_drv_scan(d->scan_ssid, d->scan_ssid_len, freq) != 0)
 		return -1;
 	for (i = 0; i < 100u; i++) {
-		if (lkpi_sta_drv_bss_get(d->scan_ssid, d->scan_ssid_len, &bss,
-					 NULL, 0, &ielen) == 0)
+		if (lkpi_sta_drv_bss_get(d->scan_ssid, d->scan_ssid_len,
+					 d->scan_freq, &bss, NULL, 0,
+					 &ielen) == 0)
 			break;
 		OSA_TimeDelay(100);
 	}
@@ -158,8 +161,8 @@ lkpi_sta_get_scan_results2(void *priv)
 
 	if (d == NULL || d->scan_ssid_len == 0u)
 		return NULL;
-	rc = lkpi_sta_drv_bss_get(d->scan_ssid, d->scan_ssid_len, &bss, ie,
-				  sizeof(ie), &ielen);
+	rc = lkpi_sta_drv_bss_get(d->scan_ssid, d->scan_ssid_len,
+				  d->scan_freq, &bss, ie, sizeof(ie), &ielen);
 	if (rc != 0) {
 		printf("lkpi: sta scan results rc=%d\n", rc);
 		return NULL;
@@ -219,8 +222,8 @@ lkpi_sta_associate(void *priv, struct wpa_driver_associate_params *params)
 		printf("lkpi: sta associate without RSN ie\n");
 
 	os_memset(&bss, 0, sizeof(bss));
-	if (lkpi_sta_drv_bss_get(c.ssid, c.ssid_len, &bss, ie, sizeof(ie),
-				 &ielen) != 0) {
+	if (lkpi_sta_drv_bss_get(c.ssid, c.ssid_len, c.freq_mhz, &bss, ie,
+				 sizeof(ie), &ielen) != 0) {
 		os_memset(ie, 0, sizeof(ie));
 		ielen = 0;
 	}
