@@ -10,3 +10,7 @@
 # python
 **/__pycache__/
 *.pyc
+
+# local clangd/compile database
+/.cache/
+/compile_commands.json
