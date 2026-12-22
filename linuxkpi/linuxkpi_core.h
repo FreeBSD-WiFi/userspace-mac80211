@@ -3142,7 +3142,7 @@ lkpi_skb_splice(struct sk_buff_head *list, struct sk_buff_head *head,
 	first = list->next;
 	last = list->prev;
 	for (it = first; it != (struct sk_buff *)list; it = it->next)
-		it->_queue = head;
+		lkpi_skb_set_queue_owner(it, head);
 	at = head->next;
 	head->next = first;
 	first->prev = (struct sk_buff *)head;
@@ -3204,7 +3204,7 @@ skb_queue_splice_tail_init(struct sk_buff_head *list, struct sk_buff_head *head)
 	first = list->next;
 	last = list->prev;
 	for (it = first; it != (struct sk_buff *)list; it = it->next)
-		it->_queue = head;
+		lkpi_skb_set_queue_owner(it, head);
 	at = (struct sk_buff *)head;
 	head->prev->next = first;
 	first->prev = head->prev;
@@ -3371,7 +3371,7 @@ skb_copy(const struct sk_buff *skb, gfp_t gfp)
 	 * SCAN_PROCESS.  Copy the headroom and then the payload for RX skbs;
 	 * transmit templates keep the tail-is-end shape.
 	 */
-	if (skb->_rx) {
+	if (lkpi_skb_is_rx(skb)) {
 		if (headroom != 0)
 			memcpy(n->head, skb->head, headroom);
 		if (skb->len != 0)
@@ -3390,8 +3390,6 @@ skb_copy(const struct sk_buff *skb, gfp_t gfp)
 	n->mac_len = skb->mac_len;
 	n->network_header = skb->network_header;
 	n->transport_header = skb->transport_header;
-	n->inner_mac_header = skb->inner_mac_header;
-	n->inner_network_header = skb->inner_network_header;
 	n->inner_transport_header = skb->inner_transport_header;
 	n->vlan_all = skb->vlan_all;
 	memcpy(n->cb, skb->cb, sizeof(n->cb));
@@ -3401,8 +3399,9 @@ skb_copy(const struct sk_buff *skb, gfp_t gfp)
 /*
  * [LNX] include/linux/skbuff.h:2995-3220: the header-offset block.  The
  * interface stores the mac/network/transport headers as u16 offsets from head,
- * with (u16)~0U meaning "not set", plus the inner trio and mac_len; this port's
- * sk_buff carries the same fields (skbuff/skbuff_pool.h).
+ * with (u16)~0U meaning "not set"; this port's mac80211-minimum sk_buff carries
+ * those plus mac_len and the single inner offset mac80211 sets
+ * (skbuff/skbuff_pool.h).
  *
  * Two accessors keep the port's older geometry reachable: skb_mac_header()
  * answers the data pointer when no offset was recorded (the 802.11 header is
@@ -3493,26 +3492,6 @@ static __always_inline __unused int
 skb_transport_offset(const struct sk_buff *skb)
 {
 	return (int)skb->transport_header - (int)(skb->data - skb->head);
-}
-
-static __always_inline __unused void
-skb_reset_inner_headers(struct sk_buff *skb)
-{
-	skb->inner_mac_header = (u16)(skb->data - skb->head);
-	skb->inner_network_header = (u16)(skb->data - skb->head);
-	skb->inner_transport_header = (u16)(skb->data - skb->head);
-}
-
-static __always_inline __unused void
-skb_set_inner_mac_header(struct sk_buff *skb, const int offset)
-{
-	skb->inner_mac_header = (u16)(skb->data - skb->head + offset);
-}
-
-static __always_inline __unused void
-skb_set_inner_network_header(struct sk_buff *skb, const int offset)
-{
-	skb->inner_network_header = (u16)(skb->data - skb->head + offset);
 }
 
 static __always_inline __unused void

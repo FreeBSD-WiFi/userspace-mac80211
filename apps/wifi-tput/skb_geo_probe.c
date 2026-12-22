@@ -134,10 +134,10 @@ geo_note(struct sk_buff *skb, unsigned int len, const char *op, void *ra)
 	WLOG_INFO("GEO bad op=%s skb=%p gen=0x%08x head=%p data=%p "
 	    "tail=%lu end=%lu len=%lu dlen=%lu q=%p rx=%u next=%p prev=%p "
 	    "truesize=%lu ra=0x%lx",
-	    op, (void *)skb, skb->_gen, (void *)skb->head, (void *)skb->data,
+	    op, (void *)skb, lkpi_skb_gen(skb), (void *)skb->head, (void *)skb->data,
 	    (unsigned long)skb->tail, (unsigned long)skb->end,
 	    (unsigned long)skb->len, (unsigned long)skb->data_len,
-	    (void *)skb->_queue, (unsigned int)skb->_rx,
+	    (void *)lkpi_skb_queue_owner(skb), (unsigned int)lkpi_skb_is_rx(skb),
 	    (void *)skb->next, (void *)skb->prev,
 	    (unsigned long)skb->truesize,
 	    (unsigned long)(uintptr_t)ra);

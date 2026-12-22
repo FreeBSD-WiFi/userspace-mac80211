@@ -5,8 +5,9 @@
  *          came from (SKBHOLD=1 arm).
  *
  * The pool's own census names the queue a live skb is parked on; a skb that is
- * live but on no queue is invisible to it (skb->_queue == NULL).  The stall
- * round's freeze left the pool at its cap while every tracked queue was empty,
+ * live but on no queue is invisible to it
+ * (lkpi_skb_queue_owner(skb) == NULL).  The stall round's freeze left the
+ * pool at its cap while every tracked queue was empty,
  * so the remaining question is "who allocated the ones that are not parked
  * anywhere": the allocator's caller, resolved offline with addr2line.
  *
@@ -163,12 +164,12 @@ watch_ev_add(unsigned int kind, const void *skb, const void *ra)
 	if (skb != NULL) {
 		const struct sk_buff *s = skb;
 
-		e->gen = s->_gen;
+		e->gen = lkpi_skb_gen(s);
 		e->head = s->head;
 		e->data = s->data;
 		e->tail = s->tail;
 		e->end = s->end;
-		e->queue = s->_queue;
+		e->queue = lkpi_skb_queue_owner(s);
 	}
 }
 
@@ -191,13 +192,13 @@ hold_watch_alloc(const void *skb, const void *ra, int reused,
 		{
 			const struct sk_buff *s = skb;
 
-			e->gen = s->_gen;
+			e->gen = lkpi_skb_gen(s);
 			e->head = s->head;
 			e->data = s->data;
 			e->tail = s->tail;
 			e->end = s->end;
-			e->queue = s->_queue;
-			e->rx = s->_rx;
+			e->queue = lkpi_skb_queue_owner(s);
+			e->rx = lkpi_skb_is_rx(s);
 		}
 		return;
 	}
@@ -211,13 +212,13 @@ hold_watch_alloc(const void *skb, const void *ra, int reused,
 	{
 		const struct sk_buff *s = skb;
 
-		e->gen = s->_gen;
+		e->gen = lkpi_skb_gen(s);
 		e->head = s->head;
 		e->data = s->data;
 		e->tail = s->tail;
 		e->end = s->end;
-		e->queue = s->_queue;
-		e->rx = s->_rx;
+		e->queue = lkpi_skb_queue_owner(s);
+		e->rx = lkpi_skb_is_rx(s);
 	}
 	g_watch_set++;
 }
@@ -273,8 +274,8 @@ grave_push(const struct sk_buff *skb, const void *free_ra,
 	g->skb = skb;
 	g->free_ra = free_ra;
 	g->free_tick = free_tick;
-	g->gen = skb->_gen;
-	g->queue = skb->_queue;
+	g->gen = lkpi_skb_gen(skb);
+	g->queue = lkpi_skb_queue_owner(skb);
 	g->head = skb->head;
 	g->data = skb->data;
 	g->tail = skb->tail;
@@ -327,7 +328,7 @@ hold_add(struct sk_buff *skb, const void *ra)
 		WLOG_INFO("HOLD reused skb=%p old_ra=0x%lx old_tick=%lu "
 		    "new_ra=0x%lx tick=%lu gen=0x%08x task=%s",
 		    (void *)skb, (unsigned long)(uintptr_t)old_ra, old_tick,
-		    (unsigned long)(uintptr_t)ra, tick, skb->_gen, hold_task());
+		    (unsigned long)(uintptr_t)ra, tick, lkpi_skb_gen(skb), hold_task());
 	return reused;
 }
 
@@ -351,10 +352,10 @@ hold_del(struct sk_buff *skb, const void *ra)
 	for (i = 0u; i < g_hold_n; i++) {
 		if (g_hold[i].skb != skb)
 			continue;
-		owner = skb->_queue;
+		owner = lkpi_skb_queue_owner(skb);
 		head = skb->head;
 		data = skb->data;
-		gen = skb->_gen;
+		gen = lkpi_skb_gen(skb);
 		tail = skb->tail;
 		end = skb->end;
 		len = skb->len;
@@ -404,8 +405,8 @@ skb_hold_lookup(const void *skb, struct skb_hold_info *out)
 		out->state = SKB_HOLD_LIVE;
 		out->ra = e->ra;
 		out->tick = e->tick;
-		out->gen = s->_gen;
-		out->queue = s->_queue;
+		out->gen = lkpi_skb_gen(s);
+		out->queue = lkpi_skb_queue_owner(s);
 		out->head = s->head;
 		out->data = s->data;
 		out->tail = s->tail;
@@ -590,7 +591,7 @@ skb_watch_report(const void *skb)
 		    e->gen, (void *)e->head, (void *)e->data,
 		    (unsigned long)e->tail, (unsigned long)e->end,
 		    (unsigned int)e->rx, (void *)e->queue,
-		    s->_gen, (void *)s->head, (unsigned long)s->end);
+		    lkpi_skb_gen(s), (void *)s->head, (unsigned long)s->end);
 	}
 	for (i = 0u; i < SKB_WATCH_EV; i++) {
 		const struct skb_watch_ev *ev = &g_watch_ev[i];
@@ -680,7 +681,7 @@ skb_hold_report(unsigned int phase)
 			    phase, (unsigned long)(uintptr_t)skb,
 			    (unsigned long)(uintptr_t)skb->next,
 			    (unsigned long)(uintptr_t)skb->prev,
-			    (unsigned long)(uintptr_t)skb->_queue, skb->len,
+			    (unsigned long)(uintptr_t)lkpi_skb_queue_owner(skb), skb->len,
 			    (unsigned long)(uintptr_t)skb->dev,
 			    (unsigned int)skb->protocol,
 			    (unsigned int)skb->pkt_type,
@@ -725,7 +726,7 @@ skb_hold_live(void)
 
 /* One compact line for the independent monitor task: the live count, the
  * largest caller group, and the first object of that group with its linkage
- * (next/prev/_queue) - enough to see a leak grow and tell a chained object
+ * (next/prev/queue owner) - enough to see a leak grow and tell a chained object
  * from an orphaned one while the case's own thread may be blocked. */
 void
 skb_hold_monitor_line(unsigned long t_ms)
@@ -786,7 +787,7 @@ skb_hold_monitor_line(unsigned long t_ms)
 		    (unsigned long)(uintptr_t)skb,
 		    (unsigned long)(uintptr_t)skb->next,
 		    (unsigned long)(uintptr_t)skb->prev,
-		    (unsigned long)(uintptr_t)skb->_queue, skb->len,
+		    (unsigned long)(uintptr_t)lkpi_skb_queue_owner(skb), skb->len,
 		    (unsigned long)(uintptr_t)skb->dev,
 		    (unsigned int)skb->protocol, (unsigned int)skb->pkt_type,
 		    (unsigned long)(lkpi_jiffies() - snap[i].tick));

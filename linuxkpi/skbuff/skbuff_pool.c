@@ -17,7 +17,7 @@
  *         616-770). The two references meet at one deliberate convergence, recorded
  *         with its reason in skbuff/DIVERGENCES.md: the source's free lists are
  *         dropped, and hand-out scans the slot array for the lowest-index free slot,
- *         because the release marker (`_gen`) and the reference count (0 = free)
+ *         because the sidecar release marker and the reference count (0 = free)
  *         already name every free slot - a second linkage could only disagree with
  *         them - and the lowest-index policy is the one the contract cells froze.
  *         Critical sections are the platform hooks the face declares
@@ -138,7 +138,21 @@ struct lkpi_skb_heap_rec {
 	struct lkpi_skb_buf_rec	buf;
 };
 
-static struct sk_buff		skb_slots[LKPI_SKB_SLOT_MAX];
+/*
+ * The pool's private sidecar.  struct sk_buff starts at offset zero, so the
+ * address of the public object is also the address of its sidecar; the
+ * generation, queue-owner and RX-allocation state stay out of the
+ * mac80211-facing shape and are reached only through the pool and the
+ * diagnostic accessors.
+ */
+struct lkpi_skb_priv {
+	struct sk_buff		skb;
+	struct sk_buff_head	*queue;
+	uint32_t		gen;
+	uint8_t			rx;
+};
+
+static struct lkpi_skb_priv	skb_slots[LKPI_SKB_SLOT_MAX];
 /* audit: who released each header slot last (a double free names both) */
 static void			*free_ra[LKPI_SKB_SLOT_MAX];
 static void			*alloc_ra[LKPI_SKB_SLOT_MAX];
@@ -154,6 +168,33 @@ static uint32_t			tomb_filled;
 static struct lkpi_skb_pool_stats stats;
 static unsigned int		geo_bad;
 static uint32_t			gen_counter;
+
+static struct lkpi_skb_priv *lkpi_skb_meta(const struct sk_buff *skb)
+{
+	return (struct lkpi_skb_priv *)((uintptr_t)skb -
+	    offsetof(struct lkpi_skb_priv, skb));
+}
+
+uint32_t lkpi_skb_gen(const struct sk_buff *skb)
+{
+	return skb == NULL ? 0u : lkpi_skb_meta(skb)->gen;
+}
+
+struct sk_buff_head *lkpi_skb_queue_owner(const struct sk_buff *skb)
+{
+	return skb == NULL ? NULL : lkpi_skb_meta(skb)->queue;
+}
+
+void lkpi_skb_set_queue_owner(struct sk_buff *skb, struct sk_buff_head *q)
+{
+	if (skb != NULL)
+		lkpi_skb_meta(skb)->queue = q;
+}
+
+unsigned int lkpi_skb_is_rx(const struct sk_buff *skb)
+{
+	return skb == NULL ? 0u : (unsigned int)lkpi_skb_meta(skb)->rx;
+}
 
 /* the geometry in force: the compiled macros until lkpi_skb_pool_configure()
  * selects another one within them (the host contract harness picks a scenario
@@ -308,11 +349,11 @@ static int write_target(struct sk_buff *skb)
 	}
 	slot = pool_slot_index(skb);
 	if (slot >= 0 && slot < (int)cfg_n_header) {
-		if (skb_slots[slot]._gen == LKPI_SKB_FREED_MAGIC) {
+		if (skb_slots[slot].gen == LKPI_SKB_FREED_MAGIC) {
 			lkpi_skb_uaf_hit(skb);
 			return 0;
 		}
-		if (skb_slots[slot]._gen == 0) {
+		if (skb_slots[slot].gen == 0) {
 			geo_bad++;
 			lkpi_spl_log("geometry op on slot %d, which was never handed out, refused", slot);
 			return 0;
@@ -337,7 +378,7 @@ static int object_buf_rec(const struct sk_buff *skb, struct lkpi_skb_buf_rec *ou
 	int hi;
 
 	if (slot >= 0 && slot < (int)cfg_n_header &&
-	    skb_slots[slot]._gen != 0 && skb_slots[slot]._gen != LKPI_SKB_FREED_MAGIC) {
+	    skb_slots[slot].gen != 0 && skb_slots[slot].gen != LKPI_SKB_FREED_MAGIC) {
 		*out = slot_buf[slot];
 		return 1;
 	}
@@ -550,8 +591,8 @@ pskb_expand_head(struct sk_buff *skb, int nhead, int ntail, gfp_t gfp)
 
 	slot = pool_slot_index(skb);
 	if (slot >= 0 && slot < (int)cfg_n_header &&
-	    skb_slots[slot]._gen != 0 &&
-	    skb_slots[slot]._gen != LKPI_SKB_FREED_MAGIC) {
+	    skb_slots[slot].gen != 0 &&
+	    skb_slots[slot].gen != LKPI_SKB_FREED_MAGIC) {
 		slot_buf[slot] = newrec;
 	} else {
 		hi = heap_live_find(skb);
@@ -670,8 +711,8 @@ int lkpi_skb_linearize(struct sk_buff *skb)
 
 	slot = pool_slot_index(skb);
 	if (slot >= 0 && slot < (int)cfg_n_header &&
-	    skb_slots[slot]._gen != 0 &&
-	    skb_slots[slot]._gen != LKPI_SKB_FREED_MAGIC) {
+	    skb_slots[slot].gen != 0 &&
+	    skb_slots[slot].gen != LKPI_SKB_FREED_MAGIC) {
 		slot_buf[slot] = newrec;
 	} else {
 		hi = heap_live_find(skb);
@@ -708,7 +749,7 @@ static void slot_mark_released(struct sk_buff *skb)
 {
 	skb->next = NULL;
 	skb->prev = NULL;
-	skb->_queue = NULL;
+	lkpi_skb_meta(skb)->queue = NULL;
 	skb->head = NULL;
 	skb->data = NULL;
 	skb->tail = 0;
@@ -730,21 +771,20 @@ static void slot_mark_released(struct sk_buff *skb)
 	skb->mac_len = 0;
 	skb->network_header = 0;
 	skb->transport_header = 0;
-	skb->inner_mac_header = 0;
-	skb->inner_network_header = 0;
 	skb->inner_transport_header = 0;
 	skb->vlan_all = 0;
 	skb->dev = NULL;
 	skb->sk = NULL;
 	memset(skb->cb, 0, sizeof(skb->cb));
-	skb->_gen = LKPI_SKB_FREED_MAGIC;
+	lkpi_skb_meta(skb)->gen = LKPI_SKB_FREED_MAGIC;
 }
 
 /* first deviation of a released slot's canonical shape, or NULL when clean */
 static const char *free_slot_shape_bad(const struct sk_buff *skb, char *detail,
     size_t n)
 {
-	if (skb->next != NULL || skb->prev != NULL || skb->_queue != NULL) {
+	if (skb->next != NULL || skb->prev != NULL ||
+	    lkpi_skb_meta(skb)->queue != NULL) {
 		snprintf(detail, n, "released slot still linked into a list");
 		return detail;
 	}
@@ -773,7 +813,6 @@ static const char *free_slot_shape_bad(const struct sk_buff *skb, char *detail,
 	}
 	if (skb->mac_header != 0 || skb->mac_len != 0 ||
 	    skb->network_header != 0 || skb->transport_header != 0 ||
-	    skb->inner_mac_header != 0 || skb->inner_network_header != 0 ||
 	    skb->inner_transport_header != 0 || skb->vlan_all != 0) {
 		snprintf(detail, n, "released slot still carries offsets");
 		return detail;
@@ -888,8 +927,8 @@ static struct sk_buff *pool_alloc(unsigned int size, int dev, int rx, void *call
 
 	/* header: the lowest-index free slot, else the heap */
 	for (i = 0; i < (int)cfg_n_header; i++)
-		if (skb_slots[i]._gen == 0 ||
-		    skb_slots[i]._gen == LKPI_SKB_FREED_MAGIC) {
+		if (skb_slots[i].gen == 0 ||
+		    skb_slots[i].gen == LKPI_SKB_FREED_MAGIC) {
 			slot = i;
 			break;
 		}
@@ -901,11 +940,11 @@ static struct sk_buff *pool_alloc(unsigned int size, int dev, int rx, void *call
 			lkpi_spl_log("RX slot %d reused: last free ra=%p "
 			    "at tick %u (now %u) caller=%p gen=%#x", slot,
 			    free_ra[slot], free_tick[slot], now, caller,
-			    skb_slots[slot]._gen);
+			    skb_slots[slot].gen);
 	}
 	if (slot >= 0) {
 		alloc_ra[slot] = caller;
-		skb = &skb_slots[slot];
+		skb = &skb_slots[slot].skb;
 	} else if (cfg_heap_fallback) {
 		if (heap_live_n >= (uint32_t)CONFIG_LKPI_SKB_HEAP_HDR_MAX) {
 			stats.alloc_fail++;
@@ -917,7 +956,8 @@ static struct sk_buff *pool_alloc(unsigned int size, int dev, int rx, void *call
 				    (unsigned)CONFIG_LKPI_SKB_HEAP_HDR_MAX, size);
 			goto out;
 		}
-		skb = (struct sk_buff *)lkpi_spl_malloc((unsigned int)sizeof(*skb));
+		skb = (struct sk_buff *)lkpi_spl_malloc(
+		    (unsigned int)sizeof(struct lkpi_skb_priv));
 		if (skb == NULL) {
 			stats.alloc_fail++;
 			stats.fail_hdr++;
@@ -992,18 +1032,16 @@ static struct sk_buff *pool_alloc(unsigned int size, int dev, int rx, void *call
 		stats.dyalloc_live++;
 	}
 
-	memset(skb, 0, sizeof(*skb));
+	memset(lkpi_skb_meta(skb), 0, sizeof(struct lkpi_skb_priv));
 	skb->head = buf;
 	skb->data = buf;
 	skb->tail = 0;
-	skb->_rx = rx ? 1u : 0u;
+	lkpi_skb_meta(skb)->rx = rx ? 1u : 0u;
 	/* the interface's "no header offset recorded yet" sentinel; the accessors
 	 * fall back to this port's frame-derived answer until a caller sets one */
 	skb->mac_header = (uint16_t)~0U;
 	skb->network_header = (uint16_t)~0U;
 	skb->transport_header = (uint16_t)~0U;
-	skb->inner_mac_header = (uint16_t)~0U;
-	skb->inner_network_header = (uint16_t)~0U;
 	skb->inner_transport_header = (uint16_t)~0U;
 	skb->mac_len = 0;
 	skb->vlan_all = 0;
@@ -1022,7 +1060,7 @@ static struct sk_buff *pool_alloc(unsigned int size, int dev, int rx, void *call
 	skb->len = 0;
 	skb->data_len = 0;
 	skb->truesize = (unsigned int)sizeof(*skb) + need;
-	skb->_gen = gen_next();
+	lkpi_skb_meta(skb)->gen = gen_next();
 	/*
 	 * The buffer's trailing shared record, zeroed at every allocation: the
 	 * bytes it occupies were payload for whoever held this buffer last (a
@@ -1111,16 +1149,17 @@ struct sk_buff *skb_clone(const struct sk_buff *skb, gfp_t gfp_mask)
 	lkpi_skb_pool_init();
 	flags = lkpi_spl_irqsave();
 	for (i = 0; i < (int)cfg_n_header; i++)
-		if (skb_slots[i]._gen == 0 ||
-		    skb_slots[i]._gen == LKPI_SKB_FREED_MAGIC) {
+		if (skb_slots[i].gen == 0 ||
+		    skb_slots[i].gen == LKPI_SKB_FREED_MAGIC) {
 			slot = i;
 			break;
 		}
 	if (slot >= 0) {
-		clone = &skb_slots[slot];
+		clone = &skb_slots[slot].skb;
 	} else if (cfg_heap_fallback &&
 	    heap_live_n < (uint32_t)CONFIG_LKPI_SKB_HEAP_HDR_MAX) {
-		clone = (struct sk_buff *)lkpi_spl_malloc((unsigned int)sizeof(*clone));
+		clone = (struct sk_buff *)lkpi_spl_malloc(
+		    (unsigned int)sizeof(struct lkpi_skb_priv));
 		if (clone == NULL) {
 			stats.alloc_fail++;
 			goto out;
@@ -1132,7 +1171,7 @@ struct sk_buff *skb_clone(const struct sk_buff *skb, gfp_t gfp_mask)
 	}
 
 	buf_ref_inc(&src);
-	memset(clone, 0, sizeof(*clone));
+	memset(lkpi_skb_meta(clone), 0, sizeof(struct lkpi_skb_priv));
 	clone->head = skb->head;
 	clone->data = skb->data;
 	clone->tail = skb->tail;
@@ -1147,11 +1186,9 @@ struct sk_buff *skb_clone(const struct sk_buff *skb, gfp_t gfp_mask)
 	clone->mac_len = skb->mac_len;
 	clone->network_header = skb->network_header;
 	clone->transport_header = skb->transport_header;
-	clone->inner_mac_header = skb->inner_mac_header;
-	clone->inner_network_header = skb->inner_network_header;
 	clone->inner_transport_header = skb->inner_transport_header;
 	clone->vlan_all = skb->vlan_all;
-	clone->_gen = gen_next();
+	lkpi_skb_meta(clone)->gen = gen_next();
 
 	if (hdr_heap) {
 		heap_live[heap_live_n].p = clone;
@@ -1308,7 +1345,7 @@ static int lkpi_skb_free_guard(struct sk_buff *skb, void *ra)
 	struct skb_shared_info *sh;
 	unsigned int headlen;
 
-	if (skb->_gen == LKPI_SKB_FREED_MAGIC)
+	if (lkpi_skb_meta(skb)->gen == LKPI_SKB_FREED_MAGIC)
 		return (0);	/* the slot path names the double free */
 
 	/*
@@ -1369,14 +1406,14 @@ stale_geom:
  */
 void lkpi_skb_tx_free(struct sk_buff *skb)
 {
-	if (skb != NULL && skb->_rx) {
+	if (skb != NULL && lkpi_skb_meta(skb)->rx) {
 		static uint32_t said;
 
 		if (said++ < 8u)
 			lkpi_spl_log("TX free of an RX-allocated skb %p "
 			    "(head=%p data=%p len=%u gen=%#x) refused; ra=%p",
 			    (void *)skb, (void *)skb->head, (void *)skb->data,
-			    skb->len, skb->_gen,
+			    skb->len, lkpi_skb_meta(skb)->gen,
 			    __builtin_return_address(0));
 		return;
 	}
@@ -1402,7 +1439,7 @@ void lkpi_skb_free(struct sk_buff *skb)
 
 	slot = pool_slot_index(skb);
 	if (slot >= 0 && slot < (int)cfg_n_header) {
-		if (skb->_gen == LKPI_SKB_FREED_MAGIC) {
+		if (lkpi_skb_meta(skb)->gen == LKPI_SKB_FREED_MAGIC) {
 			stats.double_free++;
 			/* the two call sites: the first release's and this one's.
 			 * Naming them is the whole diagnosis of a double free. */
@@ -1411,7 +1448,7 @@ void lkpi_skb_free(struct sk_buff *skb)
 			    free_ra[slot], ra);
 			goto out;
 		}
-		if (skb->_gen == 0) {
+		if (lkpi_skb_meta(skb)->gen == 0) {
 			stats.stray_free++;
 			lkpi_spl_log("free of slot %d, which was never handed out, refused", slot);
 			goto out;
@@ -1421,9 +1458,9 @@ void lkpi_skb_free(struct sk_buff *skb)
 		 * it detaches it first (the face tracks ->list for exactly this and
 		 * for the double-enqueue diagnostic).
 		 */
-		if (skb->_queue != NULL) {
-			lkpi_txq_audit_free_linked(skb->_queue, skb, ra);
-			lkpi_skb_do_unlink(skb, skb->_queue);
+		if (lkpi_skb_meta(skb)->queue != NULL) {
+			lkpi_txq_audit_free_linked(lkpi_skb_meta(skb)->queue, skb, ra);
+			lkpi_skb_do_unlink(skb, lkpi_skb_meta(skb)->queue);
 		}
 		if (skb_shinfo(skb)->frag_list != NULL &&
 		    buf_rec_is_last(&slot_buf[slot])) {
@@ -1449,9 +1486,9 @@ void lkpi_skb_free(struct sk_buff *skb)
 	if (hi >= 0) {
 		uintptr_t addr = (uintptr_t)skb;	/* kept past the release */
 
-		if (skb->_queue != NULL) {
-			lkpi_txq_audit_free_linked(skb->_queue, skb, ra);
-			lkpi_skb_do_unlink(skb, skb->_queue);
+		if (lkpi_skb_meta(skb)->queue != NULL) {
+			lkpi_txq_audit_free_linked(lkpi_skb_meta(skb)->queue, skb, ra);
+			lkpi_skb_do_unlink(skb, lkpi_skb_meta(skb)->queue);
 		}
 		if (skb_shinfo(skb)->frag_list != NULL &&
 		    buf_rec_is_last(&heap_live[hi].buf)) {
@@ -1585,7 +1622,7 @@ void lkpi_skb_uaf_hit(struct sk_buff *skb)
 	stats.uaf_write++;
 	if (slot >= 0)
 		lkpi_spl_log("put/push/reserve on released slot %d (gen 0x%08x) refused, payload untouched",
-		    slot, skb_slots[slot]._gen);
+		    slot, skb_slots[slot].gen);
 	else
 		lkpi_spl_log("put/push/reserve on a released object outside the pool refused");
 }
@@ -1738,7 +1775,7 @@ static int queue_linkable(const struct sk_buff *skb, const struct sk_buff_head *
 		lkpi_spl_log("queue op with a NULL skb refused");
 		return 0;
 	}
-	if (skb->_queue != NULL) {
+	if (lkpi_skb_meta(skb)->queue != NULL) {
 		static unsigned int said;
 
 		lkpi_spl_log("double enqueue refused (skb still owned by a queue)");
@@ -1752,7 +1789,7 @@ static int queue_linkable(const struct sk_buff *skb, const struct sk_buff_head *
 			    "txaudit: relink q=%p qlen=%lu skb=%p stale_list=%p "
 			    "skb_prev=%p skb_next=%p ra=%p\n",
 			    (const void *)q, (unsigned long)q->qlen,
-			    (const void *)skb, (const void *)skb->_queue,
+			    (const void *)skb, (const void *)lkpi_skb_meta(skb)->queue,
 			    (const void *)skb->prev, (const void *)skb->next,
 			    __builtin_return_address(0));
 #endif
@@ -1779,7 +1816,7 @@ void lkpi_skb_do_queue_tail(struct sk_buff_head *q, struct sk_buff *skb)
 	skb->prev = at;
 	at->next = skb;
 	q->prev = skb;
-	skb->_queue = q;
+	lkpi_skb_meta(skb)->queue = q;
 	q->qlen++;
 	skbq_note_enq(q, skb, __builtin_return_address(0));
 	lkpi_txq_audit_op(skb, q, "q_tail");
@@ -1800,7 +1837,7 @@ void lkpi_skb_do_queue_head(struct sk_buff_head *q, struct sk_buff *skb)
 	skb->prev = (struct sk_buff *)q;
 	at->prev = skb;
 	q->next = skb;
-	skb->_queue = q;
+	lkpi_skb_meta(skb)->queue = q;
 	q->qlen++;
 	skbq_note_enq(q, skb, __builtin_return_address(0));
 	lkpi_txq_audit_op(skb, q, "q_head");
@@ -1822,11 +1859,12 @@ static bool queue_linked(const struct sk_buff_head *q,
 {
 	const struct sk_buff *h = (const struct sk_buff *)q;
 
-	if (skb == NULL || skb->_queue != q || skb->prev == NULL || skb->next == NULL)
+	if (skb == NULL || lkpi_skb_meta(skb)->queue != q ||
+	    skb->prev == NULL || skb->next == NULL)
 		return false;
-	if (skb->prev != h && skb->prev->_queue != q)
+	if (skb->prev != h && lkpi_skb_meta(skb->prev)->queue != q)
 		return false;
-	if (skb->next != h && skb->next->_queue != q)
+	if (skb->next != h && lkpi_skb_meta(skb->next)->queue != q)
 		return false;
 	return true;
 }
@@ -1873,7 +1911,7 @@ static void do_detach(struct sk_buff_head *q, struct sk_buff *skb)
 	q->qlen--;
 	skb->next = NULL;
 	skb->prev = NULL;
-	skb->_queue = NULL;
+	lkpi_skb_meta(skb)->queue = NULL;
 	lkpi_txq_audit_op(skb, q, "detach");
 }
 
@@ -1901,7 +1939,7 @@ struct sk_buff *lkpi_skb_do_dequeue(struct sk_buff_head *q)
 #ifdef CONFIG_LKPI_TXQ_AUDIT
 	/* the head of this queue names a frame another queue owns: whatever
 	 * happens next edits a chain this queue is not part of */
-	if (skb != NULL && skb->_queue != q) {
+	if (skb != NULL && lkpi_skb_meta(skb)->queue != q) {
 		static unsigned int said;
 
 		if (said++ < 8u)
@@ -1909,7 +1947,7 @@ struct sk_buff *lkpi_skb_do_dequeue(struct sk_buff_head *q)
 			    "txaudit: deq-foreign q=%p qlen=%lu skb=%p "
 			    "skb_list=%p skb_prev=%p skb_next=%p ra=%p\n",
 			    (const void *)q, (unsigned long)q->qlen,
-			    (const void *)skb, (const void *)skb->_queue,
+			    (const void *)skb, (const void *)lkpi_skb_meta(skb)->queue,
 			    (const void *)skb->prev, (const void *)skb->next,
 			    __builtin_return_address(0));
 	}
@@ -1921,7 +1959,7 @@ struct sk_buff *lkpi_skb_do_dequeue(struct sk_buff_head *q)
 
 void lkpi_skb_do_unlink(struct sk_buff *skb, struct sk_buff_head *q)
 {
-	if (skb == NULL || skb->_queue != q) {
+	if (skb == NULL || lkpi_skb_meta(skb)->queue != q) {
 		lkpi_spl_log("unlink of an skb this queue does not own refused");
 		return;
 	}
@@ -2022,21 +2060,22 @@ unsigned int lkpi_skb_queue_census(struct lkpi_skbq_census *out, unsigned int ma
 	flags = lkpi_spl_irqsave();
 
 	for (i = 0; i < cfg_n_header; i++) {
-		struct sk_buff *skb = &skb_slots[i];
+		struct sk_buff *skb = &skb_slots[i].skb;
 		unsigned int k;
 
-		if (skb->_gen == 0u || skb->_gen == LKPI_SKB_FREED_MAGIC)
+		if (lkpi_skb_meta(skb)->gen == 0u ||
+		    lkpi_skb_meta(skb)->gen == LKPI_SKB_FREED_MAGIC)
 			continue;
-		if (skb->_queue == NULL)
+		if (lkpi_skb_meta(skb)->queue == NULL)
 			continue;
 		for (k = 0; k < n; k++) {
-			if (out[k].q == (void *)skb->_queue)
+			if (out[k].q == (void *)lkpi_skb_meta(skb)->queue)
 				break;
 		}
 		if (k == n) {
 			if (n >= max)
 				continue;	/* more owners than rows */
-			out[k].q = (void *)skb->_queue;
+			out[k].q = (void *)lkpi_skb_meta(skb)->queue;
 			n++;
 		}
 		out[k].items++;
@@ -2046,16 +2085,16 @@ unsigned int lkpi_skb_queue_census(struct lkpi_skbq_census *out, unsigned int ma
 		struct sk_buff *skb = heap_live[i].p;
 		unsigned int k;
 
-		if (skb == NULL || skb->_queue == NULL)
+		if (skb == NULL || lkpi_skb_meta(skb)->queue == NULL)
 			continue;
 		for (k = 0; k < n; k++) {
-			if (out[k].q == (void *)skb->_queue)
+			if (out[k].q == (void *)lkpi_skb_meta(skb)->queue)
 				break;
 		}
 		if (k == n) {
 			if (n >= max)
 				continue;
-			out[k].q = (void *)skb->_queue;
+			out[k].q = (void *)lkpi_skb_meta(skb)->queue;
 			n++;
 		}
 		out[k].items++;
@@ -2095,11 +2134,12 @@ skbq_owned(struct sk_buff_head *q, uint32_t *first_len, uint8_t head[16])
 	unsigned int i;
 
 	for (i = 0; i < cfg_n_header; i++) {
-		struct sk_buff *skb = &skb_slots[i];
+		struct sk_buff *skb = &skb_slots[i].skb;
 
-		if (skb->_gen == 0u || skb->_gen == LKPI_SKB_FREED_MAGIC)
+		if (lkpi_skb_meta(skb)->gen == 0u ||
+		    lkpi_skb_meta(skb)->gen == LKPI_SKB_FREED_MAGIC)
 			continue;
-		if (skb->_queue != q)
+		if (lkpi_skb_meta(skb)->queue != q)
 			continue;
 		if (n == 0u) {
 			*first_len = (uint32_t)skb->len;
@@ -2115,7 +2155,7 @@ skbq_owned(struct sk_buff_head *q, uint32_t *first_len, uint8_t head[16])
 	for (i = 0; i < heap_live_n; i++) {
 		struct sk_buff *skb = heap_live[i].p;
 
-		if (skb == NULL || skb->_queue != q)
+		if (skb == NULL || lkpi_skb_meta(skb)->queue != q)
 			continue;
 		if (n == 0u) {
 			*first_len = (uint32_t)skb->len;
@@ -2275,9 +2315,9 @@ void lkpi_skb_fence_scan(void)
 	for (i = 0; i < cfg_n_header; i++) {
 		char detail[128];
 
-		if (skb_slots[i]._gen != LKPI_SKB_FREED_MAGIC)
+		if (skb_slots[i].gen != LKPI_SKB_FREED_MAGIC)
 			continue;
-		if (free_slot_shape_bad(&skb_slots[i], detail, sizeof(detail)) != NULL) {
+		if (free_slot_shape_bad(&skb_slots[i].skb, detail, sizeof(detail)) != NULL) {
 			stats.fence_bad++;
 			lkpi_spl_log("fence scan: released header slot %u is corrupted (%s)",
 			    i, detail);
@@ -2547,11 +2587,6 @@ skb_copy_expand(const struct sk_buff *skb, int newheadroom, int newtailroom,
 		nskb->network_header = (uint16_t)(skb->network_header + off);
 	if (skb->transport_header != (uint16_t)~0U)
 		nskb->transport_header = (uint16_t)(skb->transport_header + off);
-	if (skb->inner_mac_header != (uint16_t)~0U)
-		nskb->inner_mac_header = (uint16_t)(skb->inner_mac_header + off);
-	if (skb->inner_network_header != (uint16_t)~0U)
-		nskb->inner_network_header =
-			(uint16_t)(skb->inner_network_header + off);
 	if (skb->inner_transport_header != (uint16_t)~0U)
 		nskb->inner_transport_header =
 			(uint16_t)(skb->inner_transport_header + off);

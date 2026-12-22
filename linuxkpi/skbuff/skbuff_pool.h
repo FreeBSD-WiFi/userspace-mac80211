@@ -9,9 +9,12 @@
  *
  * The struct sk_buff definition lives HERE (moved from linuxkpi_core.h)
  * so the pool and the host-side contract harness compile the exact
- * production shape.  It stays the Linux-shaped shim contract: cb[192]
- * (the flat ieee80211_tx_info is 184 bytes - the 48-byte Linux cb
- * caused the mgmt-header wipe of 2026-10-05), offset-style tail/end.
+ * production shape.  It is the mac80211-facing minimum: the fields
+ * mac80211 reaches directly or through its skb helpers, the fields the
+ * unmodified cfg80211/rtw88 sources still name, and the 48-byte Linux
+ * control block.  Pool-private bookkeeping lives in skbuff_pool.c, not
+ * in struct sk_buff; the accessors further down expose only what the
+ * diagnostic wrappers need.
  */
 #ifndef _LKPI_SKBUFF_POOL_H
 #define _LKPI_SKBUFF_POOL_H
@@ -54,14 +57,19 @@ struct list_head {
 #endif
 
 struct sk_buff {
-	struct sk_buff	*next;
-	struct sk_buff	*prev;
-	/* [LNX] include/linux/skbuff.h:903: the list linkage
-	 * netif_receive_skb_list() and mac80211's rx list walk use. */
-	struct list_head list;
-	/* the port's own diagnostic owner: which queue this buffer was last
-	 * queued on (the double-enqueue/bad-unlink reports read it) */
-	struct sk_buff_head *_queue;
+	/*
+	 * [LNX] include/linux/skbuff.h:887-905: queue linkage and list_head are
+	 * the same two pointers.  mac80211 uses next/prev for sk_buff_head and
+	 * singly-linked GSO chains, and list for the list_head delivery paths;
+	 * keeping both views saves the 16 bytes a separate list_head would take.
+	 */
+	union {
+		struct {
+			struct sk_buff	*next;
+			struct sk_buff	*prev;
+		};
+		struct list_head list;
+	};
 
 	unsigned char	*head;
 	unsigned char	*data;
@@ -76,8 +84,9 @@ struct sk_buff {
 	uint32_t	priority;
 	uint8_t		pkt_type;
 	uint8_t		ip_summed;
-	/* [LNX] include/linux/skbuff.h: the header-fragment flag and the
-	 * destructor the transmit-completion path tests. */
+	/* [LNX] include/linux/skbuff.h: the header-fragment flag, read by the
+	 * unmodified cfg80211 A-MSDU reuse path; the destructor the
+	 * transmit-completion path tests. */
 	unsigned int	head_frag:1;
 	/* [LNX] include/linux/skbuff.h: the tunnel-encapsulation flag the tx
 	 * checksum fixup tests. */
@@ -98,19 +107,18 @@ struct sk_buff {
 	};
 
 	/* [LNX] include/linux/skbuff.h:2995-3220: the header offsets.  Linux
-	 * stores them as u16 offsets from head, with (u16)~0U meaning "not set";
-	 * the inner trio and mac_len are the same shape.  This port keeps the old
-	 * "the 802.11 header is data" derivation reachable when an offset is
-	 * unset (linuxkpi_core.h's skb_mac_header()/skb_network_header()), and
-	 * switches to the interface's field semantics once a caller sets one.
-	 * struct sk_buff is aligned(4); the union is the interface's
-	 * vlan_all/vlan_proto/vlan_tci shape. */
+	 * stores them as u16 offsets from head, with (u16)~0U meaning "not set".
+	 * This port keeps the old "the 802.11 header is data" derivation
+	 * reachable when an offset is unset (linuxkpi_core.h's
+	 * skb_mac_header()/skb_network_header()), and switches to the
+	 * interface's field semantics once a caller sets one.  mac_len and the
+	 * vlan tag remain because the unmodified cfg80211/if_vlan helpers still
+	 * name them; inner_transport_header is the one inner offset mac80211
+	 * actually sets. */
 	uint16_t	mac_header;
 	uint16_t	mac_len;
 	uint16_t	network_header;
 	uint16_t	transport_header;
-	uint16_t	inner_mac_header;
-	uint16_t	inner_network_header;
 	uint16_t	inner_transport_header;
 	union {
 		uint32_t	vlan_all;
@@ -120,31 +128,30 @@ struct sk_buff {
 		};
 	};
 
-	/* slot state, pool-owned: 0 = never handed out, small positive =
-	 * allocation generation of the current owner, LKPI_SKB_FREED_MAGIC
-	 * = released back to the free list.  A put/push on an skb whose
-	 * value is the magic is a use-after-free write and is named. */
-	uint32_t	_gen;
-	/* allocated by the driver's receive path: a TX-side free of such a
-	 * skb means a stale xmit frame captured the slot after reuse */
-	uint8_t		_rx;
-
 	struct net_device *dev;	/* the interface this buffer is on, as on the interface
 				 * ([LNX] skbuff.h: `struct net_device *dev`); typed, not
 				 * void, because the drivers read fields through it */
 	void		*sk;
 
-	/* mac80211 control/status block (IEEE80211_SKB_CB lives here).
-	 * 192, not Linux's 48: this shim's flat ieee80211_tx_info is 184
-	 * bytes and lkpi_n80211_drv_tx_mgmt memsets sizeof(tx_info)
-	 * through the cb cast - with 48 that memset wiped the first 24
-	 * payload bytes of every mgmt frame (2026-10-05 board evidence).
-	 * Keep in lockstep with sizeof (static-asserted in
-	 * linuxkpi_80211.c). */
-	unsigned long	cb[192 / sizeof(unsigned long)];
+	/* mac80211 control/status block (IEEE80211_SKB_CB lives here).  The
+	 * built ieee80211_tx_info and ieee80211_rx_status are both 48 bytes,
+	 * so this is the Linux-sized block, not the old 192-byte spare. */
+	char		cb[48] __attribute__((aligned(8)));
 } __attribute__((aligned(4)));
 
 #define LKPI_SKB_FREED_MAGIC	0xf2eef2eeU
+
+/*
+ * Pool-private bookkeeping is deliberately OUTSIDE struct sk_buff: the
+ * allocation generation, the owning queue and the RX-allocation bit live in
+ * skbuff_pool.c's private sidecar, so a mac80211-facing skb carries only the
+ * fields the stack names.  Diagnostic wrappers that used to read the removed
+ * fields use these accessors instead.
+ */
+uint32_t lkpi_skb_gen(const struct sk_buff *skb);
+struct sk_buff_head *lkpi_skb_queue_owner(const struct sk_buff *skb);
+void lkpi_skb_set_queue_owner(struct sk_buff *skb, struct sk_buff_head *q);
+unsigned int lkpi_skb_is_rx(const struct sk_buff *skb);
 
 /* ---- pool API ------------------------------------------------------ */
 struct lkpi_skb_pool_stats {
@@ -251,9 +258,9 @@ unsigned int lkpi_skbq_owner_dump(struct lkpi_skbq_owner *out,
 
 /*
  * Probe one queue the census already named (its address came from a live skb's
- * `_queue`, so it needs no registry entry): fill the same row, including the
- * first frame's length and its first 16 bytes.  The head bytes are the
- * identity test that needs no symbols - an 802.11 data frame starts with a
+ * lkpi_skb_queue_owner(), so it needs no registry entry): fill the same row,
+ * including the first frame's length and its first 16 bytes.  The head bytes
+ * are the identity test that needs no symbols - an 802.11 data frame starts with a
  * frame-control word (type/subtype) while an rtw89 URB buffer starts with the
  * chip's receive descriptor.
  */

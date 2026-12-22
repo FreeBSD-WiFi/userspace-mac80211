@@ -209,13 +209,12 @@ skb_frag_dma_map(struct device *dev, const skb_frag_t *frag, size_t offset,
 
 /*
  * [LNX] include/linux/skbuff.h (struct skb_shared_info): the per-buffer record carrying
- * the fragment list, the segmentation parameters and the destructor argument. The
- * members carried here are the ones the compiled set names, in the interface's order
- * (flags, meta_len, nr_frags, tx_flags, gso_size, gso_segs, frag_list, frags) so their
- * relative offsets are the interface's; everything from the timestamp union on is not
- * carried - no compiled unit names it, and the types it drags (ubuf_info, the
- * hardware-timestamp records) have no counterpart on this port. The fragment array is
- * live storage: the receive path fills entries through skb_add_rx_frag, and a compiled
+ * the fragment list, the segmentation parameters and the hardware timestamp.
+ * Only the members a compiled unit names are carried: nr_frags, gso_size,
+ * gso_segs, frag_list, frags and hwtstamps.  The interface's flag/meta/tx-flag
+ * bytes and the fields after hwtstamps are not used on this port.  The fragment
+ * array is live storage: the receive path fills entries through
+ * skb_add_rx_frag, and a compiled
  * transmit loop indexes it under the record's own nr_frags.
  */
 /* [LNX] include/linux/skbuff.h:462-468: the hardware-timestamp record. The
@@ -226,10 +225,7 @@ struct skb_shared_hwtstamps {
 };
 
 struct skb_shared_info {
-	__u8		flags;
-	__u8		meta_len;
 	__u8		nr_frags;
-	__u8		tx_flags;
 	unsigned short	gso_size;
 	unsigned short	gso_segs;
 	struct sk_buff	*frag_list;
@@ -542,7 +538,7 @@ skb_queue_splice_tail(struct sk_buff_head *list, struct sk_buff_head *head)
 	first = list->next;
 	last = list->prev;
 	for (it = first; it != (struct sk_buff *)((void *)list); it = it->next)
-		it->_queue = head;
+		lkpi_skb_set_queue_owner(it, head);
 	at = (struct sk_buff *)head;
 	head->prev->next = first;
 	first->prev = head->prev;

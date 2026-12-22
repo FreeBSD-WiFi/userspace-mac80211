@@ -158,10 +158,10 @@ seam_raw_capture(struct seam_raw_evt *e, struct sk_buff_head *q,
 	e->qnext = qnext;
 	e->qprev = qprev;
 	e->skb = skb;
-	e->owner = skb != NULL ? skb->_queue : NULL;
+	e->owner = skb != NULL ? lkpi_skb_queue_owner(skb) : NULL;
 	e->prev = skb != NULL ? skb->prev : NULL;
 	e->next = skb != NULL ? skb->next : NULL;
-	e->gen = skb != NULL ? skb->_gen : 0u;
+	e->gen = skb != NULL ? lkpi_skb_gen(skb) : 0u;
 	e->len = skb != NULL ? skb->len : 0ul;
 	e->ra = ra;
 	e->armed = 1u;
@@ -327,7 +327,7 @@ static void
 seam_qtail_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
     unsigned int qlen, const void *qnext, const void *qprev, int raw)
 {
-	if (skb == NULL || skb->_queue == NULL)
+	if (skb == NULL || lkpi_skb_queue_owner(skb) == NULL)
 		return;
 	g_seam_qtail_owned++;
 	if (raw) {
@@ -340,8 +340,9 @@ seam_qtail_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
 	seam_qtail_printed++;
 	WLOG_INFO("QTAIL owned skb=%p q=%p owner=%p prev=%p next=%p "
 	    "gen=0x%08x len=%lu ra=0x%lx task=%s",
-	    (void *)skb, (void *)q, (void *)skb->_queue, (void *)skb->prev,
-	    (void *)skb->next, skb->_gen, (unsigned long)skb->len,
+	    (void *)skb, (void *)q, (void *)lkpi_skb_queue_owner(skb),
+	    (void *)skb->prev, (void *)skb->next, lkpi_skb_gen(skb),
+	    (unsigned long)skb->len,
 	    (unsigned long)(uintptr_t)ra, seam_task());
 	WLOG_INFO("QTAIL queue q=%p qlen=%u next=%p prev=%p",
 	    (void *)q, qlen, (void *)qnext, (void *)qprev);
@@ -379,7 +380,7 @@ static void
 seam_deq_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
     unsigned int qlen, const void *qnext, const void *qprev, int raw)
 {
-	if (skb == NULL || skb->_queue == NULL)
+	if (skb == NULL || lkpi_skb_queue_owner(skb) == NULL)
 		return;
 	g_seam_deq_owned++;
 	if (raw) {
@@ -392,8 +393,8 @@ seam_deq_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
 	WLOG_INFO("DEQ owned fn=deq q=%p qlen=%u qnext=%p skb=%p "
 	    "owner=%p prev=%p next=%p gen=0x%08x len=%lu ra=0x%lx task=%s",
 	    (void *)q, qlen, (void *)qnext, (void *)skb,
-	    (void *)skb->_queue, (void *)skb->prev, (void *)skb->next,
-	    skb->_gen, (unsigned long)skb->len,
+	    (void *)lkpi_skb_queue_owner(skb), (void *)skb->prev,
+	    (void *)skb->next, lkpi_skb_gen(skb), (unsigned long)skb->len,
 	    (unsigned long)(uintptr_t)ra, seam_task());
 	seam_origin("DEQ", skb);
 }
@@ -435,7 +436,7 @@ static void
 seam_unlink_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
     int raw)
 {
-	if (skb == NULL || skb->_queue == NULL)
+	if (skb == NULL || lkpi_skb_queue_owner(skb) == NULL)
 		return;
 	g_seam_unlink_owned++;
 	if (raw) {
@@ -450,8 +451,9 @@ seam_unlink_note(struct sk_buff_head *q, struct sk_buff *skb, const void *ra,
 	seam_unlink_printed++;
 	WLOG_INFO("UNLINK owned fn=unlink q=%p skb=%p owner=%p "
 	    "prev=%p next=%p gen=0x%08x len=%lu ra=0x%lx task=%s",
-	    (void *)q, (void *)skb, (void *)skb->_queue, (void *)skb->prev,
-	    (void *)skb->next, skb->_gen, (unsigned long)skb->len,
+	    (void *)q, (void *)skb, (void *)lkpi_skb_queue_owner(skb),
+	    (void *)skb->prev, (void *)skb->next, lkpi_skb_gen(skb),
+	    (unsigned long)skb->len,
 	    (unsigned long)(uintptr_t)ra, seam_task());
 	seam_origin("UNLINK", skb);
 }
@@ -532,7 +534,7 @@ seam_c2h_ok(struct sk_buff *skb, const char **why, unsigned long *off_out)
 		*why = "geometry";
 		return 0;
 	}
-	if (skb->_gen == LKPI_SKB_FREED_MAGIC) {
+	if (lkpi_skb_gen(skb) == LKPI_SKB_FREED_MAGIC) {
 		*why = "freed";
 		return 0;
 	}
@@ -569,8 +571,8 @@ __wrap_rtw_fw_c2h_cmd_handle(struct rtw_dev *rtwdev, struct sk_buff *skb)
 			    skb != NULL ? (void *)skb->data : NULL,
 			    skb != NULL ? (void *)skb->head : NULL, off,
 			    skb != NULL ? (unsigned long)skb->len : 0ul,
-			    skb != NULL ? skb->_gen : 0u,
-			    skb != NULL ? (void *)skb->_queue : NULL,
+			    skb != NULL ? lkpi_skb_gen(skb) : 0u,
+			    skb != NULL ? (void *)lkpi_skb_queue_owner(skb) : NULL,
 			    skb != NULL ? (unsigned long)skb->tail : 0ul,
 			    skb != NULL ? (unsigned long)skb->end : 0ul,
 			    (unsigned long)(uintptr_t)ra);
