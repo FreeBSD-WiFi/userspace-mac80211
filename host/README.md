@@ -69,20 +69,23 @@ RTL8822BU / RTL8821CU USB radio
   `TAP tx frames=141962 backpressure_retries=18 drops=0 rx_errors=0`.  Long
   stability runs are still open; see
   [`docs/FREEBSD-PORT.md`](../docs/FREEBSD-PORT.md).
-- 2026-12-23: the host now arms the best-effort TX block-ack session (TID 0)
-  after association; rtw88's own trigger chain had left it unarmed.  With the
-  TID 0 session armed, two 15 s 5 GHz runs measured 51.3/49.6 Mbit/s
-  client-to-AP and 107/113 Mbit/s AP-to-client at the receiver; a 30 s pair
-  measured 53.0/114 Mbit/s.  Arming TIDs 1..7 as well made the upload phase
-  stall, so the host arms TID 0 only.  One 30 s upload-then-download run left
-  the iperf3 control connection waiting after its data window; two later 30 s
-  runs completed cleanly, so long-run block-ack stability is still open.
+- 2026-12-23: the host arms the best-effort TX block-ack session (TID 0) with
+  a direction policy (`--ba-mode auto`, the default): it is armed after
+  downlink traffic is observed and torn down when uplink dominates or the link
+  goes idle.  Keeping BA on across uplink phases reproduces the board's
+  `tx_stuck` shape, so `auto` leaves uplink without BA; `--ba-mode always`
+  keeps the original always-on arm and `--ba-mode off` disables it.  On the
+  bench 5 GHz BSS, a 30 s upload-first pair in auto mode measured 30.0/163
+  Mbit/s and a 30 s download-first pair 162/30.6 Mbit/s; `always` measured
+  51.5/150 Mbit/s in a 10 s pair.
 - 2026-12-23: the host build now defaults to the
   `rk3568-8822bu-join-host` profile, the join shape with the 128/64/64 skb
   pool.  With the standard 48/32 pool, the TID-0 block-ack downlink recorded
-  100-500 TAP backpressure retries at 107-113 Mbit/s; with the big pool a
-  15 s run measured 51.9 Mbit/s client-to-AP and 152 Mbit/s AP-to-client with
-  `backpressure_retries=0`.
+  100-500 TAP backpressure retries at 107-113 Mbit/s; with the big pool the
+  auto-policy downlink reaches 146-163 Mbit/s with `backpressure_retries=0`.
+  A separate intermittent iperf3 control-plane stall was also seen once with
+  BA off, so that residual issue is not fully explained by block-ack; see
+  [`docs/FREEBSD-PORT.md`](../docs/FREEBSD-PORT.md).
 - 2026-12-18: on Debian 12 x86_64 with an RTL8822BU (`0bda:b82c`), the host
   joined an existing WPA2-PSK access point through the imported NXP
   wpa_supplicant STA port.  The four-way handshake completed with
@@ -225,6 +228,11 @@ list.  The accepted passphrase length is 8-63 characters (the NXP glue takes a
 passphrase, not a 64-hex raw PMK).  `--freq` pins the connect scan to one
 channel; with a multi-BSS SSID, pair it with `--bssid` to select the exact
 BSS.
+
+`--ba-mode auto|always|off` controls the TID-0 TX block-ack policy.  `auto`
+(the default) arms it only while downlink traffic dominates and tears it down
+for uplink or idle, matching the board's phase rule; `always` arms it at
+association, and `off` disables it.
 
 After association the program prints `host: READY tap=uwifi0`.  The TAP has the
 same MAC address as the internal station, and Ethernet traffic now flows

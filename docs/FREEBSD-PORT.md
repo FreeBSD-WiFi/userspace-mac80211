@@ -109,21 +109,23 @@ an RTL8822BU (`0bda:b82c`), and `external/firmware/rtw88`:
   `iperf3` runs in each direction measured 30.3/30.4 Mbit/s client-to-AP and
   47.6/47.1 Mbit/s AP-to-client at the receiver.  The TAP counters were
   `tx frames=141962 backpressure_retries=18 drops=0 rx_errors=0`.
-- the host arms the best-effort TX block-ack session (TID 0) after
-  association, because rtw88's own trigger chain had left it unarmed.  With
-  TID 0 armed, two 15 s runs measured 51.3/49.6 Mbit/s client-to-AP and
-  107/113 Mbit/s AP-to-client at the receiver; a 30 s pair measured 53.0/114
-  Mbit/s.  Arming TIDs 1..7 as well stalled the upload phase, so only TID 0 is
-  armed.  One 30 s upload-then-download run left the iperf3 control connection
-  waiting after its data window; two later 30 s runs (upload-first and
-  download-first) completed cleanly, so long-run block-ack stability remains
-  open.
+- the host arms the best-effort TX block-ack session (TID 0) with a direction
+  policy (`--ba-mode auto`, default): BA is armed after downlink traffic is
+  observed and stopped when uplink dominates or the link goes idle.  Keeping
+  BA on across uplink phases reproduces the board's `tx_stuck` shape, so
+  `auto` runs uplink without BA; `--ba-mode always` keeps it armed from
+  association, and `--ba-mode off` disables it.  With auto on the bench 5 GHz
+  BSS, a 30 s upload-first pair measured 30.0/163 Mbit/s and a 30 s
+  download-first pair 162/30.6 Mbit/s; `always` measured 51.5/150 Mbit/s in a
+  10 s pair.  One of three repeated 10 s auto upload-first runs still stalled
+  the iperf3 client (sender moved about 30.8 Mbit/s for 9.2 s, receiver
+  reported 0, then the client hung until timeout) with BA off, so an
+  intermittent iperf3/control-plane issue remains open independently of BA.
 - the host defaults to the `rk3568-8822bu-join-host` profile, which is the
   join shape with the 128/64/64 skb pool.  The standard 48/32 pool recorded
   100-500 TAP backpressure retries at 107-113 Mbit/s AP-to-client; with the
-  big pool a 15 s run measured 51.9 Mbit/s client-to-AP and 152 Mbit/s
-  AP-to-client with `backpressure_retries=0`.  The block-ack control-plane
-  stall noted above is still open.
+  big pool the auto-policy downlink reaches 146-163 Mbit/s with
+  `backpressure_retries=0`.
 
 The AP used for these runs advertised the same SSID on several BSSIDs.  The
 frequency- and BSSID-aware BSS lookup lets `--freq 5200 --bssid

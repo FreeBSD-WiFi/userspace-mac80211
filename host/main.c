@@ -506,38 +506,124 @@ parse_bssid(const char *text, unsigned char out[6])
 	return 0;
 }
 
+enum host_ba_mode {
+	HOST_BA_AUTO = 0,
+	HOST_BA_ALWAYS,
+	HOST_BA_OFF,
+};
+
 /*
- * Arm the station's best-effort TX block-ack session after the join.  rtw88's
- * own rtw_txq_check_agg trigger chain does not establish one on this port, so
- * the data TID stayed unaggregated.  The board station layer starts TIDs 1..7
+ * Arm the station's best-effort TX block-ack session.  rtw88's own
+ * rtw_txq_check_agg trigger chain does not establish one on this port, so the
+ * data TID stayed unaggregated.  The board station layer starts TIDs 1..7
  * before TID 0 because the AP's TID-0 ADDBA can come up disabled when it is the
  * first request; on the host's bench AP TID 0 alone works, and leaving TIDs
  * 1..7 armed makes a later uplink phase stall (the same T2 tx_stuck shape the
- * board notes record).  Arm just TID 0: on the bench AP this lifted the tested
- * 5 GHz TCP receiver rate from about 29/46 Mbit/s (upload/download) to about
- * 50/110 Mbit/s.
+ * board notes record).
+ *
+ * The board's delivery policy also stops TX BA before an uplink phase and
+ * rearms it for a later downlink.  The default host policy below follows that
+ * direction rule: BA is armed only for downlink traffic and torn down when
+ * uplink dominates or the link goes idle.  --ba-mode always keeps the
+ * high-throughput arm from the first version (and its stall risk), while
+ * --ba-mode off never arms it.
  */
-static void
-host_start_tx_ba(struct net_device *dev, const unsigned char bssid[6])
+static int
+host_ba_station(struct net_device *dev, const unsigned char bssid[6],
+    struct ieee80211_sta **out)
 {
 	struct ieee80211_vif *vif;
+
+	if (dev == NULL || dev->ieee80211_ptr == NULL || out == NULL)
+		return -1;
+	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
+	if (vif == NULL)
+		return -1;
+	*out = ieee80211_find_sta(vif, bssid);
+	return *out != NULL ? 0 : -1;
+}
+
+static int
+host_tx_ba_start(struct net_device *dev, const unsigned char bssid[6],
+    const char *why)
+{
 	struct ieee80211_sta *sta;
 	int rc;
 
-	if (dev == NULL || dev->ieee80211_ptr == NULL)
-		return;
-	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
-	if (vif == NULL) {
-		fprintf(stderr, "host: BA setup: no vif\n");
-		return;
-	}
-	sta = ieee80211_find_sta(vif, bssid);
-	if (sta == NULL) {
-		fprintf(stderr, "host: BA setup: station not found\n");
-		return;
+	if (host_ba_station(dev, bssid, &sta) != 0) {
+		fprintf(stderr, "host: BA %s: station not found\n", why);
+		return -1;
 	}
 	rc = ieee80211_start_tx_ba_session(sta, 0u, 0);
-	fprintf(stderr, "host: BA start tid=0 rc=%d\n", rc);
+	fprintf(stderr, "host: BA %s tid=0 rc=%d\n", why, rc);
+	return (rc == 0 || rc == -EAGAIN) ? 0 : -1;
+}
+
+static void
+host_tx_ba_stop(struct net_device *dev, const unsigned char bssid[6],
+    const char *why)
+{
+	struct ieee80211_sta *sta;
+	int rc;
+
+	if (host_ba_station(dev, bssid, &sta) != 0) {
+		fprintf(stderr, "host: BA %s: station not found\n", why);
+		return;
+	}
+	rc = ieee80211_stop_tx_ba_session(sta, 0u);
+	fprintf(stderr, "host: BA %s tid=0 rc=%d\n", why, rc);
+}
+
+/*
+ * One direction-policy tick (100 ms).  Compare the TAP byte deltas in the two
+ * directions: downlink traffic is mostly RX bytes (the host only sends TCP
+ * ACKs back), uplink traffic is mostly TX bytes.  BA is armed after two
+ * downlink ticks and torn down on the first uplink-dominant tick or after two
+ * idle ticks.  Keeping the arm off an uplink phase is the board-proven
+ * avoidance for the tx_stuck family.
+ */
+static void
+host_ba_policy_tick(struct net_device *dev, const unsigned char bssid[6],
+    int *active, int *failed, uint64_t *prev_tx, uint64_t *prev_rx,
+    unsigned int *rx_streak, unsigned int *idle_streak)
+{
+	uint64_t tx = host_tap_tx_bytes();
+	uint64_t rx = host_tap_rx_bytes();
+	uint64_t dtx = tx - *prev_tx;
+	uint64_t drx = rx - *prev_rx;
+
+	*prev_tx = tx;
+	*prev_rx = rx;
+
+	if (!*active && !*failed && drx > 65536u && drx > dtx * 2u) {
+		*idle_streak = 0;
+		if (++*rx_streak >= 2u) {
+			*rx_streak = 0;
+			if (host_tx_ba_start(dev, bssid, "auto on") == 0)
+				*active = 1;
+			else
+				*failed = 1;
+		}
+		return;
+	}
+	if (*active && dtx > 65536u && dtx > drx * 2u) {
+		*rx_streak = 0;
+		*idle_streak = 0;
+		host_tx_ba_stop(dev, bssid, "auto off");
+		*active = 0;
+		return;
+	}
+	if (drx < 16384u && dtx < 16384u) {
+		*rx_streak = 0;
+		if (++*idle_streak >= 2u && *active) {
+			host_tx_ba_stop(dev, bssid, "auto idle off");
+			*active = 0;
+			*idle_streak = 0;
+		}
+		return;
+	}
+	*rx_streak = 0;
+	*idle_streak = 0;
 }
 
 /*
@@ -549,14 +635,18 @@ host_start_tx_ba(struct net_device *dev, const unsigned char bssid[6])
 static int
 run_connect(struct net_device *dev, const char *ssid, const char *psk,
     const unsigned char *bssid, int freq_mhz, unsigned int join_timeout,
-    const char *tap_name, unsigned int run_seconds)
+    const char *tap_name, unsigned int run_seconds, int ba_mode)
 {
 	struct lkpi_sta_cfg cfg;
 	unsigned char connected_bssid[6];
 	unsigned char mac[6];
 	unsigned int eapol_tx, eapol_rx, drop, ptk, gtk, fail;
+	uint64_t ba_prev_tx = 0, ba_prev_rx = 0;
+	unsigned int ba_rx_streak = 0, ba_idle_streak = 0;
 	uint64_t start_ms, end_ms;
 	unsigned int last_state = 0xffffffffu;
+	int ba_active = 0;
+	int ba_start_failed = 0;
 	int state;
 	char actual[64];
 
@@ -638,7 +728,16 @@ run_connect(struct net_device *dev, const char *ssid, const char *psk,
 	fprintf(stderr,
 	    "host: TAP %s is up mac=%02x:%02x:%02x:%02x:%02x:%02x\n",
 	    actual, mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-	host_start_tx_ba(dev, connected_bssid);
+	fprintf(stderr, "host: BA mode=%s\n",
+	    ba_mode == HOST_BA_ALWAYS ? "always" :
+	    ba_mode == HOST_BA_OFF ? "off" : "auto");
+	if (ba_mode == HOST_BA_ALWAYS) {
+		if (host_tx_ba_start(dev, connected_bssid, "initial") == 0)
+			ba_active = 1;
+	} else if (ba_mode == HOST_BA_AUTO) {
+		ba_prev_tx = host_tap_tx_bytes();
+		ba_prev_rx = host_tap_rx_bytes();
+	}
 	fprintf(stderr,
 	    "host: configure %s in the host network stack (DHCP client, "
 	    "or ifconfig/ip addr)\n", actual);
@@ -655,9 +754,13 @@ run_connect(struct net_device *dev, const char *ssid, const char *psk,
 			fprintf(stderr, "host: sta state=%d\n", state);
 			last_state = (unsigned int)state;
 		}
+		if (ba_mode == HOST_BA_AUTO)
+			host_ba_policy_tick(dev, connected_bssid, &ba_active,
+			    &ba_start_failed, &ba_prev_tx, &ba_prev_rx,
+			    &ba_rx_streak, &ba_idle_streak);
 		if (end_ms != 0u && now_ms() >= end_ms)
 			break;
-		(void)osDelay(200u);
+		(void)osDelay(100u);
 	}
 	host_tap_stop();
 	fprintf(stderr, "host: link shut down\n");
@@ -677,6 +780,7 @@ usage(const char *argv0)
 	    "  --join-timeout SEC    association timeout (default: 60)\n"
 	    "  --tap NAME            TAP interface name (default: uwifi0)\n"
 	    "  --run-seconds SEC     exit SEC after TAP is up (0 = until Ctrl-C)\n"
+	    "  --ba-mode MODE        TX BA policy: auto (default), always, off\n"
 	    "  --chip NAME          rtl8822bu | rtl8821cu (default: probe both)\n"
 	    "  --fw-dir DIR         firmware directory (default: found from the tree)\n"
 	    "  --ssid SSID          scan SSID, or the target for --connect\n"
@@ -708,6 +812,8 @@ main(int argc, char **argv)
 	int connect_mode = 0;
 	int open_network = 0;
 	int bssid_set = 0;
+	int ba_mode = HOST_BA_AUTO;
+	int ba_mode_set = 0;
 	unsigned char bssid[6];
 	char psk_buf[64];
 	const char *psk = NULL;
@@ -760,6 +866,22 @@ main(int argc, char **argv)
 		    i + 1 < argc) {
 			run_seconds = (unsigned int)strtoul(argv[++i], NULL,
 			    10);
+		} else if (strcmp(argv[i], "--ba-mode") == 0 &&
+		    i + 1 < argc) {
+			const char *mode = argv[++i];
+
+			if (strcmp(mode, "auto") == 0) {
+				ba_mode = HOST_BA_AUTO;
+			} else if (strcmp(mode, "always") == 0) {
+				ba_mode = HOST_BA_ALWAYS;
+			} else if (strcmp(mode, "off") == 0) {
+				ba_mode = HOST_BA_OFF;
+			} else {
+				fprintf(stderr, "host: bad --ba-mode '%s'\n",
+				    mode);
+				return 2;
+			}
+			ba_mode_set = 1;
 		} else if (strcmp(argv[i], "--fw-dir") == 0 ||
 		    strcmp(argv[i], "--ssid") == 0 ||
 		    strcmp(argv[i], "--freq") == 0 ||
@@ -770,7 +892,8 @@ main(int argc, char **argv)
 		    strcmp(argv[i], "--bssid") == 0 ||
 		    strcmp(argv[i], "--join-timeout") == 0 ||
 		    strcmp(argv[i], "--tap") == 0 ||
-		    strcmp(argv[i], "--run-seconds") == 0) {
+		    strcmp(argv[i], "--run-seconds") == 0 ||
+		    strcmp(argv[i], "--ba-mode") == 0) {
 			fprintf(stderr, "host: option %s needs a value\n",
 			    argv[i]);
 			usage(argv[0]);
@@ -839,10 +962,10 @@ main(int argc, char **argv)
 			fprintf(stderr,
 			    "host: cannot install signal handlers\n");
 	} else if (open_network || psk_arg != NULL || psk_file != NULL ||
-	    bssid_text != NULL || run_seconds != 0u) {
+	    bssid_text != NULL || run_seconds != 0u || ba_mode_set != 0) {
 		fprintf(stderr,
-		    "host: --open/--psk/--psk-file/--bssid/--run-seconds need "
-		    "--connect\n");
+		    "host: --open/--psk/--psk-file/--bssid/--run-seconds/"
+		    "--ba-mode need --connect\n");
 		return 2;
 	}
 
@@ -889,7 +1012,7 @@ main(int argc, char **argv)
 	if (connect_mode) {
 		if (run_connect(radio.dev, ssid, psk,
 		    bssid_set ? bssid : NULL, (int)freq, join_timeout,
-		    tap_name, run_seconds) != 0)
+		    tap_name, run_seconds, ba_mode) != 0)
 			return 1;
 		return 0;
 	}

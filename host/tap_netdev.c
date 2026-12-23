@@ -45,6 +45,8 @@ static unsigned long g_tap_tx_frames;
 static unsigned long g_tap_tx_retries;
 static unsigned long g_tap_tx_drops;
 static atomic_ulong g_tap_rx_errors;
+static _Atomic uint64_t g_tap_tx_bytes;
+static _Atomic uint64_t g_tap_rx_bytes;
 
 int
 host_tap_open(const char *name, const uint8_t mac[6], char *actual,
@@ -100,6 +102,8 @@ tap_reader(void *arg)
 				int rc;
 				unsigned int spins = 0;
 
+				atomic_fetch_add_explicit(&g_tap_tx_bytes,
+				    (uint64_t)n, memory_order_relaxed);
 				/*
 				 * lkpinetif_tx_frame() returns -ENOMEM without
 				 * consuming the frame when the shared skb pool is
@@ -203,5 +207,19 @@ lkpinetif_deliver(const uint8_t *frame, size_t len)
 		    memory_order_relaxed);
 		return -1;
 	}
+	atomic_fetch_add_explicit(&g_tap_rx_bytes, (uint64_t)len,
+	    memory_order_relaxed);
 	return 0;
+}
+
+uint64_t
+host_tap_tx_bytes(void)
+{
+	return atomic_load_explicit(&g_tap_tx_bytes, memory_order_relaxed);
+}
+
+uint64_t
+host_tap_rx_bytes(void)
+{
+	return atomic_load_explicit(&g_tap_rx_bytes, memory_order_relaxed);
 }

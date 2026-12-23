@@ -1,6 +1,6 @@
 # Host userspace station: the rk3568-8822bu-join scan/WPA2/netdev shape with
-# the 128/64/64 skb pool.  The host now arms TID-0 TX block-ack after the
-# join and reaches AP-to-client rates where the standard 48/32 pool becomes
+# the 128/64/64 skb pool.  The host arms TID-0 TX block-ack for downlink
+# traffic and reaches AP-to-client rates where the standard 48/32 pool becomes
 # the limiter (TAP backpressure retries reach the hundreds); the bigger pool
 # removes that backpressure and lifts the bench downlink from about 107 to
 # about 150 Mbit/s.  The board's join image keeps the standard geometry.

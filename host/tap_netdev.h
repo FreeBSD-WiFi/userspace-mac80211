@@ -18,6 +18,10 @@ int	host_tap_open(const char *name, const uint8_t mac[6],
 int	host_tap_start(void);
 void	host_tap_stop(void);
 
+/* Cumulative bytes read from/written to the TAP, for the BA direction policy. */
+uint64_t	host_tap_tx_bytes(void);
+uint64_t	host_tap_rx_bytes(void);
+
 /* The direct receive hook used by lkpinetif.c's lkpinetif_deliver(). */
 int	lkpinetif_deliver(const uint8_t *frame, size_t len);
 
