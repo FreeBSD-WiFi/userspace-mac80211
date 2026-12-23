@@ -106,6 +106,8 @@ lkpi_sta_scan2(void *priv, struct wpa_driver_scan_params *params)
 	struct lkpi_sta_drv *d = priv;
 	struct lkpi_sta_bss bss;
 	const u8 *ssid = NULL;
+	unsigned char want_bssid[6];
+	const unsigned char *want = NULL;
 	size_t ssid_len = 0;
 	unsigned int freq = 0;
 	unsigned int ielen = 0;
@@ -126,12 +128,14 @@ lkpi_sta_scan2(void *priv, struct wpa_driver_scan_params *params)
 	d->scan_ssid[ssid_len] = '\0';
 	d->scan_ssid_len = (unsigned int)ssid_len;
 	d->scan_freq = freq;
+	if (lkpi_sta_target_bssid(want_bssid) == 0)
+		want = want_bssid;
 
 	if (lkpi_sta_drv_scan(d->scan_ssid, d->scan_ssid_len, freq) != 0)
 		return -1;
 	for (i = 0; i < 100u; i++) {
 		if (lkpi_sta_drv_bss_get(d->scan_ssid, d->scan_ssid_len,
-					 d->scan_freq, &bss, NULL, 0,
+					 d->scan_freq, want, &bss, NULL, 0,
 					 &ielen) == 0)
 			break;
 		OSA_TimeDelay(100);
@@ -156,13 +160,18 @@ lkpi_sta_get_scan_results2(void *priv)
 	struct wpa_scan_results *res;
 	struct wpa_scan_res *r;
 	unsigned char ie[1024];
+	unsigned char want_bssid[6];
+	const unsigned char *want = NULL;
 	unsigned int ielen = 0;
 	int rc;
 
 	if (d == NULL || d->scan_ssid_len == 0u)
 		return NULL;
+	if (lkpi_sta_target_bssid(want_bssid) == 0)
+		want = want_bssid;
 	rc = lkpi_sta_drv_bss_get(d->scan_ssid, d->scan_ssid_len,
-				  d->scan_freq, &bss, ie, sizeof(ie), &ielen);
+				  d->scan_freq, want, &bss, ie, sizeof(ie),
+				  &ielen);
 	if (rc != 0) {
 		printf("lkpi: sta scan results rc=%d\n", rc);
 		return NULL;
@@ -222,8 +231,8 @@ lkpi_sta_associate(void *priv, struct wpa_driver_associate_params *params)
 		printf("lkpi: sta associate without RSN ie\n");
 
 	os_memset(&bss, 0, sizeof(bss));
-	if (lkpi_sta_drv_bss_get(c.ssid, c.ssid_len, c.freq_mhz, &bss, ie,
-				 sizeof(ie), &ielen) != 0) {
+	if (lkpi_sta_drv_bss_get(c.ssid, c.ssid_len, c.freq_mhz, c.bssid,
+				 &bss, ie, sizeof(ie), &ielen) != 0) {
 		os_memset(ie, 0, sizeof(ie));
 		ielen = 0;
 	}

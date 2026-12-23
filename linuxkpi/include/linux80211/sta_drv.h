@@ -52,6 +52,7 @@ int lkpi_sta_drv_eapol_tx(const void *frame, size_t len);
  * the caller's IE buffer is too small. */
 int lkpi_sta_drv_bss_get(const char *ssid, unsigned int ssid_len,
 			 unsigned int freq_mhz,
+			 const unsigned char *bssid,
 			 struct lkpi_sta_bss *out,
 			 unsigned char *ie, unsigned int ie_max,
 			 unsigned int *ie_len);

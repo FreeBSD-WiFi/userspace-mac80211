@@ -300,7 +300,7 @@ out:
 int
 lkpi_nl80211_bss_get(struct wiphy *wiphy, const char *ssid,
 		     unsigned int ssid_len, unsigned int want_freq,
-		     unsigned char bssid[6],
+		     const unsigned char *want_bssid, unsigned char bssid[6],
 		     int *freq, int *signal, int *beacon_int,
 		     int *capability, unsigned char *ie,
 		     unsigned int ie_max, unsigned int *ie_len)
@@ -317,7 +317,8 @@ lkpi_nl80211_bss_get(struct wiphy *wiphy, const char *ssid,
 		if (chan == NULL)
 			return -ENOENT;
 	}
-	bss = cfg80211_get_bss(wiphy, chan, NULL, (const u8 *)ssid, ssid_len,
+	bss = cfg80211_get_bss(wiphy, chan, want_bssid, (const u8 *)ssid,
+			       ssid_len,
 			       IEEE80211_BSS_TYPE_ESS, IEEE80211_PRIVACY_ANY);
 	if (bss == NULL)
 		return -ENOENT;

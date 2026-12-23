@@ -195,6 +195,15 @@ lkpi_sta_ready(void)
 	return (s_wpa != NULL && s_wpa->wpa_state == WPA_COMPLETED) ? 1 : 0;
 }
 
+int
+lkpi_sta_target_bssid(unsigned char bssid[6])
+{
+	if (!s_bssid_set || bssid == NULL)
+		return -1;
+	memcpy(bssid, s_bssid, 6);
+	return 0;
+}
+
 void
 lkpi_sta_counts(unsigned *eapol_tx, unsigned *eapol_rx, unsigned *drop,
 		unsigned *ptk, unsigned *gtk, unsigned *fail)

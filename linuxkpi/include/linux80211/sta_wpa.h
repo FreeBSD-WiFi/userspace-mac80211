@@ -32,6 +32,9 @@ int lkpi_sta_state(void);
 /* 1 when the supplicant reports WPA_COMPLETED. */
 int lkpi_sta_ready(void);
 
+/* The BSSID the network was configured with, or -1 when it has no pin. */
+int lkpi_sta_target_bssid(unsigned char bssid[6]);
+
 /* Counters for the case's anchors.  Any output may be NULL. */
 void lkpi_sta_counts(unsigned *eapol_tx, unsigned *eapol_rx, unsigned *drop,
 		     unsigned *ptk, unsigned *gtk, unsigned *fail);

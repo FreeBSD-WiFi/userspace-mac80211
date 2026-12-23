@@ -319,6 +319,7 @@ lkpi_sta_drv_mac(unsigned char mac[6])
 int
 lkpi_sta_drv_bss_get(const char *ssid, unsigned int ssid_len,
 		     unsigned int freq_mhz,
+		     const unsigned char *bssid,
 		     struct lkpi_sta_bss *out,
 		     unsigned char *ie, unsigned int ie_max,
 		     unsigned int *ie_len)
@@ -328,7 +329,8 @@ lkpi_sta_drv_bss_get(const char *ssid, unsigned int ssid_len,
 	if (wiphy == NULL || out == NULL)
 		return -ENODEV;
 	return lkpi_nl80211_bss_get(wiphy, ssid, ssid_len, freq_mhz,
-				    out->bssid, &out->freq, &out->signal,
+				    bssid, out->bssid, &out->freq,
+				    &out->signal,
 				    &out->beacon_int, &out->capability,
 				    ie, ie_max, ie_len);
 }
