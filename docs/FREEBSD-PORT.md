@@ -106,6 +106,15 @@ an RTL8822BU (`0bda:b82c`), and `external/firmware/rtw88`:
   `iperf3` runs in each direction measured 30.3/30.4 Mbit/s client-to-AP and
   47.6/47.1 Mbit/s AP-to-client at the receiver.  The TAP counters were
   `tx frames=141962 backpressure_retries=18 drops=0 rx_errors=0`.
+- the host arms the best-effort TX block-ack session (TID 0) after
+  association, because rtw88's own trigger chain had left it unarmed.  With
+  TID 0 armed, two 15 s runs measured 51.3/49.6 Mbit/s client-to-AP and
+  107/113 Mbit/s AP-to-client at the receiver; a 30 s pair measured 53.0/114
+  Mbit/s.  Arming TIDs 1..7 as well stalled the upload phase, so only TID 0 is
+  armed.  One 30 s upload-then-download run left the iperf3 control connection
+  waiting after its data window; two later 30 s runs (upload-first and
+  download-first) completed cleanly, so long-run block-ack stability remains
+  open.
 
 The AP used for these runs advertised the same SSID on several BSSIDs.  The
 frequency- and BSSID-aware BSS lookup lets `--freq 5200 --bssid

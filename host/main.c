@@ -41,6 +41,7 @@
 #include <linux/netdevice.h>
 #include <linux/ieee80211.h>
 #include <net/cfg80211.h>
+#include <net/mac80211.h>
 #include <net/net_namespace.h>
 
 #include "linuxkpi_usb.h"
@@ -506,6 +507,40 @@ parse_bssid(const char *text, unsigned char out[6])
 }
 
 /*
+ * Arm the station's best-effort TX block-ack session after the join.  rtw88's
+ * own rtw_txq_check_agg trigger chain does not establish one on this port, so
+ * the data TID stayed unaggregated.  The board station layer starts TIDs 1..7
+ * before TID 0 because the AP's TID-0 ADDBA can come up disabled when it is the
+ * first request; on the host's bench AP TID 0 alone works, and leaving TIDs
+ * 1..7 armed makes a later uplink phase stall (the same T2 tx_stuck shape the
+ * board notes record).  Arm just TID 0: on the bench AP this lifted the tested
+ * 5 GHz TCP receiver rate from about 29/46 Mbit/s (upload/download) to about
+ * 50/110 Mbit/s.
+ */
+static void
+host_start_tx_ba(struct net_device *dev, const unsigned char bssid[6])
+{
+	struct ieee80211_vif *vif;
+	struct ieee80211_sta *sta;
+	int rc;
+
+	if (dev == NULL || dev->ieee80211_ptr == NULL)
+		return;
+	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
+	if (vif == NULL) {
+		fprintf(stderr, "host: BA setup: no vif\n");
+		return;
+	}
+	sta = ieee80211_find_sta(vif, bssid);
+	if (sta == NULL) {
+		fprintf(stderr, "host: BA setup: station not found\n");
+		return;
+	}
+	rc = ieee80211_start_tx_ba_session(sta, 0u, 0);
+	fprintf(stderr, "host: BA start tid=0 rc=%d\n", rc);
+}
+
+/*
  * Join one network with the imported NXP supplicant, then publish the
  * resulting station through the host TAP interface.  The association/4-way
  * state machine and EAPOL are the NXP port's; the TAP bridge is only the
@@ -525,7 +560,6 @@ run_connect(struct net_device *dev, const char *ssid, const char *psk,
 	int state;
 	char actual[64];
 
-	(void)dev;
 	if (lkpinetif_bind("wlan0") != 0) {
 		fprintf(stderr, "host: lkpinetif_bind(wlan0) failed\n");
 		return -1;
@@ -604,6 +638,7 @@ run_connect(struct net_device *dev, const char *ssid, const char *psk,
 	fprintf(stderr,
 	    "host: TAP %s is up mac=%02x:%02x:%02x:%02x:%02x:%02x\n",
 	    actual, mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+	host_start_tx_ba(dev, connected_bssid);
 	fprintf(stderr,
 	    "host: configure %s in the host network stack (DHCP client, "
 	    "or ifconfig/ip addr)\n", actual);

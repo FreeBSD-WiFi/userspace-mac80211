@@ -69,6 +69,14 @@ RTL8822BU / RTL8821CU USB radio
   `TAP tx frames=141962 backpressure_retries=18 drops=0 rx_errors=0`.  Long
   stability runs are still open; see
   [`docs/FREEBSD-PORT.md`](../docs/FREEBSD-PORT.md).
+- 2026-12-23: the host now arms the best-effort TX block-ack session (TID 0)
+  after association; rtw88's own trigger chain had left it unarmed.  With the
+  TID 0 session armed, two 15 s 5 GHz runs measured 51.3/49.6 Mbit/s
+  client-to-AP and 107/113 Mbit/s AP-to-client at the receiver; a 30 s pair
+  measured 53.0/114 Mbit/s.  Arming TIDs 1..7 as well made the upload phase
+  stall, so the host arms TID 0 only.  One 30 s upload-then-download run left
+  the iperf3 control connection waiting after its data window; two later 30 s
+  runs completed cleanly, so long-run block-ack stability is still open.
 - 2026-12-18: on Debian 12 x86_64 with an RTL8822BU (`0bda:b82c`), the host
   joined an existing WPA2-PSK access point through the imported NXP
   wpa_supplicant STA port.  The four-way handshake completed with
