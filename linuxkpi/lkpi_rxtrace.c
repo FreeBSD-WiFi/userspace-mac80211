@@ -49,6 +49,7 @@ static u32			dv_n;
 static u32			anom_n;
 static u32			short_n;
 static u32			dump_n;
+static spinlock_t		lkpi_rxtrace_lock;
 
 /*
  * A status class, not the errno: + = success, - = an error completion, and
@@ -76,12 +77,12 @@ evt_fill(struct lkpi_rx_evt *e, u32 seq, u32 ptr, u8 ep, s8 st, u32 len,
 static void
 evt_push(struct lkpi_rx_evt *ring, u32 *seq, struct lkpi_rx_evt *e)
 {
-	os_critical_state_t cs;
+	unsigned long long flags;
 
-	cs = osCriticalEnter();
+	flags = lkpi_spin_lock_irqsave(&lkpi_rxtrace_lock);
 	ring[*seq % LKPI_RXTRACE_N] = *e;
 	(*seq)++;
-	osCriticalExit(cs);
+	lkpi_spin_unlock_irqrestore(&lkpi_rxtrace_lock, flags);
 }
 
 /* newest-first copy-out; returns how many were copied */
@@ -90,16 +91,16 @@ evt_copy(const struct lkpi_rx_evt *ring, u32 seq, unsigned int want,
     struct lkpi_rx_evt *out)
 {
 	unsigned int i, n = want;
-	os_critical_state_t cs;
+	unsigned long long flags;
 
-	cs = osCriticalEnter();
+	flags = lkpi_spin_lock_irqsave(&lkpi_rxtrace_lock);
 	if (n > seq)
 		n = seq;
 	if (n > LKPI_RXTRACE_N)
 		n = LKPI_RXTRACE_N;
 	for (i = 0; i < n; i++)
 		out[i] = ring[(seq - 1U - i) % LKPI_RXTRACE_N];
-	osCriticalExit(cs);
+	lkpi_spin_unlock_irqrestore(&lkpi_rxtrace_lock, flags);
 	return n;
 }
 

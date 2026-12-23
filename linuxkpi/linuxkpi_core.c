@@ -1012,6 +1012,118 @@ int lkpi_mutex_is_locked(struct mutex *m)
  * context needs and what a blocking lock could never give it. The no-flags pair parks
  * the saved state in the lock; the irqsave pair carries it in the caller's flags.
  */
+#if defined(LKPI_USERSPACE)
+/*
+ * Host locks are one atomic owner word plus the owner's recursion count.  A
+ * zeroed object is the unlocked state (DEFINE_SPINLOCK and zero-allocated
+ * objects need no constructor), and a thread that re-enters its own lock
+ * increments its depth instead of deadlocking as the old process-wide
+ * critical section allowed it to.  Contended waiters spin briefly and then
+ * yield, so the lock never sleeps while a KPI section is open.
+ */
+static _Thread_local unsigned int lkpi_spin_token;
+static unsigned int lkpi_spin_next_token;
+
+static unsigned int
+lkpi_spin_self(void)
+{
+	if (lkpi_spin_token == 0u) {
+		unsigned int id;
+
+		id = __atomic_add_fetch(&lkpi_spin_next_token, 1u,
+		    __ATOMIC_RELAXED);
+		if (id == 0u)
+			id = __atomic_add_fetch(&lkpi_spin_next_token, 1u,
+			    __ATOMIC_RELAXED);
+		lkpi_spin_token = id;
+	}
+	return lkpi_spin_token;
+}
+
+static inline void
+lkpi_spin_relax(void)
+{
+#if defined(__x86_64__) || defined(__i386__)
+	__asm__ __volatile__("pause" ::: "memory");
+#elif defined(__aarch64__)
+	__asm__ __volatile__("yield" ::: "memory");
+#else
+	__asm__ __volatile__("" ::: "memory");
+#endif
+}
+
+static void
+lkpi_spin_take(spinlock_t *l)
+{
+	unsigned int me = lkpi_spin_self();
+	unsigned int spins = 0u;
+
+	for (;;) {
+		unsigned int owner = __atomic_load_n(&l->_owner,
+		    __ATOMIC_RELAXED);
+
+		if (owner == me) {
+			l->_depth++;
+			return;
+		}
+		if (owner == 0u) {
+			unsigned int zero = 0u;
+
+			if (__atomic_compare_exchange_n(&l->_owner, &zero, me,
+			    false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
+				l->_depth = 1u;
+				return;
+			}
+		}
+		if (++spins < 4096u) {
+			lkpi_spin_relax();
+			continue;
+		}
+		{
+			(void)osThreadYield();
+			spins = 0u;
+		}
+	}
+}
+
+void lkpi_spin_lock(spinlock_t *l)
+{
+	lkpi_spin_take(l);
+}
+
+void lkpi_spin_unlock(spinlock_t *l)
+{
+	if (l->_depth == 0u)
+		return;
+	if (--l->_depth != 0u)
+		return;
+	__atomic_store_n(&l->_owner, 0u, __ATOMIC_RELEASE);
+}
+
+unsigned long long lkpi_spin_lock_irqsave(spinlock_t *l)
+{
+	lkpi_spin_take(l);
+	return 0ULL;
+}
+
+void lkpi_spin_unlock_irqrestore(spinlock_t *l, unsigned long long flags)
+{
+	(void)flags;
+	lkpi_spin_unlock(l);
+}
+
+int lkpi_spin_trylock(spinlock_t *l)
+{
+	unsigned int me = lkpi_spin_self();
+	unsigned int zero = 0u;
+
+	if (!__atomic_compare_exchange_n(&l->_owner, &zero, me, false,
+	    __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
+		return 0;
+	l->_depth = 1u;
+	return 1;
+}
+#else
 void lkpi_spin_lock(spinlock_t *l)
 {
 	l->_daif = (unsigned long long)osCriticalEnter();
@@ -1042,6 +1154,7 @@ int lkpi_spin_trylock(spinlock_t *l)
 	lkpi_spin_lock(l);
 	return 1;
 }
+#endif
 
 /* ------------------------------------------------------------------ */
 /* completion                                                          */
@@ -1236,6 +1349,14 @@ struct workqueue_struct *lkpi_system_wq;
 
 static struct lkpi_wq_stats lkpi_wq_stats_state;
 
+/*
+ * Workqueue and tasklet state have one lock of their own.  On the host this
+ * is a per-lock spinlock (LKPI_USERSPACE) rather than the process-wide
+ * osCriticalEnter() lock; on the single-core targets it remains the same
+ * interrupt-masking section as before.
+ */
+static spinlock_t lkpi_work_lock;
+
 #define	LKPI_WQ_DEPTH		32
 #define	LKPI_WQ_STACK_SIZE	8192
 
@@ -1301,7 +1422,8 @@ static void lkpi_worker_entry(void *arg)
 		if (w == NULL)
 			return;		/* shutdown sentinel */
 
-		os_critical_state_t state = osCriticalEnter();
+		unsigned long long state =
+		    lkpi_spin_lock_irqsave(&lkpi_work_lock);
 
 		w->wk_queued = 0;
 		if (w->wk_cancelled != 0) {
@@ -1309,13 +1431,13 @@ static void lkpi_worker_entry(void *arg)
 			 * reached it: consume the arm, do not run the body. */
 			w->wk_cancelled = 0;
 			w->wk_running = 0;
-			osCriticalExit(state);
+			lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 			continue;
 		}
 		w->wk_running = 1;
 		impl->busy = 1;
 		impl->cur = w;
-		osCriticalExit(state);
+		lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 
 #if defined(LKPI_JOIN_TRACE)
 		lkpi_wq_current_work = w;
@@ -1425,7 +1547,7 @@ void lkpi_destroy_workqueue(struct workqueue_struct *wq)
 bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 {
 	struct lkpi_wq_impl *impl;
-	os_critical_state_t state;
+	unsigned long long state;
 	int queued = 0;
 
 	if (wq == NULL || w == NULL) {
@@ -1449,7 +1571,7 @@ bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 	if (impl == NULL)
 		return false;
 
-	state = osCriticalEnter();
+	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
 	if (w->wk_queued == 0) {
 		w->wk_queued = 1;
 		/* A queued item is not running; the worker sets this before the
@@ -1459,7 +1581,7 @@ bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 		w->_wq = impl;
 		queued = 1;
 	}
-	osCriticalExit(state);
+	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 
 	if (!queued)
 		return false;
@@ -1482,9 +1604,9 @@ bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 			}
 		}
 #endif
-		state = osCriticalEnter();
+		state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
 		w->wk_queued = 0;
-		osCriticalExit(state);
+		lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 		return false;
 	}
 	{
@@ -1612,16 +1734,16 @@ void lkpi_work_flush(struct work_struct *w)
  */
 bool lkpi_cancel_work_sync(struct work_struct *w)
 {
-	os_critical_state_t state;
+	unsigned long long state;
 	bool was;
 
 	if (w == NULL)
 		return false;
-	state = osCriticalEnter();
+	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
 	was = w->wk_queued != 0;
 	if (was)
 		w->wk_cancelled = 1;
-	osCriticalExit(state);
+	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 	/* A body that is already running is waited for, not interrupted (the
 	 * interface's own contract: cancel does not stop a running callback). */
 	lkpi_work_flush(w);
@@ -1740,22 +1862,28 @@ static osSemaphoreId_t lkpi_bh_unbarrier;
 void
 lkpi_local_bh_disable(void)
 {
-	os_critical_state_t state = osCriticalEnter();
-
-	lkpi_bh_depth++;
-	osCriticalExit(state);
+	(void)__atomic_add_fetch(&lkpi_bh_depth, 1, __ATOMIC_ACQ_REL);
 }
 
 void
 lkpi_local_bh_enable(void)
 {
-	os_critical_state_t state = osCriticalEnter();
 	int release = 0;
 
-	if (lkpi_bh_depth > 0)
-		lkpi_bh_depth--;
-	release = (lkpi_bh_depth == 0) && (lkpi_bh_unbarrier != NULL);
-	osCriticalExit(state);
+	for (;;) {
+		int depth = __atomic_load_n(&lkpi_bh_depth, __ATOMIC_ACQUIRE);
+
+		if (depth == 0) {
+			release = lkpi_bh_unbarrier != NULL;
+			break;
+		}
+		if (__atomic_compare_exchange_n(&lkpi_bh_depth, &depth,
+		    depth - 1, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+			release = (depth - 1 == 0) &&
+			    (lkpi_bh_unbarrier != NULL);
+			break;
+		}
+	}
 	/* Wake the BH consumer outside the critical section: a CMSIS semaphore
 	 * release may yield, and a yield inside the port's critical section is
 	 * exactly the move that deadlocks the host build. */
@@ -1784,7 +1912,7 @@ lkpi_bh_wait_open(void)
 	 * only a liveness escape: a leaked count would otherwise park the BH
 	 * thread silently (the interface's own failure mode), and the census
 	 * counters record it. */
-	while (lkpi_bh_depth > 0) {
+	while (__atomic_load_n(&lkpi_bh_depth, __ATOMIC_ACQUIRE) > 0) {
 		if (lkpi_bh_unbarrier != NULL)
 			(void)osSemaphoreAcquire(lkpi_bh_unbarrier, 100u);
 		else
@@ -1806,7 +1934,7 @@ lkpi_bh_wait_open(void)
 static void lkpi_tasklet_run(struct work_struct *w)
 {
 	struct tasklet_struct *t = container_of(w, struct tasklet_struct, work);
-	os_critical_state_t state;
+	unsigned long long state;
 
 	/* The SCHED bit stays set until the callback is actually about to run:
 	 * an arm that arrives while the consumer is waiting for the BH section to
@@ -1817,9 +1945,9 @@ static void lkpi_tasklet_run(struct work_struct *w)
 		/* disabled while queued: the arm stays remembered; enable() kicks */
 		return;
 	}
-	state = osCriticalEnter();
+	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
 	t->state &= ~(1UL << TASKLET_STATE_SCHED);
-	osCriticalExit(state);
+	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 	lkpi_bh_inside = 1;
 	if (t->use_callback) {
 		if (t->callback != NULL)
@@ -1832,19 +1960,19 @@ static void lkpi_tasklet_run(struct work_struct *w)
 
 void lkpi_tasklet_schedule(struct tasklet_struct *t)
 {
-	os_critical_state_t state;
+	unsigned long long state;
 	int disabled;
 
 	if (t == NULL)
 		return;
-	state = osCriticalEnter();
+	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
 	if ((t->state & (1UL << TASKLET_STATE_SCHED)) != 0) {
-		osCriticalExit(state);
+		lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 		return;
 	}
 	t->state |= (1UL << TASKLET_STATE_SCHED);
 	disabled = t->count.counter > 0;
-	osCriticalExit(state);
+	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 
 	if (disabled)
 		return;
@@ -1879,53 +2007,53 @@ void tasklet_init(struct tasklet_struct *t, void (*func)(unsigned long),
 
 void tasklet_disable(struct tasklet_struct *t)
 {
-	os_critical_state_t state;
+	unsigned long long state;
 
 	if (t == NULL)
 		return;
-	state = osCriticalEnter();
+	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
 	t->count.counter++;
-	osCriticalExit(state);
+	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 }
 
 void tasklet_enable(struct tasklet_struct *t)
 {
-	os_critical_state_t state;
+	unsigned long long state;
 	int kick = 0;
 
 	if (t == NULL)
 		return;
-	state = osCriticalEnter();
+	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
 	if (t->count.counter > 0)
 		t->count.counter--;
 	kick = (t->count.counter == 0) &&
 	       ((t->state & (1UL << TASKLET_STATE_SCHED)) != 0) &&
 	       (t->work.wk_queued == 0);
-	osCriticalExit(state);
+	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 	if (kick && lkpi_bh_wq != NULL)
 		(void)lkpi_queue_work(lkpi_bh_wq, &t->work);
 }
 
 void tasklet_kill(struct tasklet_struct *t)
 {
-	os_critical_state_t state;
+	unsigned long long state;
 
 	if (t == NULL)
 		return;
-	state = osCriticalEnter();
+	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
 	t->state &= ~(1UL << TASKLET_STATE_SCHED);
 	if (t->work.wk_queued == 0 && t->work.wk_running == 0) {
-		osCriticalExit(state);
+		lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 		return;
 	}
-	osCriticalExit(state);
+	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 	/* Wait for an armed or running callback to leave the seam.  A queued item
 	 * that finds itself disabled re-arms the state bit; clear it once more
 	 * after the wait so kill is final. */
 	lkpi_work_flush(&t->work);
-	state = osCriticalEnter();
+	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
 	t->state &= ~(1UL << TASKLET_STATE_SCHED);
-	osCriticalExit(state);
+	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 }
 
 /* ------------------------------------------------------------------ */
@@ -2275,29 +2403,32 @@ struct lkpi_rcu_deferred {
 
 #define	LKPI_RCU_DEFERRED_MAX	64u
 
-static volatile int lkpi_rcu_readers;
+static int lkpi_rcu_readers;
 static struct lkpi_rcu_deferred lkpi_rcu_deferred[LKPI_RCU_DEFERRED_MAX];
 static volatile unsigned int lkpi_rcu_deferred_n;
 static struct work_struct lkpi_rcu_reclaim_work;
 static volatile unsigned int lkpi_rcu_overflow;
+static spinlock_t lkpi_rcu_lock;
 
 void
 lkpi_rcu_read_lock(void)
 {
-	os_critical_state_t state = osCriticalEnter();
-
-	lkpi_rcu_readers++;
-	osCriticalExit(state);
+	(void)__atomic_add_fetch(&lkpi_rcu_readers, 1, __ATOMIC_ACQ_REL);
 }
 
 void
 lkpi_rcu_read_unlock(void)
 {
-	os_critical_state_t state = osCriticalEnter();
+	for (;;) {
+		int readers = __atomic_load_n(&lkpi_rcu_readers,
+		    __ATOMIC_ACQUIRE);
 
-	if (lkpi_rcu_readers > 0)
-		lkpi_rcu_readers--;
-	osCriticalExit(state);
+		if (readers <= 0)
+			return;
+		if (__atomic_compare_exchange_n(&lkpi_rcu_readers, &readers,
+		    readers - 1, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+			return;
+	}
 }
 
 /*
@@ -2311,7 +2442,7 @@ lkpi_rcu_read_unlock(void)
 void
 lkpi_synchronize_rcu(void)
 {
-	while (lkpi_rcu_readers > 0)
+	while (__atomic_load_n(&lkpi_rcu_readers, __ATOMIC_ACQUIRE) > 0)
 		(void)osDelay(1);
 }
 
@@ -2322,15 +2453,16 @@ lkpi_rcu_reclaim(struct work_struct *w)
 	lkpi_synchronize_rcu();
 	for (;;) {
 		struct lkpi_rcu_deferred d;
-		os_critical_state_t state = osCriticalEnter();
+		unsigned long long state =
+		    lkpi_spin_lock_irqsave(&lkpi_rcu_lock);
 
 		if (lkpi_rcu_deferred_n == 0) {
-			osCriticalExit(state);
+			lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
 			return;
 		}
 		lkpi_rcu_deferred_n--;
 		d = lkpi_rcu_deferred[lkpi_rcu_deferred_n];
-		osCriticalExit(state);
+		lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
 
 		if (d.head != NULL) {
 			if (d.func != NULL)
@@ -2345,7 +2477,7 @@ static void
 lkpi_rcu_enqueue(void *ptr, struct rcu_head *head,
     void (*func)(struct rcu_head *head))
 {
-	os_critical_state_t state = osCriticalEnter();
+	unsigned long long state = lkpi_spin_lock_irqsave(&lkpi_rcu_lock);
 
 	if (lkpi_rcu_deferred_n < LKPI_RCU_DEFERRED_MAX) {
 		struct lkpi_rcu_deferred *d = &lkpi_rcu_deferred[lkpi_rcu_deferred_n];
@@ -2354,15 +2486,15 @@ lkpi_rcu_enqueue(void *ptr, struct rcu_head *head,
 		d->head = head;
 		d->func = func;
 		lkpi_rcu_deferred_n++;
-		osCriticalExit(state);
+		lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
 		(void)lkpi_queue_work(lkpi_bh_wq != NULL ? lkpi_bh_wq : lkpi_system_wq,
 				      &lkpi_rcu_reclaim_work);
 		return;
 	}
-	osCriticalExit(state);
+	lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
 	/* The bounded list is full: release now rather than leak, and count it -
 	 * a non-zero overflow means the reclaim pass is not keeping up. */
-	lkpi_rcu_overflow++;
+	(void)__atomic_add_fetch(&lkpi_rcu_overflow, 1u, __ATOMIC_RELAXED);
 	if (head != NULL) {
 		if (func != NULL)
 			func(head);

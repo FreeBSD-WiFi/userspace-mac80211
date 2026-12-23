@@ -2748,26 +2748,30 @@ int lkpi_mutex_is_locked(struct mutex *m);
 #define	mutex_is_locked(m)		lkpi_mutex_is_locked(m)
 
 /*
- * Spinlocks are DAIF critical sections, NOT mutexes (2026-10-05: the
- * old passive-mutex mapping made every skb-queue head own a HEAP
- * allocation - rtw89's per-frame txcb ack queue then created and leaked
- * a ThreadX mutex object per TX frame, and the urb-completion mutex
- * churned a malloc/free per EP0 transfer, right through the drv-start
- * heap assert; board trail = osMutexDelete/lkpi_kmem_free/lkpi_skb_free
- * cycle).  On this single-core port masking IRQs IS the whole mutual
- * exclusion: no interrupt can fire, so no other thread can be scheduled
- * into the section - which also makes it safe from completion contexts
- * where a blocking mutex was always wrong.  The
- * no-flags pair parks the saved DAIF in the lock itself (the owner
- * cannot be preempted while holding it, so the slot has a single
- * writer); the irqsave pair carries it in the caller's flags, which
- * nests across different locks.  Sleeping under a spinlock stays as
- * forbidden as upstream - blocking inside would freeze the machine
- * instead of deadlocking, and the drivers never do it.
+ * Spinlocks are DAIF critical sections on the single-core targets, NOT
+ * mutexes (2026-10-05: the old passive-mutex mapping made every skb-queue
+ * head own a HEAP allocation - the board trail was the
+ * osMutexDelete/lkpi_kmem_free/lkpi_skb_free cycle).  On those targets
+ * masking IRQs IS the whole mutual exclusion and the no-flags pair parks
+ * the saved DAIF in the lock itself.
+ *
+ * The host build cannot disable interrupts: all of its threads run on
+ * several CPUs, so one process-wide critical section serializes unrelated
+ * queues, skb pool, workqueue and USB state.  LKPI_USERSPACE therefore
+ * gives each spinlock its own recursive owner/depth pair.  The layout stays
+ * 8 bytes and a zeroed object is the unlocked initial state, so the static
+ * DEFINE_SPINLOCK and zero-allocated objects keep their existing contract.
  */
+#if defined(LKPI_USERSPACE)
+typedef struct {
+	volatile unsigned int	_owner;	/* lock token of the owning thread */
+	volatile unsigned int	_depth;	/* recursion count (owner-written) */
+} spinlock_t;
+#else
 typedef struct {
 	unsigned long long	_daif;
 } spinlock_t;
+#endif
 
 void lkpi_spin_lock(spinlock_t *l);
 void lkpi_spin_unlock(spinlock_t *l);
@@ -2775,10 +2779,17 @@ unsigned long long lkpi_spin_lock_irqsave(spinlock_t *l);
 void lkpi_spin_unlock_irqrestore(spinlock_t *l, unsigned long long flags);
 int lkpi_spin_trylock(spinlock_t *l);
 
+#if defined(LKPI_USERSPACE)
+#define	spin_lock_init(l)		do {					\
+	(l)->_owner = 0u;						\
+	(l)->_depth = 0u;						\
+} while (0)
+#else
 #define	spin_lock_init(l)		((void)((l)->_daif = 0))
-/* [LNX] include/linux/spinlock_types.h: the static-initialiser spelling; the port's
- * spinlock is a passive mutex created lazily from zeroed storage, so the zeroed
- * object is the initialised one. */
+#endif
+/* [LNX] include/linux/spinlock_types.h: the static-initialiser spelling.  Both
+ * the single-core DAIF lock and the host owner/depth lock have zero as their
+ * unlocked initial state, so a zeroed object is the initialised one. */
 #define	DEFINE_SPINLOCK(x)		spinlock_t x
 #define	spin_lock_destroy(l)		do { } while (0)
 #define	spin_lock(l)			lkpi_spin_lock(l)
@@ -2794,13 +2805,13 @@ int lkpi_spin_trylock(spinlock_t *l);
 #define	spin_unlock_irq(l)		spin_unlock(l)
 /* [LNX] include/linux/spinlock.h:362-366: `spin_lock_nested(lock, subclass)` is the
  * plain take with a lockdep subclass annotation naming a nested acquisition order.
- * This port's spinlock is an interrupt-masking section and it runs no lock
- * validator, so there is no subclass to record and the take is the plain lock; the
- * subclass argument is carried (unused) so a caller reads unchanged. */
+ * This port runs no lock validator, so there is no subclass to record and the
+ * take is the plain lock; the subclass argument is carried (unused) so a caller
+ * reads unchanged. */
 #define	spin_lock_nested(l, subclass)	do { spin_lock(l); } while (0)
-/* on this UP port a running thread cannot observe a taken spinlock: the
- * holder masked the interrupts and cannot have been preempted - so a
- * trylock always succeeds (recursive take is invalid upstream too) */
+/* The single-core targets make trylock unconditional (the holder masked
+ * interrupts and cannot be preempted); the host target's per-lock take can
+ * genuinely fail when another thread owns the lock. */
 #define	spin_trylock(l)			lkpi_spin_trylock(l)
 #define	spin_trylock_bh(l)		spin_trylock(l)
 #define	spin_is_locked(l)		1

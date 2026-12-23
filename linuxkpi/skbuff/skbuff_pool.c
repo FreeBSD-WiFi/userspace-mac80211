@@ -2348,14 +2348,23 @@ out:
 /* ------------------------------------------------------------------ */
 
 #ifndef LKPI_SKB_POOL_NO_TARGET_HOOKS
+/*
+ * The skb pool has its own lock.  It used to share osCriticalEnter() with
+ * every other KPI lock, so a TAP transmit, a USB completion and a mac80211
+ * queue operation all serialized against each other.  Keep the pool's own
+ * spinlock separate; zero is its unlocked initial state.
+ */
+static spinlock_t lkpi_spl_lock;
+
 unsigned long lkpi_spl_irqsave(void)
 {
-	return (unsigned long)osCriticalEnter();
+	return (unsigned long)lkpi_spin_lock_irqsave(&lkpi_spl_lock);
 }
 
 void lkpi_spl_irqrestore(unsigned long flags)
 {
-	osCriticalExit((os_critical_state_t)flags);
+	lkpi_spin_unlock_irqrestore(&lkpi_spl_lock,
+	    (unsigned long long)flags);
 }
 
 void lkpi_spl_log(const char *fmt, ...)
