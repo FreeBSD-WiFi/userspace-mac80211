@@ -121,6 +121,15 @@ an RTL8822BU (`0bda:b82c`), and `external/firmware/rtw88`:
   the iperf3 client (sender moved about 30.8 Mbit/s for 9.2 s, receiver
   reported 0, then the client hung until timeout) with BA off, so an
   intermittent iperf3/control-plane issue remains open independently of BA.
+  A `SIGUSR1` TXQ/station snapshot added on 2026-12-23 caught a residual
+  `--ba-mode always` stall in which the reverse iperf3 client sat in TCP
+  `SYN_SENT` while ICMP to the gateway/server and a fresh `nc` to the server's
+  port 5201 both succeeded.  All mac80211 TXQs had zero depth, no queue stop
+  reason was set, TID-0 TX BA was operational with no pending frames, the
+  rtw88 TX worker was idle, and the station remained authorized; that shape
+  is not a TXQ/BA backlog.  The failed SYN/SYN-ACK needs AP- or server-side
+  packet captures to narrow; the host-side snapshot is documented in
+  [host/README.md](../host/README.md).
 - the host defaults to the `rk3568-8822bu-join-host` profile, which is the
   join shape with the 128/64/64 skb pool.  The standard 48/32 pool recorded
   100-500 TAP backpressure retries at 107-113 Mbit/s AP-to-client; with the

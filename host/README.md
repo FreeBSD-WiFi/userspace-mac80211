@@ -86,6 +86,15 @@ RTL8822BU / RTL8821CU USB radio
   A separate intermittent iperf3 control-plane stall was also seen once with
   BA off, so that residual issue is not fully explained by block-ack; see
   [`docs/FREEBSD-PORT.md`](../docs/FREEBSD-PORT.md).
+- 2026-12-23: added a host-only `SIGUSR1` TXQ/station snapshot and caught a
+  residual stall under `--ba-mode always`: after an upload, the reverse
+  iperf3 client was stuck in TCP `SYN_SENT`; its SYN left `uwifi0` without a
+  SYN-ACK, while ping to the gateway and server and a fresh `nc` to the
+  server's port 5201 succeeded during the hang.  At the snapshot all station
+  TXQs had zero depth, no queue was stopped, TID-0 TX BA was operational with
+  no pending frames, the rtw88 TX worker was idle, and the STA stayed
+  authorized.  That residual shape is not a mac80211 TXQ/BA stall; locating
+  the lost/ignored SYN needs AP- or server-side captures.
 - 2026-12-18: on Debian 12 x86_64 with an RTL8822BU (`0bda:b82c`), the host
   joined an existing WPA2-PSK access point through the imported NXP
   wpa_supplicant STA port.  The four-way handshake completed with
@@ -233,6 +242,18 @@ BSS.
 (the default) arms it only while downlink traffic dominates and tears it down
 for uplink or idle, matching the board's phase rule; `always` arms it at
 association, and `off` disables it.
+
+In `--connect` mode, `SIGUSR1` asks the host for a one-shot diagnostic dump on
+stderr:
+
+```sh
+sudo kill -USR1 "$(pgrep -x wifi-host)"
+```
+
+The snapshot prints the current vif/channel, station/AP link mode and
+power-save state, RX/TX statistics, per-TID TXQ depth/backlog/flags, TID TX/RX
+block-ack state, mac80211 queue stop reasons, and rtw88 TX worker/TXQ-list
+state.  It is read-only and intended for triage of TX/control stalls.
 
 After association the program prints `host: READY tap=uwifi0`.  The TAP has the
 same MAC address as the internal station, and Ethernet traffic now flows

@@ -35,6 +35,7 @@
 #include "lkpinetif_seam.h"
 #include "fw_registry.h"
 #include "tap_netdev.h"
+#include "tx_diag.h"
 #include "usb_libusb.h"
 
 #include <linux/usb.h>
@@ -109,12 +110,15 @@ static struct host_chip_choice host_choice[sizeof(host_chips) /
     sizeof(host_chips[0])];
 
 static volatile sig_atomic_t g_stop;
+static volatile sig_atomic_t g_diag;
 
 static void
 host_signal(int sig)
 {
-	(void)sig;
-	g_stop = 1;
+	if (sig == SIGUSR1)
+		g_diag = 1;
+	else
+		g_stop = 1;
 }
 
 static int
@@ -126,7 +130,8 @@ host_install_signals(void)
 	sa.sa_handler = host_signal;
 	sigemptyset(&sa.sa_mask);
 	if (sigaction(SIGINT, &sa, NULL) != 0 ||
-	    sigaction(SIGTERM, &sa, NULL) != 0)
+	    sigaction(SIGTERM, &sa, NULL) != 0 ||
+	    sigaction(SIGUSR1, &sa, NULL) != 0)
 		return -1;
 	return 0;
 }
@@ -758,6 +763,12 @@ run_connect(struct net_device *dev, const char *ssid, const char *psk,
 			host_ba_policy_tick(dev, connected_bssid, &ba_active,
 			    &ba_start_failed, &ba_prev_tx, &ba_prev_rx,
 			    &ba_rx_streak, &ba_idle_streak);
+		if (g_diag != 0) {
+			g_diag = 0;
+			fprintf(stderr, "host: TXDIAG requested at %llu ms\n",
+			    (unsigned long long)now_ms());
+			host_tx_diag_dump(dev, connected_bssid);
+		}
 		if (end_ms != 0u && now_ms() >= end_ms)
 			break;
 		(void)osDelay(100u);

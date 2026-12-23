@@ -176,7 +176,8 @@ HOSTAP_SHIM_OBJ := $(addprefix $(BUILD)/hostap/obj/,$(HOSTAP_SHIM_SRCS:.c=.o))
 HOST_OBJS	:= $(BUILD)/posix/cmsis2.o $(BUILD)/host/host_platform.o \
 	$(BUILD)/host/usb_libusb.o $(BUILD)/host/tap_netdev.o \
 	$(BUILD)/host/$(notdir $(TARGET_TAP_SRC:.c=.o)) \
-	$(BUILD)/host/tx_dequeue_context.o $(BUILD)/host/main.o
+	$(BUILD)/host/tx_dequeue_context.o $(BUILD)/host/tx_diag.o \
+	$(BUILD)/host/main.o
 
 BIN		:= $(BUILD)/wifi-host
 
@@ -198,6 +199,10 @@ $(BUILD)/kpi/%.o: $(KPI_DIR)/%.c
 	$(CC) $(KPI_CFLAGS) -c $< -o $@
 
 $(BUILD)/gpl/%.o: $(ROOT)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(GPL_CFLAGS) -c $< -o $@
+
+$(BUILD)/host/tx_diag.o: $(ROOT)/host/tx_diag.c
 	@mkdir -p $(dir $@)
 	$(CC) $(GPL_CFLAGS) -c $< -o $@
 
