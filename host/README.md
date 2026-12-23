@@ -181,9 +181,9 @@ The signal is reported in cfg80211's mBm unit and converted to dBm for display.
 SSID element is empty.  Non-printable SSID bytes are replaced with `?` in the
 display.  In scan mode `--freq` restricts the raw scan.  With `--connect` it
 is a host-only scan hint that restricts the NXP supplicant scan to one
-channel; pair it with `--bssid` when the SSID is served by several BSSs,
-because the current STA driver glue exposes only one matching BSS to
-wpa_supplicant.
+channel.  The STA driver glue passes both that channel and the configured
+BSSID into the cfg80211 BSS lookup, so `--freq` and `--bssid` can pin the
+target when an SSID is served by several BSSs.
 
 ### Connect, TAP, DHCP and ping
 
@@ -201,14 +201,15 @@ sudo ./build/linux-host/wifi-host --chip rtl8822bu --connect \
     --ssid '<ssid>' --psk-file /root/sta_psk --tap uwifi0
 ```
 
-`--open` joins an open network instead of using a passphrase.  `--bssid` can
-pin a particular BSS when the SSID is served by several access points, and
+`--open` joins an open network instead of using a passphrase.  `--bssid` pins
+a particular BSS when the SSID is served by several access points, and
 `--join-timeout` controls the association wait (default 60 seconds).  The
 passphrase file is read during startup and the app never logs the passphrase;
 prefer `--psk-file` over `--psk`, which puts the passphrase in the process
 list.  The accepted passphrase length is 8-63 characters (the NXP glue takes a
 passphrase, not a 64-hex raw PMK).  `--freq` pins the connect scan to one
-channel, which is usually needed together with `--bssid` on a multi-BSS SSID.
+channel; with a multi-BSS SSID, pair it with `--bssid` to select the exact
+BSS.
 
 After association the program prints `host: READY tap=uwifi0`.  The TAP has the
 same MAC address as the internal station, and Ethernet traffic now flows
@@ -344,12 +345,12 @@ that field.
 - Connect mode is one station and one network per run.  WPA2-PSK (CCMP) and
   open networks are what the NXP port here supports; there is no WPA3/SAE,
   EAP/802.1X or WPS.  There is no host AP mode.
-- The NXP STA driver glue returns one matching BSS per scan.  The requested
-  `--freq` is now passed into the BSS lookup, so a dual-band SSID can be
-  pinned by channel.  `--bssid` is still not applied by the glue; the
-  supplicant's own BSSID filter only sees the one returned BSS, so it can
-  still miss if several BSS share the same SSID and frequency.  The host-only
-  scan hint above is not enabled in the RTOS images.
+- The NXP STA driver glue returns one matching BSS per scan.  Both the
+  requested `--freq` and the configured `--bssid` are passed into the BSS
+  lookup, so a dual-band/multi-BSS SSID can be pinned by channel and BSSID.
+  Without a BSSID, several BSS on the same channel and SSID still resolve to
+  the first matching entry.  The host-only scan-frequency hint above is not
+  enabled in the RTOS images.
 - A-MSDU subframes are linearized into a temporary heap-backed buffer and the
   subframe skbs are released.  When the shared skb pool is exhausted, the TAP
   reader keeps the current frame and retries it instead of dropping it, so

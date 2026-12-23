@@ -71,10 +71,14 @@ Other porting changes are:
   upstream `<libusb-1.0/libusb.h>` elsewhere;
 - the signal implementation uses the LinuxKPI `lkpi_sighandler_t` type, which
   is the same type the signal header declares on every target;
-- the supplicant scan glue remembers the requested scan frequency and passes
-  it through `lkpi_sta_drv_bss_get()` / `lkpi_nl80211_bss_get()`, so the scan
-  waits for and returns a BSS on that frequency instead of a stale BSS from an
-  earlier wildcard scan.
+- the supplicant scan glue passes the requested scan frequency and configured
+  BSSID through `lkpi_sta_drv_bss_get()` / `lkpi_nl80211_bss_get()`, so the
+  scan waits for and returns the matching BSS instead of a stale BSS from an
+  earlier wildcard scan;
+- the host KPI spinlocks are per-lock owner/depth locks.  The skb pool,
+  workqueue/tasklet state, USB completion/sync state and RCU deferred list use
+  dedicated locks, while RCU readers and BH depth use atomics.  The
+  process-wide `osCriticalEnter()` section is no longer on the host data path.
 
 Validated on FreeBSD 15.1-RELEASE amd64 with the base clang and base libusb,
 an RTL8822BU (`0bda:b82c`), and `external/firmware/rtw88`:
@@ -103,13 +107,11 @@ an RTL8822BU (`0bda:b82c`), and `external/firmware/rtw88`:
   47.6/47.1 Mbit/s AP-to-client at the receiver.  The TAP counters were
   `tx frames=141962 backpressure_retries=18 drops=0 rx_errors=0`.
 
-The AP used for these runs advertised the same SSID on several BSSIDs.  After
-the frequency-aware BSS lookup, `--freq 2412` selects
-`24:cf:24:f7:e7:01` on 2.4 GHz and `--freq 5200` selects
-`44:df:65:e6:39:31` on 5 GHz.  `--bssid` is still not applied by the glue; a
-BSSID pin can miss if several BSS share the same SSID and frequency.  This is
-the host's existing multi-BSS limitation, not a FreeBSD-specific failure; see
-[host/README.md](../host/README.md).
+The AP used for these runs advertised the same SSID on several BSSIDs.  The
+frequency- and BSSID-aware BSS lookup lets `--freq 5200 --bssid
+44:df:65:e6:39:31` select the strong 5 GHz BSS; `--freq 2412` selects the
+2.4 GHz BSS `24:cf:24:f7:e7:01`.  This is still one matching BSS per scan, not
+a general multi-interface supplicant; see [host/README.md](../host/README.md).
 
 RTL8821CU, FreeBSD/AArch64, vnet-jail isolation and long stability runs are
 not validated on FreeBSD yet.
@@ -238,9 +240,8 @@ FreeBSD target:
 
 - one station and one network per process;
 - no host AP mode, WPA3/SAE, EAP/802.1X or WPS;
-- the NXP STA glue currently exposes one matching BSS per scan, so a
-  multi-BSS SSID may require `--freq` and `--bssid` and may still need a
-  retry;
+- the NXP STA glue exposes one matching BSS per scan; a multi-BSS SSID may
+  require both `--freq` and `--bssid` to pin the target;
 - the KPI skb pool is intentionally small, so bursty traffic can record
   allocation retries; the TAP reader retries those frames instead of
   dropping them.
