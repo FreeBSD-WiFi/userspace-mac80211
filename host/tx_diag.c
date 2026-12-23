@@ -17,6 +17,10 @@
 
 #include "ieee80211_i.h"
 #include "main.h"
+#include "hci.h"
+#include "phy.h"
+#include "reg.h"
+#include "regd.h"
 #include "sta_info.h"
 
 #include <stdio.h>
@@ -137,6 +141,127 @@ host_diag_rate(const char *tag, const struct rate_info *ri)
 	}
 }
 
+static const struct host_diag_pwr_rate {
+	const char *name;
+	u8 rate;
+} host_diag_pwr_rates[] = {
+	{ "6M", DESC_RATE6M },
+	{ "54M", DESC_RATE54M },
+	{ "HT0", DESC_RATEMCS0 },
+	{ "HT7", DESC_RATEMCS7 },
+	{ "HT15", DESC_RATEMCS15 },
+	{ "VHT1SS0", DESC_RATEVHT1SS_MCS0 },
+	{ "VHT2SS9", DESC_RATEVHT2SS_MCS9 },
+};
+
+/*
+ * rtw88 radio configuration: regulatory/TX-power table and the hardware
+ * retry/fallback registers.  rtw88 programs TX power from its own efuse and
+ * regulatory tables, while mac80211's retry_short/retry_long live in
+ * hw->conf and are only observed by this port's driver ops for some chips.
+ * Print both so a configuration mismatch is visible next to a stall.
+ */
+static void
+host_diag_rtw_radio(struct rtw_dev *rtwdev)
+{
+	struct rtw_hal *hal = &rtwdev->hal;
+	struct rtw_txq *rtxq;
+	struct rtw_power_params pwr[RTW_RF_PATH_MAX]
+				    [ARRAY_SIZE(host_diag_pwr_rates)];
+	u8 pwr_idx[RTW_RF_PATH_MAX][ARRAY_SIZE(host_diag_pwr_rates)];
+	unsigned int rtw_txqs = 0u;
+	u8 paths, regd, ch, band, bw;
+	u16 retry_limit, bar_mode2;
+	u32 dar_frc, dar_frch, rar_frch;
+	char alpha0 = '?', alpha1 = '?';
+	u8 cc0 = 0u, cc1 = 0u;
+	u8 txpwr_regd_2g = 0u, txpwr_regd_5g = 0u;
+	int regd_state = -1;
+	u8 max_power_index = 0u;
+	bool old_fb_limit = false;
+	unsigned int path, i;
+
+	paths = hal->rf_path_num;
+	if (paths > RTW_RF_PATH_MAX)
+		paths = RTW_RF_PATH_MAX;
+
+	mutex_lock(&rtwdev->mutex);
+	mutex_lock(&hal->tx_power_mutex);
+	ch = hal->current_channel;
+	band = hal->current_band_type;
+	bw = hal->current_band_width;
+	regd = rtw_regd_get(rtwdev);
+	regd_state = (int)rtwdev->regd.state;
+	if (rtwdev->regd.regulatory != NULL) {
+		alpha0 = rtwdev->regd.regulatory->alpha2[0];
+		alpha1 = rtwdev->regd.regulatory->alpha2[1];
+		txpwr_regd_2g = rtwdev->regd.regulatory->txpwr_regd_2g;
+		txpwr_regd_5g = rtwdev->regd.regulatory->txpwr_regd_5g;
+	}
+	cc0 = rtwdev->efuse.country_code[0];
+	cc1 = rtwdev->efuse.country_code[1];
+	max_power_index = rtwdev->chip->max_power_index;
+	old_fb_limit = rtwdev->chip->old_datarate_fb_limit;
+	retry_limit = rtw_read16(rtwdev, REG_RETRY_LIMIT);
+	dar_frc = rtw_read32(rtwdev, REG_DARFRC);
+	dar_frch = rtw_read32(rtwdev, REG_DARFRCH);
+	rar_frch = rtw_read32(rtwdev, REG_RARFRCH);
+	bar_mode2 = rtw_read16(rtwdev, REG_BAR_MODE_CTRL + 2);
+	for (path = 0u; path < paths; path++) {
+		for (i = 0u; i < ARRAY_SIZE(host_diag_pwr_rates); i++) {
+			u8 rate = host_diag_pwr_rates[i].rate;
+
+			pwr_idx[path][i] = hal->tx_pwr_tbl[path][rate];
+			memset(&pwr[path][i], 0, sizeof(pwr[path][i]));
+			rtw_get_tx_power_params(rtwdev, path, rate, bw, ch,
+			    regd, &pwr[path][i]);
+		}
+	}
+	mutex_unlock(&hal->tx_power_mutex);
+	mutex_unlock(&rtwdev->mutex);
+
+	spin_lock_bh(&rtwdev->txq_lock);
+	list_for_each_entry(rtxq, &rtwdev->txqs, list)
+		rtw_txqs++;
+	spin_unlock_bh(&rtwdev->txq_lock);
+
+	fprintf(stderr,
+	    "host: TXDIAG rtw radio channel=%u band=%u bw=%u regd=%u "
+	    "alpha=%c%c cc=%02x%02x state=%d txpwr_regd=%u/%u max_idx=0x%x "
+	    "old_fb_limit=%d paths=%u\n",
+	    ch, band, bw, regd, alpha0, alpha1, cc0, cc1, regd_state,
+	    txpwr_regd_2g, txpwr_regd_5g, max_power_index, old_fb_limit,
+	    paths);
+	fprintf(stderr,
+	    "host: TXDIAG rtw hwretry raw=0x%04x srl=%u lrl=%u "
+	    "dar_frc=0x%08x dar_frch=0x%08x rar_frch=0x%08x "
+	    "bar_mode2=0x%04x\n",
+	    retry_limit, (retry_limit >> 8) & 0x3fu, retry_limit & 0x3fu,
+	    dar_frc, dar_frch, rar_frch, bar_mode2);
+	for (path = 0u; path < paths; path++) {
+		fprintf(stderr, "host: TXDIAG rtw pwr path=%c",
+		    path == 0u ? 'A' : (path == 1u ? 'B' : '?'));
+		for (i = 0u; i < ARRAY_SIZE(host_diag_pwr_rates); i++) {
+			fprintf(stderr,
+			    " %s:idx=%u(base=%u,off=%d,lmt=%d,sar=%d,rem=%d)",
+			    host_diag_pwr_rates[i].name, pwr_idx[path][i],
+			    pwr[path][i].pwr_base, pwr[path][i].pwr_offset,
+			    pwr[path][i].pwr_limit, pwr[path][i].pwr_sar,
+			    pwr[path][i].pwr_remnant);
+		}
+		fprintf(stderr, "\n");
+	}
+	fprintf(stderr,
+	    "host: TXDIAG rtw tx_work=%d/%d/%d ba_work=%d/%d/%d txqs=%u\n",
+	    READ_ONCE(rtwdev->tx_work.wk_queued),
+	    READ_ONCE(rtwdev->tx_work.wk_running),
+	    READ_ONCE(rtwdev->tx_work.wk_cancelled),
+	    READ_ONCE(rtwdev->ba_work.wk_queued),
+	    READ_ONCE(rtwdev->ba_work.wk_running),
+	    READ_ONCE(rtwdev->ba_work.wk_cancelled),
+	    rtw_txqs);
+}
+
 void
 host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 {
@@ -149,7 +274,6 @@ host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 	struct ieee80211_tx_rate txrate;
 	struct rate_info txri;
 	struct rtw_dev *rtwdev;
-	unsigned int rtw_txqs = 0u;
 	unsigned long long rxbytes;
 	int any_qstop = 0;
 	unsigned int tid, q, reason;
@@ -176,6 +300,15 @@ host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 	    (unsigned int)vif->bss_conf.chanreq.oper.width,
 	    vif->bss_conf.chanreq.oper.center_freq1,
 	    vif->bss_conf.chanreq.oper.center_freq2);
+	fprintf(stderr,
+	    "host: TXDIAG cfg power_level=%d user_power=%d bss_txpower=%d "
+	    "retry cfg=%u/%u hw=%u/%u max_data=%u\n",
+	    local->hw.conf.power_level, local->user_power_level,
+	    vif->bss_conf.txpower, local->hw.wiphy->retry_short,
+	    local->hw.wiphy->retry_long,
+	    local->hw.conf.short_frame_max_tx_count,
+	    local->hw.conf.long_frame_max_tx_count,
+	    local->hw.wiphy->max_data_retry_count);
 
 	rcu_read_lock();
 	pubsta = ieee80211_find_sta(vif, bssid);
@@ -250,27 +383,6 @@ host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 	    (unsigned long long)sta->deflink.status_stats.msdu_failed[0]);
 	host_diag_rate("rate0", &txri);
 	fprintf(stderr, "\n");
-
-	/* rtw88 driver-side work and TXQ-list state. */
-	rtwdev = local->hw.priv;
-	if (rtwdev != NULL) {
-		struct rtw_txq *rtxq;
-
-		spin_lock_bh(&rtwdev->txq_lock);
-		list_for_each_entry(rtxq, &rtwdev->txqs, list)
-			rtw_txqs++;
-		spin_unlock_bh(&rtwdev->txq_lock);
-		fprintf(stderr,
-		    "host: TXDIAG rtw tx_work=%d/%d/%d ba_work=%d/%d/%d "
-		    "txqs=%u\n",
-		    READ_ONCE(rtwdev->tx_work.wk_queued),
-		    READ_ONCE(rtwdev->tx_work.wk_running),
-		    READ_ONCE(rtwdev->tx_work.wk_cancelled),
-		    READ_ONCE(rtwdev->ba_work.wk_queued),
-		    READ_ONCE(rtwdev->ba_work.wk_running),
-		    READ_ONCE(rtwdev->ba_work.wk_cancelled),
-		    rtw_txqs);
-	}
 
 	/* TX BA (TID 0 is the only session the host arms) and RX BA state. */
 	for (tid = 0u; tid < IEEE80211_NUM_TIDS; tid++) {
@@ -351,4 +463,8 @@ host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 	host_diag_txq("mgmt", 0u, READ_ONCE(vif->txq_mgmt));
 
 	rcu_read_unlock();
+
+	rtwdev = local->hw.priv;
+	if (rtwdev != NULL)
+		host_diag_rtw_radio(rtwdev);
 }

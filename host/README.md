@@ -95,6 +95,18 @@ RTL8822BU / RTL8821CU USB radio
   no pending frames, the rtw88 TX worker was idle, and the STA stayed
   authorized.  That residual shape is not a mac80211 TXQ/BA stall; locating
   the lost/ignored SYN needs AP- or server-side captures.
+- 2026-12-23: the snapshot now also reports the radio's TX-power and
+  hardware-retry configuration.  The host has no `--txpower` or retry CLI
+  options: mac80211 shows `power_level=20` dBm and retry `7/4` (user power
+  unset, `max_data_retry=0`), but rtw88's `ops_config` does not consume either.
+  TX power comes from the rtw88 efuse/worldwide regulatory table and the
+  8822B hardware retry limit reads back as `REG_RETRY_LIMIT=0x2020`
+  (short=32, long=32; the 6-bit fields allow up to 63).  Rate fallback counts
+  are enabled (`REG_DARFRC=0x01000000`, `REG_DARFRCH=0x08070504`,
+  `REG_RARFRCH=0x08070504`, `REG_BAR_MODE_CTRL+2=0x0801`), power save is off,
+  and the regulatory state is worldwide (`alpha2=00`, efuse country
+  `0xffff`) with SAR not limiting; at 5200/80 MHz the TX power indices are
+  32-48 out of a maximum 63.
 - 2026-12-18: on Debian 12 x86_64 with an RTL8822BU (`0bda:b82c`), the host
   joined an existing WPA2-PSK access point through the imported NXP
   wpa_supplicant STA port.  The four-way handshake completed with
@@ -252,8 +264,10 @@ sudo kill -USR1 "$(pgrep -x wifi-host)"
 
 The snapshot prints the current vif/channel, station/AP link mode and
 power-save state, RX/TX statistics, per-TID TXQ depth/backlog/flags, TID TX/RX
-block-ack state, mac80211 queue stop reasons, and rtw88 TX worker/TXQ-list
-state.  It is read-only and intended for triage of TX/control stalls.
+block-ack state, mac80211 queue stop reasons, rtw88 TX worker/TXQ-list state,
+the regulatory/TX-power table and limits, the hardware retry/fallback
+registers, and mac80211's configured power/retry values.  It is read-only and
+intended for triage of TX/control stalls.
 
 After association the program prints `host: READY tap=uwifi0`.  The TAP has the
 same MAC address as the internal station, and Ethernet traffic now flows

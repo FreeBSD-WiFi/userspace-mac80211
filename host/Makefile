@@ -204,7 +204,8 @@ $(BUILD)/gpl/%.o: $(ROOT)/%.c
 
 $(BUILD)/host/tx_diag.o: $(ROOT)/host/tx_diag.c
 	@mkdir -p $(dir $@)
-	$(CC) $(GPL_CFLAGS) -c $< -o $@
+	$(CC) -I$(ROOT)/linux-wireless/drivers/net/wireless/realtek/rtw88 \
+		$(GPL_CFLAGS) -c $< -o $@
 
 $(BUILD)/stack/%.o: $(ROOT)/%.c
 	@mkdir -p $(dir $@)

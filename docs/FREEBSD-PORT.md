@@ -130,6 +130,14 @@ an RTL8822BU (`0bda:b82c`), and `external/firmware/rtw88`:
   is not a TXQ/BA backlog.  The failed SYN/SYN-ACK needs AP- or server-side
   packet captures to narrow; the host-side snapshot is documented in
   [host/README.md](../host/README.md).
+- the host currently has no TX-power or retry CLI knobs.  mac80211 reports
+  `power_level=20` dBm and retry `7/4`, but rtw88's `ops_config` does not
+  program either; the driver uses its efuse/worldwide regulatory TX-power
+  table and the 8822B hardware retry limit reads back as
+  `REG_RETRY_LIMIT=0x2020` (32 short, 32 long; fields allow up to 63).
+  Rate fallback is enabled, power save is off, and the regulatory state is
+  worldwide (`alpha2=00`, efuse country `0xffff`) with SAR not limiting.
+  The SIGUSR1 snapshot reports these values for future stall triage.
 - the host defaults to the `rk3568-8822bu-join-host` profile, which is the
   join shape with the 128/64/64 skb pool.  The standard 48/32 pool recorded
   100-500 TAP backpressure retries at 107-113 Mbit/s AP-to-client; with the
