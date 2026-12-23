@@ -1330,9 +1330,27 @@ int lkpi_completion_done(const struct completion *c)
 /* workqueues                                                          */
 /* ------------------------------------------------------------------ */
 
+#define	LKPI_WQ_DEPTH		32
+#define	LKPI_WQ_STACK_SIZE	8192
+
 struct lkpi_wq_impl {
 	osThreadId_t		thread;
 	osMessageQueueId_t	mq;
+#if defined(LKPI_USERSPACE)
+	/*
+	 * The host executor uses a small locked ring instead of a CMSIS
+	 * message queue.  The worker drains the ring until it is empty and only
+	 * sleeps on the wake semaphore then, so work queued while the callback
+	 * is running does not need a futex wake and a producer burst needs one
+	 * wake at most.
+	 */
+	osSemaphoreId_t		wake;
+	struct work_struct	*ring[LKPI_WQ_DEPTH];
+	unsigned int		ring_head;
+	unsigned int		ring_tail;
+	unsigned int		ring_count;
+	int			worker_idle;
+#endif
 	char			name[24];
 	unsigned long		runs;
 	unsigned long		refused;
@@ -1356,9 +1374,6 @@ static struct lkpi_wq_stats lkpi_wq_stats_state;
  * interrupt-masking section as before.
  */
 static spinlock_t lkpi_work_lock;
-
-#define	LKPI_WQ_DEPTH		32
-#define	LKPI_WQ_STACK_SIZE	8192
 
 static struct lkpi_wq_impl *lkpi_wq_of(struct workqueue_struct *wq)
 {
@@ -1417,6 +1432,45 @@ static void lkpi_worker_entry(void *arg)
 	struct work_struct *w;
 
 	for (;;) {
+#if defined(LKPI_USERSPACE)
+		for (;;) {
+			unsigned long long state;
+
+			state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+			if (impl->ring_count == 0u) {
+				impl->worker_idle = 1;
+				lkpi_wq_stats_state.queue_depth = 0u;
+				lkpi_spin_unlock_irqrestore(&lkpi_work_lock,
+				    state);
+				(void)osSemaphoreAcquire(impl->wake,
+				    osWaitForever);
+				continue;
+			}
+			w = impl->ring[impl->ring_head];
+			impl->ring_head =
+			    (impl->ring_head + 1u) % LKPI_WQ_DEPTH;
+			impl->ring_count--;
+			impl->worker_idle = 0;
+			lkpi_wq_stats_state.queue_depth = impl->ring_count;
+
+			w->wk_queued = 0;
+			if (w->wk_cancelled != 0) {
+				/* cancel_work_sync() named this item before the
+				 * worker reached it: consume the arm, do not
+				 * run the body. */
+				w->wk_cancelled = 0;
+				w->wk_running = 0;
+				lkpi_spin_unlock_irqrestore(&lkpi_work_lock,
+				    state);
+				continue;
+			}
+			w->wk_running = 1;
+			impl->busy = 1;
+			impl->cur = w;
+			lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+			break;
+		}
+#else
 		if (osMessageQueueGet(impl->mq, &w, NULL, osWaitForever) != osOK)
 			continue;
 		if (w == NULL)
@@ -1438,6 +1492,7 @@ static void lkpi_worker_entry(void *arg)
 		impl->busy = 1;
 		impl->cur = w;
 		lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+#endif
 
 #if defined(LKPI_JOIN_TRACE)
 		lkpi_wq_current_work = w;
@@ -1460,9 +1515,13 @@ static void lkpi_worker_entry(void *arg)
 		impl->cur = NULL;
 		impl->runs++;
 		lkpi_wq_stats_state.runs++;
+#if defined(LKPI_USERSPACE)
+		/* queue_depth is maintained with the ring under the work lock. */
+#else
 		if (impl->mq != NULL)
 			lkpi_wq_stats_state.queue_depth =
 			    (uint32_t)osMessageQueueGetCount(impl->mq);
+#endif
 	}
 }
 
@@ -1484,6 +1543,14 @@ struct workqueue_struct *lkpi_alloc_workqueue(const char *fmt, int flags,
 		return NULL;
 	}
 
+#if defined(LKPI_USERSPACE)
+	impl->wake = osSemaphoreNew(1u, 0u, NULL);
+	if (impl->wake == NULL) {
+		kfree(impl);
+		kfree(wq);
+		return NULL;
+	}
+#else
 	impl->mq = osMessageQueueNew(LKPI_WQ_DEPTH, sizeof(struct work_struct *),
 				     NULL);
 	if (impl->mq == NULL) {
@@ -1491,6 +1558,7 @@ struct workqueue_struct *lkpi_alloc_workqueue(const char *fmt, int flags,
 		kfree(wq);
 		return NULL;
 	}
+#endif
 
 	if (fmt != NULL)
 		(void)snprintf(impl->name, sizeof(impl->name), "%s", fmt);
@@ -1515,7 +1583,11 @@ struct workqueue_struct *lkpi_alloc_workqueue(const char *fmt, int flags,
 #endif
 	impl->thread = osThreadNew(lkpi_worker_entry, impl, &attr);
 	if (impl->thread == NULL) {
+#if defined(LKPI_USERSPACE)
+		(void)osSemaphoreDelete(impl->wake);
+#else
 		(void)osMessageQueueDelete(impl->mq);
+#endif
 		kfree(impl);
 		kfree(wq);
 		return NULL;
@@ -1537,8 +1609,13 @@ void lkpi_destroy_workqueue(struct workqueue_struct *wq)
 	if (impl != NULL) {
 		if (impl->thread != NULL)
 			(void)osThreadTerminate(impl->thread);
+#if defined(LKPI_USERSPACE)
+		if (impl->wake != NULL)
+			(void)osSemaphoreDelete(impl->wake);
+#else
 		if (impl->mq != NULL)
 			(void)osMessageQueueDelete(impl->mq);
+#endif
 		kfree(impl);
 	}
 	kfree(wq);
@@ -1549,6 +1626,10 @@ bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 	struct lkpi_wq_impl *impl;
 	unsigned long long state;
 	int queued = 0;
+#if defined(LKPI_USERSPACE)
+	int wake = 0;
+	int full = 0;
+#endif
 
 	if (wq == NULL || w == NULL) {
 #if defined(LKPI_JOIN_TRACE)
@@ -1580,9 +1661,53 @@ bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 		w->wk_running = 0;
 		w->_wq = impl;
 		queued = 1;
+#if defined(LKPI_USERSPACE)
+		if (impl->ring_count >= LKPI_WQ_DEPTH) {
+			w->wk_queued = 0;
+			queued = 0;
+			full = 1;
+		} else {
+			impl->ring[impl->ring_tail] = w;
+			impl->ring_tail =
+			    (impl->ring_tail + 1u) % LKPI_WQ_DEPTH;
+			impl->ring_count++;
+			if (impl->worker_idle) {
+				impl->worker_idle = 0;
+				wake = 1;
+			}
+			lkpi_wq_stats_state.queue_depth = impl->ring_count;
+			if (impl->ring_count >
+			    lkpi_wq_stats_state.queue_max)
+				lkpi_wq_stats_state.queue_max =
+				    impl->ring_count;
+		}
+#endif
 	}
 	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 
+#if defined(LKPI_USERSPACE)
+	if (full) {
+		impl->refused++;
+		lkpi_wq_stats_state.full++;
+#if defined(LKPI_JOIN_TRACE)
+		{
+			static unsigned int said;
+
+			if (said < 8u) {
+				said++;
+				lkpi_printf(ULOG_ERROR_LEVEL,
+				    "lkpi: work dropped w=%p fn=%p (queue full) "
+				    "thread=%p\n", (void *)w, (void *)w->func,
+				    (void *)osThreadGetId());
+			}
+		}
+#endif
+		return false;
+	}
+	if (queued && wake)
+		(void)osSemaphoreRelease(impl->wake);
+	return queued != 0;
+#else
 	if (!queued)
 		return false;
 
@@ -1617,6 +1742,7 @@ bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 			lkpi_wq_stats_state.queue_max = depth;
 	}
 	return true;
+#endif
 }
 
 /*
@@ -1787,9 +1913,13 @@ lkpi_wq_census(struct lkpi_wq_census *out, unsigned int max)
 		out[i].refused = (uint32_t)impl->refused;
 		out[i].busy = impl->busy;
 		out[i].cur = impl->cur;
+#if defined(LKPI_USERSPACE)
+		out[i].depth = (uint32_t)impl->ring_count;
+#else
 		if (impl->mq != NULL)
 			out[i].depth = (uint32_t)osMessageQueueGetCount(
 			    impl->mq);
+#endif
 		if (impl->thread != NULL) {
 			out[i].stack_free =
 			    (uint32_t)osThreadGetStackSpace(impl->thread);

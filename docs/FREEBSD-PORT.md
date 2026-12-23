@@ -79,6 +79,9 @@ Other porting changes are:
   workqueue/tasklet state, USB completion/sync state and RCU deferred list use
   dedicated locks, while RCU readers and BH depth use atomics.  The
   process-wide `osCriticalEnter()` section is no longer on the host data path.
+- the host workqueue executor uses a small locked work ring and a wake
+  semaphore posted only when the worker is idle; the RTOS builds keep the
+  CMSIS message queue.
 
 Validated on FreeBSD 15.1-RELEASE amd64 with the base clang and base libusb,
 an RTL8822BU (`0bda:b82c`), and `external/firmware/rtw88`:
