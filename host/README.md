@@ -77,6 +77,12 @@ RTL8822BU / RTL8821CU USB radio
   stall, so the host arms TID 0 only.  One 30 s upload-then-download run left
   the iperf3 control connection waiting after its data window; two later 30 s
   runs completed cleanly, so long-run block-ack stability is still open.
+- 2026-12-23: the host build now defaults to the
+  `rk3568-8822bu-join-host` profile, the join shape with the 128/64/64 skb
+  pool.  With the standard 48/32 pool, the TID-0 block-ack downlink recorded
+  100-500 TAP backpressure retries at 107-113 Mbit/s; with the big pool a
+  15 s run measured 51.9 Mbit/s client-to-AP and 152 Mbit/s AP-to-client with
+  `backpressure_retries=0`.
 - 2026-12-18: on Debian 12 x86_64 with an RTL8822BU (`0bda:b82c`), the host
   joined an existing WPA2-PSK access point through the imported NXP
   wpa_supplicant STA port.  The four-way handshake completed with
@@ -117,8 +123,9 @@ tools/fetch-firmware.sh
 make -C host -j"$(nproc)"
 ```
 
-The build uses the `rk3568-8822bu-join` generated profile
-(`CONFIG_WPA_STA=1`) and both rtw88 chip source lists.  The image-builder
+The build uses the `rk3568-8822bu-join-host` generated profile (the
+`rk3568-8822bu-join` shape with the 128/64/64 skb pool; `CONFIG_WPA_STA=1`)
+and both rtw88 chip source lists.  The image-builder
 Makefile is deliberately untouched.  The imported NXP tree is compiled as its
 own hostap world; its host shims are `host/include/fsl_os_abstraction.h`,
 `host/include/lwip/`, `host/osa_posix.c` and `host/lwip_shim.c`.  The TAP

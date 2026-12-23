@@ -12,6 +12,7 @@
 rk3568-8822bu-tput	first-class	libusb throughput image: station, WPA2 (NXP wpa_supplicant), two 360 s TCP windows
 rk3568-8822bu-tput-phases	diagnostic	libusb throughput image in the six 30 s phase shape (throughput bench; same stack as the delivery tput image)
 rk3568-8822bu-join	first-class	libusb station image: scan, WPA2 join (NXP wpa_supplicant), netif, ping
+rk3568-8822bu-join-host	diagnostic	host userspace station: rk3568-8822bu-join shape with the 128/64/64 skb pool
 rk3568-8822bu-ap	first-class	libusb AP image: hostapd AP MLME, open network, 2.4G ch5, one client
 rk3568-8822bu-ap-5g	diagnostic	AP band test arm: open AP on 5 GHz ch36 (hostapd AP MLME); not in the CI matrix
 rk3568-8822bu-ap-wpa2	first-class	libusb AP image: hostapd AP MLME, WPA2-PSK/CCMP, 2.4G ch5, one client

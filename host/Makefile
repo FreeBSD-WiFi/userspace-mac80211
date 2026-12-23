@@ -12,7 +12,7 @@
 #   FreeBSD amd64  (validated on 15.1-RELEASE; /dev/tap + base libusb)
 
 ROOT		:= $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
-PROFILE		?= rk3568-8822bu-join
+PROFILE		?= rk3568-8822bu-join-host
 CC		?= cc
 LD		:= $(CC)
 PYTHON		?= python3
@@ -43,7 +43,7 @@ $(error host: configuration generation failed for PROFILE='$(PROFILE)')
 endif
 ifeq ($(filter 1,$(CONFIG_WPA_STA)),)
 $(error host: PROFILE='$(PROFILE)' must enable CONFIG_WPA_STA; use \
-	rk3568-8822bu-join or another station profile)
+	rk3568-8822bu-join-host or another station profile)
 endif
 
 KPI_DIR		:= $(ROOT)/linuxkpi

@@ -115,6 +115,12 @@ an RTL8822BU (`0bda:b82c`), and `external/firmware/rtw88`:
   waiting after its data window; two later 30 s runs (upload-first and
   download-first) completed cleanly, so long-run block-ack stability remains
   open.
+- the host defaults to the `rk3568-8822bu-join-host` profile, which is the
+  join shape with the 128/64/64 skb pool.  The standard 48/32 pool recorded
+  100-500 TAP backpressure retries at 107-113 Mbit/s AP-to-client; with the
+  big pool a 15 s run measured 51.9 Mbit/s client-to-AP and 152 Mbit/s
+  AP-to-client with `backpressure_retries=0`.  The block-ack control-plane
+  stall noted above is still open.
 
 The AP used for these runs advertised the same SSID on several BSSIDs.  The
 frequency- and BSSID-aware BSS lookup lets `--freq 5200 --bssid
