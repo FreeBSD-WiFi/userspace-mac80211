@@ -107,6 +107,17 @@ RTL8822BU / RTL8821CU USB radio
   and the regulatory state is worldwide (`alpha2=00`, efuse country
   `0xffff`) with SAR not limiting; at 5200/80 MHz the TX power indices are
   32-48 out of a maximum 63.
+- 2026-12-24: the snapshot now includes the AP's HT/VHT A-MPDU capabilities
+  and the rtw88 firmware RA report.  On the bench link the firmware reported
+  VHT MCS9 2SS 80 MHz SGI (866.7 Mbit/s PHY), the AP advertised VHT max-A-MPDU
+  exponent 7 and `max_rx_agg=64`, and TID-0 BA was operational, so the
+  ~52 Mbit/s TCP upload is not a PHY-rate, TX-power, retry or BA-availability
+  limit.  That upload recorded ~88 TCP retransmits/10 s with Cwnd collapsing
+  to 1-90 KB; a BA-off run had no retransmits but only ~30 Mbit/s.  A 50
+  Mbit/s UDP upload was lossless, while 300 Mbit/s offered UDP delivered
+  ~93 Mbit/s (69% loss); four parallel TCP streams reached ~82 Mbit/s.  The
+  Armbian RTL8822BU reference (265/132 Mbit/s) was measured on a Zyxel
+  NWA130BE Wi-Fi 7 AP, so AP/air and host conditions differ.
 - 2026-12-18: on Debian 12 x86_64 with an RTL8822BU (`0bda:b82c`), the host
   joined an existing WPA2-PSK access point through the imported NXP
   wpa_supplicant STA port.  The four-way handshake completed with
@@ -265,9 +276,10 @@ sudo kill -USR1 "$(pgrep -x wifi-host)"
 The snapshot prints the current vif/channel, station/AP link mode and
 power-save state, RX/TX statistics, per-TID TXQ depth/backlog/flags, TID TX/RX
 block-ack state, mac80211 queue stop reasons, rtw88 TX worker/TXQ-list state,
-the regulatory/TX-power table and limits, the hardware retry/fallback
-registers, and mac80211's configured power/retry values.  It is read-only and
-intended for triage of TX/control stalls.
+the AP HT/VHT A-MPDU capabilities and firmware RA report, the
+regulatory/TX-power table and limits, the hardware retry/fallback registers,
+and mac80211's configured power/retry values.  It is read-only and intended
+for triage of TX/control stalls.
 
 After association the program prints `host: READY tap=uwifi0`.  The TAP has the
 same MAC address as the internal station, and Ethernet traffic now flows

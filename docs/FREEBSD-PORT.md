@@ -138,6 +138,18 @@ an RTL8822BU (`0bda:b82c`), and `external/firmware/rtw88`:
   Rate fallback is enabled, power save is off, and the regulatory state is
   worldwide (`alpha2=00`, efuse country `0xffff`) with SAR not limiting.
   The SIGUSR1 snapshot reports these values for future stall triage.
+- the snapshot also reads the AP's HT/VHT A-MPDU capabilities and the rtw88
+  firmware RA report.  On the bench link the firmware reported VHT MCS9 2SS
+  80 MHz SGI (866.7 Mbit/s PHY), the AP advertised VHT max-A-MPDU exponent 7
+  and `max_rx_agg=64`, and TID-0 BA was operational, so the ~52 Mbit/s TCP
+  upload is not a PHY-rate, TX-power, retry or BA-availability limit.  That
+  upload recorded ~88 TCP retransmits/10 s; a BA-off run had none but only
+  ~30 Mbit/s.  A 50 Mbit/s UDP upload was lossless while 300 Mbit/s offered
+  UDP delivered ~93 Mbit/s (69% loss), and four parallel TCP streams reached
+  ~82 Mbit/s.  Armbian's RTL8822BU reference (265/132 Mbit/s) was measured
+  on a Zyxel NWA130BE Wi-Fi 7 AP, so AP/air and host conditions differ; the
+  residual upload gap points at the AP receive side, air, or the host TX
+  A-MPDU/USB path.
 - the host defaults to the `rk3568-8822bu-join-host` profile, which is the
   join shape with the 128/64/64 skb pool.  The standard 48/32 pool recorded
   100-500 TAP backpressure retries at 107-113 Mbit/s AP-to-client; with the

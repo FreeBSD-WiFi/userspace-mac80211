@@ -270,6 +270,7 @@ host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 	struct ieee80211_local *local;
 	struct ieee80211_sta *pubsta;
 	struct sta_info *sta;
+	struct rtw_sta_info *rsi;
 	struct ieee80211_txq *txq;
 	struct ieee80211_tx_rate txrate;
 	struct rate_info txri;
@@ -291,6 +292,7 @@ host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 	}
 	sdata = vif_to_sdata(vif);
 	local = sdata->local;
+	rtwdev = local->hw.priv;
 
 	fprintf(stderr,
 	    "host: TXDIAG vif name=%s chan=%u width=%u center=%u/%u\n",
@@ -318,6 +320,7 @@ host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 		return;
 	}
 	sta = container_of(pubsta, struct sta_info, sta);
+	rsi = (struct rtw_sta_info *)pubsta->drv_priv;
 
 	fprintf(stderr,
 	    "host: TXDIAG sta=%02x:%02x:%02x:%02x:%02x:%02x state=%d "
@@ -336,6 +339,28 @@ host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 	    pubsta->deflink.ht_cap.ht_supported,
 	    pubsta->deflink.vht_cap.vht_supported,
 	    pubsta->deflink.he_cap.has_he);
+	fprintf(stderr,
+	    "host: TXDIAG ap ht_ampdu_exp=%u ht_ampdu_density=%u "
+	    "vht_cap=0x%08x vht_ampdu_exp=%u max_rx_agg=%u\n",
+	    pubsta->deflink.ht_cap.ampdu_factor,
+	    pubsta->deflink.ht_cap.ampdu_density,
+	    pubsta->deflink.vht_cap.cap,
+	    u32_get_bits(pubsta->deflink.vht_cap.cap,
+		IEEE80211_VHT_CAP_MAX_A_MPDU_LENGTH_EXPONENT_MASK),
+	    pubsta->max_rx_aggregation_subframes);
+	fprintf(stderr,
+	    "host: TXDIAG rtw sta bw=%u rate_id=%u rssi_level=%u "
+	    "ra_mask=0x%016llx vht=%d sgi=%d txrx_1ss=%d fix_rate=%u "
+	    "nss=%u ra_bit_rate=%u desc_rate=%u",
+	    (unsigned int)rsi->bw_mode, rsi->rate_id, rsi->rssi_level,
+	    (unsigned long long)rsi->ra_mask, rsi->vht_enable,
+	    rsi->sgi_enable,
+	    rtwdev != NULL ? rtwdev->hal.txrx_1ss : 0,
+	    rtwdev != NULL ? rtwdev->dm_info.fix_rate : 0u,
+	    rtwdev != NULL ? rtwdev->efuse.hw_cap.nss : 0u,
+	    rsi->ra_report.bit_rate, rsi->ra_report.desc_rate);
+	host_diag_rate("txrate", &rsi->ra_report.txrate);
+	fprintf(stderr, "\n");
 	fprintf(stderr,
 	    "host: TXDIAG ps hw_ps=%d vif_ps=%d uapsd=0x%x max_sp=%u "
 	    "assoc=%d\n",
@@ -464,7 +489,6 @@ host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 
 	rcu_read_unlock();
 
-	rtwdev = local->hw.priv;
 	if (rtwdev != NULL)
 		host_diag_rtw_radio(rtwdev);
 }
