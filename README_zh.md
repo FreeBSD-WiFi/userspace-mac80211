@@ -1,183 +1,173 @@
-# wifi-stack-rtos
+# wifi-stack（主机用户态）
 
-在 FreeRTOS 上运行 Linux 无线栈：真实的 `cfg80211`/`mac80211` 与 `rtw88` 驱动，编译在一个
-精简的 BSD LinuxKPI 兼容层上，通过 libusb 接口驱动 RK3568 板上的 USB RTL8822BU；
-另有可选的 SDIO RTL8189FTV（树内 `rtl8189fs` FullMAC）线，复用同一套 `cfg80211`。
+在普通用户态进程中运行真实的 Linux 无线栈。`cfg80211`、`mac80211` 与 `rtw88` USB
+驱动编译在一个精简的 BSD LinuxKPI 兼容层上，底层使用本仓维护的 POSIX OSAL，通过
+libusb 驱动 RTL8822BU 或 RTL8821CU 网卡，并以 TAP 接口接入主机网络栈。station
+使用上游 wpa_supplicant 2.12，AP 使用上游 hostapd 2.12，两者与无线栈运行在同一进程内。
 
-本仓是无线电栈这一半，构建自包含：GPL 无线栈与驱动收在仓内 `linux-wireless/`，BSD
-LinuxKPI 兼容层及其 18 个 GPL used-surface 头在 `linuxkpi/`、`linuxkpi-gpl/`。构建不再
-读取 Linux 内核源码树，只有固件 blob 仍按 hash 拉取（gitignored）。板级 BSP、USB 主机
-控制器移植与上游 CherryUSB 检出在同级的 BSP 仓。
+仓库保留历史目录名。构建只面向主机用户态：真实协议栈不进入内核，内核只能看到 TAP
+接口。
 
 ## 这是什么
 
-```
-GPL 组件（仓内 linux-wireless/ 维护）
-  cfg80211 + mac80211 + rtw88
-        | Linux 内核 API
-BSD LinuxKPI 兼容层（仓内 linuxkpi/ 维护）
-  core/netdev/skb + USB engine
-        | lkpi_usb_be_ops   <- 本仓拥有的稳定接缝
-本仓（BSD-3-Clause）
-  ports/libusb            libusb 后端与 USB class hook
-  ports/netdev            mac80211 netdev -> lwIP netif 桥
-  apps/                   一个镜像一个用例（probe/scan/join/throughput）
-        | libusb API
-BSP 仓（Apache-2.0）
-  CherryUSB -> DWC3 xHCI / EHCI
+```text
+主机网络栈（Linux 或 FreeBSD；DHCP、ARP、IP、ping）
+        |
+    TAP uwifi0                         host/tap_netdev.c
+        |  以太网帧
+ports/netdev/lkpinetif.c               EAPOL 分流 + 发送入口
+        |
+    STA：wpa_supplicant 2.12           AP：hostapd 2.12
+         ports/wpa_lkpi/                    ports/hostap/
+        |  cfg80211/nl80211、密钥、扫描、关联
+        +----------------------------------+
+        |
+cfg80211 + mac80211 + rtw88            GPL-2.0
+        |
+LinuxKPI + POSIX OSAL（lkpi_os）       BSD-3-Clause
+        |
+libusb 后端（host/usb_libusb.c）       BSD-3-Clause
+        |
+RTL8822BU / RTL8821CU USB 网卡
 ```
 
-第二个后端 `ports/usb-cherryusb` 直接驱动同一个接缝（走 CherryUSB），用于 A/B 对照，
-不是主力线。
+station 与 AP 二进制由同一批目标文件构建。扫描模式通过 cfg80211 自身的 nl80211
+handler 链注入扫描；连接模式启动进程内的 wpa_supplicant station；AP 模式启动进程内的
+hostapd AP MLME。主机支持 RTL8822BU（`0bda:b82c`）与 RTL8821CU（`0bda:c820`，初始
+为 `0bda:1a2b` ZeroCD 模式）；设备在运行时选择。
 
 ## 状态
 
-在参考台架上实测（RK3568 E4AP5G1-ITX，RTL8822BU `0bda:b82c`，5 GHz AP）。完整串口记录
-留在仓外；[`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) 有锚点摘录。
+- 两个主机角色均可构建并链接：`wifi-host`（station）与 `wifi-host-ap`（AP）。
+- 主机 AP runtime 回归测试（`tests/host/hostap-runtime`）在 stub cfg80211 层上通过。
+- station 已切换到上游 wpa_supplicant 2.12，AP 已切换到上游 hostapd 2.12。
+  station 移植已在 FreeBSD 15.1 上使用 RTL8822BU 完成 2.4 GHz / 5 GHz 真机
+  验证；AP 移植目前只有 host runtime 回归，尚无真机记录。此前的台架入网与
+  吞吐测量来自上一代 station 移植。
+- 进程内 `wlan0` 不是内核 net_device。Linux 与 FreeBSD 只看到 TAP 接口；没有内核
+  generic-netlink socket 或 `iw` 集成。
+- 选项与当前限制见 [`host/README.md`](host/README.md)，FreeBSD 目标见
+  [`docs/FREEBSD-PORT.md`](docs/FREEBSD-PORT.md)。
 
-| 镜像 | 器件 | 状态 | 实测 |
-|---|---|---|---|
-| `rk3568-8822bu-tput`（libusb） | RTL8822BU | station 起链、WPA2-PSK、两个 360 s TCP 窗 | 稳定性轮里的干净 360/360 boot：下行 42.1-45.6、上行 27.0-30.7 Mbit/s、无 fatal；最好干净交付 boot 下行 76.4 = 同日 Linux 真值（85.7）的 89.2% |
-| `rk3568-8822bu-tput-chu`（direct） | RTL8822BU | 同一用例，A/B 后端 | 下行 48.0/50.0、上行 31.0/30.8 Mbit/s |
-| `rk3568-8822bu-join` | RTL8822BU | scan、WPA2 入网、netif、ping | 2/2 干净 boot |
-| `rk3568-8822bu-scan` | RTL8822BU | 固件、efuse/MAC、芯片初始化、扫描 | 2/2 干净 boot |
-| `rk3568-8822bu-fullscan` | RTL8822BU | 全信道扫描 | 一次扫描 41/43 个 BSS；2/2 干净 boot |
-| `rk3568-8189fs-tput`（SDIO，诊断） | RTL8189FTV | 2.4 GHz/HT20 WPA2 station，六个 30 s TCP 窗 | 2/2 干净：下行 38.83/39.16 Mbit/s = 同日 Linux 真值（43.1）的 90.1/90.9%；上行 19.36/18.60 = 真值的 48.1-50.0%（上行只报告、不设门限）；无 stall、两端差 <0.001% |
-| `rk3568-8189fs-ap` / `-ap-wpa2`（SDIO，诊断） | RTL8189FTV | 2.4 GHz/ch5 HT20 open 与加密 WPA2-PSK/CCMP AP（vendor FullMAC AP MLME + hostapd seam） | open/WPA2 两种镜像 A1-A3 各 2/2：beacon/SSID、关联、WPA2 4-way（PTK/GTK、EAPOL）、双向 ARP、客户端与板端 ping 20/20；客户端 `wpa_state=COMPLETED`；未改 vendor/hostapd 源码 |
-| `rk3568-8189fs-ap-tput` / `-ap-wpa2-tput`（SDIO，诊断） | RTL8189FTV | 2.4 GHz/ch5 HT20 AP 吞吐，六个 30 s TCP 窗（AP→client 与 client→AP） | 加密 WPA2 镜像 2/2 干净：AP→client 中位 14.54/15.96 Mbit/s，client→AP 36.11/36.32 Mbit/s；open 镜像仅 1/2 干净（第二 boot 在 phase 2 后不完整）；AP→client ≥10 Mbit/s 在干净 boot 上成立；无同日 Linux AP 真值，比值门 OPEN；30 min AP soak 未跑 |
+## 依赖
 
-已知限制：RTL8189FTV AP 吞吐镜像目前没有同日 Linux AP 真值（比值门 OPEN，不是通过），且
-open 镜像只有 1/2（WPA2 镜像 2/2）；30 min AP soak 未跑；本轮未改 vendor 驱动或 hostapd
-源码。另有：AP 偶尔不对 RTL8822BU 客户端做下行聚合（吞吐轮记录到的 AP/驱动侧行为），出现时
-下行停在 42-45 Mbit/s；吞吐镜像仍通过它的验收窗，数字按实测报告。
-
-## 支持的配置
-
-一个镜像 = 一个 profile = `configs/` 下一个 defconfig。生成好的
-[`docs/PROFILE-MAP.md`](docs/PROFILE-MAP.md) 列出全部 profile、后端、用例，以及它属于
-第一方（进 CI 矩阵）还是诊断（按需）。
-
-```sh
-./make.rtos list
-```
+- Linux x86_64 或 FreeBSD amd64，具备 C 编译器、GNU make、`python3`、
+  `pkg-config` 与 libusb-1.0 开发文件。
+- Linux 使用 `make`；FreeBSD 使用 `gmake`。
+- 连接与 AP 模式需要 TUN/TAP 设备及配置权限。Linux 使用 `/dev/net/tun`；
+  FreeBSD 使用瞬态 `/dev/tap` 设备。
+- 运行真实网卡需要 `tools/fetch-firmware.sh` 按固定 hash 拉取的 `rtw88` 固件，
+  固件不入库。
 
 ## 快速开始
 
-前置：
-
-- `PATH` 上有 `aarch64-none-elf-gcc` 工具链；
-- BSP 仓检出在本仓同级（或用 `BSP=<dir>` 指定）；
-- 固件 blob：`tools/fetch-firmware.sh`（无线栈与 LinuxKPI 层均在仓内）；
-- join/throughput 镜像需要 station 口令文件：`build/sta_psk`（0600）或
-  `STA_PSK_FILE=<path>`。它是构建输入，永不入库。
-
 ```sh
-./make.rtos list
-./make.rtos image PROFILE=rk3568-8822bu-tput     # build/rtos.bin（含身份清单）
-./make.rtos check PROFILE=rk3568-8822bu-tput     # 全量门 + 镜像门
+git clone https://github.com/KevinACoder/rtos-wifi-stack.git
+cd rtos-wifi-stack
+./tools/setup-dev.sh
 ```
 
-镜像是 flat bin，装载地址 `0xa000000`，用 `go` 进入。串口第一行是镜像指纹：带 profile 名与
-配置 hash（`wifi=<profile>+<hash>`），所以任何一份串口记录都能说清是哪个配置产生的字节。
-传输/烧写步骤与台架相关，见 [`docs/BUILD.md`](docs/BUILD.md)。
-
-## 主机用户态端口
-
-同一套仓内无线栈也可以作为 Linux x86_64 或 FreeBSD amd64 用户态进程运行：
-进程内是真实的 `cfg80211`/`mac80211`/`rtw88`，通过 libusb 接管 RTL8822BU
-或 RTL8821CU。扫描路径保持不变；连接模式下由仓内导入的 NXP
-wpa_supplicant STA 端口完成 WPA2-PSK 关联与四次握手，再用 TAP 接口把站点
-接入主机网络栈，供 DHCP、ARP、IP 和 ping 使用：
+`setup-dev.sh` 检查主机工具链与 libusb，拉取固件并构建两个角色；在 FreeBSD 上选择
+`gmake`。手动步骤：
 
 ```sh
-make -C host -j"$(nproc)"
-sudo ./build/linux-host/wifi-host --timeout 12
+tools/fetch-firmware.sh
+make -C host -j4              # FreeBSD 上用 gmake -C host
+make check                    # 静态门 + host 构建 + host 回归
+```
+
+## Profile 与产物
+
+一个主机角色对应一个 profile：`configs/` 下的 defconfig。生成的配置片段位于
+`build/<host-build>/config/<profile>/generated/`。
+
+| Profile | 角色 | 二进制 | USB 深度 | skb 池 |
+|---|---|---|---|---|
+| `host-sta` | station | `wifi-host` | 2 | big (128/64/64) |
+| `host-ap` | AP | `wifi-host-ap` | 2 | big (128/64/64) |
+
+Linux 产物为 `build/linux-host/wifi-host` 与
+`build/linux-host-ap/wifi-host-ap`；FreeBSD 产物位于 `build/freebsd-host/` 与
+`build/freebsd-host-ap/`。`make station` 与 `make ap` 只构建一个角色；`make` 构建
+两个角色。
+
+## 运行
+
+```sh
+sudo ./build/linux-host/wifi-host --timeout 12           # 扫描
 sudo ./build/linux-host/wifi-host --connect --ssid '<ssid>' \
-    --psk-file /root/sta_psk --tap uwifi0
+    --psk-file /root/sta_psk --tap uwifi0                # station
+sudo ./build/linux-host-ap/wifi-host-ap --open --ssid hostap-test --freq 2432
+sudo ./build/linux-host-ap/wifi-host-ap --ssid hostap-test \
+    --psk-file ~/.hostap-psk --freq 2432                 # WPA2 AP
 ```
 
-在 FreeBSD 15.1/amd64 上，同一套源码用
-`gmake -C host -j"$(sysctl -n hw.ncpu)"` 构建出
-`build/freebsd-host/wifi-host`；TAP 侧
-使用瞬态的 `/dev/tap` clone，而不是 `/dev/net/tun`。FreeBSD 目标的状态与
-仍需完成的验证项见 [`docs/FREEBSD-PORT.md`](docs/FREEBSD-PORT.md)。
-
-进程内的 `wlan0` 仍不是内核 `net_device`，也没有标准的
-`iw`/`wpa_supplicant` 控制接口；内核看到的是 TAP 数据接口。硬件归属、固件
-路径、TAP 与网络命名空间配置、DHCP/ping 示例、选项和当前限制见
+入网后需在主机侧启用 TAP 并配置地址；程序本身不配置 IP。station 与 AP 的文本日志
+输出到 stderr。DHCP、地址、进程命名空间与全部选项见
 [`host/README.md`](host/README.md)。
 
 ## 仓库布局
 
-```
-Kconfig                      配置树（唯一选值的地方）
-configs/                     一个 profile 一个 defconfig + 旧旋钮冻结表与 profile 索引
-make.rtos                    单入口：list/config/menuconfig/image/check/...
-Makefile                     内层构建：KPI、GPL、应用、链接
-docs/                        架构、构建、配置、测试、边界与策略
-ports/                       第一方适配：libusb、netdev、FreeRTOS 胶水、A/B 后端
-host/                        Linux x86_64 用户态端口（见 host/README.md）
-apps/                        一个用例一个目录；共享 station 起链在 wifi-join/
-tests/host/                  host 侧回归（supplicant 密码学/4-way、libusb 后端）
-manifests/                   源码 pin、固定栈特性集、closure 白名单、固件 hash
-linuxkpi/                    仓内维护的 BSD LinuxKPI 兼容层
-linuxkpi-gpl/                它的 18 个 GPL used-surface 头（GPL-2.0，见 COPYING）
-linux-wireless/              仓内 GPL cfg80211/mac80211/rtw88 源码与头文件闭包
-tools/                       fetch/校验/打补丁/closure/镜像门、生成器与检查器
-external/                    仅拉取的固件（gitignored，永不提交）
-```
+| 路径 | 内容 |
+|---|---|
+| `Kconfig`、`configs/` | 主机 profile 选项与两个 defconfig |
+| `host/` | 主机入口、TAP 桥、libusb 后端、测试桥、平台 tick/日志 |
+| `ports/posix/` | 栈与主机二进制共用的本仓 POSIX OSAL（`lkpi_os.c`、`lkpi_os.h`） |
+| `ports/netdev/` | mac80211 netdev 到主机 TAP 的桥接接缝 |
+| `ports/wpa_lkpi/` | 上游 wpa_supplicant 2.12 的进程内 station 驱动/runtime/事件循环 |
+| `ports/hostap/` | 上游 hostapd 2.12 的进程内 AP runtime/驱动 |
+| `ports/gpl-shim/`、`ports/posix/kpi_types_compat.h` | 本仓的 GPL 构建与类型覆盖层 |
+| `linuxkpi/`、`linuxkpi-gpl/` | BSD LinuxKPI 兼容层及其 18 个 GPL used-surface 头 |
+| `linux-wireless/` | GPL `cfg80211`、`mac80211`、`rtw88` 源码与头文件闭包 |
+| `third-party/` | 上游 wpa_supplicant 2.12 与 hostapd 2.12 树：FreeBSD port 源码加本地驱动注册补丁 |
+| `manifests/` | 固定栈特性集、已编译源码表、pin 与固件 hash |
+| `tools/` | profile 生成器、静态门、vendor 树校验、固件拉取、开发环境与 CI |
+| `tests/host/hostap-runtime/` | 带 stub cfg80211 接缝的主机 AP runtime 回归 |
+| `docs/` | 架构、构建、配置、测试、许可与来源 |
+| `external/firmware/` | 拉取的固件（gitignored） |
+| `build/` | 生成的配置、目标文件与二进制（gitignored） |
+
+本树不包含目标镜像构建、板级支持层或嵌入式 OS 路径。LinuxKPI 层、无线栈与主机移植层
+就是全部构建内容。
+
+## 测试与门禁
+
+| 命令 | 覆盖内容 | 依赖 |
+|---|---|---|
+| `make check-static` | 许可边界、文档链接、仓库骨架、vendor 树校验、公共语言检查、Kconfig 解析 | 仅 python3 与 git |
+| `make check` | 静态门 + 两个主机角色构建 + 主机 AP runtime 回归 | C 编译器、libusb-1.0、make |
+| `tools/ci.sh host` | 与 `make check` 相同的门禁 | 公共 CI |
+| `tools/ci.sh full` | 主机门禁 + 固件 pin 校验 | 已预取固件 |
+| bench harness | 无线测量 | 硬件与实验网络，在仓外 |
+
+公共 CI 运行 `tools/ci.sh host`；`tools/ci.sh static` 只跑静态门。详见
+[`docs/TESTING.md`](docs/TESTING.md)。
 
 ## 配置
 
-`Kconfig` 与 `configs/*.defconfig` 是唯一配置源。编译/链接命令行出现 `-D` 宏就是缺陷：
-生成的 `build/config/<profile>/generated/config.h` 被强制包含，`tools/check-no-d.sh` 拒绝
-另一条路。BSP 只接收它需要的少量握手值（后端、内存几何、测量开关）。
-
-```sh
-./make.rtos menuconfig PROFILE=<profile>   # 编辑一个 profile
-./make.rtos savedefconfig PROFILE=<profile>
-```
-
-符号分组、生成文件、加 profile/加符号的规则见 [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md)。
-
-## 测试
-
-| 命令 | 覆盖什么 | 需要 |
-|---|---|---|
-| `./make.rtos check-static` | 配置重生、许可边界、no-D 规则、文档门、profile 表 | 只要 python3 |
-| `./make.rtos check` | 上述 + closure（undefined 白名单）+ host 测试 + 已构建镜像的门 | BSP、固件、工具链 |
-| `tools/ci.sh full` | 第一方 profile 的干净构建矩阵、镜像门、复现性 | 实验室 |
-| bench harness | 板上测量 | 台架，在仓外 |
-
-公开 CI 跑 `./make.rtos check-static`。完整构建与任何板上数字都在实验室侧：BSP、固件
-与 station 口令不在本仓。见 [`docs/TESTING.md`](docs/TESTING.md)。
+Profile 的值只来自 `Kconfig` 与 `configs/<profile>.defconfig`；生成的 `config.h`
+被构建强制包含。不要把 profile 配置写成命令行宏。导入 Linux 栈的固定特性集单独放在
+`manifests/config-mac80211.h`。详见
+[`docs/CONFIGURATION.md`](docs/CONFIGURATION.md)。
 
 ## 许可
 
-第一方代码 BSD-3-Clause（[`LICENSE`](LICENSE)）。[`LICENSES.md`](LICENSES.md) 逐项列出
-每个单元、导入组件与其许可。GPL 无线栈与驱动收在 `linux-wireless/`，最终镜像因此带
-GPL-2.0 义务。仓内 GPL 文件只允许在 `linux-wireless/` 与 `linuxkpi-gpl/` 的 18 个
-used-surface 头；`linuxkpi/` 的 BSD 兼容层不是 GPL。
+第一方代码为 BSD-3-Clause（[`LICENSE`](LICENSE)）。链接的 `cfg80211`/`mac80211`
+栈为 GPL-2.0，`rtw88` 为 GPL-2.0 OR BSD-3-Clause，因此分发二进制会承担 GPL-2.0
+义务；18 个 used-surface GPL 头位于 `linuxkpi-gpl/`。完整清单见
+[`LICENSES.md`](LICENSES.md) 与
+[`docs/LICENSE-BOUNDARY.md`](docs/LICENSE-BOUNDARY.md)。
 
 ## 文档
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - 分层、libusb 接缝契约、两个后端
-- [`docs/FREEBSD-PORT.md`](docs/FREEBSD-PORT.md) - userspace mac80211 在 FreeBSD 上的实现、验证状态与剩余门禁
-- [`docs/BUILD.md`](docs/BUILD.md) - 工具链、仓内输入与固件、构建与运行一个镜像
-- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) - Kconfig、defconfig、生成文件、no-D 规则
-- [`docs/PROFILE-MAP.md`](docs/PROFILE-MAP.md) - 生成的 profile 表
-- [`docs/TESTING.md`](docs/TESTING.md) - host 测试、门、只有台架能回答的问题
-- [`docs/PATCH-POLICY.md`](docs/PATCH-POLICY.md) - 外部 pin、补丁系列、校验
-- [`docs/LICENSE-BOUNDARY.md`](docs/LICENSE-BOUNDARY.md) - 逐层许可表与门
-- [`docs/DESIGN-RULES.md`](docs/DESIGN-RULES.md) - 本仓刻意不做的事
-- [`docs/PINS.md`](docs/PINS.md) - 每个 pin 与落点
-- [`docs/CONSOLE-EVIDENCE.md`](docs/CONSOLE-EVIDENCE.md) - 精选串口锚点
-- [`docs/LOGGING.md`](docs/LOGGING.md) - 串口行格式、等级与打印点盘点
-- [`docs/HISTORY.md`](docs/HISTORY.md) - 树为什么是现在这个形状
-- [`docs/ARCHIVE-ARMS.md`](docs/ARCHIVE-ARMS.md) - 历史构建开关与今天的映射
-
-## 参与
-
-先读 [`CONTRIBUTING.md`](CONTRIBUTING.md)。一句话：一次一个 profile，命令行不放 `-D`，
-不提交厂商二进制；仓内 GPL 只允许在 `linux-wireless/` 与 `linuxkpi-gpl/`，改动须带许可
-与来源说明。提交前缀用 `wifi:`、`docs:`、`runs:` 或 `skills:`。
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - 主机分层、libusb 接缝与 OSAL
+- [`docs/BUILD.md`](docs/BUILD.md) - 主机构建与运行流程
+- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) - Kconfig、profile 与生成头文件
+- [`docs/FREEBSD-PORT.md`](docs/FREEBSD-PORT.md) - FreeBSD 目标说明
+- [`docs/TESTING.md`](docs/TESTING.md) - 门禁、主机测试与台架证据
+- [`docs/RTOS-REMAINDERS.md`](docs/RTOS-REMAINDERS.md) - RTOS 与嵌入式 target 清理记录
+- [`docs/PATCH-POLICY.md`](docs/PATCH-POLICY.md) - 导入、vendor 与补丁树规则
+- [`docs/PINS.md`](docs/PINS.md) - 导入与拉取组件的 pin
+- [`docs/LICENSE-BOUNDARY.md`](docs/LICENSE-BOUNDARY.md) - 许可分层
+- [`docs/DESIGN-RULES.md`](docs/DESIGN-RULES.md) - 刻意遵守的约束
+- [`host/README.md`](host/README.md) - 主机二进制参考

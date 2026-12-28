@@ -5,10 +5,8 @@
  * mac80211's ieee80211_tx_dequeue() starts with
  * WARN_ON_ONCE(softirq_count() == 0): on a board the driver pulls a frame
  * from its TXQ in a deferred (softirq-like) context.  LinuxKPI exposes
- * lkpi_tx_dequeue_depth for that fact; the RTOS station images bracket the
- * call with a link-time --wrap in apps/wifi-join/tx_health.c.  The host
- * binary has no station app, so it brackets the one symbol here instead of
- * linking the whole health-counter module.
+ * lkpi_tx_dequeue_depth for that fact; the host binary brackets the one
+ * symbol here instead of linking a separate health-counter module.
  */
 #include "linuxkpi_core.h"
 

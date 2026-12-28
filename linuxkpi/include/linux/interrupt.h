@@ -17,14 +17,10 @@
  *         What the mechanism is: the contract header's deferred-work seam
  *         (lkpi_tasklet_schedule in linuxkpi_core.c, "deferred callbacks"), where a
  *         tasklet is a coalescing work item and the worker thread is the softirq
- *         context. The earlier reading of this face - "none of the tasklet call
- *         sites in the compiled set actually need a tasklet to fire", which left
- *         the operations undefined and the arm a no-op macro - stopped holding when
- *         the SDIO vendor driver landed: its receive path arms the tasklet from the
- *         bus interrupt handler and drains the pending receive buffers nowhere else
- *         (hal/rtl8188f/sdio/sdio_ops.c:1466-1468 arms it, rtl8189fs_recv.c:54-58
- *         is the only drain), so a no-op arm stops the drain and the pool of 8
- *         receive buffers empties permanently. Reference for the face shape:
+ *         A driver's receive path may arm a tasklet from the bus interrupt
+ *         handler and drain the pending receive buffers nowhere else, so the
+ *         arm must schedule the deferred work rather than be a no-op.
+ *         Reference for the face shape:
  *         components/linuxkpi/include/linux/usb.h:1-20.
  * @date    12.10.2026
  */

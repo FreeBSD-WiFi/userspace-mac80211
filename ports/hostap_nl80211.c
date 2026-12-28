@@ -4,13 +4,12 @@
  * @brief   The Linux-world half of the hostap driver seam: the nl80211 calls
  *          the imported hostapd driver_ops table needs, in this port's world.
  *
- * hostapd's own driver wrapper (src/drivers/driver_freertos.c in the NXP tree)
- * talks to the NXP wifi middleware.  This file replaces that bottom: the same
- * operations expressed through the real cfg80211/nl80211 handler chain this
- * image already runs (linuxkpi_nl80211_probe.c) - START_AP for the beacon
- * template, FRAME for the management responses, NEW/DEL/SET_STATION for the
- * station table.  The hostap world never sees a Linux type; hostap_drv.h is the
- * only contact (see its header for why the two namespaces cannot share a TU).
+ * The operations are expressed through the real cfg80211/nl80211 handler chain
+ * this process already runs (linuxkpi_nl80211_probe.c) - START_AP for the
+ * beacon template, FRAME for the management responses, NEW/DEL/SET_STATION
+ * for the station table.  The hostap world never sees a Linux type;
+ * hostap_drv.h is the only contact (see its header for why the two namespaces
+ * cannot share a translation unit).
  */
 #include <string.h>
 
@@ -24,16 +23,15 @@
 #include "linux80211/nl80211_probe.h"
 #include "linux80211/sta_drv.h"
 
-/* the lwIP adapter's transmit entry; the AP's EAPOL uses the same frame path
- * as the supplicant would on Linux (a packet-socket send on wlan0) */
+/* the host bridge's transmit entry; the AP's EAPOL uses the same frame path
+ * as the supplicant does. */
 #include "lkpinetif_seam.h"
 
 static struct net_device *hostap_dev;
 
-/* This image has exactly one wireless net_device and it keeps mac80211's
- * default name; the imported NXP entry instead names the interface after its
- * lwIP netif ("wl<N>", from netifapi_netif_index_to_name()).  A name the net
- * namespace does not know is therefore resolved to the image's wlan device. */
+/* This process has exactly one wireless net_device and it keeps mac80211's
+ * default name.  A name the net namespace does not know is resolved to that
+ * device. */
 #define LKPI_HOSTAP_NETDEV	"wlan0"
 
 int
@@ -206,6 +204,14 @@ lkpi_hostap_drv_set_ap(const struct lkpi_hostap_ap_params *params)
 }
 
 int
+lkpi_hostap_drv_stop_ap(void)
+{
+	if (hostap_dev == NULL)
+		return -ENODEV;
+	return lkpi_nl80211_stop_ap(hostap_dev);
+}
+
+int
 lkpi_hostap_drv_send_mlme(const void *frame, size_t len, int noack)
 {
 	return lkpi_nl80211_mgmt_tx(hostap_dev, frame, (unsigned int)len,
@@ -343,11 +349,6 @@ lkpi_hostap_drv_eapol_tx(const void *frame, size_t len)
 	return lkpinetif_tx_frame(frame, len);
 }
 
-/* Implemented in the 8189 vendor world only (linux-wireless/vendor/rtl8189fs/
- * ports/rtos/obs.c); the reference is weak so an image without that driver
- * still links. */
-extern void rtl8189f_grp_privacy_fixup(void) __attribute__((weak));
-
 int
 lkpi_hostap_drv_set_key(const struct lkpi_hostap_key *key)
 {
@@ -367,14 +368,6 @@ lkpi_hostap_drv_set_key(const struct lkpi_hostap_key *key)
 	rc = lkpi_nl80211_new_key(hostap_dev, &k);
 	if (rc != 0)
 		return rc;
-	if (!key->pairwise && key->cipher == LKPI_HOSTAP_CIPHER_CCMP) {
-		/* A group key's receive parameters are the vendor driver's own
-		 * business and its station path leaves one of them unset; the
-		 * 8189 port states it here (weak: drivers without the shim link
-		 * unchanged). */
-		if (rtl8189f_grp_privacy_fixup != NULL)
-			rtl8189f_grp_privacy_fixup();
-	}
 	if (key->default_key)
 		rc = lkpi_nl80211_set_default_key(hostap_dev, key->key_idx,
 						  key->pairwise ? 0 : 1);

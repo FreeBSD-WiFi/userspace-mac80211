@@ -10,7 +10,7 @@
  *         (components/linuxkpi/pci/linuxkpi_pci.c) reaches the host through the
  *         seam's dma_alloc / dma_free / dma_map / dma_unmap operations, and the
  *         adapter below the seam owns the cache maintenance (the seam itself
- *         carries no cache vocabulary - see lkpi_pcie_backend.h).
+ *         carries no cache vocabulary).
  *
  *         Coherence model (a recorded decision): this port has one PCI host and
  *         one coherent pool, so the calls ignore the device argument and the

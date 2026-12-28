@@ -1,19 +1,17 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# License boundary gate (ADR-0003 / ADR-0005 / ADR-0013 / ADR-0014):
+# License boundary gate:
 #   1. external/ is never tracked by the stack repo;
 #   2. tracked GPL is confined to linuxkpi-gpl/ (the 18 used-surface headers)
 #      and linux-wireless/ (the imported cfg80211/mac80211/rtw88 tree);
 #      every other tracked file carries no GPL SPDX or GPL source path;
 #   3. the in-tree BSD LinuxKPI tree (linuxkpi/) has no GPL file;
-#   4. both GPL trees carry their headers/sources and the GPL text;
-#   5. the BSP source tree does not reach into wifi-stack-rtos/.
+#   4. both GPL trees carry their headers/sources and the GPL text.
 set -eu
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SELF_DIR/.." && pwd)"
-BSP="$(cd "$ROOT/.." && pwd)"
 fail=0
 
 note() { printf '%s\n' "$*"; }
@@ -88,17 +86,6 @@ wl_headers="$(git -C "$ROOT" ls-files 'linux-wireless/include/**/*.[hH]' | wc -l
 [ "$wl_headers" = 76 ] ||
 	bad "linux-wireless/include must carry the 76 imported headers (found $wl_headers)"
 note "ok: linux-wireless/ has $wl_headers headers and COPYING"
-
-# 5) BSP must not reach into the stack's sources.
-if grep -rn --exclude-dir=wifi-stack-rtos --include='*.c' --include='*.h' --include='*.S' --include='*.mk' \
-	'wifi-stack-rtos/' "$BSP" 2>/dev/null |
-	grep -v '/wifi-stack-rtos/' | grep -v '^Binary' > /tmp/wifi-bsp-hits.$$; then
-	bad "BSP references wifi-stack-rtos sources:"
-	cat /tmp/wifi-bsp-hits.$$ >&2
-else
-	note "ok: BSP has no wifi-stack-rtos include"
-fi
-rm -f /tmp/wifi-bsp-hits.$$
 
 [ "$fail" = 0 ] && note "license gate: PASS"
 exit "$fail"

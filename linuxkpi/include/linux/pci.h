@@ -7,7 +7,7 @@
  * @design ports & adapters, the driver-facing side. This face is what a driver
  *         compiles against; the engine behind it (components/linuxkpi/pci/
  *         linuxkpi_pci.c) reaches the host only through the narrow seam in
- *         components/linuxkpi/pci/lkpi_pcie_backend.h, and the board adapter is
+ *         the PCI backend, and the adapter is
  *         the only party that knows a register or an address window. Members and
  *         signatures are transcribed from the interface (include/linux/pci.h,
  *         include/linux/mod_devicetable.h); the face grows per driver - a member

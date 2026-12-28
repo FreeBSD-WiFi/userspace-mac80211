@@ -8,7 +8,7 @@
  *         part the compiled set reaches is the initial namespace object a device lookup
  *         is anchored at and the possible_net_t tag the wiphy/genl/sock records carry.
  *         The namespace is an opaque tag here - this port presents its interfaces through
- *         lwIP rather than through the Linux netns machinery - and the object is a
+ *         the host TAP bridge rather than through the Linux netns machinery - and the object is a
  *         declaration only: its definition and its meaning are the port's, so a caller
  *         that needs it gets an unresolved symbol rather than a stub pretending the
  *         namespace exists. Reference for the face shape:

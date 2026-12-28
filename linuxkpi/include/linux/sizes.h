@@ -10,8 +10,7 @@
  *         the same reason and reaches it the way the interface does: the
  *         interface's io.h includes it (include/linux/io.h:9), and the MMC host
  *         header reaches io.h through iopoll.h, so a driver that names SZ_64K
- *         while talking about a transfer size needs no include of its own
- *         (rtw88/sdio.c:1074 does exactly that).
+ *         while talking about a transfer size needs no include of its own.
  *
  *         Two deliberate differences from the interface: the constants above
  *         4 GiB are spelled with a ULL suffix instead of _AC(), because this

@@ -8,7 +8,7 @@
  *         operation on it (init/reinit, complete/complete_all, the wait family,
  *         the try/done queries) are part of the core contract every file of this
  *         face includes, and the bodies are the core's
- *         (components/linuxkpi/linuxkpi_core.c, on the CMSIS-RTOS2 condition
+ *         (linuxkpi_core.c, on the lkpi_os condition
  *         shell). This header exists because the kernel's own spelling is what
  *         its sources include, so a consumer that reaches struct completion,
  *         init_completion() or wait_for_completion() through it names the same

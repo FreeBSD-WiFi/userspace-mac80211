@@ -2,18 +2,17 @@
 /*
  * @file    linux/cache.h
  * @brief   The three cache-line macros the pinned kernel's lib/crypto/aes.c
- *          needs, without the arm64 generated headers.
+ *          needs, without the kernel build's generated headers.
  *
- * The vendored linux-wireless tree has no kernel build products
- * (arch/arm64/include/generated/asm/sysreg-defs.h), so including the real
- * include/linux/cache.h pulls asm/cache.h -> asm/sysreg.h and fails before a
- * single line of AES is compiled. aes.c uses exactly two names from that
+ * The vendored linux-wireless tree has no kernel build products, so including
+ * the real include/linux/cache.h pulls asm/cache.h -> asm/sysreg.h and fails
+ * before a single line of AES is compiled. aes.c uses exactly two names from that
  * header: ____cacheline_aligned (table alignment) and L1_CACHE_BYTES (the
  * prefetch stride). This file supplies those and nothing else; it is part of
  * the GPL build's first-party shim directory, not of the BSD KPI face.
  */
-#ifndef RK3568_GPL_SHIM_LINUX_CACHE_H
-#define RK3568_GPL_SHIM_LINUX_CACHE_H
+#ifndef WIFI_GPL_SHIM_LINUX_CACHE_H
+#define WIFI_GPL_SHIM_LINUX_CACHE_H
 
 #ifndef L1_CACHE_SHIFT
 #define L1_CACHE_SHIFT		6
@@ -41,4 +40,4 @@
 #define __ro_after_init
 #endif
 
-#endif /* RK3568_GPL_SHIM_LINUX_CACHE_H */
+#endif /* WIFI_GPL_SHIM_LINUX_CACHE_H */

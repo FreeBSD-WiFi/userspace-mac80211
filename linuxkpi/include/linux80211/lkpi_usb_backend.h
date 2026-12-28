@@ -8,11 +8,8 @@
  * seam carries no register, ring or DMA vocabulary - a backend is anything
  * that can move a transfer and report its completion.
  *
- * Implementations:
- *   - the host mock suite plugs in a synthetic HCD + scripted device model
- *     (the Gate 1 shape: transfer level, no registers);
- *   - the target build maps the same three calls onto the production host
- *     controller driver.
+ * Implementation: the host build's libusb backend (host/usb_libusb.c) maps the
+ * three calls onto libusb.
  *
  * Completion contract (the engine's deferred model): an asynchronous submit
  * (timeout == 0, complete != NULL) is accepted and the backend calls
@@ -127,7 +124,7 @@ struct lkpi_usb_be_ops {
 	 * transfer has been outstanding for LKPI_USB_POLL_MS with no
 	 * completion - the compensation for a host controller that can leave
 	 * an event interrupt undelivered while the event sits in its ring
-	 * (measured on this board's DWC3, see DIVERGENCES-USB.md).  It must be
+ * (a host controller can leave an event pending).  It must be
 	 * cheap when there is nothing to do, safe to call at any time, and
 	 * must not block.  NULL = the backend's interrupt is trusted.
 	 */

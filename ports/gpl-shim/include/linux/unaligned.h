@@ -14,8 +14,8 @@
  * alone. This header shadows only the GPL include path; the BSD KPI world
  * keeps its own face.
  */
-#ifndef RK3568_GPL_SHIM_LINUX_UNALIGNED_H
-#define RK3568_GPL_SHIM_LINUX_UNALIGNED_H
+#ifndef WIFI_GPL_SHIM_LINUX_UNALIGNED_H
+#define WIFI_GPL_SHIM_LINUX_UNALIGNED_H
 
 #include "linuxkpi_core.h"
 
@@ -67,4 +67,4 @@
 	((u8 *)(p))[7] = (u8)__lkpi_be64v;					\
 } while (0)
 
-#endif /* RK3568_GPL_SHIM_LINUX_UNALIGNED_H */
+#endif /* WIFI_GPL_SHIM_LINUX_UNALIGNED_H */

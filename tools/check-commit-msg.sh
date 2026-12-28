@@ -8,7 +8,7 @@
 #
 # Subject: <prefix>: <lowercase imperative ...>, at most 72 characters.
 # Prefixes: wifi: code/build/config; docs: readme and doc pages; runs: a
-# recorded round; skills: process documents; bsp: the sibling board repository.
+# recorded bench round; skills: process documents.
 # Merge and revert commits are exempt.
 set -u
 
@@ -34,8 +34,8 @@ if [ -z "$subject" ]; then
 	exit 1
 fi
 
-if ! [[ "$subject" =~ ^(wifi|docs|runs|skills|bsp):\ [a-z0-9] ]]; then
-	bad "subject must start with one of 'wifi: ', 'docs: ', 'runs: ', 'skills: ', 'bsp: ' and a lowercase word"
+if ! [[ "$subject" =~ ^(wifi|docs|runs|skills):\ [a-z0-9] ]]; then
+	bad "subject must start with one of 'wifi: ', 'docs: ', 'runs: ', 'skills: ' and a lowercase word"
 fi
 if [ "${#subject}" -gt 72 ]; then
 	bad "subject is ${#subject} characters (limit 72)"

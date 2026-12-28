@@ -8,18 +8,17 @@
  * @design adapter with fixed-size shells - the contract header
  *         (components/linuxkpi/linuxkpi_core.h) declares its objects as opaque byte
  *         arrays whose slot sizes are pinned by comments there, so the implementation
- *         must fit exactly and say so at compile time. The shells keep their CMSIS-RTOS2
+ *         must fit exactly and say so at compile time. The shells keep their lkpi_os
  *         object plus the bookkeeping the Linux semantics need; nothing is allocated for
  *         a lock, a condition or a timer.
- *         Two seams are declared here rather than reached for directly, because the same
- *         body serves a board and a host build:
+ *         Two seams are declared here rather than reached for directly, keeping the
+ *         host build's platform details behind one interface:
  *           - `lkpi_core_init()` is called by whoever starts the image, after the kernel
  *             is up (the system workqueue's thread is created there);
- *           - `lkpi_log_sink_register()` installs the line sink: the board layer
- *             registers its stamped console sink, a host build registers stdio, and a
- *             build that registers nothing drops the lines. Reference for the shape:
- *             components/linuxkpi/usb/lkpi_usb_backend.h:1-45 (the component's other
- *             narrow seam).
+ *           - `lkpi_log_sink_register()` installs the line sink: the host registers
+ *             stdio, and a build that registers nothing drops the lines. Reference
+ *             for the shape: linuxkpi/include/linux80211/lkpi_usb_backend.h (the
+ *             component's other narrow seam).
  * @date    08.10.2026
  */
 
@@ -32,7 +31,7 @@
 /* the console level vocabulary the line sink contract carries (see linuxkpi_core.h) */
 #include "ulog.h"
 
-#include "os/cmsis2/cmsis2.h"
+#include "lkpi_os.h"
 
 /*
  * Shells. The slot sizes are the contract's (linuxkpi_core.h): mutex 8 pointer
@@ -46,28 +45,28 @@
 	(((slot_bytes) - (fixed_bytes)) / sizeof(void *))
 
 struct lkpi_mutex_shell {
-	osMutexId_t	id;
+	lkpi_os_mutex_t	id;
 	uint32_t	inited;
 	uint32_t	locked;		/* bookkeeping for mutex_is_locked() */
 	void		*_reserved[LKPI_SHELL_RESERVED_WORDS(8 * sizeof(void *),
-				    sizeof(osMutexId_t) + 2 * sizeof(uint32_t))];
+				    sizeof(lkpi_os_mutex_t) + 2 * sizeof(uint32_t))];
 };
 
 struct lkpi_cv_shell {
-	osSemaphoreId_t	sem;
+	lkpi_os_sem_t	sem;
 	uint32_t	waiters;
 	uint32_t	inited;
 	void		*_reserved[LKPI_SHELL_RESERVED_WORDS(12 * sizeof(void *),
-				    sizeof(osSemaphoreId_t) + 2 * sizeof(uint32_t))];
+				    sizeof(lkpi_os_sem_t) + 2 * sizeof(uint32_t))];
 };
 
 struct lkpi_callout_shell {
-	osTimerId_t	timer;
+	lkpi_os_timer_t	timer;
 	void		*owner;		/* the object the callback belongs to */
 	uint32_t	inited;
 	uint32_t	pending;
 	void		*_reserved[LKPI_SHELL_RESERVED_WORDS(14 * sizeof(void *),
-				    sizeof(osTimerId_t) + sizeof(void *) +
+				    sizeof(lkpi_os_timer_t) + sizeof(void *) +
 				    2 * sizeof(uint32_t))];
 };
 

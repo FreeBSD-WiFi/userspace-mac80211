@@ -29,7 +29,15 @@
 #define RTW_USB_HW_QUEUE_ENTRY		8
 
 #define RTW_USB_PACKET_OFFSET_SZ	8
-#define RTW_USB_MAX_XMITBUF_SZ		(1024 * 20)
+/*
+ * Host-port local delta from the Linux b98a1dfd4661 import: upstream uses
+ * (1024 * 20).  The host's mac80211 A-MSDU path produces frames of roughly
+ * 9.5-11.5 KiB, so 20 KiB leaves the RTL8822B three-descriptor USB aggregation
+ * mostly unused.  40 KiB lets the driver put three A-MSDUs in one URB; the
+ * per-chip usb_tx_agg_desc_num limit is unchanged.  The delta and its bench
+ * result are recorded in linux-wireless/README.md.
+ */
+#define RTW_USB_MAX_XMITBUF_SZ		(1024 * 40)
 #define RTW_USB_MAX_RECVBUF_SZ		32768
 
 #define RTW_USB_RECVBUFF_ALIGN_SZ	8

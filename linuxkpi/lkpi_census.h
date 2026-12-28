@@ -4,9 +4,8 @@
  * @brief   The throughput census: the accounting block every instrumented layer
  *          reports through, and the time seam it timestamps with.
  *
- * @design statistics counter block - the shape lkpi_sdio_stats established
- *         (components/linuxkpi/sdio/linuxkpi_sdio.h:30): plain counters a reader
- *         snapshots, plus bounded histograms for the two questions counters
+ * @design statistics counter block: plain counters a reader snapshots, plus
+ *         bounded histograms for the two questions counters
  *         alone cannot answer (how the work clustered, where the time went).
  *         Every module keeps its own census state private and exposes only a
  *         reset and a print; this header names those faces so the image's
@@ -18,9 +17,8 @@
  *         CONFIG_LKPI_CENSUS (the board side, on the architectural counter) -
  *         the portable layers themselves carry no aarch64 register access.
  *
- *         The whole census compiles only under CONFIG_LKPI_CENSUS, which the
- *         rtl8189 and wlan images define; every other image and every host
- *         suite links none of it.
+ *         The whole census compiles only under CONFIG_LKPI_CENSUS when a
+ *         profile enables it; a build without it links none of it.
  *
  *         The USB face (lkpi_usb_census_*) is the endpoint's time partition:
  *         one async endpoint carries exactly one backend transfer in flight, so
@@ -93,20 +91,12 @@ void	lkpi_census_sites_print(const char *tag, const struct lkpi_census_sites *s)
 
 /* the modules' census faces (each module owns its counters; reset zeroes them
  * for a fresh phase, print emits its `perf census:` lines) */
-void	lkpi_sdio_census_reset(void);
-void	lkpi_sdio_census_print(void);
 void	lkpi_core_census_reset(void);
 void	lkpi_core_census_print(void);
 void	lkpi_osdep_census_reset(void);
 void	lkpi_osdep_census_print(void);
-void	lkpi_fsl_census_reset(void);
-void	lkpi_fsl_census_print(void);
 void	lkpi_usb_census_reset(void);
 void	lkpi_usb_census_print(void);
-void	lkpi_usb_cherryusb_census_reset(void);
-void	lkpi_usb_cherryusb_census_print(void);
-void	lkpi_80211_census_reset(void);
-void	lkpi_80211_census_print(void);
 
 /* the transmit-request stamp: where the stack hands a frame to the driver's
  * transmit entry, a note records when; the transfer path that finally writes it

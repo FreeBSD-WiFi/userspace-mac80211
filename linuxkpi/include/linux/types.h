@@ -20,8 +20,7 @@
 
 /* the asm-generic/posix_types.h spellings the driver's Linux platform layer names
  * (its SIZE_T/SSIZE_T aliases are these two); the interface makes them the word and
- * signed-word types, which is what the 64-bit and 32-bit targets of this project both
- * mean by them */
+ * signed-word types, which is what the LP64 host builds mean by them */
 typedef long		__kernel_long_t;
 typedef unsigned long	__kernel_ulong_t;
 typedef unsigned long	__kernel_size_t;
@@ -29,9 +28,8 @@ typedef long		__kernel_ssize_t;
 
 /* [LNX] include/uapi/linux/types.h + asm-generic/int-ll64.h: the aligned 64-bit
  * scalar the netlink uapi uses for attribute payloads.  On this ABI an unsigned
- * long long is already 8-byte aligned, so the aligned spelling is the plain one;
- * the attribute is what keeps a 32-bit target's layout right, and the port's
- * only target is LP64. */
+ * long long is already 8-byte aligned, so the aligned spelling is the plain one on
+ * the LP64 host builds. */
 typedef unsigned long long	__aligned_u64;
 
 

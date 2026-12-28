@@ -523,10 +523,10 @@ eth_type_trans(struct sk_buff *skb, struct net_device *dev)
 }
 
 /*
- * The presentation layer's receive entry. It is weak on purpose: an image that
- * carries a netif/lwIP feed defines it, an image that does not (this board test)
- * leaves it undefined, and netif_rx then drops the frame rather than leaking it.
- * The hook is the seam the port's data plane plugs into; no framework is added.
+ * The presentation layer's receive entry.  It is weak on purpose: a build that
+ * carries a host bridge defines it, a build that does not leaves it undefined,
+ * and netif_rx then drops the frame rather than leaking it.  The hook is the
+ * seam the data plane plugs into; no framework is added.
  */
 extern void lkpi_netdev_rx(struct sk_buff *skb) __attribute__((weak));
 
@@ -537,10 +537,10 @@ extern void lkpi_netdev_rx(struct sk_buff *skb) __attribute__((weak));
 /*
  * mac80211 delivers a monitor interface's frames through netif_receive_skb()
  * -> netif_rx() exactly like data, with skb->dev pointing at the monitor
- * sub-ifdata whose type is ARPHRD_IEEE80211_RADIOTAP (iface.c:1947).  lwIP's
- * adapter would classify such a frame as foreign and free it (lkpinetif.c
- * g_dev mismatch), so the sink has to sit here: the frame's consumer is a
- * counter, not a stack.  The branch is inert unless a case enables it.
+ * sub-ifdata whose type is ARPHRD_IEEE80211_RADIOTAP (iface.c:1947).  The
+ * data-path adapter would classify such a frame as foreign and free it
+ * (lkpinetif.c g_dev mismatch), so the sink has to sit here: the frame's
+ * consumer is a counter, not a stack.  The branch is inert unless enabled.
  */
 static int lkpi_mon_enabled;
 static struct lkpi_net_mon_diag lkpi_mon;

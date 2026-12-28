@@ -4,13 +4,13 @@
  * @brief   The firmware object a driver loads through, and the two calls that fetch
  *          and release it.
  *
- * @design declaration-only compatibility face. In this project the bytes come from a
- *         compiled-in registry (a first-party table of name -> blob) rather than from a
- *         filesystem, so `request_firmware` is a lookup; the target has no userland to
- *         answer a udev-style fallback, so the asynchronous spelling the 8821CU probe
- *         path names is served by completing through its continuation rather than by
- *         deferring. The structure layout follows the interface (include/linux/firmware.h)
- *         because drivers read `size`/`data` directly. Reference for the face shape:
+ * @design declaration-only compatibility interface. In this project the bytes are
+ *         registered at runtime by the host loader in a first-party table of name ->
+ *         blob, so `request_firmware` is a lookup; the asynchronous spelling the
+ *         8821CU probe path names is served by completing through its continuation
+ *         rather than by deferring. The structure layout follows the interface
+ *         (include/linux/firmware.h) because drivers read `size`/`data` directly.
+ *         Reference for the interface shape:
  *         components/linuxkpi/include/linux/usb.h:1-20.
  * @date    08.10.2026
  */

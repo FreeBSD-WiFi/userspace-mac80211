@@ -1,10 +1,10 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # SPDX-License-Identifier: BSD-3-Clause
 #
 # Fetch the pinned RTL8822B / RTL8821C firmware blobs into external/firmware
 # (gitignored) and verify their recorded sha256. The blobs are never committed;
 # the hashes are the identity recorded in manifests/firmware.sha256 and the
-# image manifest.
+# generated build manifest.
 #
 #   tools/fetch-firmware.sh [--chip all|8822b|8821c]
 #                           [--from PATH] [--url URL] [--check]

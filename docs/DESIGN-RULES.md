@@ -1,20 +1,20 @@
 # Design rules
 
-These are the deliberate "do not"s of this repository.  Most of them cost a
-round of debugging when they were learned; a change that violates one needs a
-decision recorded in the private ledger, not just a commit.
+These are the deliberate constraints of this repository.  A change that
+violates one needs a recorded reason, not just a commit.
 
 ## Licence and provenance
 
-- Do not commit vendor firmware or lab credentials.  GPL source/headers live
-  only in `linux-wireless/` and `linuxkpi-gpl/`, imported verbatim at their
-  recorded provenance (`docs/PATCH-POLICY.md`).
+- Do not commit firmware or credentials.  GPL source/headers live only in
+  `linux-wireless/` and `linuxkpi-gpl/`, imported at their recorded provenance
+  (`docs/PATCH-POLICY.md`), with host-port deltas permitted only where that
+  policy and `linux-wireless/README.md` record them.
 - Do not paste a GPL file into a different directory, a test fixture or a
   document outside those two locations.
-- Do not modify the GPL tree, even for a diagnostic.  Use a scratch copy and
-  record the observation.
-- Do not put the station passphrase or any credential in git, in a test, or in
-  an image.
+- Do not modify the GPL tree for a diagnostic or an unapproved change.  Use a
+  scratch copy for diagnostics and record the observation; approved host-port
+  deltas follow `docs/PATCH-POLICY.md` and `linux-wireless/README.md`.
+- Do not put a station or AP passphrase in git, in a test, or in a build input.
 
 ## Architecture
 
@@ -22,23 +22,20 @@ decision recorded in the private ledger, not just a commit.
   here; replacing a piece with a stub breaks the premise of the project.
 - Do not bypass the Linux driver model.  The driver is probed through the Linux
   `usb_driver` path; calling a driver probe function directly is a dead end.
-- Do not replace the real stack with a vendor FullMAC firmware path.  An
-  opt-in FullMAC line on the real cfg80211 (the Linux in-tree rtl8189fs) is
-  not a replacement and does not create a second cfg80211 control path.
-- Do not change the libusb seam casually.  It is the one interface a backend
-  implements; a change is an interface decision, with a migration note.
-- Do not add a second configuration channel.  Values live in `Kconfig`; a
-  compile or link command with `-D` is rejected.
-- Do not hard-code a case name in the build.  A case selects the shared
-  translation units it needs; the build reads the derived symbols.
-- Do not make an instrument part of a delivery image.  Instruments live behind
-  the diagnostic gate and have their own profile.
+- Do not change the libusb seam casually.  It is the one interface the USB
+  backend implements; a change is an interface decision, with a migration note.
+- Do not add a second profile-configuration channel.  Values live in `Kconfig`
+  and the profile defconfig; the generated header is force-included.
+- Do not make a kernel `net_device` or a kernel nl80211 socket a requirement.
+  The kernel-visible interface is the TAP; external tools see the TAP.
+- Do not add an embedded-target build path back to the tree.  This repository
+  builds host userspace programs only.
 
 ## Measurement
 
-- Do not publish a number without the four pieces of evidence (commands,
-  console, image identity, boot index) and without saying which profile and
-  which bench produced it.
+- Do not publish a number without the commands, console evidence, binary
+  identity and run index, and without saying which host, adapter and peer
+  produced it.
 - Do not turn a plausible mechanism into a causal sentence before it is
   measured.  Say "measured X; the mechanism is unverified; the next probe is Y".
 - Do not compare numbers across CPUs, access points, peers or days without
@@ -50,8 +47,8 @@ decision recorded in the private ledger, not just a commit.
 
 - Do not paper over a stall or a lost completion by widening a timeout; find
   the layer that stopped and name it.
-- Do not edit generated files (`build/config/...`, `build/image-manifest.json`).
-  Edit the defconfig or the generator.
+- Do not edit generated files (`build/<host-build>/config/...`).  Edit the
+  defconfig or the generator.
 - Do not add a silent fallback that makes a wrong configuration look like a
   working one; fail loudly with a message that says what to do.
 - Do not reformat unrelated code in a change that is about behaviour or

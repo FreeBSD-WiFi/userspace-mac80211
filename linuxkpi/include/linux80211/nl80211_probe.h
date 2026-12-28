@@ -67,7 +67,7 @@ int lkpi_nl80211_connected(struct net_device *dev, unsigned char bssid[6]);
  * with the device down mac80211's ieee80211_if_change_type() tears the sdata
  * down and sets it up as the new type without a driver op (the same path
  * `iw dev wlan0 set type ap` takes), so the default STA interface becomes the
- * AP under the same name and ifindex - and the lwIP netif keeps its "wlan0"
+ * AP under the same name and ifindex - and the host bridge keeps its "wlan0"
  * bind.
  */
 

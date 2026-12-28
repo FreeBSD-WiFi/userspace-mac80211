@@ -10,20 +10,19 @@
  *          service core's deferred work, so its body lives there.)
  *
  * @design adapter over one OS surface, the same shape as the service core
- *         (components/linuxkpi/linuxkpi_core.c:1-20). The contract header and the
- *         per-area face headers declare these Linux services; this file is the
- *         body behind the declarations the compiled set actually names, and it
- *         reaches the OS only through the CMSIS-RTOS2 facade, which is what lets
- *         one body serve the board's ThreadX and a host FreeRTOS build. Each body
- *         states the driver call site it serves and, where it is deliberately
- *         minimal, says so in one line: a thread is a CMSIS thread, a semaphore
- *         is the count plus a yielding wait, and the seams the port has no
- *         subsystem for (VFS, processes, signals, netlink sockets) refuse
- *         honestly rather than pretend.
+ *         (linuxkpi_core.c).  The contract header and the per-area face headers
+ *         declare these Linux services; this file is the body behind the
+ *         declarations the compiled set actually names, and it reaches the OS
+ *         only through the lkpi_os POSIX OSAL.  Each body states the driver
+ *         call site it serves and, where it is deliberately minimal, says so in
+ *         one line: a thread is an lkpi_os thread, a semaphore is the count plus
+ *         a yielding wait, and the seams the port has no subsystem for (VFS,
+ *         processes, signals, netlink sockets) refuse honestly rather than
+ *         pretend.
  *
- * A kernel thread on this port: kthread_create_on_node creates the CMSIS thread
+ * A kernel thread on this port: kthread_create_on_node creates the lkpi_os thread
  * but the body waits for wake_up_process (the kthread_run contract), the thread
- * name becomes the CMSIS thread name and the task record, and kthread_stop sets
+ * name becomes the lkpi_os thread name and the task record, and kthread_stop sets
  * the stop flag and reaps the thread. The table is fixed and small; a create that
  * finds it full answers -ENOMEM, never a shared object.
  *
@@ -42,13 +41,11 @@
 #include "lkpi_census.h"
 #endif
 
-#include "os/cmsis2/cmsis2.h"
+#include "lkpi_os.h"
 
 /*
  * The compiler-attribute vocabulary first: the face headers below wear
- * __noreturn/__must_check/__force in their declarations, and the driver's own
- * include order pulls <linux/compiler.h> ahead of them for the same reason
- * (third-party/rtl8189fs/include/osdep_service_linux.h:20).
+ * __noreturn/__must_check/__force in their declarations.
  */
 #include <linux/compiler.h>
 #include <linux/fs.h>
@@ -79,15 +76,15 @@
 
 /*
  * One kernel thread. The public task record is first, so the pointer a caller
- * holds and the table entry are the same address; the CMSIS thread, the
+ * holds and the table entry are the same address; the lkpi_os thread, the
  * start gate and the stop flag are this file's bookkeeping. A thread created
  * here but not yet woken (kthread_create without kthread_run) waits on the gate,
  * exactly as the interface's create/run split requires.
  */
 struct lkpi_kthread {
 	struct task_struct	task;
-	osThreadId_t		id;
-	osSemaphoreId_t		gate;		/* released by wake_up_process */
+	lkpi_os_thread_t		id;
+	lkpi_os_sem_t		gate;		/* released by wake_up_process */
 	int			(*threadfn)(void *);
 	void			*data;
 	volatile int		should_stop;
@@ -111,7 +108,7 @@ lkpi_kthread_of(struct task_struct *task)
 }
 
 static struct lkpi_kthread *
-lkpi_kthread_by_thread(osThreadId_t id)
+lkpi_kthread_by_thread(lkpi_os_thread_t id)
 {
 	unsigned int i;
 
@@ -133,7 +130,7 @@ lkpi_kthread_entry(void *arg)
 {
 	struct lkpi_kthread *k = arg;
 
-	(void)osSemaphoreAcquire(k->gate, osWaitForever);
+	(void)lkpi_os_sem_acquire(k->gate, LKPI_OS_WAIT_FOREVER);
 	(void)k->threadfn(k->data);
 	k->exited = 1;
 	/* the body returning ends the thread; kthread_stop reaps the slot */
@@ -144,7 +141,7 @@ kthread_create_on_node(int (*threadfn)(void *data), void *data, int node,
     const char namefmt[], ...)
 {
 	struct lkpi_kthread *k = NULL;
-	osThreadAttr_t attr;
+	lkpi_os_thread_attr_t attr;
 	va_list ap;
 	unsigned int i;
 
@@ -169,7 +166,7 @@ kthread_create_on_node(int (*threadfn)(void *data), void *data, int node,
 	va_start(ap, namefmt);
 	(void)vsnprintf(k->task.comm, sizeof(k->task.comm), namefmt, ap);
 	va_end(ap);
-	k->gate = osSemaphoreNew(1u, 0u, NULL);
+	k->gate = lkpi_os_sem_new(1u, 0u, NULL);
 	if (k->gate == NULL) {
 		k->used = 0;
 		return ERR_PTR(-ENOMEM);
@@ -177,10 +174,10 @@ kthread_create_on_node(int (*threadfn)(void *data), void *data, int node,
 	memset(&attr, 0, sizeof(attr));
 	attr.name = k->task.comm;
 	attr.stack_size = CONFIG_LKPI_KTHREAD_STACK;
-	attr.priority = osPriorityNormal;
-	k->id = osThreadNew(lkpi_kthread_entry, k, &attr);
+	attr.priority = LKPI_OS_PRIORITY_NORMAL;
+	k->id = lkpi_os_thread_new(lkpi_kthread_entry, k, &attr);
 	if (k->id == NULL) {
-		(void)osSemaphoreDelete(k->gate);
+		(void)lkpi_os_sem_delete(k->gate);
 		k->used = 0;
 		return ERR_PTR(-ENOMEM);
 	}
@@ -194,14 +191,14 @@ wake_up_process(struct task_struct *tsk)
 
 	if (k == NULL)
 		return 0;
-	(void)osSemaphoreRelease(k->gate);
+	(void)lkpi_os_sem_release(k->gate);
 	return 1;
 }
 
 bool
 kthread_should_stop(void)
 {
-	struct lkpi_kthread *k = lkpi_kthread_by_thread(osThreadGetId());
+	struct lkpi_kthread *k = lkpi_kthread_by_thread(lkpi_os_thread_self());
 
 	/* a thread this file did not create has no stop flag: never true */
 	return (k != NULL) ? (k->should_stop != 0) : false;
@@ -219,10 +216,10 @@ kthread_stop(struct task_struct *k)
 	 * A stop before the thread ever ran still releases the gate, so the body
 	 * runs its stop check and returns instead of waiting forever.
 	 */
-	(void)osSemaphoreRelease(kt->gate);
+	(void)lkpi_os_sem_release(kt->gate);
 	while (!kt->exited)
-		(void)osDelay(1);
-	(void)osSemaphoreDelete(kt->gate);
+		(void)lkpi_os_delay(1);
+	(void)lkpi_os_sem_delete(kt->gate);
 	kt->gate = NULL;
 	kt->id = NULL;
 	kt->used = 0;
@@ -237,9 +234,9 @@ kthread_complete_and_exit(struct completion *comp, long code)
 	if (comp != NULL)
 		complete(comp);
 	/* the calling thread ends here; the return is unreachable by contract */
-	(void)osThreadTerminate(osThreadGetId());
+	(void)lkpi_os_thread_terminate(lkpi_os_thread_self());
 	for (;;)
-		(void)osDelay(1000);
+		(void)lkpi_os_delay(1000);
 }
 
 /* ------------------------------------------------------------------ */
@@ -258,7 +255,7 @@ schedule(void)
 	 * 432) re-checks its condition each time round, and a plain yield would
 	 * busy-spin the single core against every other thread.
 	 */
-	(void)osDelay(1);
+	(void)lkpi_os_delay(1);
 }
 
 long
@@ -266,9 +263,9 @@ schedule_timeout(long timeout)
 {
 
 	if (timeout > 0)
-		(void)osDelay((uint32_t)timeout);
+		(void)lkpi_os_delay((uint32_t)timeout);
 	else
-		(void)osThreadYield();
+		(void)lkpi_os_yield();
 	return 0;	/* the timeout expired; this port models no early wake */
 }
 
@@ -276,7 +273,7 @@ void
 yield(void)
 {
 
-	(void)osThreadYield();
+	(void)lkpi_os_yield();
 }
 
 /* ------------------------------------------------------------------ */
@@ -397,19 +394,19 @@ lkpi_osdep_census_print(void)
 #define	CONFIG_LKPI_SEM_WAKE_MAX	32
 #endif
 
-static osSemaphoreId_t	lkpi_sem_wakes[CONFIG_LKPI_SEM_WAKE_MAX];
+static lkpi_os_sem_t	lkpi_sem_wakes[CONFIG_LKPI_SEM_WAKE_MAX];
 static unsigned int	lkpi_sem_wake_count;
 
-static osSemaphoreId_t
+static lkpi_os_sem_t
 lkpi_sem_wake_of(struct semaphore *sem)
 {
-	osSemaphoreId_t wake;
+	lkpi_os_sem_t wake;
 
 	if (sem->first_waiter != NULL)
-		return (osSemaphoreId_t)sem->first_waiter;
+		return (lkpi_os_sem_t)sem->first_waiter;
 	if (lkpi_sem_wake_count >= (unsigned int)CONFIG_LKPI_SEM_WAKE_MAX)
 		return NULL;
-	wake = osSemaphoreNew(1u, 0u, NULL);
+	wake = lkpi_os_sem_new(1u, 0u, NULL);
 	if (wake == NULL)
 		return NULL;
 	lkpi_sem_wakes[lkpi_sem_wake_count++] = wake;
@@ -436,7 +433,7 @@ down_interruptible(struct semaphore *sem)
 	if (sem == NULL)
 		return -EINVAL;
 	for (;;) {
-		osSemaphoreId_t wake;
+		lkpi_os_sem_t wake;
 		unsigned long long flags = lkpi_spin_lock_irqsave(&sem->lock);
 
 		if (sem->count > 0) {
@@ -460,13 +457,13 @@ down_interruptible(struct semaphore *sem)
 		lkpi_spin_unlock_irqrestore(&sem->lock, flags);
 		if (wake == NULL) {
 			/* the parking table is full: the portable re-check shape */
-			(void)osDelay(1);
+			(void)lkpi_os_delay(1);
 #ifdef CONFIG_LKPI_CENSUS
 			iters++;
 #endif
 			continue;
 		}
-		(void)osSemaphoreAcquire(wake, osWaitForever);
+		(void)lkpi_os_sem_acquire(wake, LKPI_OS_WAIT_FOREVER);
 	}
 }
 
@@ -500,14 +497,14 @@ down_trylock(struct semaphore *sem)
 int
 down_timeout(struct semaphore *sem, long timeout)
 {
-	uint32_t deadline = osKernelGetTickCount() + (uint32_t)timeout;
+	uint32_t deadline = lkpi_os_tick_count() + (uint32_t)timeout;
 
 	for (;;) {
 		if (down_trylock(sem) == 0)
 			return 0;
-		if ((int32_t)(osKernelGetTickCount() - deadline) >= 0)
+		if ((int32_t)(lkpi_os_tick_count() - deadline) >= 0)
 			return 1;
-		(void)osDelay(1);
+		(void)lkpi_os_delay(1);
 	}
 }
 
@@ -515,13 +512,13 @@ void
 up(struct semaphore *sem)
 {
 	unsigned long long flags;
-	osSemaphoreId_t wake = NULL;
+	lkpi_os_sem_t wake = NULL;
 
 	if (sem == NULL)
 		return;
 	flags = lkpi_spin_lock_irqsave(&sem->lock);
 	if (sem->count == 0u && sem->first_waiter != NULL)
-		wake = (osSemaphoreId_t)sem->first_waiter;
+		wake = (lkpi_os_sem_t)sem->first_waiter;
 	sem->count++;
 	lkpi_spin_unlock_irqrestore(&sem->lock, flags);
 	if (wake != NULL) {
@@ -531,7 +528,7 @@ up(struct semaphore *sem)
 		 * runnable-but-not-run */
 		lkpi_sem_release_note(sem, lkpi_census_now_ns());
 #endif
-		(void)osSemaphoreRelease(wake);
+		(void)lkpi_os_sem_release(wake);
 	}
 }
 
@@ -540,7 +537,7 @@ mutex_lock_interruptible(struct mutex *lock)
 {
 
 	/*
-	 * This port's mutex is a plain CMSIS mutex with no abortable wait, so
+	 * This port's mutex is a plain lkpi_os mutex with no abortable wait, so
 	 * the interruptible take is the blocking take; it never reports -EINTR
 	 * because no signal delivery exists to interrupt it.
 	 */
@@ -708,7 +705,7 @@ csum_ipv6_magic(const struct in6_addr *saddr, const struct in6_addr *daddr,
 }
 
 /* ------------------------------------------------------------------ */
-/* the padded copy (driver: hal_sdio.c:41)                              */
+/* the padded copy                                                      */
 /* ------------------------------------------------------------------ */
 
 void
@@ -736,9 +733,9 @@ struct net init_net;
 
 
 /*
- * The vendor recv/xmit threads ask for SCHED_FIFO after kthread_run.  The
- * FreeBSD kthread already runs at the CMSIS normal priority; there is no
- * userspace scheduler policy to set, so this is the interface's no-op answer.
+ * The driver's threads ask for SCHED_FIFO after kthread_run.  The host OSAL
+ * keeps a logical priority for diagnostics but does not change the host
+ * scheduler policy, so this is the interface's no-op answer.
  */
 int
 sched_setscheduler(struct task_struct *p, int policy,

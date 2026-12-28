@@ -23,7 +23,7 @@
 
 #ifdef CONFIG_LKPI_RXTRACE
 
-#include "os/cmsis2/cmsis2.h"
+#include "lkpi_os.h"
 
 #define	LKPI_RXTRACE_N		32	/* events held per side */
 #define	LKPI_RXTRACE_HEAD	16	/* leading bytes copied per event */
@@ -63,7 +63,7 @@ evt_fill(struct lkpi_rx_evt *e, u32 seq, u32 ptr, u8 ep, s8 st, u32 len,
 	size_t n = len < LKPI_RXTRACE_HEAD ? (size_t)len : LKPI_RXTRACE_HEAD;
 
 	e->seq = seq;
-	e->t_ms = (u32)osKernelGetTickCount();
+	e->t_ms = (u32)lkpi_os_tick_count();
 	e->ptr = ptr;
 	e->ep = ep;
 	e->st = st;

@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * @file    fw_registry.c
- * @brief   The compiled-in firmware registry and the Linux firmware face over it.
+ * @brief   The firmware registry and the Linux firmware interface over it.
  *
  * @design registry with a fixed table; the entries are borrowed pointers, so a
  *         lookup copies nothing and releasing a description frees nothing but
- *         the description.  The target has no filesystem and no udev helper, so
- *         this registry is the only loader: a miss is a miss, and the caller
- *         sees the interface's negative errno (or a NULL continuation for the
- *         asynchronous spelling), never a fake blob.
+ *         the description.  The host loader reads the firmware image from the
+ *         host filesystem into this registry before probe; a miss is a miss, and
+ *         the caller sees the interface's negative errno (or a NULL continuation
+ *         for the asynchronous spelling), never a fake blob.
  * @date    10.11.2026
  */
 

@@ -26,8 +26,7 @@
  * [LNX] include/linux/iopoll.h:14 includes <linux/io.h>, and the interface's
  * io.h is where <linux/sizes.h> arrives from (io.h:9).  That chain is how a
  * driver reaches SZ_* through its own `#include <linux/iopoll.h>` rather than
- * naming sizes.h: rtw88/main.h:14 includes this header, and rtw88/sdio.c:1074
- * then names SZ_64K with no include of its own.
+ * naming sizes.h.
  */
 #include <linux/io.h>
 

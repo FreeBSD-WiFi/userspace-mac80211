@@ -7,7 +7,7 @@
  * @design declaration-only compatibility face. The wait-queue record and the
  *         wait_event family are part of the core contract every file of this face
  *         includes, and their bodies are the core's
- *         (components/linuxkpi/linuxkpi_core.c, on the CMSIS-RTOS2 condition
+ *         (linuxkpi_core.c, on the lkpi_os condition
  *         shell). This header exists because the kernel's own spelling is what its
  *         sources include, so a consumer that reaches struct wait_queue_head,
  *         wait_event() or wait_event_timeout() through it names the same

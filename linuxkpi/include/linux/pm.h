@@ -69,11 +69,11 @@ struct dev_pm_ops {
  * expands to `const struct dev_pm_ops name = { ... }` - so a driver that ends its
  * suspend section with it owns the object, while its header only declares it.
  *
- * That difference is why this macro is not optional: rtw88/sdio.c:1122 defines
- * `rtw_sdio_pm_ops` this way while sdio.h declares the same object extern and
- * rtw8821cs.c:33 takes its address for the driver record's `.drv.pm`. Without the
- * macro the definition is silently absent (the compiler only warns), and the
- * address becomes an undefined symbol at link time.
+ * That difference is why this macro is not optional: a driver that ends its
+ * suspend section with it owns the object, while its header may declare the
+ * same object extern.  Without the macro the definition is silently absent
+ * (the compiler only warns), and the address becomes an undefined symbol at
+ * link time.
  *
  * The interface's expansion also wraps the table in `pm_ptr()`, which is the
  * "make this table disappear when PM is off" annotation. This port has no

@@ -7,7 +7,7 @@
  *         (include/uapi/linux/if.h, included through include/linux/if.h) carries the
  *         whole interface-configuration surface - the request records, the flags, the
  *         name size. What the compiled set reaches is the name size: this project
- *         presents its interfaces through lwIP rather than through Linux net devices, so
+ *         presents its interfaces through a host TAP bridge rather than through Linux net devices, so
  *         the records that carry one are described by the wireless face
  *         (components/linuxkpi/include/linux/wireless.h), not by a net-device face here.
  *         The value is the interface's. Reference for the face shape:

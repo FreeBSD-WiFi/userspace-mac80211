@@ -9,10 +9,10 @@
  * else about it.  The transmit half is this function: the module has a frame
  * and a net_device, and the only thing between them is an skb.
  *
- * @design the same hand-off the in-tree lwIP port performs today, lifted out
- *         of that port so a second egress does not repeat it
- *         (third-party/lwip/ports/lkpinetif.c:lkpinetif_tx_frame).  The device
- *         owns the skb once ndo_start_xmit returns, exactly as on Linux.
+ * @design the hand-off the host TAP bridge uses (host/tap_netdev.c calls
+ *         lkpinetif_tx_frame), lifted out so a second egress does not repeat
+ *         it.  The device owns the skb once ndo_start_xmit returns, exactly as
+ *         on Linux.
  *
  *         Three fields are part of the contract and were missing while the
  *         only caller was a full-MAC driver that never looked at them:
@@ -31,7 +31,7 @@
  *
  *         The return value is the transmit entry's, mapped to the seam's
  *         convention.  A driver drop is not reported as success: the caller
- *         (the supplicant's EAPOL send or lwIP's linkoutput) has to see it.
+ *         (the supplicant's EAPOL send or the TAP bridge) has to see it.
  */
 
 #include <stddef.h>

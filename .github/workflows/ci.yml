@@ -1,12 +1,10 @@
 name: ci
 
-# Public CI runs the static gates only: configuration parsing/regeneration, the
-# license boundary, the no-D rule, the documentation gates, the profile map and
-# the commit-message convention.  A full image build needs the pinned external
-# trees (GPL Linux stack, BSD LinuxKPI layer, firmware) and the aarch64
-# toolchain, which are materialized from lab-side sources; that tier is
-# `tools/ci.sh full` in the lab (docs/TESTING.md).  Board measurements are not
-# covered by CI either: they need the bench.
+# Public CI runs the host-userspace gates: the static checks, a build of both
+# host roles (station and AP) and the host AP runtime regression.  It needs no
+# radio, no firmware and no cross toolchain.  Board measurements stay outside
+# the repository; the `full` tier of tools/ci.sh checks a pre-fetched firmware
+# pin and is run where the firmware is present.
 
 on:
   push:
@@ -16,12 +14,17 @@ permissions:
   contents: read
 
 jobs:
-  static:
+  host:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config python3 libusb-1.0-0-dev
 
       - name: commit messages
         shell: bash
@@ -41,5 +44,5 @@ jobs:
             git log -1 --format=%B "$c" | tools/check-commit-msg.sh -
           done
 
-      - name: static gates
-        run: ./make.rtos check-static
+      - name: static gates, host build and host regression
+        run: tools/ci.sh host

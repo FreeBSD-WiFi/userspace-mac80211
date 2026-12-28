@@ -1,28 +1,29 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
- * S4 kernel configuration (the `generated/autoconf.h` of this build).
+ * Fixed feature configuration for the imported Linux wireless stack (the
+ * `generated/autoconf.h` of this build).
  *
- * This is not a Linux .config: the build force-includes it and the kernel
- * headers consume it through <generated/autoconf.h>. Only options with a
- * consumer are set; an undefined CONFIG_* is off, exactly as on the target.
+ * This is not a Linux .config: the host build force-includes it and the
+ * imported headers consume it.  Only options with a consumer are set; an
+ * undefined CONFIG_* is off.
  *
- * Scope (S4, STA scan on 2.4 GHz):
- *   - real cfg80211/mac80211, STA interface only;
- *   - no nl80211/netlink user-space door, no wext, no debugfs/LED/PM/mesh;
- *   - rtw88 8822B USB only, no PCI/SDIO, no wowlan, no LED class;
+ * Scope:
+ *   - real cfg80211/mac80211 for the station and AP roles over the in-process
+ *     nl80211 handler chain;
+ *   - no wext, no debugfs/LED/PM/mesh, no kernel modules;
+ *   - rtw88 8822B and 8821C over USB only; no other transport, no wowlan, no
+ *     LED class;
  *   - tracepoints off: trace.c is not compiled and trace headers compile to
- *     no-ops through the linuxkpi face;
- *   - the target is a 64-bit ARM (A55) image with no MMU-managed vmalloc and
- *     no modules.
+ *     no-ops through the LinuxKPI face;
+ *   - 64-bit build environment with the imported tree's configuration; the
+ *     host backing is LinuxKPI and libusb, not a kernel.
  */
 
 #ifndef WIFI_STACK_AUTOCONF_H
 #define WIFI_STACK_AUTOCONF_H
 
-/* --- architecture / target ------------------------------------------------ */
+/* --- 64-bit environment --------------------------------------------------- */
 #define CONFIG_64BIT			1
-#define CONFIG_ARM64			1
-#define CONFIG_ARM64_4K_PAGES		1
 #define CONFIG_ARCH_DMA_ADDR_T_64BIT	1
 #define CONFIG_GENERIC_ARCH_TOPOLOGY	1
 #define CONFIG_HAVE_ARCH_SECCOMP		1
@@ -55,14 +56,14 @@
 #define CONFIG_LKPI_NETDEV_MAX		4
 #define CONFIG_LKPI_NOTIFIER_MAX	8
 /* 0 = the engine allocates coherent buffers from the page allocator; the
- * fixed pool is a throughput lever, not an S4 requirement. */
+ * fixed pool is a throughput tuning option, not a stack requirement. */
 #define CONFIG_LKPI_USB_COHERENT_POOL	0
 
 /* --- disabled on purpose (stated, not implied) ---------------------------- */
 /* CONFIG_MAC80211_LEDS, CONFIG_MAC80211_DEBUGFS, CONFIG_MAC80211_MESH,
  * CONFIG_MAC80211_RC_MINSTREL, CONFIG_PM, CONFIG_RFKILL, CONFIG_DEBUG_FS,
  * CONFIG_CFG80211_WEXT, CONFIG_MODULES, CONFIG_OF, CONFIG_INET,
- * CONFIG_TRACEPOINTS, CONFIG_RTW88_DEBUGFS, CONFIG_RTW88_LEDS,
- * CONFIG_RTW88_PCI, CONFIG_RTW88_SDIO: not defined. */
+ * CONFIG_TRACEPOINTS, CONFIG_RTW88_DEBUGFS, CONFIG_RTW88_LEDS;
+ * non-USB rtw88 transport options: not defined. */
 
 #endif /* WIFI_STACK_AUTOCONF_H */

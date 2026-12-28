@@ -27,8 +27,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "tools" / "build" / "public-language-baseline.json"
-EXCLUDE = {"docs/HISTORY.md", "docs/ARCHIVE-ARMS.md", "docs/CONSOLE-EVIDENCE.md",
-           "docs/PUBLIC-LANGUAGE.md"}
+EXCLUDE = {"docs/PUBLIC-LANGUAGE.md"}
 
 TOKENS = [
     # private stage/round identifiers

@@ -1,0 +1,13 @@
+# Host userspace station (wifi-host): real cfg80211/mac80211/rtw88 in a normal
+# process, upstream wpa_supplicant 2.12 for association, libusb for the radio
+# and TAP for the host network stack.  The station supports RTL8822BU and
+# RTL8821CU; the device is chosen at run time.
+
+# --- role ------------------------------------------------------------------
+CONFIG_HOST_ROLE_STA=y
+
+# --- USB geometry ----------------------------------------------------------
+CONFIG_USB_EP_DEPTH_2=y
+
+# --- memory geometry -------------------------------------------------------
+CONFIG_SKB_POOL_BIG=y

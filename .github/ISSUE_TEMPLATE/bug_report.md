@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something in the build, the configuration or the image is wrong
+about: Something in the host build, configuration, supplicant port or TAP bridge is wrong
 title: ''
 labels: bug
 assignees: ''
@@ -13,12 +13,13 @@ tested; say what you observed. -->
 
 ## How to reproduce
 
-- Profile (`./make.rtos list`): `<name>`
+- Profile: `host-sta` / `host-ap`
 - Command(s):
   ```sh
-  ./make.rtos image PROFILE=<name>
+  make -C host station
+  sudo ./build/linux-host/wifi-host --timeout 12
   ```
-- Gate output (`./make.rtos check`, `check-static`, board log anchor):
+- Gate output (`make check-static`, `make check`, host log excerpt):
   ```
   ...
   ```
@@ -28,9 +29,10 @@ tested; say what you observed. -->
 ## Environment
 
 - Branch/commit:
-- Toolchain (`aarch64-none-elf-gcc --version`):
-- BSP repository commit:
-- Board/device (if the report is from the bench):
+- Host OS and architecture:
+- Compiler, libusb and firmware (`tools/fetch-firmware.sh --check`):
+- Adapter (if the report is from hardware):
+- Kernel driver bound to the adapter (if any):
 
 ## Notes
 

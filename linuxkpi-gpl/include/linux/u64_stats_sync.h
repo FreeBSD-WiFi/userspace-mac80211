@@ -3,8 +3,8 @@
  * linux/u64_stats_sync.h - the include-by-name face for the 64-bit statistics
  * word.
  *
- * The pinned header wraps the word in a seqcount on 32-bit targets and is a
- * no-op on 64-bit ones.  Both targets of this project are LP64, so the no-op
+ * The pinned header wraps the word in a seqcount on 32-bit kernels and is a
+ * no-op on 64-bit ones.  The host builds are LP64, so the no-op
  * arm is the port's truth and the definitions already live once in the contract
  * header (u64_stats_t, struct u64_stats_sync, u64_stats_update_begin/end,
  * u64_stats_fetch_begin/retry, u64_stats_add/inc/read).  A second statement here

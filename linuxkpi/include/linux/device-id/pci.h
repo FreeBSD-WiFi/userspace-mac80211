@@ -3,10 +3,9 @@
  * @file    linux/device-id/pci.h
  * @brief   The PCI device identifier record a driver's id table is built from.
  *
- * @design declaration-only compatibility face, grown per driver. Shape reference
- *         and discipline: components/linuxkpi/include/linux/device-id/sdio.h:1-14
- *         (the face carries exactly the interface's record, transcribed with this
- *         project's own types). The layout is the interface's own
+ * @design declaration-only compatibility face, grown per driver.  The face
+ *         carries exactly the interface's record, transcribed with this
+ *         project's own types. The layout is the interface's own
  *         (include/linux/mod_devicetable.h:402-410): the vendor/device pair, the
  *         subsystem pair, the class triple with its mask, and one driver-private
  *         word. PCI_ANY_ID (linux/pci.h) is the "match anything" value the match

@@ -1,229 +1,89 @@
-# wifi-stack-rtos build configuration
+# SPDX-License-Identifier: BSD-3-Clause
 #
-# One image = one profile.  A profile is a defconfig under configs/; the
-# generated fragment under build/config/<profile>/generated/ is the only
+# wifi-stack host userspace build configuration
+#
+# Two host profiles live under configs/: host-sta builds wifi-host and host-ap
+# builds wifi-host-ap.  A profile is a defconfig; the generated fragment under
+# build/<host-build>/config/<profile>/generated/ is the only profile
 # configuration a build consumes:
 #
-#   config.mk   the make view (booleans normalized to 1/0)
-#   config.h    the C view (force-included; also carries the legacy macro names
-#               that the existing sources consume)
-#   manifest.json  inputs, outputs and every symbol value (the image identity)
+#   config.mk      the make view (booleans normalized to 1/0)
+#   config.h       the C view (force-included before the build's units)
+#   manifest.json  inputs, outputs and symbol values
 #
-# The build must not receive a -D macro from a command line; the generated
-# header is the single channel (tools/build/check-no-d.sh).  The kernel stack's
-# fixed feature set is NOT here: it lives in manifests/config-mac80211.h, a
-# pinned component configuration that does not vary per image.
-#
-# This tree describes the first-party build/OS/case options only.  Symbol
-# names are deliberately disjoint from CONFIG_* in manifests/config-mac80211.h.
+# The kernel stack's fixed feature set is NOT here: it lives in
+# manifests/config-mac80211.h, a pinned component configuration that does not
+# vary per profile.  Symbol names are deliberately disjoint from CONFIG_* in
+# that header.
 
-mainmenu "wifi-stack-rtos build configuration"
+mainmenu "wifi-stack host userspace build configuration"
 
-# --- identity ---------------------------------------------------------------
+# --- role -------------------------------------------------------------------
 
-config BSP_PROFILE
-	string "BSP image profile"
-	default "rk3568-itx-wifi-bsp"
+choice HOST_ROLE
+	prompt "Host userspace role"
+	default HOST_ROLE_STA
 	help
-	  The profile name passed to the BSP repository's make (it selects the
-	  BSP library this image links against).  The BSP's own profile files
-	  stay in the BSP repository; this is only the handshake name.
+	  One profile builds one host role.  host-sta builds wifi-host (the
+	  station over upstream wpa_supplicant 2.12); host-ap builds
+	  wifi-host-ap (the AP over upstream hostapd 2.12).
 
-# --- platform ---------------------------------------------------------------
+config HOST_ROLE_STA
+	bool "station (wifi-host)"
+	help
+	  The station role: scan, WPA2-PSK/open association through upstream
+	  wpa_supplicant 2.12 and the in-process cfg80211/mac80211 stack, with
+	  the station presented to the host network stack as a TAP interface.
 
-config BOARD_RK3568_ITX
+config HOST_ROLE_AP
+	bool "AP (wifi-host-ap)"
+	help
+	  The AP role: an open or WPA2-PSK/CCMP AP driven by upstream hostapd
+	  2.12 over the same in-process cfg80211/mac80211 stack, with the AP's
+	  Ethernet side presented as a TAP interface.
+
+endchoice
+
+config WPA_STA
 	bool
-	default y
+	default y if HOST_ROLE_STA
 	help
-	  There is one board.  Hidden and always on; it exists so a future board
-	  can be selected without rewriting the profiles.
+	  Hidden: the host station port links upstream wpa_supplicant 2.12 and
+	  this repository's in-process driver/runtime.
 
-choice CPU_OPP
-	prompt "CPU operating point for this image"
-	default CPU_OPP_BOOT
-	help
-	  The SoC's boot OPP is 816 MHz.  The board firmware can be asked for the
-	  1992 MHz OPP (measured ~1.70 GHz on this board); the throughput cases
-	  request it themselves and print the measured clock before radio work
-	  starts.  This choice only decides what the image asks for.
-
-config CPU_OPP_BOOT
-	bool "boot OPP (816 MHz)"
-	help
-	  Keep the boot OPP.  Use for functional images (scan/join/bring-up)
-	  where the clock is not part of the measurement.
-
-config CPU_OPP_TOP
-	bool "top OPP (request 1992 MHz, measured ~1.70 GHz)"
-	help
-	  Ask the firmware for the top OPP.  Throughput images use this so a
-	  board measurement is taken in the same CPU scenario as the Linux
-	  ground truth.
-
-endchoice
-
-config CPU_HZ
-	int
-	default 0 if CPU_OPP_BOOT
-	default 1992000000 if CPU_OPP_TOP
-	help
-	  The clock the image requests, in Hz (0 = leave the boot OPP alone).
-	  Derived from CPU_OPP; not a separate knob.
-
-# --- wireless line ----------------------------------------------------------
-
-choice WLAN_LINE
-	prompt "Wi-Fi line"
-	default WLAN_LINE_RTW88
-	help
-	  One image belongs to one wireless line.  The rtw88 line is the
-	  existing RTL8822BU/RTL8821CU USB SoftMAC line.  The rtl8189fs line
-	  is the RTL8189FTV SDIO FullMAC line (ADR-0015): it uses the real
-	  cfg80211 stack and the Linux in-tree rtl8189fs driver, not mac80211
-	  and not a second cfg80211 face.
-
-config WLAN_LINE_RTW88
-	bool "RTL8822BU/RTL8821CU USB rtw88 (SoftMAC)"
-	help
-	  The existing USB SoftMAC line: rtw88 over the USB backend.
-
-config WLAN_LINE_RTL8189FS
-	bool "RTL8189FTV SDIO rtl8189fs (FullMAC)"
-	help
-	  The opt-in SDIO FullMAC line: the Linux in-tree rtl8189fs driver on
-	  the real cfg80211 stack with the SDIO LinuxKPI engine and the BSP's
-	  generic SDIO host support.  Its profiles stay diagnostic until the
-	  board gates pass.
-
-endchoice
-
-config WLAN_BUS_USB
+config HOSTAP_AP
 	bool
-	default y if WLAN_LINE_RTW88
+	default y if HOST_ROLE_AP
 	help
-	  Hidden: the line's LinuxKPI bus engine is the USB one.
+	  Hidden: the host AP port links upstream hostapd 2.12 and this
+	  repository's in-process driver/runtime.
 
-config WLAN_BUS_SDIO
-	bool
-	default y if WLAN_LINE_RTL8189FS
-	help
-	  Hidden: the line's LinuxKPI bus engine is the SDIO one.
+# --- USB geometry -----------------------------------------------------------
 
-# --- USB backend ------------------------------------------------------------
-
-choice BACKEND
-	prompt "USB backend implementation"
-	depends on WLAN_LINE_RTW88
-	default BACKEND_LIBUSB
-	help
-	  Two implementations of the LinuxKPI USB seam live in this repository.
-	  libusb is the main line (the BSP's libusb adapter, ports/libusb); the
-	  direct CherryUSB adapter (ports/usb-cherryusb) is the A/B backend.
-	  One image links exactly one of them and the BSP handshake follows.
-
-config BACKEND_LIBUSB
-	bool "libusb adapter (main line)"
-	help
-	  Compile ports/libusb and ask the BSP for its libusb adapter
-	  (LIBUSB=1).  The closure allow-list is manifests/undefined.allow.
-
-config BACKEND_CHERRYUSB
-	bool "CherryUSB direct adapter (A/B)"
-	help
-	  Compile ports/usb-cherryusb and ask the BSP for a libusb-free build
-	  (LIBUSB=0).  The closure allow-list is
-	  manifests/undefined.allow.cherryusb.
-
-endchoice
-
-# --- radio chip -------------------------------------------------------------
-
-choice WIFI_CHIP
-	prompt "Wi-Fi chip"
-	depends on WLAN_LINE_RTW88
-	default WIFI_CHIP_8822B
-	help
-	  One image is built for one chip.  The chip selects the rtw88 source
-	  set, the firmware blob and the USB identity the radio cases bind.
-	  RTL8822BU is the original xHCI1/0bda:b82c line; RTL8821CU is the
-	  EHCI1/0bda:c820 line that starts as its ZeroCD 0bda:1a2b.
-
-config WIFI_CHIP_8822B
-	bool "RTL8822BU (0bda:b82c, xHCI1, no ZeroCD)"
-	help
-	  The existing RTL8822BU support: no ZeroCD, busid 3, rtw8822b_fw.bin.
-	  All profiles that do not select a chip continue to get this one.
-
-config WIFI_CHIP_8821C
-	bool "RTL8821CU (ZeroCD 0bda:1a2b -> 0bda:c820, EHCI1, libusb only)"
-	help
-	  RTL8821CU on the EHCI1 four-port hub: initial ZeroCD 0bda:1a2b is
-	  switched to 0bda:c820 before the class hook attaches, busid 1,
-	  rtw8821c_fw.bin.  The first support round is libusb-only; the direct
-	  CherryUSB backend and throughput images reject this chip at compile
-	  time.
-
-endchoice
-
-config USB_COMPLETION_POLL
-	bool "install the lost-completion poll seam"
-	depends on WLAN_LINE_RTW88
-	default y
-	help
-	  The engine has a 20 ms outstanding-transfer fallback that calls the
-	  backend's thread-context poll seam.  1 installs it, so a completion
-	  interrupt the controller never delivered can still be recovered; 0 is
-	  the control arm that leaves the seam NULL.  Delivery images keep 1.
-
-config USB_RECEIVE_RECOVERY
-	bool "bounded stuck-IN recovery on the poll seam"
-	depends on WLAN_LINE_RTW88
-	default y if BACKEND_CHERRYUSB
-	help
-	  Hands a receive URB armed past the recovery window to the HCD's cancel
-	  (stop endpoint + set TR dequeue + doorbell) and reports a zero-length
-	  short packet, so a receive path whose endpoint view drifted re-arms
-	  instead of hanging.  On the libusb line receive URBs are always armed
-	  and idle gaps exceed the window, so the always-on arm cancels healthy
-	  URBs (measured 2026-12-11: 1 of 9 cold boots joined); delivery libusb
-	  images keep it off, the direct backend keeps it on.
-
-config USB_RECEIVE_RECOVERY_LATE
-	bool "late-enable RX recovery (forced-kill diagnostic)"
-	depends on BACKEND_LIBUSB && WLAN_LINE_RTW88
-	help
-	  Compiles the same watchdog with a runtime switch and exposes the
-	  setter, so a case can turn it on after the station is up instead of
-	  during the join handshake.  Diagnostic only (the forced-kill control);
-	  delivery images keep it off.
-
-choice USB_EP_DEPTH
+choice USB_EP_DEPTH_MODE
 	prompt "software depth per USB endpoint"
-	depends on WLAN_LINE_RTW88
 	default USB_EP_DEPTH_2
 	help
-	  The engine's per-endpoint software pipeline: one active transfer plus
-	  one pending URB, or a single active transfer (the old shape).  This is
-	  the tail-bite arm; delivery images use 2.
+	  The LinuxKPI USB engine's per-endpoint software pipeline: one active
+	  transfer plus one pending URB, or a single active transfer.  The
+	  reference host profiles use depth 2.
 
 config USB_EP_DEPTH_1
 	bool "1 (single active transfer)"
 	help
-	  The historical single-transfer path: an endpoint has one be in flight
-	  and the next submit waits for its completion.
+	  Each endpoint has one transfer in flight; the next submit waits for
+	  its completion.
 
 config USB_EP_DEPTH_2
 	bool "2 (active + pending)"
 	help
 	  One active transfer plus one pending URB, so the engine can hand the
-	  next transfer to the backend without waiting for the completion.
+	  next transfer to the host backend without waiting for completion.
 
 config USB_EP_DEPTH_4
-	bool "4 (diagnostic shared-QH pipeline)"
+	bool "4 (diagnostic pipeline)"
 	help
-	  Four transfers in flight per endpoint for the EHCI shared-QH diagnostic
-	  throughput arm.  The HCD enables the shared QH only when the KPI depth
-	  is greater than one; depth-1 images keep the historical QH path.
+	  Four transfers in flight per endpoint for throughput diagnostics.
 
 endchoice
 
@@ -233,79 +93,7 @@ config USB_EP_DEPTH
 	default 2 if USB_EP_DEPTH_2
 	default 4 if USB_EP_DEPTH_4
 	help
-	  Derived from the choice; the KPI engine reads it as
-	  LKPI_USB_EP_DEPTH.
-
-choice STAGING_ALIGN
-	prompt "receive staging-block alignment"
-	depends on WLAN_LINE_RTW88
-	default STAGING_ALIGN_32768
-	help
-	  The xHCI port chunks one TD at 64 KB TRB boundaries.  A 32 KB receive
-	  staging block that crosses such a boundary becomes a two-TRB TD; the
-	  device's short packet ends the TD in the first TRB and the leftover TRB
-	  is fetched as a phantom TD whose completion is dropped (2026-12-12).
-	  32768 removes that shape; 64 is the historical A/B arm used to restore
-	  the trigger surface for diagnostics.  Delivery images use 32768.
-
-config STAGING_ALIGN_64
-	bool "64 (historical; phantom-TD trigger surface)"
-	help
-	  The pre-fix alignment.  It restores the stall-dense shape that the
-	  phantom-TD investigations need; never select it in a delivery image.
-
-config STAGING_ALIGN_32768
-	bool "32768 (never cross a 64 KB TD boundary)"
-	help
-	  Delivery alignment: a 32 KB block at 0/32K modulo 64K can never become
-	  a two-TRB TD, so the controller cannot fetch a phantom second TRB.
-
-endchoice
-
-config STAGING_ALIGN
-	int
-	default 64 if STAGING_ALIGN_64
-	default 32768 if STAGING_ALIGN_32768
-	help
-	  Derived from the choice; compiled as LKPI_USB_TD_ALIGN.
-
-config CHERRYUSB_STAGE_SIZE
-	int "direct backend staging block (bytes)"
-	depends on BACKEND_CHERRYUSB
-	default 32768
-	range 4096 32768
-	help
-	  The adapter's staging block size.  The ceiling is the driver's widest
-	  single transfer (RTW_USB_MAX_RECVBUF_SZ = 32768); the adapter refuses
-	  anything larger and reports it once.
-
-config CHERRYUSB_STAGE_SLOTS
-	int "direct backend staging slots"
-	depends on BACKEND_CHERRYUSB
-	default 8
-	range 1 64
-	help
-	  Number of staging blocks the direct adapter keeps armed.
-
-config CHERRYUSB_TRANSFER_SLOTS
-	int "direct backend transfer slots"
-	depends on BACKEND_CHERRYUSB
-	default 16
-	range 1 64
-	help
-	  The adapter's own transfer pool; 16 covers the engine's one-deep
-	  endpoints plus the synchronous lane.
-
-config USB_DRAIN_BAND
-	int "linuxkpi USB completion thread band"
-	depends on WLAN_LINE_RTW88
-	range 1 7
-	default 6
-	help
-	  CMSIS priority band (band * 8) of the LinuxKPI USB completion thread.
-	  The delivery default is 6: it keeps the completion thread above the
-	  TCP/IP thread so a completion does not wait behind the stack (measured
-	  on 2026-12-11).  Values 1..7 are the A/B arms.
+	  Derived from the choice; compiled as LKPI_USB_EP_DEPTH.
 
 # --- memory geometry --------------------------------------------------------
 
@@ -313,22 +101,19 @@ choice SKB_POOL
 	prompt "skb pool geometry"
 	default SKB_POOL_STD
 	help
-	  The fixed skb pool's header/data/heap geometry.  std is the upstream
-	  default shape (48/48/32); big is the throughput arm measured on the
-	  sibling line (128/64/64).  Pool size is not a throughput lever on this
-	  line (2026-12-10: doubling the pool changed nothing).
+	  The fixed LinuxKPI skb pool's header/data/heap geometry.  std is the
+	  upstream default shape (48/48/32); big is the host throughput shape
+	  (128/64/64), used by both reference host profiles.
 
 config SKB_POOL_STD
 	bool "std (48/48/32)"
 	help
-	  The header/data/heap pool sizes the upstream face defaults to; the
-	  delivery image measures with this geometry.
+	  The upstream default header/data/heap pool sizes.
 
 config SKB_POOL_BIG
 	bool "big (128/64/64)"
 	help
-	  The sibling line's throughput arm.  On this line it did not move the
-	  stall/throughput numbers (2026-12-10); keep as an A/B arm.
+	  The larger pool used by the host profiles to absorb TAP bursts.
 
 endchoice
 
@@ -352,619 +137,3 @@ config SKB_HEAP_HDR_MAX
 	default 64 if SKB_POOL_BIG
 	help
 	  Derived; compiled as CONFIG_LKPI_SKB_HEAP_HDR_MAX.
-
-choice BSP_NETBUF_POOL
-	prompt "lwIP TCP window geometry handed to the BSP"
-	default BSP_NETBUF_STD
-	help
-	  The BSP compiles the lwIP core; this repository compiles the wireless
-	  egress on top of it.  Both sides must see one window geometry, so the
-	  BSP receives the arm name (NETBUF=...) from this choice and the stack's
-	  lwIP half gets the values from the generated header.  std is the
-	  delivery shape; xl was a measured negative result (uplink 25.9
-	  Mbit/s) and is kept as an arm.
-
-config BSP_NETBUF_STD
-	bool "std (TCP wnd 128 KiB, snd 128 KiB)"
-	help
-	  Delivery geometry: 128 KiB window and send buffer, the bandwidth
-	  round's measured shape.
-
-config BSP_NETBUF_BIG
-	bool "big (TCP wnd 256 KiB, snd 256 KiB)"
-	help
-	  Both directions doubled; an A/B arm for window-bound hypotheses.
-
-config BSP_NETBUF_XL
-	bool "xl (TCP wnd 128 KiB, snd 512 KiB)"
-	help
-	  The measured negative result (uplink 25.9 Mbit/s): a larger send buffer
-	  alone did not move the uplink, so the sender is not the wall.  Kept so
-	  the arm can be rebuilt.
-
-config BSP_NETBUF_WND256
-	bool "wnd256 (TCP wnd 256 KiB, snd 128 KiB)"
-	help
-	  The downlink receive-window arm: the window is doubled while the send
-	  buffer stays at the measured 128 KiB.  The D4 boot's downlink loaded
-	  RTT was ~26 ms with a 128 KiB window and an MCS7 AP, close to the
-	  128 KiB/RTT bound; this arm tests whether the down gap is the window
-	  without touching the uplink sender.
-
-config BSP_NETBUF_WND512
-	bool "wnd512 (TCP wnd 512 KiB, snd 128 KiB)"
-	help
-	  Second downlink receive-window arm: the window is doubled again
-	  (256 -> 512 KiB) while the send buffer stays at 128 KiB.  The D7/D10/
-	  D11 delivery arms with wnd256 still left the down direction below the
-	  same-day GT; this arm tests whether the remaining gap is still
-	  receive-window bound without touching the uplink sender.
-
-config BSP_NETBUF_WND512MEM
-	bool "wnd512mem (TCP wnd 512 KiB, snd 128 KiB, 2 MiB heap, 768 pbufs, 256 mbox)"
-	help
-	  The lwIP configuration arm: WND512 (D12's clean down window reached
-	  89.9% of GT) with the lwIP heap (2 MiB), pbuf pool (768), tcpip
-	  mailbox/msg (256) and receive path sized up so the 512 KiB window
-	  does not starve under the D12 down stalls.  The AP-side ss on D11
-	  showed the 256 KiB window limited the AP sender (rwnd_limited 52.8%);
-	  this arm tests the window plus the memory/queue configuration.
-
-endchoice
-
-config LWIP_TCP_WND
-	int
-	default 131072 if BSP_NETBUF_STD
-	default 262144 if BSP_NETBUF_BIG
-	default 131072 if BSP_NETBUF_XL
-	default 262144 if BSP_NETBUF_WND256
-	default 524288 if BSP_NETBUF_WND512
-	default 524288 if BSP_NETBUF_WND512MEM
-	help
-	  Derived; the stack's lwIP half compiles it as LWIP_TCP_WND.
-
-config LWIP_TCP_SND_BUF
-	int
-	default 131072 if BSP_NETBUF_STD
-	default 262144 if BSP_NETBUF_BIG
-	default 524288 if BSP_NETBUF_XL
-	default 131072 if BSP_NETBUF_WND256
-	default 131072 if BSP_NETBUF_WND512
-	default 131072 if BSP_NETBUF_WND512MEM
-	help
-	  Derived; the stack's lwIP half compiles it as LWIP_TCP_SND_BUF.
-
-config BSP_USB_BITE
-	bool "completion-context census handed to the BSP (measurement)"
-	depends on WLAN_LINE_RTW88
-	default n
-	help
-	  Stamps the xHCI waitup entry and the libusb callback with CNTPCT in the
-	  BSP library; the throughput case prints the segments.  It is a
-	  measurement arm (0 in delivery images) that changes BSP command-line
-	  flags only.
-
-config LWIPERF_CLIENT_DURATION_S
-	int "lwiperf client ceiling (seconds)"
-	default 30
-	range 1 86400
-	help
-	  The uplink lwiperf client's own duration.  A 360 s soak needs 360 here
-	  or the client ends the phase at 30 s; the BSP's copy of the same value
-	  comes from this symbol too.
-
-# --- case -------------------------------------------------------------------
-
-choice CASE
-	prompt "board case (the image application)"
-	default CASE_JOIN if WLAN_LINE_RTW88
-	default CASE_8189_SDIO if WLAN_LINE_RTL8189FS
-	help
-	  One image runs one case.  The case selects its own application
-	  directory and, through hidden symbols below, the shared translation
-	  units it needs (station bring-up, the netif bridge, the firmware blob).
-	  The Makefile reads only the derived symbols, never a case name.
-
-config CASE_PROBE
-	bool "probe: bring the radio up and attach the driver"
-	depends on WLAN_LINE_RTW88
-	help
-	  Enumerate the selected chip (RTL8821CU additionally runs its ZeroCD
-	  switch), load no firmware and attach the libusb class hook; exercises
-	  class hook -> control path -> engine -> backend.  Smallest image; the
-	  bring-up smoke test.
-
-config CASE_SCAN
-	bool "scan: scan the configured band"
-	depends on WLAN_LINE_RTW88
-	select CASE_USES_FIRMWARE
-	select CASE_USES_RADIO
-	help
-	  Real rtw88: firmware download, efuse/MAC, chip init, a cfg80211 scan
-	  and the BSS list.  No station join.
-
-config CASE_FULLSCAN
-	bool "full scan: scan every supported channel"
-	depends on WLAN_LINE_RTW88
-	select CASE_USES_FIRMWARE
-	select CASE_USES_RADIO
-	help
-	  The scan case without the band filter; reads cfg80211's BSS list after
-	  the sweep instead of printing one band.
-
-config CASE_JOIN
-	bool "join: WPA2-PSK station bring-up and ping"
-	depends on WLAN_LINE_RTW88
-	select CASE_USES_STA
-	select CASE_USES_NETIF
-	select CASE_USES_FIRMWARE
-	select CASE_USES_PSK if !STA_OPEN
-	help
-	  Firmware, chip init, scan, WPA2-PSK join (4-way), the mac80211 netdev
-	  to lwIP netif bridge, static addressing and the ping arms.
-
-config CASE_TPUT
-	bool "throughput: phased TCP windows with per-layer censuses"
-	depends on WLAN_LINE_RTW88
-	select CASE_USES_STA
-	select CASE_USES_NETIF
-	select CASE_USES_FIRMWARE
-	select CASE_USES_PSK
-	help
-	  The join path followed by the throughput phase table: six 30 s windows
-	  or, with CASE_TPUT_SOAK, two 360 s windows (downlink then uplink), with
-	  per-phase USB/netdev/lwIP/mac80211 censuses and a stall detector.
-
-config CASE_AP
-	bool "AP: hostapd AP MLME (open or WPA2), one client, 2.4G ch5"
-	depends on WLAN_LINE_RTW88
-	select CASE_USES_RADIO
-	select CASE_USES_NETIF
-	select CASE_USES_FIRMWARE
-	select CASE_USES_PSK if AP_WPA2
-	help
-	  The selected chip becomes a 2.4 GHz AP.  The AP MLME is the imported
-	  NXP hostapd tree, not a first-party state machine: beaconing,
-	  auth/assoc and the AP-side 4-way all run in hostapd over the same
-	  nl80211/cfg80211 face the station cases use.  The image brings the
-	  interface up with the hostapd entry, prints the case anchors and then
-	  serves one client.
-
-config CASE_8189_SDIO
-	bool "8189 probe: SDIO card, driver probe, wiphy/netdev"
-	depends on WLAN_LINE_RTL8189FS
-	select CASE_8189
-	help
-	  Bring the SDIO card up through the LinuxKPI SDIO engine and the BSP
-	  generic SDIO interface, run the in-tree rtl8189fs driver's probe and
-	  firmware load, and report the wiphy, netdev and MAC.  No scan, no
-	  association, no frames: the M1/M2 attach gate.
-
-config CASE_8189_STA
-	bool "8189 station: scan, open join, lwIP ping"
-	depends on WLAN_LINE_RTL8189FS
-	select CASE_8189
-	select CASE_USES_NETIF
-	help
-	  The 8189 attach followed by a scan and an open-network association
-	  through the real cfg80211/nl80211 handler path, the lwIP netif and the
-	  ping arms.  The M3 open-join gate; no supplicant is required.
-
-config CASE_8189_STA_WPA2
-	bool "8189 station: WPA2-PSK/CCMP via NXP supplicant"
-	depends on WLAN_LINE_RTL8189FS
-	select CASE_8189
-	select CASE_USES_NETIF
-	select CASE_USES_PSK
-	help
-	  The 8189 attach followed by the NXP wpa_supplicant's scan, association
-	  and 4-way handshake over the same real cfg80211/nl80211 face, the lwIP
-	  netif and the ping arms.  The WPA2 station gate.
-
-config CASE_8189_TPUT
-	bool "8189 throughput: 6x30 s TCP phases after WPA2 join"
-	depends on WLAN_LINE_RTL8189FS
-	select CASE_8189
-	select CASE_USES_NETIF
-	select CASE_USES_PSK
-	help
-	  The WPA2 station bring-up followed by the 8189 six-phase throughput
-	  case (three downlink and three uplink 30 s TCP windows) with the SDIO
-	  and driver counters.  The measurement image; the host harness applies
-	  the 8189 throughput gate.
-
-config CASE_8189_AP
-	bool "8189 AP: hostapd WPA2/key plane + vendor native AP MLME"
-	depends on WLAN_LINE_RTL8189FS
-	select CASE_8189
-	select CASE_USES_NETIF
-	select CASE_USES_PSK if AP_WPA2
-	help
-	  The RTL8189FTV becomes a 2.4 GHz AP.  The vendor FullMAC driver owns
-	  the AP MLME (auth/assoc/beacon) because its autoconf defines
-	  CONFIG_NATIVEAP_MLME; the imported NXP hostapd supplies the beacon
-	  template, the AP-side 4-way/key management and the station record.
-	  The case adds the cfg80211_new_sta/del_sta_sinfo notification seam the
-	  FullMAC driver needs and reuses the wifi-ap: anchors and AP bench.
-
-endchoice
-
-config STA_OPEN
-	bool "STA: open-network join (association without a 4-way)"
-	depends on CASE_JOIN
-	help
-	  Diagnostic arm: leave the passphrase out so the supplicant joins an
-	  open AP.  The 5 GHz band test uses this to gate association on its own,
-	  so a 4-way/key failure cannot hide or be mistaken for a band failure.
-	  EAPOL and PTK/GTK counts stay 0; the delivery join and throughput
-	  profiles keep WPA2-PSK and are unaffected.
-
-config CASE_USES_RADIO
-	bool
-	help
-	  Hidden: this case compiles the radio bring-up shared by every radio image
-	  (apps/wifi-join/wifi_radio.c: console/lock, KPI init, firmware, USB,
-	  netdev wait, ZeroCD when the chip has it) and the hostap console
-	  binding.  Selected by the scan/fullscan/station/AP cases; not a user
-	  knob.
-
-config CASE_USES_STA
-	bool
-	select CASE_USES_RADIO
-	help
-	  Hidden: this case compiles the station flow on top of the radio bring-up
-	  (apps/wifi-join/wifi_sta.c: join, netif, ping, BA).  Selected by the
-	  join/throughput cases; not a user knob.
-
-config CASE_USES_PSK
-	bool
-	help
-	  Hidden: this image needs the build-only WPA2 passphrase header
-	  (build/gen/sta_psk.h).  Selected by the station cases and by a WPA2 AP
-	  image; an open AP image does not ask for it.  Not a user knob.
-
-config CASE_USES_NETIF
-	bool
-	help
-	  Hidden: this case needs the netdev-to-lwIP bridge and the lwIP netif
-	  (ports/netdev).  Selected by the case; not a user knob.
-
-config CASE_USES_FIRMWARE
-	bool
-	help
-	  Hidden: this case loads the pinned firmware blob of the selected chip.
-	  Selected by the case; not a user knob.
-
-config CASE_8189
-	bool
-	help
-	  Hidden: this image is the 8189/rtl8189fs line's application
-	  (apps/wifi-8189).  Selected by the 8189 cases; not a user knob.
-
-config CASE_APP
-	string
-	default "wifi-probe" if CASE_PROBE
-	default "wifi-scan" if CASE_SCAN
-	default "wifi-fullscan" if CASE_FULLSCAN
-	default "wifi-join" if CASE_JOIN
-	default "wifi-tput" if CASE_TPUT
-	default "wifi-ap" if CASE_AP
-	default "wifi-8189" if CASE_8189
-	help
-	  Hidden: the apps/<name>/ directory this case builds.  Derived from the
-	  case choice; not a user knob.
-
-config AP_FREQ_MHZ
-	int "AP: center frequency in MHz (2.4 GHz ch5 = 2432, 5 GHz ch36 = 5180)"
-	depends on CASE_AP || CASE_8189_AP
-	range 2412 5825
-	default 2432
-	help
-	  The AP's channel frequency.  The band follows the frequency: 2432 is
-	  2.4 GHz channel 5 (hw_mode 11g) and 5180 is 5 GHz channel 36 (hw_mode
-	  11a).  The channel number is derived with
-	  ieee80211_frequency_to_channel(), so the profile sets one value and the
-	  app, hostapd and the bench all agree on it.  A 5 GHz AP also needs a
-	  regulatory domain that permits IR on the channel; with the built-in
-	  world domain 5 GHz is NO-IR and the app refuses before hostapd starts.
-
-config AP_WPA2
-	bool "AP: WPA2-PSK/CCMP instead of an open network"
-	depends on CASE_AP || CASE_8189_AP
-	default n
-	help
-	  One image is one AP security mode: an open AP and a WPA2-PSK/CCMP AP are
-	  two profiles, so the air/test shape has exactly one variable.  The
-	  passphrase is the build input build/sta_psk (never tracked, never
-	  printed); the open image does not need it.
-
-config AP_STOP_AFTER_A3
-	bool "AP bring-up arm: park after PASS A3 (skip throughput/soak)"
-	depends on CASE_8189_AP
-	default n
-	help
-	  Diagnostic arm for the 8189 AP bring-up profiles: stop after the
-	  association/4-way/ping gate and park instead of entering the A4 TCP
-	  phases.  The A4 throughput profiles leave this off.
-
-# --- supplicant / hostapd role ----------------------------------------------
-# The imported NXP tree carries both roles; one image runs exactly one of them.
-# The hidden WPA_STA/HOSTAP_AP symbols are what the Makefile reads.
-
-choice SUPP_STACK
-	prompt "supplicant / AP MLME role"
-	default SUPP_NXP_WPA_STA
-	help
-	  The imported NXP wpa_supplicant-rtos tree supplies the station
-	  supplicant (wpa_supplicant core, rsn_supp) and hostapd's AP MLME.  The
-	  two are mutually exclusive in an image: one supplicant/hostapd role and
-	  one source set per image.
-
-config SUPP_NXP_WPA_STA
-	bool "NXP wpa_supplicant STA (WPA2-PSK/CCMP)"
-	depends on CASE_JOIN || CASE_TPUT || CASE_8189_STA_WPA2 || CASE_8189_TPUT
-	help
-	  The station role uses the imported wpa_supplicant: it scans, associates
-	  and runs the 4-way handshake.  EAPOL still reaches it through the local
-	  netdev (ADR-0007 decision 2) and keys still go through cfg80211/nl80211.
-
-config SUPP_NXP_HOSTAP_AP
-	bool "NXP hostapd AP MLME (open or WPA2)"
-	depends on CASE_AP || CASE_8189_AP
-	help
-	  The AP role uses the imported hostapd AP MLME.  On the rtw88 line the
-	  AP receive seam (cfg80211_rx_mgmt_ext) delivers probe/auth/assoc
-	  frames to hostapd and hostapd owns the AP MLME.  On the 8189 FullMAC
-	  line the vendor driver owns auth/assoc; hostapd still owns the beacon
-	  template and the AP-side 4-way/key path, and a cfg80211_new_sta seam
-	  feeds hostapd the station the driver associated.
-
-endchoice
-
-config WPA_STA
-	bool
-	default y if SUPP_NXP_WPA_STA
-	help
-	  Hidden: this image links the imported wpa_supplicant STA sources.
-
-config HOSTAP_AP
-	bool
-	default y if SUPP_NXP_HOSTAP_AP
-	help
-	  Hidden: this image links the imported hostapd AP MLCC sources.
-
-config CASE_TPUT_SOAK
-	bool "throughput: two 360 s soak windows"
-	depends on CASE_TPUT
-	help
-	  Replaces the six 30 s windows with two 360 s windows (downlink then
-	  uplink).  The delivery throughput image uses this.
-
-config CASE_TPUT_UP_BA
-	bool "throughput: keep TX BA sessions during the uplink phase"
-	depends on CASE_TPUT
-	default n
-	help
-	  Diagnostic arm for the 8821CU uplink: the default phase policy stops
-	  the TX BA sessions before an uplink window (the 2026-12-13 8822BU
-	  rounds saw tx_stuck with them left on).  This arm keeps the sessions
-	  armed for the uplink so the same single variable can be measured on
-	  the EHCI/8821CU path.
-
-config CASE_TPUT_NO_ZLP
-	bool "throughput diagnostic: suppress the backend ZLP stage"
-	depends on CASE_TPUT
-	default n
-	help
-	  Diagnostic arm only: the libusb backend normally submits a separate
-	  zero-length bulk transfer when the OUT length is an exact maxpacket
-	  multiple.  This arm suppresses that stage to test whether it is the
-	  source of the up-phase missing completion / drain fatal on 8821CU.
-
-config CASE_TPUT_DOWN_ONLY
-	bool "throughput diagnostic: run the 360 s downlink window only"
-	depends on CASE_TPUT && CASE_TPUT_SOAK
-	default n
-	help
-	  Diagnostic arm only: keeps the 360 s downlink (`tcpdn`) window and
-	  drops the uplink window.  On 8821CU the uplink window currently hits
-	  the KPI drain fatal in the TX-heavy phase, so this arm measures the
-	  downlink T2 window cleanly while the uplink remains a separate gap.
-
-config CASE_TPUT_RATE_LADDER
-	bool "throughput: four-rate downlink ladder"
-	depends on CASE_TPUT && !CASE_TPUT_SOAK
-	help
-	  Replaces the phase table with four 90 s downlink windows the peer drives
-	  at 2/5/10/20 Mbit/s.  Diagnostic arm: it answers whether there is a rate
-	  where the data plane stays up without touching the driver.
-
-config CASE_PING_SOAK
-	int "throughput: replace the TCP table with N pings (0 = TCP)"
-	default 0
-	range 0 100000
-	help
-	  >0 replaces the TCP phase table with that many pings to the AP, one
-	  every CASE_PING_GAP_MS ms.  600/200 is the empty-link control;
-	  1800/1000 is the 30 min shape.  Diagnostic arm.
-
-config CASE_PING_GAP_MS
-	int "ping gap for the ping soak (ms)"
-	default 200
-	range 1 60000
-	help
-	  Gap between the ping soak's pings.
-
-config STATION_BA
-	bool "start TX BA sessions after the station is up"
-	default y
-	help
-	  The station bring-up starts the TX BA sessions for TIDs 0..7 after the
-	  netdev is up (measured 2026-12-13: downlink 44.10 -> 70-76 Mbit/s with
-	  the AP's per-TID aggregation enabled).  Off is the A/B control arm: the
-	  downlink must fall back to the single-frame shape.
-
-config CASE_OBSERVER_TASK
-	bool "2 s periodic observer task"
-	default n
-	help
-	  Starts the case's periodic timeline task.  Off in delivery images (the
-	  observer crashed 2 of 3 delivery boots in _svfprintf_r on 2026-12-13);
-	  the phase censuses are printed by the case's own thread either way.
-
-config SDIO_PUMP_PRIO
-	int "SDIO RX pump priority level (0 below normal .. 4 realtime)"
-	default 0
-	range 0 4
-	help
-	  Runtime priority of the LinuxKPI SDIO RX pump thread.  0 is the
-	  measured default (below the normal band, so consumers such as the
-	  TX thread and the workqueue preempt the pump); 1 normal, 2 above
-	  normal, 3 high (the lwIP tcpip band), 4 realtime.  The 2026-12-17
-	  8189 TCP-sender study found pending HISR and RTOs under uplink load
-	  with the pump at its default, so the observation arm sets 2.  This
-	  changes scheduling only; no data-path semantics.
-
-# --- diagnostic arms --------------------------------------------------------
-
-config WIFI_DIAG
-	bool "diagnostic arms (never in a delivery profile)"
-	default n
-	help
-	  Master gate for every instrument arm.  A delivery defconfig leaves this
-	  off, so the diag symbols cannot be selected by accident and the image
-	  carries no instrumentation code.  Diagnostic profiles enable only what
-	  the named investigation needs.
-
-if WIFI_DIAG
-
-config DIAG_URB_LEDGER
-	bool "libusb: 64-entry URB transition ring"
-	depends on BACKEND_LIBUSB
-	help
-	  Records slot state transitions (SUBMIT/CB/FINISH/RELEASE/KILL/DUP) so
-	  a fatal can be read as a state-machine path instead of depth counters.
-	  Observation only: the data path never reads it.
-
-config DIAG_URB_PROBE
-	bool "CherryUSB: 128-event URB transition ring"
-	depends on BACKEND_CHERRYUSB
-	help
-	  The direct backend's counterpart of DIAG_URB_LEDGER; only meaningful
-	  together with DIAG_FATAL_HOOK, which prints the newest events.
-
-config DIAG_FATAL_HOOK
-	bool "fault-context witness dump"
-	help
-	  Compiles board_fatal_witness(); the BSP's fatal reporter calls it
-	  weakly, and it prints the backend's slot table and recent transitions
-	  through the raw polled UART before the board parks.
-
-config DIAG_STOP_PROBE
-	bool "one Stop Endpoint probe per detected stall"
-	help
-	  At one stall per phase the case asks the xHCI port to issue Stop
-	  Endpoint on the armed TD.  A transfer event after the command means the
-	  controller had fetched the TD; silence means it never reached fetch.
-	  It writes a controller command, so it is a probe arm with its own image.
-
-config DIAG_STALL_SNAPSHOT
-	bool "receive-park first-scene snapshot"
-	help
-	  When the receive byte counter stops moving while an IN transfer stays
-	  armed, the case prints the engine's per-endpoint handoff state and the
-	  controller view.  Diagnostic only; it never touches the path.
-
-config DIAG_SEAM_CENSUS
-	bool "USB seam-entry census and spin/C2H wraps"
-	help
-	  Compiles the backend's in-critical-section / call-duration census and
-	  duplicate-callback detector, and link-wraps the spinlock pairs, the skb
-	  queue surgery and the C2H handler.  Diagnostic only.
-
-config DIAG_TX_AUDIT
-	bool "KPI queue-owner audit (recorded; does not link on this face)"
-	help
-	  The KPI face's TXQ audit hook.  The current face does not implement the
-	  audit's consumer hooks, so this symbol is recorded for the face that
-	  grows them; do not select it in an image that must link.
-
-config DIAG_USB_OBSERVER
-	bool "USB engine drain-stage observation"
-	help
-	  The drain thread publishes which stage it is in and how many
-	  completions it carried, so a stall reads as "drain parked" vs "inside a
-	  driver callback".
-
-config DIAG_GEO_CHECK
-	bool "pool geometry pre-state wrap"
-	help
-	  Wraps the three pool geometry entry points so the first refused
-	  object's fields and caller are printed before the KPI's own refusal.
-
-config DIAG_SKB_QUEUE_OWNER
-	bool "skb queue owner and duplicate-enqueue audit"
-	help
-	  Names the enqueue caller of every queue that holds a live skb, and
-	  detects an skb enqueued on a second queue.
-
-config DIAG_SKB_HOLDER
-	bool "skb holder-identity table"
-	help
-	  Wraps the pool's allocation entry points so the case can name which
-	  call site holds the live objects parked on no queue.
-
-config DIAG_FREEZE_PROBE
-	bool "freeze witness and raw-priority sampler"
-	help
-	  Starts the independent witness and the raw-priority CNTP/PPI30 sampler,
-	  and compiles the BSP's osCriticalEnter/Exit census.
-
-config DIAG_SCHED_OBSERVER
-	bool "per-stall current-task histogram"
-	depends on DIAG_FREEZE_PROBE
-	help
-	  Runs the 100 Hz PPI30 sampler's current-task histogram for the duration
-	  of each detected stall, so "the drain thread never ran" can be told
-	  from "the endpoint had no completion".
-
-config DIAG_STABILITY_WITNESS
-	bool "stability witness (needs holder + geometry + freeze)"
-	depends on DIAG_SKB_HOLDER && DIAG_GEO_CHECK && DIAG_FREEZE_PROBE
-	help
-	  Wraps osMemoryAlloc/osMemoryFree to record a DAIF 1->0 transition and
-	  completes the holder ledger (skb_copy_expand allocations, queue-purge
-	  frees).  Requires the three arms whose tables it reports into (the old
-	  Makefile enforced this with $(error); Kconfig enforces it with depends).
-
-config DIAG_STAD
-	bool "cfg80211 station-view first scene"
-	help
-	  Prints the driver's station view (rate/aggregation fields) at the first
-	  data opportunity.
-
-config DIAG_AIR_CENSUS
-	bool "air census: MCS/A-MPDU counters"
-	help
-	  Reads the tx/rx status MCS and A-MPDU census; the rx seam adds a
-	  --wrap=ieee80211_rx_irqsafe call per frame, so it is an observation arm.
-
-config DIAG_HOSTAP_RX_CENSUS
-	bool "AP management receive census across mac80211, seam and hostapd"
-	depends on HOSTAP_AP
-	help
-	  The S6 AP auth localization arm: link-wraps ieee80211_rx_irqsafe and
-	  counts management frames per subtype at the mac80211 entry, the
-	  cfg80211 userspace-mgmt seam, the hostapd delivery queue and the
-	  hostapd event enqueue.  The arm also extends the station wait to 120 s
-	  and parks after PASS A2 so the diagnostic image does not enter the
-	  30 min soak.  Observation only; the delivery AP images do not select
-	  it and keep the 45 s wait.
-
-config DIAG_TCP_OBSERVER
-	bool "TCP sender snapshot and 1 Hz RTT probe"
-	help
-	  Snapshots the active lwIP TCP PCBs at phase boundaries and every 10 s,
-	  and runs a 1 Hz ICMP RTT probe on the same air path.
-
-endif # WIFI_DIAG

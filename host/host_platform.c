@@ -3,11 +3,10 @@
  * The Linux host's platform half: the log sink the LinuxKPI formats into, the
  * 1 kHz jiffies tick, and the monotonic clock the USB transport census reads.
  *
- * The FreeRTOS image advances jiffies from its tick ISR and the FreeBSD port
- * arms a callout (linuxkpi_core.c).  A userspace Linux process has neither, so
- * this file provides the equivalent with a dedicated pthread and an absolute
- * CLOCK_MONOTONIC sleep.  Time is kept in real milliseconds and missed ticks
- * are caught up, because a scan timeout is a jiffies comparison.
+ * A userspace process has no kernel tick interrupt, so this file provides the
+ * 1 kHz tick with a dedicated pthread and an absolute CLOCK_MONOTONIC sleep.
+ * Time is kept in real milliseconds and missed ticks are caught up, because a
+ * scan timeout is a jiffies comparison.
  */
 #define _GNU_SOURCE
 #include <errno.h>

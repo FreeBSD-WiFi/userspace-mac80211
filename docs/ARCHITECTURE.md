@@ -1,111 +1,137 @@
 # Architecture
 
-This repository builds one FreeRTOS image that runs the real Linux wireless
-stack.  The image is assembled from four layers with two clearly owned
-boundaries: a licence boundary (what may be committed) and a C-ABI boundary
-(the libusb seam).  This page describes those layers, the seam's contract and
-the two backends that implement it.
+This repository builds a userspace wireless stack: the real Linux
+`cfg80211` + `mac80211` + `rtw88` sources run in a normal host process on Linux
+x86_64 or FreeBSD amd64.  A first-party POSIX OS abstraction
+(`ports/posix/`) replaces the kernel's thread, lock and timer environment, and a
+libusb backend replaces the kernel's USB host stack.  The kernel sees only a TAP
+interface; the in-process wireless netdev is not a kernel `net_device`.
 
-## The four layers
+## Layers
 
-```
+```text
 +------------------------------------------------------------------+
-| cases                     apps/*                                 |
-|   probe / scan / full scan / join / throughput                    |
+| host roles                 host/                                 |
+|   wifi-host (station)     upstream wpa_supplicant 2.12           |
+|   wifi-host-ap (AP)       upstream hostapd 2.12                  |
+|   scan / TAP / diagnostics                                         |
 +------------------------------------------------------------------+
 | GPL wireless stack        cfg80211 + mac80211 + rtw88             |
 |   tracked in-tree under linux-wireless/                           |
 +------------------------------------------------------------------+
-| LinuxKPI compatibility    BSD layer + the KPI USB engine          |
+| LinuxKPI compatibility    BSD layer + USB URB engine              |
 |   tracked in-tree under linuxkpi/ (BSD-3/Apache/MIT per file)     |
+|   OS surface: lkpi_os POSIX OSAL (ports/posix/)                   |
 |   the USB engine calls lkpi_usb_be_ops down into the backend      |
 +------------------------------------------------------------------+
-| backends                  ports/libusb        ports/usb-cherryusb|
-|   this repository; the stable seam implementation                 |
+| backend                   host/usb_libusb.c                        |
+|   implements the stable seam over libusb-1.0                      |
 +------------------------------------------------------------------+
-| board / controller        BSP repository: CherryUSB -> xHCI/EHCI |
+| host USB stack / radio    RTL8822BU or RTL8821CU USB device        |
 +------------------------------------------------------------------+
 ```
 
-The cases own the output and the phase logic: every post-boot line goes
-through the single timestamped, levelled sink in
-[`LOGGING.md`](LOGGING.md), together with LinuxKPI, hostap and the BSP USB
-glue output.  The wireless stack is genuine
-Linux code; it is not reimplemented here.  The LinuxKPI compatibility layer is the small
-compatibility surface that lets that code exist outside Linux.  The backend is
-the only part that talks to the board's USB stack, and it does so through the
-`lkpi_usb_be_ops` function table.
+The wireless stack is genuine Linux code; it is not reimplemented here.  The
+LinuxKPI layer is the compatibility surface that lets that code exist outside
+Linux.  The backend is the only part that talks to the host's USB stack.
+
+## The OSAL
+
+`ports/posix/lkpi_os.c` implements the OS surface the LinuxKPI layer and the
+host binaries use: threads, mutexes, semaphores, timers, message queues, event
+groups, critical sections and the heap over pthreads, POSIX semaphores and
+POSIX timers.  Ticks are milliseconds.  Logical thread priorities are kept for
+diagnostics but not forced onto the host scheduler.
+
+The host binaries also start a 1 kHz tick thread (`host/host_platform.c`) that
+advances the LinuxKPI jiffies clock and owns the log sink.  The station port's
+upstream OS bottom is upstream wpa_supplicant's POSIX `os_unix.c`; its event
+loop and driver runtime use the same `lkpi_os` synchronization.  The AP port
+uses hostapd's native host OS and eloop.
 
 ## The libusb seam (`lkpi_usb_be_ops`)
 
-The seam lives in the in-tree LinuxKPI layer and is implemented in this
-repository.  It is the one interface a new backend has to provide; a change to
-it is an interface change, not an implementation detail.
+The seam lives in `linuxkpi/include/linux80211/lkpi_usb_backend.h`; the host
+backend that implements it is `host/usb_libusb.c`.  It is the one interface a
+new USB backend has to provide, and a change to it is an interface change.
 
-| Operation | Called from | Context | Contract |
-|---|---|---|---|
-| `submit(urb)` | driver probe / RX re-arm / TX | task, or softirq-style context | queues one URB; returns 0 or a negative errno; completion is delivered later through the done path, never from inside the call |
-| `kill(urb)` | driver teardown, reset | task | cancels an in-flight URB and waits (bounded) for its completion path to finish; must not deadlock with the drain thread |
-| `control(...)` | enumeration, class requests | task | synchronous control transfer; returns the byte count or a negative errno |
-| completion delivery | engine drain thread | the engine's completion thread | the backend hands finished URBs back to the engine, which runs the driver callback; no driver code runs on the interrupt |
-| poll seam (optional) | engine's outstanding-transfer fallback | task | thread-context opportunity to finish a completion the controller never delivered |
+| Operation | Called from | Contract |
+|---|---|---|
+| `submit_urb` | driver probe, RX re-arm, TX | queues one URB; returns 0 or a negative errno; completion is delivered later through the done path, never from inside the call |
+| `kill_urb` | driver teardown, reset | cancels an in-flight URB and waits (bounded) for its completion path to finish; must not deadlock with the drain thread |
+| `control_transfer` | enumeration, class requests | synchronous control transfer; returns the byte count or a negative errno |
+| completion delivery | engine drain thread | the backend hands finished URBs back to the engine, which runs the driver callback; no driver code runs on the interrupt |
+| `poll` (optional) | engine completion fallback | runs the backend's completion path once from the engine's drain thread when an outstanding transfer has not completed within the poll period |
 
-Two consequences that shaped the code:
+The host backend produces the Linux `usb_device`, `usb_interface` and endpoint
+objects from libusb descriptors, claims the Wi-Fi interface of the selected
+adapter and registers it with the engine.  The USB URB engine is
+`linuxkpi/bus/usb.c`.
 
-- **Completion lifetime is asynchronously owned.**  A URB may be cancelled and
-  completed interchangeably; the seam's cleanup rules live in
-  `docs/DESIGN-RULES.md` and the backend's state machine.
-- **The engine's staging geometry matters.**  A transfer buffer that crosses a
-  controller chunk boundary can be split into two transfer descriptors; see the
-  staging alignment symbol in `docs/CONFIGURATION.md`.
+## Control and data paths
 
-The exact operations, their return conventions and the context each may be
-called from are declared in the fetched seam header.  The backend sources are
-the reference implementation:
+**Station.**  `host/main.c` initialises LinuxKPI, probes the selected rtw88 USB
+device through the libusb class hook, then either injects a scan through
+cfg80211's own nl80211 handler chain or starts the in-process wpa_supplicant
+station (`ports/wpa_lkpi/`).  The supplicant's driver glue (`driver_lkpi.c`)
+uses the same in-process cfg80211/nl80211 seam; EAPOL is exchanged through the
+netdev bridge's EAPOL sink.  After association, Ethernet frames between the TAP
+and the in-process `wlan0` go through `host/tap_netdev.c` and
+`ports/netdev/lkpinetif.c`.
 
-- `ports/libusb/lkpi_usb_libusb.c` - seam implementation over the BSP's libusb
-  adapter; the main line.
-- `ports/libusb/lkpi_usbh_libusb.c` - the USB class hook: enumeration, interface
-  claim, building the Linux `usb_device`/`usb_interface`, driver probing.
-- `ports/usb-cherryusb/` - the direct CherryUSB backend (same seam, A/B line).
+**AP.**  `host/ap_main.c` starts the hostapd 2.12 runtime (`ports/hostap/`),
+which owns the AP MLME, keys and station table.  Management frames from
+mac80211 are delivered through the link-time wrappers in
+`ports/hostap_rx_wrap.c`; the AP's Ethernet side is the same TAP bridge.
+Station notifications from mac80211 are forwarded to hostapd through
+`cfg80211_new_sta`/`cfg80211_del_sta_sinfo` wrappers.
+
+**TAP.**  `host/tap_netdev.c` opens the TAP device (Linux `/dev/net/tun`,
+FreeBSD transient `/dev/tap`), runs the reader thread, implements
+`lkpinetif_deliver()` for the receive direction and calls
+`lkpinetif_tx_frame()` for frames the host stack transmits.  The TAP device has
+the radio's MAC address.  DHCP, ARP and IP live in the host network stack; the
+program does not configure the interface.
 
 ## Threads and memory
 
 | Thread / context | Role |
 |---|---|
-| controller interrupt | acknowledges the controller event and hands work to the engine; never runs driver code |
-| engine completion thread | drains completed URBs, runs driver callbacks (including receive re-arm) |
-| TCP/IP thread (lwIP) | the stack's own receive/transmit path |
-| case thread | the image's main state machine and console output |
-| IDLE | the board is expected to be mostly idle outside transfers |
+| host tick thread | advances LinuxKPI jiffies at 1 kHz; logs through the registered sink |
+| USB completion / drain thread | takes completed URBs and runs the driver callbacks |
+| LinuxKPI workers | workqueue, BH and kernel-thread execution created from `lkpi_os` threads |
+| station task | wpa_supplicant's event-driven station and port event loop |
+| AP thread | hostapd's event loop and AP MLME |
+| TAP reader | moves frames from the TAP to the wireless transmit path |
+| main thread | CLI, setup and the diagnostic loop |
 
-The image uses fixed pools, not a general heap, for the receive path: the skb
-pool geometry is a configuration symbol, and the closure/allow-list gates exist
-because the final link must resolve every symbol at build time.  The wireless
-stack's own thread can sleep; the completion thread must not.
+The receive and transmit paths use fixed skb pools in
+`linuxkpi/skbuff/skbuff_pool.c`, sized by the selected profile.  Pool
+allocation refuses rather than growing without bound; the TAP reader applies
+backpressure and retries when the pool reports `-ENOMEM`.
 
 ## Configuration boundary
 
-`Kconfig` describes **this repository's** build and runtime options: backend,
-USB geometry, memory geometry, which case is compiled, and the diagnostic
-instruments.  It does not describe the wireless stack's feature set: that is a
-fixed configuration of the pinned component, carried by
-`manifests/config-mac80211.h`.  The two macro namespaces are disjoint, and
-`tools/build/kconfig-gen.py` refuses a generated header that redefines a name
-from the pinned header.
-
-An image is identified by its profile and the hash of its generated
-configuration; the hash is printed in the boot fingerprint and recorded in
-`build/image-manifest.json` together with the pins and the image sha256.
+`Kconfig` describes this repository's host options: the role (station or AP),
+the USB endpoint depth and the skb pool geometry.  The fixed feature set of the
+imported Linux stack is in `manifests/config-mac80211.h`; the two Kconfig
+namespaces are disjoint.  A profile's generated
+`build/<host-build>/config/<profile>/generated/config.h` is force-included into
+the build; profile values are not passed as command-line macros.
 
 ## Where the pieces live
 
 | Concern | Path |
 |---|---|
-| backend implementations and class hook | `ports/libusb/`, `ports/usb-cherryusb/` |
-| mac80211 netdev to lwIP netif bridge | `ports/netdev/` |
-| FreeRTOS glue (clock, hooks, type compat) | `ports/freertos/` |
-| cases and shared station bring-up | `apps/` |
-| firmware blob generation | `tools/gen-firmware.py` (input fetched by `tools/fetch-firmware.sh`) |
-| closure allow-lists | `manifests/undefined.allow*` |
-| host tests | `tests/host/` |
+| host entry points, TAP bridge, platform tick/log | `host/` |
+| libusb backend | `host/usb_libusb.c` |
+| POSIX OSAL | `ports/posix/` |
+| mac80211 netdev to TAP bridge | `ports/netdev/` |
+| station supplicant port | `ports/wpa_lkpi/`, `third-party/wpa_supplicant/` |
+| AP port | `ports/hostap/`, `third-party/hostapd/` |
+| Linux USB URB engine and LinuxKPI | `linuxkpi/` |
+| GPL used-surface headers | `linuxkpi-gpl/` |
+| cfg80211, mac80211, rtw88 | `linux-wireless/` |
+| fixed stack config, source sets, firmware hashes | `manifests/` |
+| profile generator, gates, firmware fetch | `tools/` |
+| host regression | `tests/host/` |

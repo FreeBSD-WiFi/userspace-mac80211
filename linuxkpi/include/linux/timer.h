@@ -8,7 +8,7 @@
  *         operation on it (timer_setup, mod_timer, the delete family, the pending
  *         query, from_timer) are part of the core contract every file of this face
  *         includes, and their bodies are the core's
- *         (components/linuxkpi/linuxkpi_core.c, on the CMSIS-RTOS2 callout
+ *         (linuxkpi_core.c, through the lkpi_os callout
  *         shell). This header exists because the kernel's own spelling is what its
  *         sources include. Reference for the face shape:
  *         components/linuxkpi/include/linux/usb.h:1-20.

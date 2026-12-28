@@ -7,17 +7,13 @@
  *
  * @design adapter split at the world boundary (lkpinetif_seam.h). This file
  *         sees the driver's world - the net device, the receive hook and
- *         struct sk_buff - and never lwIP's. The classification it owns is
- *         the one the netdev face cannot know: a received frame is either the
- *         supplicant's (EAPOL, handed to the sink the app installs) or the
- *         stack's. The transmit ownership rule is mac80211's: its
- *         ndo_start_xmit consumes the skb on every path, so this adapter
- *         hands the skb over through the egress seam and never frees it again.
- *
- * Shape taken from the reference line (project_linux_wcam/freewificam
- * third-party/lwip/ports/lkpinetif.c at pin 57a7fb13): the skb->data-ETH_HLEN
- * reconstruction, the EAPOL split and the single kfree_skb per path. The
- * census/timing extensions of that file are not carried.
+ *         struct sk_buff - and never the host bridge's. The classification it
+ *         owns is the one the netdev face cannot know: a received frame is
+ *         either the supplicant's (EAPOL, handed to the sink the app
+ *         installs) or the host stack's. The transmit ownership rule is
+ *         mac80211's: its ndo_start_xmit consumes the skb on every path, so
+ *         this adapter hands the skb over through the egress seam and never
+ *         frees it again.
  */
 
 #include <stddef.h>
@@ -144,9 +140,7 @@ lkpi_netdev_rx(struct sk_buff *skb)
 		return;
 	}
 
-	/* Classify by ethertype for the verdict counters: whether a broadcast
-	 * ARP request reaches the stack at all is invisible in lwIP's ARP
-	 * table. */
+	/* Classify by ethertype for the verdict counters. */
 	if (skb->protocol == htons(ETH_P_ARP)) {
 		if (skb->len >= 8) {
 			op = ((unsigned int)skb->data[6] << 8) |
@@ -162,18 +156,12 @@ lkpi_netdev_rx(struct sk_buff *skb)
 		g_diag.rx_other++;
 	}
 
-	/* lwIP takes a whole Ethernet frame, header included. */
+	/* The host bridge takes a whole Ethernet frame, header included. */
 	frame = skb->data - ETH_HLEN;
 	len = (size_t)skb->len + ETH_HLEN;
 	ret = lkpinetif_deliver(frame, len);
-	if (ret == -1)
-		g_diag.rx_no_netif++;
-	else if (ret == -2)
-		g_diag.rx_alloc_fail++;
-	else if (ret == -3)
-		g_diag.rx_post_fail++;
-	else if (ret != 0)
-		g_diag.rx_input_fail++;
+	if (ret != 0)
+		g_diag.rx_deliver_fail++;
 	else
 		g_diag.rx_bytes += (unsigned long)len;
 	kfree_skb(skb);

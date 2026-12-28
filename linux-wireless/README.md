@@ -1,14 +1,12 @@
-# In-tree GPL wireless stack and drivers
+# In-tree GPL wireless stack and driver
 
-This directory is maintained in this repository.  It vendors the Linux
-cfg80211/mac80211 stack and the rtw88 and rtl8189fs drivers that the images
-compile, so the build has no dependency on a Linux kernel source tree or on
-the old `external/linux` fetch.
-
-The imported bytes are from the project's Linux pin
+This directory carries the Linux cfg80211/mac80211 stack and the rtw88 USB
+driver the host build compiles, so the build has no dependency on a Linux kernel
+source tree.  The imported bytes are from the project's Linux pin
 `b98a1dfd4661670b9e16d9c74da43e0389ef7e62` (`v7.3-rc2` fork,
-`github.com/KevinACoder/linux`), taken on 2026-12-16.  They are kept verbatim;
-the files carry their original SPDX headers.
+`github.com/KevinACoder/linux`), taken on 2026-12-16.  They are kept verbatim
+except for the recorded host-port delta below; the files carry their original
+SPDX headers.
 
 ## Scope
 
@@ -16,53 +14,60 @@ the files carry their original SPDX headers.
 |---|---|---:|
 | `net/wireless/` | cfg80211 source directory | 45 |
 | `net/mac80211/` | mac80211 source directory | 96 |
-| `drivers/net/wireless/realtek/rtw88/` | rtw88 driver directory (all chips in the upstream directory; images compile the 8822B/8821C subset in `manifests/rtw88-*.sources`) | 98 |
-| `drivers/net/wireless/realtek/rtl8189fs/` | rtl8189fs driver directory (RTL8188F SDIO FullMAC, ADR-0015; zero-patch pin import; images compile the 131-unit set in `manifests/rtl8189fs.sources`) | 533 |
-| `vendor/rtl8189fs/` | first-party GPL helpers for the 8189 line (`ports/rtos/obs.c`, `ports/rtos/rtl8189fs_diag.h`) and their provenance note (`README.md`); not imported Linux bytes | 3 |
+| `drivers/net/wireless/realtek/rtw88/` | rtw88 driver directory (all chips in the upstream directory; the host build compiles the 8822B/8821C subset in `manifests/rtw88-*.sources`) | 98 |
 | `lib/math/reciprocal_div.c`, `lib/crypto/aes.c`, `lib/crypto/fips-aes.h` | Linux library helpers linked by the GPL archive | 3 |
 | `include/` | the Linux header closure the tracked sources actually include (list: `../manifests/linux-wireless-headers.txt`) | 76 |
 | `COPYING` | GPL-2.0 licence text | 1 |
 
-Only the source files listed in `manifests/linux-wireless.sources` and the
-chip manifest are compiled for the rtw88 line; the 8189 line compiles
-`manifests/rtl8189fs.sources` (131 units) plus the first-party `obs.c` helper
-in the same driver flag world.  The rest of the directory trees is retained
-for upstream fidelity and future enablement.  The 18 additional GPL headers
-that shadow the BSD LinuxKPI face live separately in
-[`../linuxkpi-gpl/`](../linuxkpi-gpl/README.md).
+Only the source files listed in `manifests/linux-wireless.sources` and the two
+chip manifests are compiled; the rest of the directory trees is retained for
+upstream fidelity.  The 18 additional GPL headers that shadow the BSD LinuxKPI
+face live separately in [`../linuxkpi-gpl/`](../linuxkpi-gpl/README.md).
 
-The rtl8189fs driver bytes are imported from the same Linux pin with zero
-patches; its embedded NIC firmware array (20,306 B) travels as part of
-`hal/rtl8188f/hal8188f_fw.c`.  The first-party GPL helper (station group-key
-privacy fixup and diagnostics) lives only in `vendor/rtl8189fs/`; see
-[`vendor/rtl8189fs/README.md`](vendor/rtl8189fs/README.md) for the provenance,
-file counts, digest and include-root/face notes.
+## Host-port deltas
+
+This is the only local delta in the imported tree.  It was explicitly approved
+for the host port on 2026-12-27 and is recorded in
+[`../docs/PATCH-POLICY.md`](../docs/PATCH-POLICY.md).
+
+| File | Symbol | Base import | Local value | Recorded reason |
+|---|---|---|---|---|
+| `drivers/net/wireless/realtek/rtw88/usb.h` | `RTW_USB_MAX_XMITBUF_SZ` | `(1024 * 20)` | `(1024 * 40)` | Host mac80211 A-MSDU frames are multi-kilobyte; a 40 KiB buffer lets the RTL8822B three-descriptor USB aggregator carry three maximum-size A-MSDUs per URB.  The per-chip `usb_tx_agg_desc_num = 3` limit is unchanged. |
+
+The RTL8822B `usb_tx_agg_desc_num` is the hardware parser limit, not a tuning
+ceiling: HalMAC accepts at most three descriptors per bulk transfer.  With the
+500 us host TX hold feeding A-MSDUs to the driver and the buffer raised from
+20 KiB to 32 KiB, the single-stream average rose from 1.22 to 2.36 frames per
+USB TX transfer; the 128-stream counters then measured 2.39 at 32 KiB and 2.45
+at 40 KiB.  On the host station's 5 GHz RTL8822BU path the maximum 15 s
+aggregate upload observed was 234 Mbit/s receiver with 128 TCP streams,
+`--ba-mode always`, the 500 us hold and three descriptors; the 32 KiB and
+40 KiB builds both reached 234 Mbit/s.  The link-limited single-stream result
+stayed around 53-56 Mbit/s and host CPU was not saturated, so the extra buffer
+headroom improves USB batching rather than the AP/TCP-limited peak.  Raw bench
+runs live outside the repository.
 
 ## Licence
 
 The cfg80211/mac80211 sources are GPL-2.0.  The rtw88 files are
-`GPL-2.0 OR BSD-3-Clause` per-file; the images link them against the GPL
-cfg80211/mac80211 code, so the resulting image carries GPL-2.0 obligations.
-The rtl8189fs driver is GPL-2.0 (embedded firmware included), and the
-first-party helpers under `vendor/rtl8189fs/` are GPL-2.0-only by inclusion of
-the vendor headers.  `COPYING` is the GPL-2.0 text.  This directory and
-`linuxkpi-gpl/` are the tracked GPL locations in this repository; see the root
-`LICENSE-BOUNDARY.md` and `tools/check-license.sh`.
+`GPL-2.0 OR BSD-3-Clause` per file; the host binaries link them against the GPL
+cfg80211/mac80211 code, so the resulting binary carries GPL-2.0 obligations.
+`COPYING` is the GPL-2.0 text.  This directory and `linuxkpi-gpl/` are the
+tracked GPL locations in this repository; see the root `LICENSES.md`,
+`docs/LICENSE-BOUNDARY.md` and `tools/check-license.sh`.
 
 ## Updating
 
-1. Materialize the new Linux pin in a scratch tree (or a local reference
-   checkout).
+1. Materialize the new Linux pin in a scratch tree.
 2. Copy the needed source directories, `lib/math/reciprocal_div.c`,
-   `lib/crypto/aes.c`, the closure headers and `COPYING` here;
-   `drivers/net/wireless/realtek/rtl8189fs/` is copied whole and byte-for-byte.
-3. Update the header list (`manifests/linux-wireless-headers.txt`), the source
-   manifests (`linux-wireless.sources`, `rtl8189fs.sources`) and the provenance
-   pin in this README (and `vendor/rtl8189fs/README.md` for the 8189 tree) in
-   one commit.
-4. Run `./make.rtos check-static`, `./make.rtos host-tests` and a representative
-   profile build.  No external tree is consulted by the build.
+   `lib/crypto/aes.c`, the closure headers and `COPYING` here.
+3. Re-evaluate the host-port deltas above against the new pin; reapply each
+   kept delta with fresh bench evidence or remove it with owner approval.
+4. Update the header list (`manifests/linux-wireless-headers.txt`), the source
+   manifests and the provenance pin in this README in one commit.
+5. Run `make check-static` and a host build.  No external tree is consulted by
+   the build.
 
 The frozen source manifest is `../manifests/linux-wireless.sources`; the
-project's clone hook is `tools/check-license.sh` and the documentation index is
+licence gate is `tools/check-license.sh` and the documentation index is
 `../docs/`.

@@ -16,12 +16,9 @@
  *         report the value the code initialized - which is what a diagnostic
  *         reading the record would want.
  *
- *         The GT round set the same variables through insmod's parameter
- *         channel (`rtw_power_mgnt=0 rtw_lps_level=0`); the station case sets
- *         the vendor globals directly before module init, and the face header
- *         (wireless-drivers/rtl8189fs/driver_config.h) states the defaults.
- *         The values are therefore the same two ways; only the channel differs,
- *         and the difference is recorded here rather than hidden in a stub.
+ *         The station path sets the driver globals directly before module
+ *         init; this stub records the values without inventing a runtime
+ *         parameter channel.
  *
  * @date    13.11.2026
  */

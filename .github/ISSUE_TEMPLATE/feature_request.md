@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: A new image, lever, board or documented capability
+about: A new host capability, profile option, adapter support or documented behaviour
 title: ''
 labels: enhancement
 assignees: ''
@@ -10,20 +10,20 @@ assignees: ''
 
 ## Why the current tree cannot do it
 
-<!-- Which layer would change: profile/defconfig, a case under apps/, a port
-under ports/, a build gate, or documentation? -->
+<!-- Which layer would change: Kconfig/profile, host/, ports/, a gate under
+tools/, or documentation? -->
 
 ## Acceptance
 
 <!-- What would make this "done"?  Prefer a checkable statement: which gate,
-which profile, which measured arm.  Board requirements must name the bench and
-the comparison. -->
+which host profile, which host regression or which measured bench result.
+Hardware requirements must name the adapter, the peer and the comparison. -->
 
 ## Alternatives considered
 
 ## Boundary check
 
 - [ ] The change does not commit GPL sources, GPL headers, vendor firmware or
-      lab credentials (`LICENSES.md`).
-- [ ] The change can be expressed as a profile/defconfig or a documented
-      default, not as a command-line lever.
+      credentials (`LICENSES.md`).
+- [ ] The change is expressed in Kconfig/a profile defconfig or a documented
+      default, not as a profile configuration on the command line.

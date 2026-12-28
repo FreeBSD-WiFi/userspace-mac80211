@@ -32,7 +32,7 @@
  * lkpi_sighandler_t with a different spelling (a function type, not a pointer). */
 typedef void			lkpi_signalfn_t(int);
 typedef lkpi_signalfn_t __user	*lkpi_sighandler_t;
-/* keep the interface's own spelling on targets whose libc does not own it */
+/* keep the interface's own spelling on hosts whose libc does not own it */
 #if !defined(__FreeBSD__)
 typedef lkpi_sighandler_t	__sighandler_t;
 #endif

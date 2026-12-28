@@ -1,10 +1,10 @@
 # Frozen compiled GPL source list for the in-tree linux-wireless/ import.
 # Provenance: Linux pin b98a1dfd4661 (see linux-wireless/README.md).
 #
-# Paths are relative to the wifi-stack-rtos root. The list is the
-# liblinux80211 stack set (18 cfg80211 + 44 mac80211) plus the rtw88
-# 8822BU USB closure (20). The KPI/ports objects are built by make kpi;
-# the control shim linuxkpi_nl80211_probe.c is a KPI object.
+# Paths are relative to the repository root.  The list is the liblinux80211
+# stack set (18 cfg80211 + 44 mac80211) plus the rtw88 common USB core (20).
+# The chip-specific rtw88 files are listed in rtw88-8822b.sources and
+# rtw88-8821c.sources; host/Makefile compiles this list with both chip lists.
 
 # cfg80211 (GPL-2.0)
 linux-wireless/net/wireless/core.c

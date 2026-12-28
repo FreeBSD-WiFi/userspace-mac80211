@@ -6,10 +6,9 @@
  *          counters and the platform hooks that face declares.
  *
  * @design static dual pool, hand-out by a state scan - the pool geometry, the
- *         refcounted linear buffers and the oversize fallback follow the fact source
- *         (components/skbuff/freertos/freertos_skbuff.c:10-137 builds the fixed arrays
- *         and the per-slot reference count, :143-263 is allocation and release, and
- *         :654-690 is the clone that shares a payload). The object lifetime
+ *         refcounted linear buffers and the oversize fallback follow the fixed
+ *         array and per-slot reference-count shape the contract records in
+ *         skbuff/PROVENANCE.md.  The object lifetime
  *         bookkeeping (the release marker on the header, the tombstone ring for
  *         heap-backed headers, the named counters) is the contract this project froze
  *         in the harness double it ships
@@ -21,9 +20,8 @@
  *         already name every free slot - a second linkage could only disagree with
  *         them - and the lowest-index policy is the one the contract cells froze.
  *         Critical sections are the platform hooks the face declares
- *         (skbuff_pool.h:124-133); on the target they are the port's interrupt-mask
- *         sections (os/cmsis2/cmsis2_ext.h:38-41), the same sections the linuxkpi
- *         spinlocks take (linuxkpi_core.c:386-409). The public queue operations take
+ *         (skbuff_pool.h:124-133); they use the same linuxkpi spinlock path as
+ *         the rest of the stack. The public queue operations take
  *         the queue's own lock, as the face requires (linuxkpi_core.h:1811-1817); the
  *         raw `__` forms are the caller-locks contract and take nothing.
  * @date    08.10.2026
@@ -47,10 +45,11 @@
  * drops the caller with --gc-sections. */
 unsigned int ieee80211_hdrlen(__le16 fc);
 
-/* the target's critical-section and heap entry points (the facade); a host build
- * defines LKPI_SKB_POOL_NO_TARGET_HOOKS and supplies the hooks itself */
-#ifndef LKPI_SKB_POOL_NO_TARGET_HOOKS
-#include "os/cmsis2/cmsis2.h"
+/* platform hooks (critical section, heap, logging and page release): the
+ * default definitions live at the bottom of this file.  A harness that
+ * supplies its own definitions defines LKPI_SKB_POOL_NO_DEFAULT_HOOKS. */
+#ifndef LKPI_SKB_POOL_NO_DEFAULT_HOOKS
+#include "lkpi_os.h"
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -305,10 +304,12 @@ static void tomb_add(uintptr_t p)
 }
 
 /*
- * The structural invariant of a geometry-op target (skbuff_pool.h:14: offset-style
- * tail/end; the geometry entry points apply to the linear area, and a buffer whose
- * frame continues into fragments is refused below by its nonzero data_len): the
- * head, data and tail pointers are ordered and inside the slot.
+ * The structural invariant of a wholly linear geometry target
+ * (skbuff_pool.h:14: offset-style tail/end): the head, data and tail pointers
+ * are ordered and inside the slot.  The geometry entry points themselves also
+ * accept a validated frag_list A-MSDU head via write_geom_ok() below; callers
+ * that reallocate the linear buffer (pskb_expand_head) still use this stricter
+ * linear check.
  *
  * The payload length is deliberately NOT part of it. The interface maintains no
  * such relation - its own operations only need tailroom and pointer order - and the
@@ -332,6 +333,34 @@ static int geom_ok(const struct sk_buff *skb)
 	if (skb->data_len != 0)
 		return 0;
 	return 1;
+}
+
+static int frag_list_ok(const struct sk_buff *skb);
+
+/*
+ * Geometry entry points (put/push/reserve) may run on an A-MSDU head:
+ * mac80211 aggregates subframes into frag_list while keeping the 802.11
+ * header in the linear area.  CCMP then pushes the crypto header and puts
+ * the MIC in that linear area.  Linux allows this on non-linear skbs, so
+ * accept a validated frag_list head while still refusing page fragments and
+ * malformed chains.  The linear pointer bounds remain required.
+ */
+static int write_geom_ok(const struct sk_buff *skb)
+{
+	uintptr_t off;
+
+	if (geom_ok(skb))
+		return 1;
+	if (skb->head == NULL || skb->data == NULL)
+		return 0;
+	if ((uintptr_t)skb->data < (uintptr_t)skb->head)
+		return 0;
+	off = (uintptr_t)skb->data - (uintptr_t)skb->head;
+	if (off > skb->tail || skb->tail > skb->end)
+		return 0;
+	if (skb->data_len == 0 || skb->data_len > skb->len)
+		return 0;
+	return frag_list_ok(skb);
 }
 
 /*
@@ -363,9 +392,9 @@ static int write_target(struct sk_buff *skb)
 		lkpi_spl_log("geometry op on a pointer outside the pool refused");
 		return 0;
 	}
-	if (!geom_ok(skb)) {
+	if (!write_geom_ok(skb)) {
 		geo_bad++;
-		lkpi_spl_log("geometry op on an object whose pre-state breaks the linear invariant refused");
+		lkpi_spl_log("geometry op on an object whose pre-state fails the geometry invariant refused");
 		return 0;
 	}
 	return 1;
@@ -411,9 +440,9 @@ static void frag_pages_release(struct sk_buff *skb)
 	if (sh->nr_frags == 0)
 		return;
 	/*
-	 * No compiled caller in this image attaches page fragments to an skb:
-	 * the 8189FS full-MAC receive path copies into linear buffers, and the
-	 * mac80211 fragment helper is not on its path.  A non-zero count here is
+	 * No compiled caller in this build attaches page fragments to an skb:
+	 * the receive path copies into linear buffers, and the mac80211 fragment
+	 * helper is not on its path.  A non-zero count here is
 	 * therefore stale or corrupt metadata, and the page pointers in it are
 	 * not safe to dereference (the TCP-down panic was put_page() on one).
 	 * Name the object and drop the fragment accounting instead of faulting;
@@ -1212,9 +1241,8 @@ out:
  * interface's body copies from the linear area and then walks the fragment
  * list, answering -EFAULT when the range does not fit. This port's page-frag
  * entries ride the buffer's own shared record and its A-MSDU subframes ride
- * frag_list; the walk below covers both after the linear part. The vendored
- * transmit path reads a management frame's bytes through this
- * (third-party/rtl8189fs/os_dep/linux/xmit_linux.c:46).
+ * frag_list; the walk below covers both after the linear part. The transmit
+ * path reads a management frame's bytes through this.
  */
 int skb_copy_bits(const struct sk_buff *skb, int offset, void *to, int len)
 {
@@ -2344,15 +2372,15 @@ out:
 }
 
 /* ------------------------------------------------------------------ */
-/* platform hooks (target build; a host build supplies its own)        */
+/* platform hooks (default definitions)                                */
 /* ------------------------------------------------------------------ */
 
-#ifndef LKPI_SKB_POOL_NO_TARGET_HOOKS
+#ifndef LKPI_SKB_POOL_NO_DEFAULT_HOOKS
 /*
- * The skb pool has its own lock.  It used to share osCriticalEnter() with
- * every other KPI lock, so a TAP transmit, a USB completion and a mac80211
- * queue operation all serialized against each other.  Keep the pool's own
- * spinlock separate; zero is its unlocked initial state.
+ * The skb pool has its own lock.  A shared process-wide critical section would
+ * serialize a TAP transmit, a USB completion and a mac80211 queue operation
+ * against each other.  Keep the pool's own spinlock separate; zero is its
+ * unlocked initial state.
  */
 static spinlock_t lkpi_spl_lock;
 
@@ -2380,12 +2408,12 @@ void lkpi_spl_log(const char *fmt, ...)
 
 void *lkpi_spl_malloc(unsigned int size)
 {
-	return osMemoryAlloc(size != 0 ? size : 1u);
+	return lkpi_os_alloc(size != 0 ? size : 1u);
 }
 
 void lkpi_spl_free(void *p)
 {
-	osMemoryFree(p);
+	lkpi_os_free(p);
 }
 
 /*
@@ -2407,7 +2435,7 @@ __attribute__((weak)) void lkpi_spl_page_put(struct page *page)
 	}
 	(void)page;
 }
-#endif /* LKPI_SKB_POOL_NO_TARGET_HOOKS */
+#endif /* LKPI_SKB_POOL_NO_DEFAULT_HOOKS */
 
 /* ------------------------------------------------------------------ */
 /* sk_buff header accessors (the interface declares them in skbuff.h)  */

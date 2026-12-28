@@ -1,0 +1,12 @@
+# Host userspace AP (wifi-host-ap): the same in-process wireless stack as the
+# station, with upstream hostapd 2.12 owning the AP MLME.  Open and
+# WPA2-PSK/CCMP are selected at run time by the CLI.
+
+# --- role ------------------------------------------------------------------
+CONFIG_HOST_ROLE_AP=y
+
+# --- USB geometry ----------------------------------------------------------
+CONFIG_USB_EP_DEPTH_2=y
+
+# --- memory geometry -------------------------------------------------------
+CONFIG_SKB_POOL_BIG=y

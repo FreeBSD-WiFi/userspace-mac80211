@@ -15,8 +15,8 @@
  * so on this port every failed copy leaks the original transmit frame.  The
  * face's skb_cloned() is deliberately conservative (it always answers
  * "shared"), which means every egress frame takes the copy branch and only
- * needs the copy to fail once under pool pressure.  The board measured the
- * consequence on 2026-12-10: 68 transmit frames allocated by the egress seam
+ * needs the copy to fail once under pool pressure.  An earlier measurement on
+ * 2026-12-10 found the consequence: 68 transmit frames allocated by the egress seam
  * (lkpi_netdev_xmit) were live, on no queue, never released, and the pool
  * they filled then refused the receive path's 32 KB buffers and every later
  * transmit frame - the data plane stopped at the phase transition.
@@ -26,13 +26,13 @@
  * first-party shim directory (first on the GPL include path, ahead of the
  * face), and no KPI or BSD-face translation unit sees it.
  */
-#ifndef RK3568_GPL_SHIM_LINUX_SKBUFF_H
-#define RK3568_GPL_SHIM_LINUX_SKBUFF_H
+#ifndef WIFI_GPL_SHIM_LINUX_SKBUFF_H
+#define WIFI_GPL_SHIM_LINUX_SKBUFF_H
 
 #include_next <linux/skbuff.h>
 
 static inline __attribute__((__always_inline__)) struct sk_buff *
-rk3568_skb_share_check(struct sk_buff *skb, gfp_t pri)
+wifi_skb_share_check(struct sk_buff *skb, gfp_t pri)
 {
 	struct sk_buff *n;
 
@@ -49,6 +49,6 @@ rk3568_skb_share_check(struct sk_buff *skb, gfp_t pri)
 	return n;
 }
 
-#define skb_share_check(skb, pri)	rk3568_skb_share_check((skb), (pri))
+#define skb_share_check(skb, pri)	wifi_skb_share_check((skb), (pri))
 
-#endif /* RK3568_GPL_SHIM_LINUX_SKBUFF_H */
+#endif /* WIFI_GPL_SHIM_LINUX_SKBUFF_H */

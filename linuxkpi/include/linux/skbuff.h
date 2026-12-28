@@ -139,9 +139,8 @@ skb_tail_pointer(const struct sk_buff *skb)
  * (skb_reset_tail_pointer, the contract header's), so skb_tail_pointer() answers
  * data + offset whatever headroom the buffer carries. Getting this wrong is not a
  * cosmetic slip - a buffer with headroom then reports a tail short by exactly that
- * headroom, and a driver that bounds a frame against the tail (the vendored SDIO
- * receive path does, hal/rtl8188f/sdio/sdio_ops.c:1367-1381) rejects frames that
- * reach the end of their buffer.
+ * headroom, and a driver that bounds a frame against the tail rejects frames
+ * that reach the end of their buffer.
  *
  * The payload length follows here, where the interface leaves it alone: this port's
  * pool enforces "the tail covers headroom plus payload" on every geometry operation
@@ -490,10 +489,9 @@ void skb_add_rx_frag(struct sk_buff *skb, int i, struct page *page, int off,
  * skb_copy_header adds the GSO fields after it.
  *
  * The caller this face was grown for allocates the target for the same frame and
- * copies the bytes itself (rtw88/sdio.c:1021 allocates one buffer per packet
- * inside a multi-packet receive window, :1028 copies the header, :1029 the
- * payload), so the operation is exactly "make this new descriptor describe the
- * same frame": the payload pointers stay the allocation's, the metadata travels.
+ * copies the bytes itself, so the operation is exactly "make this new descriptor
+ * describe the same frame": the payload pointers stay the allocation's, the
+ * metadata travels.
  *
  * The interface's other members have no counterpart in this record - tstamp,
  * dst, secpath, nfct, vlan, mark and the xfrm state are not carried by it, so

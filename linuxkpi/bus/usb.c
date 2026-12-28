@@ -2,12 +2,10 @@
 /*
  * linuxkpi_usb - the Linux USB host API over a narrow backend seam.
  *
- * The engine is the in-tree linuxkpi USB layer (a FreeBSD-shape port of
- * sys/compat/linuxkpi/common/src/linux_usb.c, board-proven through the
- * wireless driver round).  It hands transfers to its controller through
- * lkpi_usb_backend.h only: submit, kill, a synchronous control transfer.  The
- * host mock suite plugs a synthetic controller and a scripted device behind
- * that seam; the target build maps it onto the production controller driver.
+ * The engine is the in-tree linuxkpi USB layer (ported from
+ * sys/compat/linuxkpi/common/src/linux_usb.c).  It hands transfers to its
+ * backend through lkpi_usb_backend.h only: submit, kill, a synchronous
+ * control transfer.  The host build's backend is host/usb_libusb.c.
  *
  * Contract notes (all load-bearing, unchanged):
  *   - urb completions arrive from the controller's completion context; they
@@ -25,13 +23,10 @@
  *     and a freed-pointer ring, so a double free or a write through a freed
  *     urb is named and refused instead of corrupting memory (lkpi_usb_mem_*).
  *
- * The diagnostics surface of the board line (capture ring, endpoint ledger,
- * wedge report, vendor-specific knobs) is not part of this build: its
- * consumers live on the board.  What a test observes here is the seam's own
- * counters and the controller model's capture, which is the same separation
- * the container's segment map draws.
+ * Diagnostics are the engine's own counters, the live-urb registry and the
+ * capture ring, available to the host CLI and tests.
  */
-#include "os/cmsis2/cmsis2.h"	/* OS primitives: threads, semaphores, the
+#include "lkpi_os.h"	/* OS primitives: threads, semaphores, the
 				 * critical-section extension */
 #include "linuxkpi_core.h"
 
@@ -40,7 +35,6 @@
 #include "linuxkpi_usb.h"
 #include "lkpi_rxtrace.h"
 #include "lkpi_census.h"
-#include "lkpi_tcp_trace.h"
 
 /* ------------------------------------------------------------------ */
 /* DMA staging hook (passthrough)                                      */
@@ -83,8 +77,7 @@ lkpi_usb_stage_put(struct urb *urb)
 }
 
 /* ------------------------------------------------------------------ */
-/* driver registry (the RTOS shells register explicitly; the Linux shell
- * rides the kernel's own module_usb_driver)                           */
+/* driver registry (the host drivers register through module_usb_driver) */
 /* ------------------------------------------------------------------ */
 
 #define	LKPI_USB_DRIVERS_MAX	4
@@ -251,7 +244,7 @@ struct lkpi_usb_slot {
 #endif
 
 struct lkpi_usb_ep {
-	spinlock_t		lock;	/* DAIF pair: queue/cur/state/stats */
+	spinlock_t		lock;	/* protects queue/cur/state/stats */
 	void			*key;	/* backend endpoint (or &hport->ep0) */
 	u8			ep_addr;
 #if LKPI_USB_EP_DEPTH == 1
@@ -661,9 +654,9 @@ lkpi_ep_find(void *key, bool alloc)
  */
 static struct lkpi_usb_ep *lkpi_usb_done_head;
 static struct lkpi_usb_ep *lkpi_usb_done_tail;
-static osSemaphoreId_t lkpi_usb_done_sem;
+static lkpi_os_sem_t lkpi_usb_done_sem;
 static bool lkpi_usb_done_ready;
-static osThreadId_t lkpi_usb_drain_thread;
+static lkpi_os_thread_t lkpi_usb_drain_thread;
 
 /*
  * Observation only (CONFIG_LKPI_USB_OBS, the net_watch image): which stage of
@@ -694,14 +687,14 @@ lkpi_usb_drain_state(void)
 {
 	if (lkpi_usb_drain_thread == NULL)
 		return 0;
-	switch (osThreadGetState(lkpi_usb_drain_thread)) {
-	case osThreadRunning:
+	switch (lkpi_os_thread_state(lkpi_usb_drain_thread)) {
+	case LKPI_OS_THREAD_RUNNING:
 		return 1;
-	case osThreadReady:
+	case LKPI_OS_THREAD_READY:
 		return 2;
-	case osThreadBlocked:
+	case LKPI_OS_THREAD_BLOCKED:
 		return 3;
-	case osThreadTerminated:
+	case LKPI_OS_THREAD_TERMINATED:
 		return 4;
 	default:
 		return 5;
@@ -731,10 +724,8 @@ lkpi_usb_drain_done_count(void)
  * the value this engine has always used; the knob exists so a measurement can
  * move it without a rebuild and compare the two in one boot.
  *
- * The unit is the same band lwIP's threads are configured in: band*8 is the
- * CMSIS priority value (third-party/lwip/ports/sys_arch.c's sys_arch_prio_to_cmsis does the
- * same mapping), so band 3 is osPriorityNormal and band 5 is where the TCP/IP
- * thread runs.
+ * The unit is the priority band the OSAL exposes: band*8 is the lkpi_os
+ * priority value, so band 3 is LKPI_OS_PRIORITY_NORMAL.
  */
 static unsigned int lkpi_usb_drain_band = 3u;
 
@@ -748,8 +739,8 @@ lkpi_usb_drain_prio_band_set(unsigned int band)
 		band = 7u;
 	lkpi_usb_drain_band = band;
 	if (lkpi_usb_drain_thread != NULL)
-		(void)osThreadSetPriority(lkpi_usb_drain_thread,
-		    (osPriority_t)(band * 8u));
+		(void)lkpi_os_thread_set_priority(lkpi_usb_drain_thread,
+		    (lkpi_os_priority_t)(band * 8u));
 }
 
 unsigned int
@@ -869,21 +860,6 @@ static spinlock_t lkpi_usb_done_lock;
  * slot twice while the endpoint's next claim is still refused by the
  * done_urb check in lkpi_usb_kick.
  */
-/*
- * Wake the drain thread from whichever context produced the completion.  On
- * the PCIe/xHCI port the completion runs in a threaded IRQ, so the CMSIS
- * semaphore give is legal; on a DWC2 hard-IRQ port it is not (FreeRTOS wants
- * xSemaphoreGiveFromISR, and the plain give corrupts the scheduler state - the
- * the STM32F429 data-plane wedge).  The platform therefore overrides this weak default.
- */
-void lkpi_usb_done_wake(osSemaphoreId_t sem) __attribute__((weak));
-
-void
-lkpi_usb_done_wake(osSemaphoreId_t sem)
-{
-	(void)osSemaphoreRelease(sem);
-}
-
 #if LKPI_USB_EP_DEPTH > 1
 /*
  * Append one result to the endpoint's done ring; the caller holds ep->lock and
@@ -945,7 +921,7 @@ lkpi_usb_done_list_add(struct lkpi_usb_ep *ep)
 	lkpi_usb_done_tail = ep;
 	ep->done_listed = true;
 	lkpi_spin_unlock_irqrestore(&lkpi_usb_done_lock, flags);
-	lkpi_usb_done_wake(lkpi_usb_done_sem);
+	(void)lkpi_os_sem_release(lkpi_usb_done_sem);
 }
 
 #if LKPI_USB_EP_DEPTH == 1
@@ -1183,7 +1159,7 @@ lkpi_usb_drain_one(struct lkpi_usb_ep *ep)
 	/* Pipeline the endpoint: hand the next queued urb to the HC BEFORE the
 	 * driver callback runs, so the device keeps receiving while this
 	 * completion is being processed.  The endpoint is otherwise left
-	 * unarmed for the whole callback (parse, bridge, crypto, lwIP), which
+	 * unarmed for the whole callback (parse, bridge, crypto, host egress), which
 	 * is the interval a bulk-in stream spends waiting for the host to come
 	 * back rather than for the device to have data.
 	 *
@@ -1199,18 +1175,6 @@ lkpi_usb_drain_one(struct lkpi_usb_ep *ep)
 	 * arm and the submit, which is what the host spends before the device can
 	 * be handed work again */
 	lkpi_census_histo_add(&lkpi_usb_census.kick, lkpi_census_now_ns() - t_drain);
-#endif
-
-#if LKPI_TCP_TRACE_ENABLED
-	/*
-	 * The acknowledgement path's first boundary: the transport says the
-	 * transfer is complete now, and the driver's receive callback runs under
-	 * this stamp. Receive completions only - the transmit endpoint completes
-	 * through the same drain and would overwrite it before the callback reads
-	 * it.
-	 */
-	if (ep->ep_addr != 0 && usb_pipein(urb->pipe))
-		lkpi_tcp_trace_usb_done(lkpi_census_now_ns());
 #endif
 
 	if (lkpi_usb_poll_fresh) {
@@ -1265,16 +1229,11 @@ static void lkpi_usb_drain_thread_entry(void *arg);
 /* the lost-interrupt compensation                                    */
 /* ------------------------------------------------------------------ */
 /*
- * The DWC3 host controllers on this board were measured leaving a transfer
- * event in the event ring with EINT asserted, INTE set and the interrupt line
- * never reaching the CPU: usbsts=EINT, usbcmd=RS|INTE, iman IP clear, the
- * consumer entry fresh, the IRQ count frozen - and every endpoint on that bus
- * stalled from that instant (an early board round, four boots,
- * a thread-context drain then recovered the cell).  Nothing in the engine can
- * see a controller, so the wait below is bounded while a transfer is actually
- * outstanding and the backend gets a chance to run its own drain; an idle port
- * keeps the infinite wait, and the fallback costs one poll period when the
- * line really is lost.
+ * A host controller can leave a transfer event pending without delivering its
+ * interrupt.  Nothing in the engine can see a controller, so the wait below is
+ * bounded while a transfer is actually outstanding and the backend gets a
+ * chance to run its own drain; an idle port keeps the infinite wait, and the
+ * fallback costs one poll period when the event really was lost.
  */
 #ifndef LKPI_USB_POLL_MS
 #define LKPI_USB_POLL_MS	20u
@@ -1378,15 +1337,15 @@ lkpi_usb_drain_thread_entry(void *arg)
 {
 	(void)arg;
 	for (;;) {
-		osStatus_t st;
-		u32 wait = osWaitForever;
+		lkpi_os_status_t st;
+		u32 wait = LKPI_OS_WAIT_FOREVER;
 
 		LKPI_USB_OBS_PHASE(1);	/* parked on the done semaphore */
 		if (LKPI_USB_POLL_MS > 0u &&
 		    (lkpi_usb_any_armed() || lkpi_usb_done_head != NULL))
 			wait = LKPI_USB_POLL_MS;
-		st = osSemaphoreAcquire(lkpi_usb_done_sem, wait);
-		if (st == osErrorTimeout) {
+		st = lkpi_os_sem_acquire(lkpi_usb_done_sem, wait);
+		if (st == LKPI_OS_ERROR_TIMEOUT) {
 			/* no completion for one poll period while a transfer
 			 * is in flight: let the backend look at its own
 			 * controller (a lost event interrupt shows up here) */
@@ -2091,8 +2050,8 @@ static void lkpi_usb_kill_quiesce(struct urb *urb);
  * Embedded urbs. A driver is allowed to put `struct urb` inside a container of
  * its own, initialise it with usb_init_urb() and release it with usb_free_urb()
  * - Linux's kref contract makes both calls lawful for such an urb, and the
- * RTOS-family drivers use exactly that shape for their TX/RX urb pools (the
- * first consumer embeds 96). Those urbs were never handed out by the seam's
+ * rtw88 drivers use exactly that shape for their TX/RX urb pools. Those urbs
+ * were never handed out by the seam's
  * allocator, so they live in their own birth registry: usb_init_urb() records
  * the address, usb_free_urb() releases the container through kfree() - the same
  * call Linux's urb_destroy makes - and a pointer in neither registry is still a
@@ -2616,16 +2575,6 @@ usb_submit_urb(struct urb *urb, gfp_t mem_flags)
 			    __builtin_return_address(0));
 		return -ENODEV;
 	}
-#if LKPI_TCP_TRACE_ENABLED
-	/*
-	 * The transmit handoff's far end: a bulk-out transfer reaching the engine
-	 * has crossed etharp, the bridge's encap and crypto, the driver's
-	 * descriptor build and this queue. The previous round measured only the
-	 * seam inside that span.
-	 */
-	if (type == USB_ENDPOINT_XFER_BULK && usb_pipeout(urb->pipe))
-		lkpi_tcp_trace_tx_submit(lkpi_census_now_ns());
-#endif
 	if (!async) {
 		/* the sync lane: the backend's blocking shape.  The transfer
 		 * took and released backend resources (the controller's pools
@@ -3287,26 +3236,25 @@ lkpi_usb_be_control_transfer(struct lkpi_usb_be_hubport *port,
 void
 lkpi_usb_start(void)
 {
-	osThreadAttr_t attr = { 0 };
+	lkpi_os_thread_attr_t attr = { 0 };
 
 	if (lkpi_usb_done_ready)
 		return;
 	lkpi_mutex_init(&lkpi_usb_ctrl_mtx);
-	lkpi_usb_done_sem = osSemaphoreNew(1u, 0u, NULL);
+	lkpi_usb_done_sem = lkpi_os_sem_new(1u, 0u, NULL);
 	/* the drain thread runs the driver completion callbacks; its
 	 * priority sits below the submitter's so a driver callback cannot
 	 * starve the context that queued the work.
 	 *
-	 * The stack is sized from a measured overflow, not a guess: at 16 KiB
-	 * the ThreadX stack check fired on the board under the wireless rx
-	 * path (driver completion -> net80211 input -> event deep copy ->
-	 * debug line), 379 bytes short. 32 KiB is that measurement doubled,
-	 * which also covers the tx-completion and resubmit chains that share
-	 * this thread. */
+	 * The stack size is sized from a measured overflow, not a guess: at
+	 * 16 KiB a stack check fired under the wireless receive path (driver
+	 * completion -> net80211 input -> event deep copy -> debug line), 379
+	 * bytes short. 32 KiB is that measurement doubled, which also covers
+	 * the tx-completion and resubmit chains that share this thread. */
 	attr.name = "lkpi_usb_drain";
 	attr.stack_size = 32768u;
-	attr.priority = (osPriority_t)(lkpi_usb_drain_band * 8u);
-	lkpi_usb_drain_thread = osThreadNew(lkpi_usb_drain_thread_entry, NULL,
+	attr.priority = (lkpi_os_priority_t)(lkpi_usb_drain_band * 8u);
+	lkpi_usb_drain_thread = lkpi_os_thread_new(lkpi_usb_drain_thread_entry, NULL,
 	    &attr);
 	if (lkpi_usb_drain_thread == NULL) {
 		lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: cannot start the drain thread\n");

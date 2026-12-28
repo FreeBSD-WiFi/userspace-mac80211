@@ -9,7 +9,7 @@
  * stack and the drivers compile against; this header is only the component's
  * own small surface.  The OS, bus and network seams are the headers beside
  * this one: linux80211/net.h (egress, draft), linux80211/lkpi_*_backend.h
- * (the bus backends), and the CMSIS-RTOS2 facade the OS port supplies.
+ * (the USB backend), and the lkpi_os POSIX OSAL the host port supplies.
  */
 
 #ifndef LINUX80211_H

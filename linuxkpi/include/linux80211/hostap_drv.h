@@ -5,7 +5,7 @@
  *          world: plain C types only, so one translation unit can hold the
  *          hostapd driver_ops table and another the nl80211 calls.
  *
- * The imported hostapd tree (third-party/wpa_supplicant-rtos) has its own namespace
+ * The imported hostapd tree (third-party/hostapd) has its own namespace
  * (struct ieee80211_hdr, WLAN_EID_*, hostapd structs).  The port's Linux face
  * (net/cfg80211.h, net/mac80211.h) defines the same names differently, so the
  * two must never meet in one translation unit.  This header is the only
@@ -118,6 +118,7 @@ int lkpi_hostap_drv_modes(struct lkpi_hostap_mode *modes, int max_modes);
 int lkpi_hostap_drv_chan_of(unsigned int freq_mhz);
 
 int lkpi_hostap_drv_set_ap(const struct lkpi_hostap_ap_params *params);
+int lkpi_hostap_drv_stop_ap(void);
 int lkpi_hostap_drv_send_mlme(const void *frame, size_t len, int noack);
 int lkpi_hostap_drv_sta_add(const struct lkpi_hostap_sta_add *sta);
 int lkpi_hostap_drv_sta_del(const unsigned char *addr);

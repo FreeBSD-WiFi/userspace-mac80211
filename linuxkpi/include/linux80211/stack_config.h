@@ -3,11 +3,10 @@
  * @file    linux80211/stack_config.h
  * @brief   The configuration face of the imported mac80211/cfg80211 tree.
  *
- * @design The kernel builds these translation units only for the features its
- *         Kconfig selects, so the feature macros are part of the source set's
- *         contract, not an accident of the image profile.  This header states
- *         them once, for the S0 compile and for the future stack build; it is
- *         force-included (`-include`) so every unit sees the same answers.
+ * @design The imported source set is the feature set, so these macros are
+ *         part of the source set's contract, not an accident of the host
+ *         profile.  This header states them once and is force-included
+ *         (`-include`) so every unit sees the same answers.
  *
  *         The imported TU set is the feature set: mac80211's mesh, debugfs,
  *         LED and PM units are not in `sources.mk`, so those symbols stay
@@ -27,7 +26,6 @@
  * collided with the stub (S0 run-40).  These two are the stack's own identity
  * and follow the image selection; S0/S1 add CONFIG_LIBLINUX80211_S0 through
  * their own face header because the inventory measures the whole tree, not
- * one image (tools/build/s0_face.h).
  */
 #if CONFIG_LIBLINUX80211_CFG80211 || CONFIG_LIBLINUX80211_S0
 #define CONFIG_CFG80211				1

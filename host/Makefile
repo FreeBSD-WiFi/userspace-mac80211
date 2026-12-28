@@ -2,17 +2,16 @@
 #
 # Host build of the real cfg80211/mac80211/rtw88 stack.
 #
-# The imported stack is the same source set the RTOS images compile; this
-# target only swaps the OS/transport below it.  It is deliberately separate
-# from the image Makefile: the image path stays BSP-coupled and byte-checked,
-# while this one is a normal hosted ELF.
+# Two normal hosted ELFs share the common LinuxKPI/mac80211/rtw88 and USB/TAP
+# objects:
+#   wifi-host      station, upstream wpa_supplicant 2.12 + ports/wpa_lkpi/
+#   wifi-host-ap   AP,      upstream hostapd 2.12 + ports/hostap/
 #
-# Two host targets share this file:
-#   Linux x86_64   (reference; /dev/net/tun + libusb-1.0)
-#   FreeBSD amd64  (validated on 15.1-RELEASE; /dev/tap + base libusb)
+# Both use the first-party POSIX OSAL in ports/posix/ and the libusb backend in
+# host/usb_libusb.c.  `make -C host` builds both roles; `make -C host station`
+# and `make -C host ap` build one.
 
 ROOT		:= $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
-PROFILE		?= rk3568-8822bu-join-host
 CC		?= cc
 LD		:= $(CC)
 PYTHON		?= python3
@@ -20,16 +19,45 @@ OPT		?= -O2
 UNAME_S		:= $(shell uname -s)
 
 ifeq ($(UNAME_S),FreeBSD)
-BUILD		?= $(ROOT)/build/freebsd-host
+HOST_BUILD_BASE	?= $(ROOT)/build/freebsd-host
 TARGET_TAP_SRC	:= host/tap_freebsd.c
 TARGET_LDFLAGS	:=
 TARGET_LIBS	:= -lrt
 else
-BUILD		?= $(ROOT)/build/linux-host
+HOST_BUILD_BASE	?= $(ROOT)/build/linux-host
 TARGET_TAP_SRC	:= host/tap_linux.c
 TARGET_LDFLAGS	:= -no-pie
 TARGET_LIBS	:=
 endif
+
+STATION_PROFILE	?= host-sta
+AP_PROFILE	?= host-ap
+BUILD_STATION	?= $(HOST_BUILD_BASE)
+BUILD_AP	?= $(HOST_BUILD_BASE)-ap
+ROLE		?=
+
+ifeq ($(ROLE),)
+.PHONY: all station ap clean
+all: station ap
+station:
+	+$(MAKE) --no-print-directory ROLE=station \
+		PROFILE='$(or $(PROFILE),$(STATION_PROFILE))' \
+		BUILD='$(BUILD_STATION)'
+ap:
+	+$(MAKE) --no-print-directory ROLE=ap \
+		PROFILE='$(or $(PROFILE),$(AP_PROFILE))' BUILD='$(BUILD_AP)'
+clean:
+	rm -rf '$(BUILD_STATION)' '$(BUILD_AP)'
+else
+
+ifeq ($(ROLE),station)
+PROFILE		?= $(STATION_PROFILE)
+else ifeq ($(ROLE),ap)
+PROFILE		?= $(AP_PROFILE)
+else
+$(error host: unknown ROLE='$(ROLE)' (use station or ap))
+endif
+BUILD		?= $(if $(filter ap,$(ROLE)),$(HOST_BUILD_BASE)-ap,$(HOST_BUILD_BASE))
 
 CONFIG_DIR	:= $(BUILD)/config/$(PROFILE)
 CONFIG_MK	:= $(CONFIG_DIR)/generated/config.mk
@@ -41,21 +69,27 @@ $(shell $(PYTHON) $(ROOT)/tools/build/kconfig-gen.py --profile $(PROFILE) \
 ifeq ($(strip $(CONFIG_PROFILE_NAME)),)
 $(error host: configuration generation failed for PROFILE='$(PROFILE)')
 endif
+ifeq ($(ROLE),station)
 ifeq ($(filter 1,$(CONFIG_WPA_STA)),)
 $(error host: PROFILE='$(PROFILE)' must enable CONFIG_WPA_STA; use \
-	rk3568-8822bu-join-host or another station profile)
+	host-sta or another station profile)
+endif
+else
+ifeq ($(filter 1,$(CONFIG_HOSTAP_AP)),)
+$(error host: PROFILE='$(PROFILE)' must enable CONFIG_HOSTAP_AP; use \
+	host-ap or another AP profile)
+endif
 endif
 
 KPI_DIR		:= $(ROOT)/linuxkpi
 KPI_GPL_DIR	:= $(ROOT)/linuxkpi-gpl
 WIRELESS_DIR	:= $(ROOT)/linux-wireless
-HOSTAP_DIR	:= $(ROOT)/third-party/wpa_supplicant-rtos
 
 HOST_CFLAGS	:= $(OPT) -g -std=gnu11 -fms-extensions -ffreestanding \
 	-fno-builtin -fno-stack-protector -fno-strict-aliasing \
 	-fno-strict-overflow -fno-delete-null-pointer-checks \
 	-ffunction-sections -fdata-sections -fno-pie \
-	-ffile-prefix-map=$(ROOT)=. -DLKPI_USERSPACE=1 -MMD -MP
+	-ffile-prefix-map=$(ROOT)=. -MMD -MP
 
 KPI_INC		:= -I$(ROOT)/ports/posix/include -I$(ROOT)/ports/posix \
 	-I$(ROOT)/host \
@@ -74,7 +108,7 @@ GPL_INC		:= -I$(ROOT)/ports/posix/include -I$(ROOT)/ports/posix \
 	-I$(WIRELESS_DIR)/drivers/net/wireless/realtek/rtw88
 
 KPI_FORCE	:= -include $(CONFIG_H)
-GPL_FORCE	:= -include $(ROOT)/ports/freertos/kpi_types_compat.h \
+GPL_FORCE	:= -include $(ROOT)/ports/posix/kpi_types_compat.h \
 	-include linux/kernel.h -include linux/math.h \
 	-include $(ROOT)/manifests/config-mac80211.h \
 	-include $(KPI_DIR)/include/linux80211/stack_config.h \
@@ -88,60 +122,24 @@ APP_FORCE	:= -include $(CONFIG_H) \
 	-include $(KPI_DIR)/include/linux80211/driver_config.h
 USB_CFLAGS	:= $(shell pkg-config --cflags libusb-1.0 2>/dev/null)
 USB_LIBS	:= $(shell pkg-config --libs libusb-1.0 2>/dev/null || echo -lusb-1.0)
-include $(ROOT)/manifests/hostap-sources.mk
-#
-# The Linux host supplies its own bottom for the imported NXP tree.  The NXP
-# OSA/lwIP/console glue is replaced by host/include + host/osa_posix.c +
-# host/lwip_shim.c; hostap_compat.c's lwIP inet wrappers are unnecessary
-# because the host C library provides those symbols.
-HOSTAP_DROP	:= ports/hostap/osa_lkpi.c ports/hostap/netif_lkpi.c \
-	ports/hostap/hostap_compat.c ports/hostap/hostap_console.c
-HOSTAP_SRCS	:= $(filter-out $(HOSTAP_DROP),$(HOSTAP_STA_SRCS)) \
-	third-party/wpa_supplicant-rtos/wpa_supplicant/events.c
-HOSTAP_SHIM_SRCS := host/osa_posix.c host/lwip_shim.c
 
 HOSTED_CFLAGS	:= $(OPT) -g -std=gnu11 -fms-extensions \
 	-fno-strict-aliasing -fno-strict-overflow \
 	-fno-delete-null-pointer-checks -ffunction-sections -fdata-sections \
-	-fno-pie -ffile-prefix-map=$(ROOT)=. -DLKPI_USERSPACE=1 -MMD -MP
+	-fno-pie -ffile-prefix-map=$(ROOT)=. -MMD -MP
 
-HOSTAP_INC	:= -I$(ROOT)/host/include -I$(ROOT)/ports/hostap/include \
-	-I$(HOSTAP_DIR) -I$(HOSTAP_DIR)/src -I$(HOSTAP_DIR)/src/utils \
-	-I$(HOSTAP_DIR)/src/common -I$(HOSTAP_DIR)/src/ap \
-	-I$(HOSTAP_DIR)/src/drivers -I$(HOSTAP_DIR)/src/crypto \
-	-I$(HOSTAP_DIR)/src/eap_common -I$(HOSTAP_DIR)/src/eap_server \
-	-I$(HOSTAP_DIR)/src/eapol_auth -I$(HOSTAP_DIR)/src/rsn_supp \
-	-I$(HOSTAP_DIR)/src/l2_packet -I$(HOSTAP_DIR)/hostapd \
-	-I$(HOSTAP_DIR)/wpa_supplicant -I$(HOSTAP_DIR)/freertos/src \
-	-I$(ROOT)/ports/netdev \
-	-idirafter $(KPI_DIR)/include
-
-HOSTAP_FORCE	:= -DHOST_LINUX_PORT=1 -include $(CONFIG_H) \
-	-include $(ROOT)/ports/hostap/include/hostap_config_sta.h \
-	-include $(ROOT)/ports/hostap/include/hostap_symbols.h
-# The imported tree was written for the Cortex-A core, where plain char is
-# unsigned.  Use the same signedness here so byte-oriented code (including
-# its MAC/BSSID debug prints) behaves as it does on the board.
-HOSTAP_CFLAGS	:= $(HOSTED_CFLAGS) -funsigned-char $(HOSTAP_INC) \
-	$(HOSTAP_FORCE) -w
-HOSTAP_SHIM_CFLAGS := $(HOSTED_CFLAGS) -funsigned-char $(HOSTAP_INC) \
-	$(HOSTAP_FORCE)
 UDEV_LIBDIR	:= $(shell pkg-config --variable=libdir libudev 2>/dev/null)
 HOST_LDFLAGS	:=
 ifneq ($(strip $(UDEV_LIBDIR)),)
-# libusb's shared object names libudev; some host linkers (e.g. a Homebrew ld
-# ahead of the system one) will not search Debian's multiarch directory unless
-# told where the dependency lives.
 HOST_LDFLAGS	+= -Wl,-rpath-link,$(UDEV_LIBDIR)
 endif
 
 KPI_SRCS	:= \
 	linuxkpi_core.c \
-	linuxkpi_wext.c \
 	linuxkpi_compat.c \
 	linuxkpi_osdep.c \
 	linuxkpi_netdev.c \
-	linuxkpi_platform_target.c \
+	linuxkpi_platform_stubs.c \
 	linuxkpi_containers.c \
 	linuxkpi_device.c \
 	linuxkpi_rfkill.c \
@@ -152,46 +150,84 @@ KPI_SRCS	:= \
 	linuxkpi_ccm.c \
 	lkpi_census.c \
 	lkpi_rxtrace.c \
-	lkpi_tcp_trace.c \
 	fw_registry.c \
 	net_egress.c \
 	skbuff/skbuff_pool.c \
 	bus/usb.c \
 	linuxkpi_nl80211_probe.c
 
-STACK_KPI_SRCS	:= \
-	ports/hostap_nl80211.c \
-	ports/netdev/lkpinetif.c
-
 GPL_SRCS	:= $(shell sed -e 's/#.*//' -e 's/[[:space:]]*$$//' \
 	$(ROOT)/manifests/linux-wireless.sources \
 	$(ROOT)/manifests/rtw88-8821c.sources \
 	$(ROOT)/manifests/rtw88-8822b.sources | grep -v '^$$')
 
-KPI_OBJ		:= $(addprefix $(BUILD)/kpi/,$(KPI_SRCS:.c=.o))
-STACK_KPI_OBJ	:= $(addprefix $(BUILD)/stack/,$(STACK_KPI_SRCS:.c=.o))
-GPL_OBJ		:= $(addprefix $(BUILD)/gpl/,$(GPL_SRCS:.c=.o))
-HOSTAP_OBJ	:= $(addprefix $(BUILD)/hostap/obj/,$(HOSTAP_SRCS:.c=.o))
-HOSTAP_SHIM_OBJ := $(addprefix $(BUILD)/hostap/obj/,$(HOSTAP_SHIM_SRCS:.c=.o))
-HOST_OBJS	:= $(BUILD)/posix/cmsis2.o $(BUILD)/host/host_platform.o \
+HOST_COMMON_OBJS := $(BUILD)/posix/lkpi_os.o $(BUILD)/host/host_platform.o \
 	$(BUILD)/host/usb_libusb.o $(BUILD)/host/tap_netdev.o \
 	$(BUILD)/host/$(notdir $(TARGET_TAP_SRC:.c=.o)) \
-	$(BUILD)/host/tx_dequeue_context.o $(BUILD)/host/tx_diag.o \
-	$(BUILD)/host/main.o
+	$(BUILD)/host/tx_dequeue_context.o $(BUILD)/host/host_common.o
 
+ifeq ($(ROLE),station)
+include $(ROOT)/manifests/host-wpa-supplicant-sources.mk
+WPA_DIR		:= $(ROOT)/third-party/wpa_supplicant
+WPA_SRCS	:= $(WPA_STA_SRCS)
+WPA_INC		:= -I$(ROOT)/ports/posix/include \
+	-I$(ROOT)/ports/wpa_lkpi/include -I$(ROOT)/ports/wpa_lkpi \
+	-I$(WPA_DIR) -I$(WPA_DIR)/src -I$(WPA_DIR)/src/utils \
+	-I$(WPA_DIR)/wpa_supplicant \
+	-I$(ROOT)/ports/netdev \
+	-idirafter $(KPI_DIR)/include
+WPA_FORCE	:= -DHOST_LINUX_PORT=1 -include $(CONFIG_H) \
+	-include $(ROOT)/ports/wpa_lkpi/include/wpa_sta_config.h \
+	-include $(ROOT)/ports/hostap/include/hostap_symbols.h
+WPA_CFLAGS	:= $(HOSTED_CFLAGS) -funsigned-char $(WPA_INC) \
+	$(WPA_FORCE) -w
+WPA_OBJ		:= $(addprefix $(BUILD)/wpa/obj/,$(WPA_SRCS:.c=.o))
+STACK_KPI_SRCS	:= ports/hostap_nl80211.c ports/netdev/lkpinetif.c
+HOST_OBJS	:= $(HOST_COMMON_OBJS) $(BUILD)/host/tx_diag.o \
+	$(BUILD)/host/main.o $(BUILD)/host/tx_agg.o
 BIN		:= $(BUILD)/wifi-host
+LINK_WRAPS	:= -Wl,--wrap=ieee80211_tx_dequeue
+ROLE_OBJS	:= $(WPA_OBJ)
+else
+include $(ROOT)/manifests/host-hostapd-sources.mk
+HOSTAPD_DIR	:= $(ROOT)/third-party/hostapd
+HOSTAPD_INC	:= -I$(ROOT)/ports/posix/include \
+	-I$(ROOT)/ports/hostap/include -I$(ROOT)/ports/netdev \
+	-I$(KPI_DIR)/include \
+	-I$(HOSTAPD_DIR) -I$(HOSTAPD_DIR)/src \
+	-I$(HOSTAPD_DIR)/src/utils -I$(HOSTAPD_DIR)/hostapd
+HOSTAPD_FORCE	:= -include $(ROOT)/ports/hostap/include/hostapd_host_config.h \
+	-include $(ROOT)/ports/hostap/include/hostap_symbols.h
+HOSTAPD_CFLAGS	:= $(HOSTED_CFLAGS) -D_GNU_SOURCE -D_DEFAULT_SOURCE \
+	$(HOSTAPD_INC) $(HOSTAPD_FORCE) -w
+HOSTAPD_SRCS	:= $(HOSTAPD_AP_SRCS)
+HOSTAPD_OBJ	:= $(addprefix $(BUILD)/hostapd/obj/,$(HOSTAPD_SRCS:.c=.o))
+STACK_KPI_SRCS	:= ports/hostap_nl80211.c ports/hostap_rx_wrap.c \
+	ports/netdev/lkpinetif.c
+HOST_OBJS	:= $(HOST_COMMON_OBJS) $(BUILD)/host/ap_main.o
+BIN		:= $(BUILD)/wifi-host-ap
+LINK_WRAPS	:= -Wl,--wrap=ieee80211_tx_dequeue \
+	-Wl,--wrap=cfg80211_rx_mgmt_ext \
+	-Wl,--wrap=cfg80211_new_sta \
+	-Wl,--wrap=cfg80211_del_sta_sinfo
+	ROLE_OBJS	:= $(HOSTAPD_OBJ)
+endif
+
+STACK_KPI_OBJ	:= $(addprefix $(BUILD)/stack/,$(STACK_KPI_SRCS:.c=.o))
+KPI_OBJ		:= $(addprefix $(BUILD)/kpi/,$(KPI_SRCS:.c=.o))
+GPL_OBJ		:= $(addprefix $(BUILD)/gpl/,$(GPL_SRCS:.c=.o))
 
 all: $(BIN)
 
-$(BIN): $(KPI_OBJ) $(STACK_KPI_OBJ) $(GPL_OBJ) $(HOSTAP_OBJ) \
-	$(HOSTAP_SHIM_OBJ) $(HOST_OBJS) $(ROOT)/host/linux-host.ld
+$(BIN): $(KPI_OBJ) $(STACK_KPI_OBJ) $(GPL_OBJ) $(ROLE_OBJS) \
+	$(HOST_OBJS) $(ROOT)/host/linux-host.ld
 	@mkdir -p $(dir $@)
 	$(LD) $(TARGET_LDFLAGS) -Wl,-T,$(ROOT)/host/linux-host.ld \
 		-Wl,--gc-sections \
-		-Wl,--wrap=ieee80211_tx_dequeue \
+		$(LINK_WRAPS) \
 		$(HOST_LDFLAGS) \
-		-o $@ $(KPI_OBJ) $(STACK_KPI_OBJ) $(GPL_OBJ) $(HOSTAP_OBJ) \
-		$(HOSTAP_SHIM_OBJ) $(HOST_OBJS) $(USB_LIBS) -lpthread -lm \
+		-o $@ $(KPI_OBJ) $(STACK_KPI_OBJ) $(GPL_OBJ) $(ROLE_OBJS) \
+		$(HOST_OBJS) $(USB_LIBS) -lpthread -lm \
 		$(TARGET_LIBS)
 
 $(BUILD)/kpi/%.o: $(KPI_DIR)/%.c
@@ -207,19 +243,26 @@ $(BUILD)/host/tx_diag.o: $(ROOT)/host/tx_diag.c
 	$(CC) -I$(ROOT)/linux-wireless/drivers/net/wireless/realtek/rtw88 \
 		$(GPL_CFLAGS) -c $< -o $@
 
+$(BUILD)/host/tx_agg.o: $(ROOT)/host/tx_agg.c
+	@mkdir -p $(dir $@)
+	$(CC) -I$(ROOT)/linux-wireless/drivers/net/wireless/realtek/rtw88 \
+		$(GPL_CFLAGS) -c $< -o $@
+
 $(BUILD)/stack/%.o: $(ROOT)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(KPI_CFLAGS) -c $< -o $@
 
-$(BUILD)/hostap/obj/%.o: $(ROOT)/%.c
+ifeq ($(ROLE),station)
+$(BUILD)/wpa/obj/%.o: $(ROOT)/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(HOSTAP_CFLAGS) -c $< -o $@
-
-$(BUILD)/hostap/obj/host/%.o: $(ROOT)/host/%.c
+	$(CC) $(WPA_CFLAGS) -c $< -o $@
+else
+$(BUILD)/hostapd/obj/%.o: $(ROOT)/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(HOSTAP_SHIM_CFLAGS) -c $< -o $@
+	$(CC) $(HOSTAPD_CFLAGS) -c $< -o $@
+endif
 
-$(BUILD)/posix/cmsis2.o: $(ROOT)/ports/posix/cmsis2.c
+$(BUILD)/posix/lkpi_os.o: $(ROOT)/ports/posix/lkpi_os.c
 	@mkdir -p $(dir $@)
 	$(CC) $(HOST_CFLAGS) -I$(ROOT)/ports/posix/include -c $< -o $@
 
@@ -229,6 +272,16 @@ $(BUILD)/host/%.o: $(ROOT)/host/%.c
 		-I$(ROOT)/host -c $< -o $@
 
 $(BUILD)/host/main.o: $(ROOT)/host/main.c
+	@mkdir -p $(dir $@)
+	$(CC) $(HOST_CFLAGS) $(APP_FORCE) $(KPI_INC) $(GPL_INC) $(USB_CFLAGS) \
+		-I$(ROOT)/host -c $< -o $@
+
+$(BUILD)/host/ap_main.o: $(ROOT)/host/ap_main.c
+	@mkdir -p $(dir $@)
+	$(CC) $(HOST_CFLAGS) $(APP_FORCE) $(KPI_INC) $(GPL_INC) $(USB_CFLAGS) \
+		-I$(ROOT)/host -c $< -o $@
+
+$(BUILD)/host/host_common.o: $(ROOT)/host/host_common.c
 	@mkdir -p $(dir $@)
 	$(CC) $(HOST_CFLAGS) $(APP_FORCE) $(KPI_INC) $(GPL_INC) $(USB_CFLAGS) \
 		-I$(ROOT)/host -c $< -o $@
@@ -249,4 +302,6 @@ clean:
 .PHONY: all clean
 
 -include $(KPI_OBJ:.o=.d) $(STACK_KPI_OBJ:.o=.d) $(GPL_OBJ:.o=.d) \
-	$(HOSTAP_OBJ:.o=.d) $(HOSTAP_SHIM_OBJ:.o=.d) $(HOST_OBJS:.o=.d)
+	$(ROLE_OBJS:.o=.d) $(HOST_OBJS:.o=.d)
+
+endif

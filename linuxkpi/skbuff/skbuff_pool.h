@@ -1,10 +1,9 @@
 /*
  * lkpi skbuff pool - header
  *
- * Dual static pool for struct sk_buff headers and their linear data
- * buffers, descended from the Realtek/TizenRT pool (rtl8720e osdep
- * freertos_skbuff.c, Apache-2.0; the consulted snapshot is recorded in
- * skbuff/PROVENANCE.md).  Function-level lineage in skbuff/PROVENANCE.md,
+ * Dual static pool for struct sk_buff headers and their linear data buffers.
+ * The consulted snapshot and function-level lineage are recorded in
+ * skbuff/PROVENANCE.md, together with
  * deviations in skbuff/DIVERGENCES.md.
  *
  * The struct sk_buff definition lives HERE (moved from linuxkpi_core.h)
@@ -279,20 +278,19 @@ void lkpi_skb_diag_dump(void);
  * it through its weak declaration. */
 void lkpi_skb_fence_scan(void);
 
-/* ---- platform hooks (target vs host contract harness) -------------
+/* ---- platform hooks ------------------------------------------------
  * The pool body is platform-pure; these are the only bindings.  The
- * declarations are visible in both builds (the host contract harness
- * provides its own definitions); the target definitions live at the
- * bottom of skbuff_pool.c. */
+ * default definitions live at the bottom of skbuff_pool.c; a harness
+ * that supplies its own definitions defines
+ * LKPI_SKB_POOL_NO_DEFAULT_HOOKS. */
 unsigned long lkpi_spl_irqsave(void);
 void lkpi_spl_irqrestore(unsigned long flags);
 void lkpi_spl_log(const char *fmt, ...);
 void *lkpi_spl_malloc(unsigned int size);	/* dyalloc backing */
 void lkpi_spl_free(void *p);
 /* [LNX] include/linux/mm.h: return one reference to a page (put_page).  The
- * fragment release calls it when a payload with rx fragments dies; the target
- * binds it to the interface's own put_page, a host harness to whatever its page
- * model needs. */
+ * fragment release calls it when a payload with rx fragments dies; the default
+ * binds it to the interface's own put_page. */
 void lkpi_spl_page_put(struct page *page);
 
 #ifdef __cplusplus

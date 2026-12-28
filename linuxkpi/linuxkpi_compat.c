@@ -174,12 +174,12 @@ int sysfs_emit(char *buf, const char *fmt, ...)
 /*
  * [LNX] include/linux/math64.h:328 (declaration) and lib/math/div64.c:256-341 (the
  * interface's body): the full 128-bit product a * b + c, divided by d, answering ~0
- * when the quotient does not fit a u64. Two arms state the same contract:
- *   - a compiler with a 128-bit integer (the 64-bit board) computes the product with
- *     it - the interface's own __int128 arm, kept verbatim;
- *   - a 32-bit target has no such type (Cortex-M4), so the product is built from
- *     32-bit limbs and the quotient is restored bit by bit; neither a 128-bit type nor
- *     a library 64-bit-divide call is needed there.
+ * when the quotient does not fit a u64. Two forms state the same contract:
+ *   - a compiler with a 128-bit integer (the normal LP64 host build) computes the
+ *     product with it - the interface's own __int128 form, kept verbatim;
+ *   - FreeBSD and compilers without a 128-bit integer build the product from 32-bit
+ *     limbs and restore the quotient bit by bit; neither a 128-bit type nor a library
+ *     64-bit-divide call is needed there.
  * The interface faults on a zero divisor (it divides by a hidden zero to raise a trap);
  * a freestanding port refuses instead, answering ~0. A carry out of the 128-bit
  * product+c sum answers ~0 for the same reason: the quotient could not be the truncated
@@ -202,13 +202,14 @@ u64 mul_u64_add_u64_div_u64(u64 a, u64 b, u64 c, u64 d)
 
 	return (u64)q;
 }
-#else /* !__SIZEOF_INT128__: the 32-bit target */
+#else /* without the 128-bit form: portable limb fallback */
 /*
  * The 128-bit sum a * b + c in 32-bit limbs: p0 = a0*b0 sits at bit 0, p1 = a0*b1
  * and p2 = a1*b0 at bit 32, p3 = a1*b1 at bit 64. The middle pair is added first;
  * its bit 64 (`mid < p1`) is part of the high half's `mid >> 32` term, hence the
  * `(mid < p1) << 32`. Every partial sum is bounded by the exact result, so no u64
- * overflows, and each product is a 32x32->64 the target multiplies natively (UMULL).
+ * overflows, and each product is a 32x32->64 multiply that the compiler can lower to
+ * a native multiply instruction.
  * Returns 1 when the sum does not fit 128 bits.
  */
 static int lkpi_mul_u64_add_u64(u64 a, u64 b, u64 c, u64 *hi, u64 *lo)

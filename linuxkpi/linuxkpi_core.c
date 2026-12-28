@@ -2,13 +2,12 @@
 /*
  * @file    linuxkpi_core.c
  * @brief   The linuxkpi service bodies: allocation, logging, time and delays, locks,
- *          completion, workqueues, timers and wait queues, on the CMSIS-RTOS2 facade.
+ *          completion, workqueues, timers and wait queues, on the lkpi_os POSIX OSAL.
  *
  * @design adapter over one OS surface. The contract header declares the Linux services
  *         as `lkpi_*` functions and the Linux names as macros over them; this file is
  *         the single implementation behind that face, and it reaches the OS only through
- *         the CMSIS-RTOS2 facade (os/cmsis2/cmsis2.h), which is what lets one body serve
- *         the board's ThreadX and the host's FreeRTOS build. Two mechanisms deserve
+ *         the lkpi_os POSIX OSAL (ports/posix/include/lkpi_os.h). Two mechanisms deserve
  *         naming: the objects are fixed-size shells cast onto the contract's opaque
  *         storage slots (linuxkpi_impl.h pins the sizes), and the completion carries a
  *         sticky marker for complete_all() so every later waiter passes without the
@@ -26,22 +25,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__FreeBSD__) && !defined(LKPI_USERSPACE)
-#include <sys/kernel.h>
-#endif
-
 #include "linuxkpi_core.h"
 #include "linuxkpi_impl.h"
-
-/*
- * The join trace is the workqueue's own naming face: which work body holds the
- * worker and which schedule was refused.  It used to be a compile-line lever
- * only; the C6T diagnostic profile selects it through Kconfig so the same
- * source serves both builds.
- */
-#if defined(CONFIG_LKPI_WQ_TRACE) && !defined(LKPI_JOIN_TRACE)
-#define LKPI_JOIN_TRACE 1
-#endif
 
 #ifdef CONFIG_LKPI_CENSUS
 #include "lkpi_census.h"
@@ -611,7 +596,7 @@ void *lkpi_kmem_alloc(size_t size, int flags, bool zero)
 	if (size == 0)
 		return NULL;
 
-	hdr = osMemoryAlloc(sizeof(*hdr) + size);
+	hdr = lkpi_os_alloc(sizeof(*hdr) + size);
 	if (hdr == NULL)
 		return NULL;
 
@@ -637,7 +622,7 @@ void lkpi_kmem_free(const void *ptr)
 		return;
 	}
 	hdr->magic = 0;
-	osMemoryFree(hdr);
+	lkpi_os_free(hdr);
 }
 
 /*
@@ -676,13 +661,11 @@ size_t lkpi_kmem_size(const void *ptr)
 volatile unsigned long jiffies;
 
 /*
- * retain: the platform tick hook references this through a weak symbol (an
+ * retain: the platform tick thread references this through a weak symbol (a
  * image without the component must still link), and a weak reference does not
  * keep a section under --gc-sections.  Without the attribute the definition was
- * discarded, the weak pointer resolved to NULL, the CMSIS weak default
- * vApplicationTickHook ran instead, and jiffies stayed 0 - mac80211's MLME
- * timer then re-armed at the 1 ms clamp 19,501 times in 20 s and the assoc
- * never left (2026-11-11 C5-open).
+ * discarded, the weak pointer resolved to NULL, and jiffies stayed 0 -
+ * mac80211's MLME timer then re-armed at the 1 ms clamp.
  */
 __attribute__((retain)) void lkpi_tick_advance(void)
 {
@@ -716,7 +699,7 @@ void lkpi_udelay(unsigned int us)
 #ifdef CONFIG_LKPI_CENSUS
 	t0 = lkpi_census_now_ns();
 #endif
-	(void)osDelay(1);
+	(void)lkpi_os_delay(1);
 #ifdef CONFIG_LKPI_CENSUS
 	lkpi_core_census_state.udelay_calls++;
 	lkpi_core_census_state.udelay_req_us += us;
@@ -730,7 +713,7 @@ void lkpi_mdelay(unsigned int ms)
 
 	if (ms == 0)
 		return;
-	(void)osDelay(ms);
+	(void)lkpi_os_delay(ms);
 #ifdef CONFIG_LKPI_CENSUS
 	lkpi_core_census_state.mdelay_calls++;
 	lkpi_core_census_state.mdelay_req_ms += ms;
@@ -751,7 +734,7 @@ void lkpi_usleep_range(unsigned int min_us, unsigned int max_us)
 #ifdef CONFIG_LKPI_CENSUS
 	t0 = lkpi_census_now_ns();
 #endif
-	(void)osDelay(ms == 0 ? 1u : ms);
+	(void)lkpi_os_delay(ms == 0 ? 1u : ms);
 #ifdef CONFIG_LKPI_CENSUS
 	lkpi_core_census_state.usleep_calls++;
 	lkpi_core_census_state.usleep_req_us += min_us;
@@ -771,7 +754,7 @@ void lkpi_msleep(unsigned int ms)
 #ifdef CONFIG_LKPI_CENSUS
 	t0 = lkpi_census_now_ns();
 #endif
-	(void)osDelay(ms);
+	(void)lkpi_os_delay(ms);
 #ifdef CONFIG_LKPI_CENSUS
 	lkpi_core_census_state.msleep_calls++;
 	lkpi_core_census_state.msleep_req_ms += ms;
@@ -828,7 +811,7 @@ unsigned int lkpi_random_u32(void)
 	static uint32_t state;
 
 	if (state == 0)
-		state = (uint32_t)osKernelGetTickCount() ^ 0x9e3779b9u;
+		state = (uint32_t)lkpi_os_tick_count() ^ 0x9e3779b9u;
 	state ^= state << 13;
 	state ^= state >> 17;
 	state ^= state << 5;
@@ -903,7 +886,7 @@ void lkpi_mutex_init(struct mutex *m)
 	memset(m->_storage, 0, sizeof(m->_storage));
 	/* A non-recursive mutex, as the interface's mutex is: taking it twice from
 	 * one context is a bug in the caller, and it stays visible as one. */
-	s->id = osMutexNew(NULL);
+	s->id = lkpi_os_mutex_new(NULL);
 	s->inited = (s->id != NULL) ? 1u : 0u;
 }
 
@@ -912,16 +895,11 @@ void lkpi_mutex_destroy(struct mutex *m)
 	struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
 
 	if (s->inited && s->id != NULL)
-		(void)osMutexDelete(s->id);
+		(void)lkpi_os_mutex_delete(s->id);
 	s->id = NULL;
 	s->inited = 0;
 	s->locked = 0;
 }
-
-#if defined(LKPI_JOIN_TRACE)
-/* defined with the workqueues below; the stuck-lock print names it */
-static struct work_struct *lkpi_wq_current_work;
-#endif
 
 void lkpi_mutex_lock(struct mutex *m)
 {
@@ -930,50 +908,10 @@ void lkpi_mutex_lock(struct mutex *m)
 	if (s->id == NULL) {
 		/* A mutex used before init_completion-style initialisation: create it
 		 * here rather than corrupt the slot, and say so once. */
-		s->id = osMutexNew(NULL);
+		s->id = lkpi_os_mutex_new(NULL);
 		s->inited = (s->id != NULL) ? 1u : 0u;
 	}
-#if defined(LKPI_JOIN_TRACE)
-	{
-		/*
-		 * A driver mutex is held across host commands, and every command's
-		 * completion runs on the receive context.  A hold that does not
-		 * clear is therefore the one shape a wait-for-completion inside it
-		 * cannot escape, so the *stuck* acquire is what has to speak - a
-		 * print after the acquire would never run.  The owner and the
-		 * waiter name the two contexts trading the lock.
-		 */
-		static unsigned int said;
-
-		if (osMutexAcquire(s->id, 1000u) != osOK) {
-			if (said < 8u) {
-#if defined(CMSIS2_BACKEND_FREERTOS)
-				osThreadId_t owner = osMutexGetOwner(s->id);
-#else
-				/* the ThreadX CMSIS facade does not carry the
-				 * owner query; the waiter and the work body still
-				 * name the two contexts. */
-				osThreadId_t owner = NULL;
-#endif
-
-				said++;
-				lkpi_printf(ULOG_ERROR_LEVEL,
-				    "lkpi: mutex stuck lock=%p owner=%p (%s) "
-				    "waiter=%p ra=%p work=%p fn=%p\n", (void *)m,
-				    (void *)owner,
-				    owner != NULL ? osThreadGetName(owner) : "-",
-				    (void *)osThreadGetId(),
-				    __builtin_return_address(0),
-				    (void *)lkpi_wq_current_work,
-				    lkpi_wq_current_work != NULL ?
-				    (void *)lkpi_wq_current_work->func : NULL);
-			}
-			(void)osMutexAcquire(s->id, osWaitForever);
-		}
-	}
-#else
-	(void)osMutexAcquire(s->id, osWaitForever);
-#endif
+	(void)lkpi_os_mutex_acquire(s->id, LKPI_OS_WAIT_FOREVER);
 	s->locked = 1;
 }
 
@@ -982,7 +920,7 @@ void lkpi_mutex_unlock(struct mutex *m)
 	struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
 
 	s->locked = 0;
-	(void)osMutexRelease(s->id);
+	(void)lkpi_os_mutex_release(s->id);
 }
 
 int lkpi_mutex_trylock(struct mutex *m)
@@ -991,7 +929,7 @@ int lkpi_mutex_trylock(struct mutex *m)
 
 	if (s->id == NULL)
 		return 0;
-	if (osMutexAcquire(s->id, 0) != osOK)
+	if (lkpi_os_mutex_acquire(s->id, 0) != LKPI_OS_OK)
 		return 0;
 	s->locked = 1;
 	return 1;
@@ -1006,13 +944,6 @@ int lkpi_mutex_is_locked(struct mutex *m)
 /* spinlocks: interrupt-masking sections                               */
 /* ------------------------------------------------------------------ */
 
-/*
- * The contract's spinlocks are the port's critical section, not a mutex: the section
- * excludes every other context on this single-core target, which is what a completion
- * context needs and what a blocking lock could never give it. The no-flags pair parks
- * the saved state in the lock; the irqsave pair carries it in the caller's flags.
- */
-#if defined(LKPI_USERSPACE)
 /*
  * Host locks are one atomic owner word plus the owner's recursion count.  A
  * zeroed object is the unlocked state (DEFINE_SPINLOCK and zero-allocated
@@ -1080,7 +1011,7 @@ lkpi_spin_take(spinlock_t *l)
 			continue;
 		}
 		{
-			(void)osThreadYield();
+			(void)lkpi_os_yield();
 			spins = 0u;
 		}
 	}
@@ -1123,38 +1054,6 @@ int lkpi_spin_trylock(spinlock_t *l)
 	l->_depth = 1u;
 	return 1;
 }
-#else
-void lkpi_spin_lock(spinlock_t *l)
-{
-	l->_daif = (unsigned long long)osCriticalEnter();
-}
-
-void lkpi_spin_unlock(spinlock_t *l)
-{
-	os_critical_state_t state = (os_critical_state_t)l->_daif;
-
-	l->_daif = 0;
-	osCriticalExit(state);
-}
-
-unsigned long long lkpi_spin_lock_irqsave(spinlock_t *l)
-{
-	(void)l;
-	return (unsigned long long)osCriticalEnter();
-}
-
-void lkpi_spin_unlock_irqrestore(spinlock_t *l, unsigned long long flags)
-{
-	(void)l;
-	osCriticalExit((os_critical_state_t)flags);
-}
-
-int lkpi_spin_trylock(spinlock_t *l)
-{
-	lkpi_spin_lock(l);
-	return 1;
-}
-#endif
 
 /* ------------------------------------------------------------------ */
 /* completion                                                          */
@@ -1182,7 +1081,7 @@ void lkpi_completion_init(struct completion *c)
 	 * counting semaphore with one permit, which is what makes a completion both
 	 * consumable once and idempotent when it was already signalled. */
 	lkpi_mutex_init((struct mutex *)c->_mtx);
-	cv->sem = osSemaphoreNew(1u, 0u, NULL);
+	cv->sem = lkpi_os_sem_new(1u, 0u, NULL);
 	cv->inited = (cv->sem != NULL) ? 1u : 0u;
 }
 
@@ -1191,7 +1090,7 @@ void lkpi_completion_destroy(struct completion *c)
 	struct lkpi_cv_shell *cv = lkpi_c_cv(c);
 
 	if (cv->inited && cv->sem != NULL)
-		(void)osSemaphoreDelete(cv->sem);
+		(void)lkpi_os_sem_delete(cv->sem);
 	cv->sem = NULL;
 	cv->inited = 0;
 	lkpi_mutex_destroy((struct mutex *)c->_mtx);
@@ -1203,23 +1102,23 @@ void lkpi_completion_reinit(struct completion *c)
 	struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
 
 	/* Drain a permit left over from the previous round, then start over. */
-	while (osSemaphoreAcquire(cv->sem, 0) == osOK)
+	while (lkpi_os_sem_acquire(cv->sem, 0) == LKPI_OS_OK)
 		;
-	(void)osMutexAcquire(m->id, osWaitForever);
+	(void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
 	c->done = 0;
-	(void)osMutexRelease(m->id);
+	(void)lkpi_os_mutex_release(m->id);
 }
 
 void lkpi_complete(struct completion *c)
 {
 	struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
 
-	(void)osMutexAcquire(m->id, osWaitForever);
+	(void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
 	if (c->done == 0) {
 		c->done = 1;
-		(void)osSemaphoreRelease(lkpi_c_cv(c)->sem);
+		(void)lkpi_os_sem_release(lkpi_c_cv(c)->sem);
 	}
-	(void)osMutexRelease(m->id);
+	(void)lkpi_os_mutex_release(m->id);
 }
 
 /*
@@ -1231,10 +1130,10 @@ void lkpi_complete_all(struct completion *c)
 {
 	struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
 
-	(void)osMutexAcquire(m->id, osWaitForever);
+	(void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
 	c->done = LKPI_COMPLETION_STICKY;
-	(void)osSemaphoreRelease(lkpi_c_cv(c)->sem);
-	(void)osMutexRelease(m->id);
+	(void)lkpi_os_sem_release(lkpi_c_cv(c)->sem);
+	(void)lkpi_os_mutex_release(m->id);
 }
 
 void complete(struct completion *c)
@@ -1252,13 +1151,13 @@ static int lkpi_completion_consume(struct completion *c)
 	struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
 	int got = 0;
 
-	(void)osMutexAcquire(m->id, osWaitForever);
+	(void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
 	if (c->done != 0) {
 		if (c->done != LKPI_COMPLETION_STICKY)
 			c->done = 0;
 		got = 1;
 	}
-	(void)osMutexRelease(m->id);
+	(void)lkpi_os_mutex_release(m->id);
 	return got;
 }
 
@@ -1269,30 +1168,7 @@ void lkpi_wait_for_completion(struct completion *c)
 	for (;;) {
 		if (lkpi_completion_consume(c))
 			return;
-#if defined(LKPI_JOIN_TRACE)
-		{
-			/*
-			 * The wait is unbounded by design (a host command's completion
-			 * is the only release), so a lost completion is a silent hang.
-			 * The bounded probe keeps the semantics - it re-arms the same
-			 * wait - and makes a stuck one speak once.
-			 */
-			static unsigned int said;
-
-			if (osSemaphoreAcquire(cv->sem, 2000u) != osOK) {
-				if (said < 8u) {
-					said++;
-					lkpi_printf(ULOG_ERROR_LEVEL,
-					    "lkpi: completion wait >2000 ms c=%p "
-					    "thread=%p\n", (void *)c,
-					    (void *)osThreadGetId());
-				}
-				continue;
-			}
-		}
-#else
-		(void)osSemaphoreAcquire(cv->sem, osWaitForever);
-#endif
+		(void)lkpi_os_sem_acquire(cv->sem, LKPI_OS_WAIT_FOREVER);
 	}
 }
 
@@ -1312,7 +1188,7 @@ unsigned long lkpi_wait_for_completion_timeout(struct completion *c,
 		now = lkpi_jiffies();
 		if (time_after_eq(now, deadline))
 			return 0;
-		(void)osSemaphoreAcquire(cv->sem, (uint32_t)(deadline - now));
+		(void)lkpi_os_sem_acquire(cv->sem, (uint32_t)(deadline - now));
 	}
 }
 
@@ -1331,26 +1207,27 @@ int lkpi_completion_done(const struct completion *c)
 /* ------------------------------------------------------------------ */
 
 #define	LKPI_WQ_DEPTH		32
-#define	LKPI_WQ_STACK_SIZE	8192
 
 struct lkpi_wq_impl {
-	osThreadId_t		thread;
-	osMessageQueueId_t	mq;
-#if defined(LKPI_USERSPACE)
+	lkpi_os_thread_t		thread;
 	/*
-	 * The host executor uses a small locked ring instead of a CMSIS
-	 * message queue.  The worker drains the ring until it is empty and only
-	 * sleeps on the wake semaphore then, so work queued while the callback
-	 * is running does not need a futex wake and a producer burst needs one
-	 * wake at most.
+	 * The executor uses a small locked ring.  The worker drains the ring
+	 * until it is empty and only sleeps on the wake semaphore then, so work
+	 * queued while the callback is running does not need a futex wake and a
+	 * producer burst needs one wake at most.
 	 */
-	osSemaphoreId_t		wake;
+	lkpi_os_sem_t		wake;
 	struct work_struct	*ring[LKPI_WQ_DEPTH];
 	unsigned int		ring_head;
 	unsigned int		ring_tail;
 	unsigned int		ring_count;
 	int			worker_idle;
-#endif
+	/*
+	 * Opt-in hold before a worker drains a non-empty ring.  TX producers
+	 * use it to let several frames collect in the mac80211 TXQ before the
+	 * driver work runs.  Zero preserves immediate draining.
+	 */
+	unsigned int		batch_hold_us;
 	char			name[24];
 	unsigned long		runs;
 	unsigned long		refused;
@@ -1368,10 +1245,8 @@ struct workqueue_struct *lkpi_system_wq;
 static struct lkpi_wq_stats lkpi_wq_stats_state;
 
 /*
- * Workqueue and tasklet state have one lock of their own.  On the host this
- * is a per-lock spinlock (LKPI_USERSPACE) rather than the process-wide
- * osCriticalEnter() lock; on the single-core targets it remains the same
- * interrupt-masking section as before.
+ * Workqueue and tasklet state have one lock of their own, separate from the
+ * process-wide locks used elsewhere in the KPI.
  */
 static spinlock_t lkpi_work_lock;
 
@@ -1380,37 +1255,10 @@ static struct lkpi_wq_impl *lkpi_wq_of(struct workqueue_struct *wq)
 	return (struct lkpi_wq_impl *)wq->_wq;
 }
 
-#if defined(LKPI_JOIN_TRACE)
-/*
- * The body a worker thread is running right now.  A worker that deadlocks
- * holding a driver mutex is otherwise anonymous - the stuck-lock print names
- * the thread, and this names what it was executing.
- */
-static struct work_struct *lkpi_wq_current_work;
-#endif
-
 void lkpi_work_init(struct work_struct *w, void (*func)(struct work_struct *))
 {
 	memset(w, 0, sizeof(*w));
 	w->func = func;
-}
-
-/*
- * What a worker thread is executing right now, as an opaque pointer to the
- * function, or NULL when the executor is idle.  A join that stalls while a
- * driver mutex is held is otherwise anonymous: the stuck-lock print names the
- * owner, and this names the body the owner is inside (that is how a
- * self-lock's second caller was identified).  The accessor exists unconditionally
- * so a case can read it in any image; without the trace build it answers NULL.
- */
-void *lkpi_wq_current_work_func(void)
-{
-#if defined(LKPI_JOIN_TRACE)
-	return lkpi_wq_current_work != NULL ?
-	    (void *)lkpi_wq_current_work->func : NULL;
-#else
-	return NULL;
-#endif
 }
 
 void lkpi_delayed_work_init(struct delayed_work *dw,
@@ -1432,7 +1280,6 @@ static void lkpi_worker_entry(void *arg)
 	struct work_struct *w;
 
 	for (;;) {
-#if defined(LKPI_USERSPACE)
 		for (;;) {
 			unsigned long long state;
 
@@ -1442,9 +1289,17 @@ static void lkpi_worker_entry(void *arg)
 				lkpi_wq_stats_state.queue_depth = 0u;
 				lkpi_spin_unlock_irqrestore(&lkpi_work_lock,
 				    state);
-				(void)osSemaphoreAcquire(impl->wake,
-				    osWaitForever);
+				(void)lkpi_os_sem_acquire(impl->wake,
+				    LKPI_OS_WAIT_FOREVER);
 				continue;
+			}
+			if (impl->batch_hold_us != 0u) {
+				unsigned int hold = impl->batch_hold_us;
+
+				lkpi_spin_unlock_irqrestore(&lkpi_work_lock,
+				    state);
+				(void)lkpi_os_delay_us(hold);
+				state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
 			}
 			w = impl->ring[impl->ring_head];
 			impl->ring_head =
@@ -1470,38 +1325,8 @@ static void lkpi_worker_entry(void *arg)
 			lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 			break;
 		}
-#else
-		if (osMessageQueueGet(impl->mq, &w, NULL, osWaitForever) != osOK)
-			continue;
-		if (w == NULL)
-			return;		/* shutdown sentinel */
-
-		unsigned long long state =
-		    lkpi_spin_lock_irqsave(&lkpi_work_lock);
-
-		w->wk_queued = 0;
-		if (w->wk_cancelled != 0) {
-			/* cancel_work_sync() named this item before the worker
-			 * reached it: consume the arm, do not run the body. */
-			w->wk_cancelled = 0;
-			w->wk_running = 0;
-			lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-			continue;
-		}
-		w->wk_running = 1;
-		impl->busy = 1;
-		impl->cur = w;
-		lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-#endif
-
-#if defined(LKPI_JOIN_TRACE)
-		lkpi_wq_current_work = w;
-#endif
 		if (w->func != NULL)
 			w->func(w);
-#if defined(LKPI_JOIN_TRACE)
-		lkpi_wq_current_work = NULL;
-#endif
 		/*
 		 * The callback may free the object that contains this work item:
 		 * a self-freeing work is a normal Linux workqueue pattern, and the
@@ -1515,13 +1340,7 @@ static void lkpi_worker_entry(void *arg)
 		impl->cur = NULL;
 		impl->runs++;
 		lkpi_wq_stats_state.runs++;
-#if defined(LKPI_USERSPACE)
 		/* queue_depth is maintained with the ring under the work lock. */
-#else
-		if (impl->mq != NULL)
-			lkpi_wq_stats_state.queue_depth =
-			    (uint32_t)osMessageQueueGetCount(impl->mq);
-#endif
 	}
 }
 
@@ -1530,7 +1349,7 @@ struct workqueue_struct *lkpi_alloc_workqueue(const char *fmt, int flags,
 {
 	struct workqueue_struct *wq;
 	struct lkpi_wq_impl *impl;
-	osThreadAttr_t attr;
+	lkpi_os_thread_attr_t attr;
 
 	(void)flags;
 	(void)max_active;
@@ -1543,22 +1362,12 @@ struct workqueue_struct *lkpi_alloc_workqueue(const char *fmt, int flags,
 		return NULL;
 	}
 
-#if defined(LKPI_USERSPACE)
-	impl->wake = osSemaphoreNew(1u, 0u, NULL);
+	impl->wake = lkpi_os_sem_new(1u, 0u, NULL);
 	if (impl->wake == NULL) {
 		kfree(impl);
 		kfree(wq);
 		return NULL;
 	}
-#else
-	impl->mq = osMessageQueueNew(LKPI_WQ_DEPTH, sizeof(struct work_struct *),
-				     NULL);
-	if (impl->mq == NULL) {
-		kfree(impl);
-		kfree(wq);
-		return NULL;
-	}
-#endif
 
 	if (fmt != NULL)
 		(void)snprintf(impl->name, sizeof(impl->name), "%s", fmt);
@@ -1567,27 +1376,14 @@ struct workqueue_struct *lkpi_alloc_workqueue(const char *fmt, int flags,
 
 	memset(&attr, 0, sizeof(attr));
 	attr.name = impl->name;
-	attr.stack_size = LKPI_WQ_STACK_SIZE;
 	/* The system queue sits below the submitter (a driver callback must not
 	 * starve the context that queued it); the BH queue is the one exception -
 	 * a softirq outranks a task - and is created with WQ_HIGHPRI. */
-	attr.priority = (flags & WQ_HIGHPRI) ? osPriorityAboveNormal
-					     : osPriorityNormal;
-#ifdef CONFIG_LKPI_WQ_FORCE_HIGHPRI
-	/* Diagnostic arm (2026-11-14, 8821CU C5): the rate-report work sits at
-	 * Normal while tcpip runs at 40; the driver purges a report that has not
-	 * been handled within 500 ms.  This arm lifts every workqueue to
-	 * Realtime so the C2H work can run inside that window; it is off in
-	 * every delivery image. */
-	attr.priority = osPriorityRealtime;
-#endif
-	impl->thread = osThreadNew(lkpi_worker_entry, impl, &attr);
+	attr.priority = (flags & WQ_HIGHPRI) ? LKPI_OS_PRIORITY_ABOVE_NORMAL
+					     : LKPI_OS_PRIORITY_NORMAL;
+	impl->thread = lkpi_os_thread_new(lkpi_worker_entry, impl, &attr);
 	if (impl->thread == NULL) {
-#if defined(LKPI_USERSPACE)
-		(void)osSemaphoreDelete(impl->wake);
-#else
-		(void)osMessageQueueDelete(impl->mq);
-#endif
+		(void)lkpi_os_sem_delete(impl->wake);
 		kfree(impl);
 		kfree(wq);
 		return NULL;
@@ -1608,14 +1404,9 @@ void lkpi_destroy_workqueue(struct workqueue_struct *wq)
 	impl = lkpi_wq_of(wq);
 	if (impl != NULL) {
 		if (impl->thread != NULL)
-			(void)osThreadTerminate(impl->thread);
-#if defined(LKPI_USERSPACE)
+			(void)lkpi_os_thread_terminate(impl->thread);
 		if (impl->wake != NULL)
-			(void)osSemaphoreDelete(impl->wake);
-#else
-		if (impl->mq != NULL)
-			(void)osMessageQueueDelete(impl->mq);
-#endif
+			(void)lkpi_os_sem_delete(impl->wake);
 		kfree(impl);
 	}
 	kfree(wq);
@@ -1626,26 +1417,10 @@ bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 	struct lkpi_wq_impl *impl;
 	unsigned long long state;
 	int queued = 0;
-#if defined(LKPI_USERSPACE)
 	int wake = 0;
 	int full = 0;
-#endif
 
 	if (wq == NULL || w == NULL) {
-#if defined(LKPI_JOIN_TRACE)
-		/* A dropped schedule_work() is silent by the interface's own
-		 * contract, and it is the defect class this image was built to
-		 * find: say it once per site. */
-		static unsigned int said;
-
-		if (said < 8u) {
-			said++;
-			lkpi_printf(ULOG_ERROR_LEVEL,
-			    "lkpi: work dropped w=%p fn=%p (no queue) thread=%p\n",
-			    (void *)w, w != NULL ? (void *)w->func : NULL,
-			    (void *)osThreadGetId());
-		}
-#endif
 		return false;
 	}
 	impl = lkpi_wq_of(wq);
@@ -1661,7 +1436,6 @@ bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 		w->wk_running = 0;
 		w->_wq = impl;
 		queued = 1;
-#if defined(LKPI_USERSPACE)
 		if (impl->ring_count >= LKPI_WQ_DEPTH) {
 			w->wk_queued = 0;
 			queued = 0;
@@ -1681,68 +1455,38 @@ bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 				lkpi_wq_stats_state.queue_max =
 				    impl->ring_count;
 		}
-#endif
 	}
 	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 
-#if defined(LKPI_USERSPACE)
 	if (full) {
 		impl->refused++;
 		lkpi_wq_stats_state.full++;
-#if defined(LKPI_JOIN_TRACE)
-		{
-			static unsigned int said;
-
-			if (said < 8u) {
-				said++;
-				lkpi_printf(ULOG_ERROR_LEVEL,
-				    "lkpi: work dropped w=%p fn=%p (queue full) "
-				    "thread=%p\n", (void *)w, (void *)w->func,
-				    (void *)osThreadGetId());
-			}
-		}
-#endif
 		return false;
 	}
 	if (queued && wake)
-		(void)osSemaphoreRelease(impl->wake);
+		(void)lkpi_os_sem_release(impl->wake);
 	return queued != 0;
-#else
-	if (!queued)
+}
+
+/*
+ * Opt-in host TX batching: delay the worker before it drains an armed ring.
+ * Queueing continues during the hold, so the driver's TX queue can collect
+ * several frames.  This is only for queues whose work is safe to hold; the
+ * host applies it to the rtw88 data TX workqueue, not to control work.
+ */
+bool
+lkpi_workqueue_set_batch_us(struct workqueue_struct *wq, unsigned int hold_us)
+{
+	struct lkpi_wq_impl *impl;
+	unsigned long long state;
+
+	impl = lkpi_wq_of(wq);
+	if (impl == NULL)
 		return false;
-
-	/* The queueing itself is outside the section: a full queue with no wait is
-	 * a refusal, and the flag goes back so the caller may retry. */
-	if (osMessageQueuePut(impl->mq, &w, 0u, 0u) != osOK) {
-		impl->refused++;
-		lkpi_wq_stats_state.full++;
-#if defined(LKPI_JOIN_TRACE)
-		{
-			static unsigned int said;
-
-			if (said < 8u) {
-				said++;
-				lkpi_printf(ULOG_ERROR_LEVEL,
-				    "lkpi: work dropped w=%p fn=%p (queue full) "
-				    "thread=%p\n", (void *)w, (void *)w->func,
-				    (void *)osThreadGetId());
-			}
-		}
-#endif
-		state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-		w->wk_queued = 0;
-		lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-		return false;
-	}
-	{
-		uint32_t depth = (uint32_t)osMessageQueueGetCount(impl->mq);
-
-		lkpi_wq_stats_state.queue_depth = depth;
-		if (depth > lkpi_wq_stats_state.queue_max)
-			lkpi_wq_stats_state.queue_max = depth;
-	}
+	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+	impl->batch_hold_us = hold_us;
+	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 	return true;
-#endif
 }
 
 /*
@@ -1778,7 +1522,7 @@ bool lkpi_queue_delayed_work(struct workqueue_struct *wq, struct delayed_work *d
 
 	if (!shell->inited) {
 		shell->owner = dw;
-		shell->timer = osTimerNew(lkpi_delayed_timer_cb, osTimerOnce, dw,
+		shell->timer = lkpi_os_timer_new(lkpi_delayed_timer_cb, LKPI_OS_TIMER_ONCE, dw,
 					  NULL);
 		shell->inited = (shell->timer != NULL) ? 1u : 0u;
 		if (!shell->inited)
@@ -1792,7 +1536,7 @@ bool lkpi_queue_delayed_work(struct workqueue_struct *wq, struct delayed_work *d
 	ms = (delay == 0) ? 1u : (uint32_t)jiffies_to_msecs(delay);
 	shell->pending = 1;
 	dw->dw_scheduled = true;
-	return osTimerStart(shell->timer, ms) == osOK;
+	return lkpi_os_timer_start(shell->timer, ms) == LKPI_OS_OK;
 }
 
 bool lkpi_cancel_delayed_work(struct delayed_work *dw)
@@ -1806,7 +1550,7 @@ bool lkpi_cancel_delayed_work(struct delayed_work *dw)
 
 	was = shell->pending != 0;
 	dw->dw_cancel = true;
-	(void)osTimerStop(shell->timer);
+	(void)lkpi_os_timer_stop(shell->timer);
 	shell->pending = 0;
 	dw->dw_scheduled = false;
 	return was;
@@ -1815,10 +1559,6 @@ bool lkpi_cancel_delayed_work(struct delayed_work *dw)
 void lkpi_work_flush(struct work_struct *w)
 {
 	struct lkpi_wq_impl *impl;
-#if defined(LKPI_JOIN_TRACE)
-	uint32_t t0;
-	static unsigned int said;
-#endif
 
 	if (w == NULL)
 		return;
@@ -1830,25 +1570,9 @@ void lkpi_work_flush(struct work_struct *w)
 	 * contains it.  Waiting on those two (the second only by pointer
 	 * comparison) is therefore safe for the work's owner.
 	 */
-#if defined(LKPI_JOIN_TRACE)
-	t0 = osKernelGetTickCount();
-#endif
 	while (w->wk_queued != 0 ||
 	    (impl != NULL && impl->cur == (void *)w)) {
-		(void)osDelay(1);
-#if defined(LKPI_JOIN_TRACE)
-		if (said < 8u &&
-		    (uint32_t)(osKernelGetTickCount() - t0) >= 2000u) {
-			said++;
-			lkpi_printf(ULOG_ERROR_LEVEL,
-			    "lkpi: flush stuck w=%p fn=%p queued=%u "
-			    "running=%u thread=%p\n", (void *)w,
-			    (void *)w->func, (unsigned)w->wk_queued,
-			    (unsigned)(impl != NULL && impl->cur == (void *)w),
-			    (void *)osThreadGetId());
-			t0 = osKernelGetTickCount();
-		}
-#endif
+		(void)lkpi_os_delay(1);
 	}
 }
 
@@ -1913,18 +1637,12 @@ lkpi_wq_census(struct lkpi_wq_census *out, unsigned int max)
 		out[i].refused = (uint32_t)impl->refused;
 		out[i].busy = impl->busy;
 		out[i].cur = impl->cur;
-#if defined(LKPI_USERSPACE)
 		out[i].depth = (uint32_t)impl->ring_count;
-#else
-		if (impl->mq != NULL)
-			out[i].depth = (uint32_t)osMessageQueueGetCount(
-			    impl->mq);
-#endif
 		if (impl->thread != NULL) {
 			out[i].stack_free =
-			    (uint32_t)osThreadGetStackSpace(impl->thread);
+			    (uint32_t)lkpi_os_thread_stack_space(impl->thread);
 			out[i].thread_state =
-			    (uint32_t)osThreadGetState(impl->thread);
+			    (uint32_t)lkpi_os_thread_state(impl->thread);
 		}
 	}
 	return max;
@@ -1949,16 +1667,16 @@ lkpi_wq_state(void)
 	impl = lkpi_wq_of(lkpi_system_wq);
 	if (impl == NULL || impl->thread == NULL)
 		return "-";
-	switch (osThreadGetState(impl->thread)) {
-	case osThreadRunning:
+	switch (lkpi_os_thread_state(impl->thread)) {
+	case LKPI_OS_THREAD_RUNNING:
 		return "run";
-	case osThreadReady:
+	case LKPI_OS_THREAD_READY:
 		return "ready";
-	case osThreadBlocked:
+	case LKPI_OS_THREAD_BLOCKED:
 		return "block";
-	case osThreadTerminated:
+	case LKPI_OS_THREAD_TERMINATED:
 		return "term";
-	case osThreadInactive:
+	case LKPI_OS_THREAD_INACTIVE:
 		return "inactive";
 	default:
 		return "err";
@@ -1987,7 +1705,7 @@ void *lkpi_worker_thread_id(void)
 static struct workqueue_struct *lkpi_bh_wq;
 static volatile int lkpi_bh_depth;
 static volatile int lkpi_bh_inside;
-static osSemaphoreId_t lkpi_bh_unbarrier;
+static lkpi_os_sem_t lkpi_bh_unbarrier;
 
 void
 lkpi_local_bh_disable(void)
@@ -2014,11 +1732,11 @@ lkpi_local_bh_enable(void)
 			break;
 		}
 	}
-	/* Wake the BH consumer outside the critical section: a CMSIS semaphore
+	/* Wake the BH consumer outside the critical section: an OSAL semaphore
 	 * release may yield, and a yield inside the port's critical section is
 	 * exactly the move that deadlocks the host build. */
 	if (release)
-		(void)osSemaphoreRelease(lkpi_bh_unbarrier);
+		(void)lkpi_os_sem_release(lkpi_bh_unbarrier);
 }
 
 extern unsigned int lkpi_napi_poll_depth;
@@ -2044,9 +1762,9 @@ lkpi_bh_wait_open(void)
 	 * counters record it. */
 	while (__atomic_load_n(&lkpi_bh_depth, __ATOMIC_ACQUIRE) > 0) {
 		if (lkpi_bh_unbarrier != NULL)
-			(void)osSemaphoreAcquire(lkpi_bh_unbarrier, 100u);
+			(void)lkpi_os_sem_acquire(lkpi_bh_unbarrier, 100u);
 		else
-			(void)osDelay(1);
+			(void)lkpi_os_delay(1);
 	}
 }
 
@@ -2211,8 +1929,8 @@ void lkpi_timer_setup(struct timer_list *t, void (*func)(struct timer_list *))
 	 * timer_setup is called once per timer object in Linux, but this shim's
 	 * callers are not all that careful: wiphy_delayed_work_queue calls it on
 	 * every queue (linuxkpi_wiphy_work.c:254).  Creating an OS timer each time
-	 * would leak one CMSIS2 slot per call until the table is exhausted and
-	 * every delayed work stops - which is what the rtw89 board round hit.  So
+	 * would leak one timer slot per call until the table is exhausted and
+	 * every delayed work stops.  So
 	 * the setup is idempotent for the object it is handed: an already
 	 * initialised timer keeps its OS object and only takes the new callback
 	 * (its pending flag is the scheduler's, not the setup's).
@@ -2226,7 +1944,7 @@ void lkpi_timer_setup(struct timer_list *t, void (*func)(struct timer_list *))
 	t->tl_pending = false;
 
 	shell->owner = t;
-	shell->timer = osTimerNew(lkpi_timer_cb, osTimerOnce, t, NULL);
+	shell->timer = lkpi_os_timer_new(lkpi_timer_cb, LKPI_OS_TIMER_ONCE, t, NULL);
 	shell->inited = (shell->timer != NULL) ? 1u : 0u;
 	lkpi_tstats.setups++;
 	if (shell->timer == NULL)
@@ -2250,7 +1968,7 @@ int lkpi_mod_timer(struct timer_list *t, unsigned long expires)
 	t->tl_pending = true;
 	shell->pending = 1;
 	lkpi_tstats.mods++;
-	if (osTimerStart(shell->timer, (uint32_t)delta) != osOK) {
+	if (lkpi_os_timer_start(shell->timer, (uint32_t)delta) != LKPI_OS_OK) {
 		unsigned int i;
 
 		lkpi_tstats.mod_fail++;
@@ -2269,7 +1987,7 @@ int lkpi_mod_timer(struct timer_list *t, unsigned long expires)
 			lkpi_printf(ULOG_ERROR_LEVEL,
 			    "lkpi: timer arm refused fn=%p delta=%ld jiffies=%lu thread=%p\n",
 			    (void *)t->tl_func, delta, lkpi_jiffies(),
-			    (void *)osThreadGetId());
+			    (void *)lkpi_os_thread_self());
 		t->tl_pending = false;
 		shell->pending = 0;
 	}
@@ -2285,7 +2003,7 @@ int lkpi_del_timer(struct timer_list *t)
 	if (!shell->inited)
 		return 0;
 	was = t->tl_pending ? 1 : 0;
-	(void)osTimerStop(shell->timer);
+	(void)lkpi_os_timer_stop(shell->timer);
 	shell->pending = 0;
 	t->tl_pending = false;
 	return was;
@@ -2298,7 +2016,7 @@ int lkpi_del_timer_sync(struct timer_list *t)
 	/* The callback clears the pending flag as its first act, so waiting for the
 	 * flag is waiting for a callback that was already in flight. */
 	while (t->tl_pending)
-		(void)osDelay(1);
+		(void)lkpi_os_delay(1);
 	return was;
 }
 
@@ -2336,7 +2054,7 @@ lkpi_timer_selftest(void)
 	(void)lkpi_mod_timer(&t, lkpi_jiffies() + 20UL);
 	if (!lkpi_timer_pending(&t))
 		return -1;	/* the arm itself was refused */
-	(void)osDelay(120);
+	(void)lkpi_os_delay(120);
 	fired = lkpi_timer_pending(&t) ? 0 : 1;
 	return fired;
 }
@@ -2362,7 +2080,7 @@ void lkpi_waitqueue_init(struct wait_queue_head *wq)
 	 * bounded by the callers' structure, and a release without a waiter leaves a
 	 * permit that the next wait consumes immediately - the same wake-up that
 	 * arrived "early" is honoured, which is what the wait_event macros expect. */
-	cv->sem = osSemaphoreNew(64u, 0u, NULL);
+	cv->sem = lkpi_os_sem_new(64u, 0u, NULL);
 	cv->inited = (cv->sem != NULL) ? 1u : 0u;
 }
 
@@ -2374,7 +2092,7 @@ void lkpi_waitqueue_wake(struct wait_queue_head *wq)
 	/* Wake everyone: this queue's users re-check their condition under the lock,
 	 * so a spurious wake costs one loop and never a missed one. */
 	while (n-- > 0)
-		(void)osSemaphoreRelease(cv->sem);
+		(void)lkpi_os_sem_release(cv->sem);
 }
 
 void lkpi_waitq_lock(struct wait_queue_head *wq)
@@ -2395,17 +2113,17 @@ void lkpi_waitq_unlock(struct wait_queue_head *wq)
 int lkpi_waitq_timedwait(struct wait_queue_head *wq, int ms)
 {
 	struct lkpi_cv_shell *cv = lkpi_wq_cv(wq);
-	osStatus_t st;
+	lkpi_os_status_t st;
 
 	cv->waiters++;
 	if (ms <= 0)
-		st = osSemaphoreAcquire(cv->sem, osWaitForever);
+		st = lkpi_os_sem_acquire(cv->sem, LKPI_OS_WAIT_FOREVER);
 	else
-		st = osSemaphoreAcquire(cv->sem, (uint32_t)ms);
+		st = lkpi_os_sem_acquire(cv->sem, (uint32_t)ms);
 	if (cv->waiters > 0)
 		cv->waiters--;
 
-	return (st == osOK) ? 1 : 0;
+	return (st == LKPI_OS_OK) ? 1 : 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2467,7 +2185,7 @@ void lkpi_module_init_run(void)
 #define	LKPI_TASK_SLOTS		16
 
 struct lkpi_task_slot {
-	osThreadId_t		id;
+	lkpi_os_thread_t		id;
 	struct task_struct	task;
 };
 
@@ -2476,16 +2194,16 @@ static unsigned int lkpi_task_count;
 static unsigned int lkpi_task_overflow;
 
 /*
- * The thread name is a nicety of the task record, and a minimal CMSIS backend
- * (the ones some host suites link) does not carry it. The reference is weak for
+ * The thread name is a nicety of the task record, and a minimal OSAL backend
+ * does not carry it. The reference is weak for
  * exactly that reason: a backend without the call leaves comm empty instead of
  * failing the link, and every other field of the record is still the port's own.
  */
-extern const char *osThreadGetName(osThreadId_t thread_id) __attribute__((weak));
+extern const char *lkpi_os_thread_name(lkpi_os_thread_t thread_id) __attribute__((weak));
 
 struct task_struct *lkpi_current(void)
 {
-	osThreadId_t id = osThreadGetId();
+	lkpi_os_thread_t id = lkpi_os_thread_self();
 	unsigned int i;
 
 	if (id == NULL)
@@ -2507,8 +2225,8 @@ struct task_struct *lkpi_current(void)
 	lkpi_task_slots[i].id = id;
 	(void)memset(&lkpi_task_slots[i].task, 0, sizeof(lkpi_task_slots[i].task));
 	lkpi_task_slots[i].task.pid = (pid_t)(i + 1u);
-	if (osThreadGetName != NULL) {
-		const char *name = osThreadGetName(id);
+	if (lkpi_os_thread_name != NULL) {
+		const char *name = lkpi_os_thread_name(id);
 
 		if (name != NULL)
 			(void)snprintf(lkpi_task_slots[i].task.comm,
@@ -2573,7 +2291,7 @@ void
 lkpi_synchronize_rcu(void)
 {
 	while (__atomic_load_n(&lkpi_rcu_readers, __ATOMIC_ACQUIRE) > 0)
-		(void)osDelay(1);
+		(void)lkpi_os_delay(1);
 }
 
 static void
@@ -2655,44 +2373,6 @@ lkpi_rcu_barrier(void)
 }
 
 
-/*
- * The FreeBSD platform has no FreeRTOS tick hook, so nothing advanced the
- * interface's jiffies: scans, MLME timers and connect timeouts all ran on a
- * clock frozen at zero (the RX-slot trace printed tick 0).  The kernel's hz
- * is 1000 here, so a one-tick callout is one millisecond and matches HZ.
- *
- * This is the FreeBSD port's platform contract; the RTOS boards advance
- * jiffies from their tick hook (freertos_hooks.c), so the callout and the
- * FreeBSD-only headers stay inside this guard.
- */
-/*
- * A FreeBSD *userland* build also defines __FreeBSD__, but it has no kernel
- * callout API and its host platform owns the tick.  LKPI_USERSPACE is the
- * explicit marker for that environment; the RTOS images and a FreeBSD kernel
- * build do not define it.
- */
-#if defined(__FreeBSD__) && !defined(LKPI_USERSPACE)
-static struct callout lkpi_jiffies_co;
-
-static void
-lkpi_jiffies_tick(void *arg)
-{
-	(void)arg;
-	lkpi_tick_advance();
-	callout_reset(&lkpi_jiffies_co, 1, lkpi_jiffies_tick, NULL);
-}
-
-static void
-lkpi_jiffies_uninit(void *arg)
-{
-	(void)arg;
-	callout_drain(&lkpi_jiffies_co);
-}
-
-SYSUNINIT(lkpi_jiffies_uninit, SI_SUB_DRIVERS, SI_ORDER_ANY,
-    lkpi_jiffies_uninit, NULL);
-#endif /* __FreeBSD__ && !LKPI_USERSPACE */
-
 void lkpi_core_init(void)
 {
 	if (lkpi_system_wq != NULL)
@@ -2705,11 +2385,7 @@ void lkpi_core_init(void)
 	lkpi_bh_wq = lkpi_alloc_workqueue("lkpi-bh", WQ_HIGHPRI, 1);
 	if (lkpi_bh_wq == NULL)
 		lkpi_fatal("the BH workqueue could not be created");
-	lkpi_bh_unbarrier = osSemaphoreNew(8u, 0u, NULL);
+	lkpi_bh_unbarrier = lkpi_os_sem_new(8u, 0u, NULL);
 	lkpi_work_init(&lkpi_rcu_reclaim_work, lkpi_rcu_reclaim);
 
-#if defined(__FreeBSD__) && !defined(LKPI_USERSPACE)
-	callout_init(&lkpi_jiffies_co, 1);
-	callout_reset(&lkpi_jiffies_co, 1, lkpi_jiffies_tick, NULL);
-#endif
 }

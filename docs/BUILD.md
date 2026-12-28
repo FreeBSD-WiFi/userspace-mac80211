@@ -1,132 +1,86 @@
-# Building and running an image
+# Building and running
 
-An image is built from one profile.  The GPL wireless stack/driver, the BSD
-LinuxKPI layer and its GPL used-surface headers are all tracked in this
-repository; firmware is fetched from a recorded hash and the BSP is a sibling
-repository:
-
-| Input | Environment | Fetched by |
-|---|---|---|
-| GPL wireless stack and driver | `LINUX_WIRELESS_DIR` (default `linux-wireless/`) | none (tracked; provenance Linux `b98a1dfd4661`) |
-| RTL8822B / RTL8821C firmware blobs | - | `tools/fetch-firmware.sh` (`--chip 8822b|8821c`) |
-| Board support package | `BSP` (default the sibling directory) | separate repository |
-
-The in-tree inputs are `LINUXKPI_DIR` (default `linuxkpi/`) and
-`LINUXKPI_GPL_DIR` (default `linuxkpi-gpl/`), plus `linux-wireless/`.  No Linux
-kernel source tree or fetch/patch step is needed for them.
+The repository builds host userspace binaries.  The GPL wireless stack, the BSD
+LinuxKPI layer, its GPL used-surface headers and both supplicant source trees
+are already in this repository; only the firmware blobs are fetched.
 
 ## Prerequisites
 
-- For a first checkout, [`../SETUP.md`](../SETUP.md) and
-  `tools/setup-dev.sh` can clone the BSP and the pinned CherryUSB reference, install
-  the cross compiler and build this image in one command.  This document
-  describes the underlying steps and the build itself.
-- `aarch64-none-elf-gcc` / `-ar` / `-ld` / `-objcopy` on `PATH` (the gates also
-  use `-nm` and `readelf`).
-- Python 3 for the generators and gates.
-- The BSP repository checked out next to this one on its `dev` branch
-  (a sibling `cherryusb_rk3568/` is auto-detected, or
-  `BSP=<dir>` points at it); the BSP may also contain this repository in the
-  historical nested layout.
-- The firmware blobs (and the optional pinned CherryUSB reference for
-  `setup-dev.sh`).  The fetch script materializes firmware from a local
-  reference (`--from <dir>`) or URL; verify it with `tools/fetch-firmware.sh
-  --check`.  The pins are in `docs/PINS.md`; the in-tree wireless tree needs no
-  fetch.
+| Input | Where | Notes |
+|---|---|---|
+| GPL wireless stack and driver | `linux-wireless/` | tracked; provenance in [`PINS.md`](PINS.md) |
+| BSD LinuxKPI layer and GPL used-surface headers | `linuxkpi/`, `linuxkpi-gpl/` | tracked |
+| upstream wpa_supplicant 2.12 | `third-party/wpa_supplicant/` | tracked; local driver-row patch |
+| upstream hostapd 2.12 | `third-party/hostapd/` | tracked; local driver-row patch |
+| rtw88 firmware (RTL8822BU, RTL8821CU) | `external/firmware/rtw88/` | fetched by `tools/fetch-firmware.sh`; gitignored |
 
-## Fetch
-
-```sh
-tools/fetch-firmware.sh                                 # firmware blob
-```
-
-The script has a `--check` mode; the build does not re-fetch anything by
-itself.  `make fetch` runs it with default locations.  Firmware is gitignored:
-`git ls-files external` must stay empty, and the licence gate enforces it.  The
-in-tree LinuxKPI and `linux-wireless/` trees need no fetch or pin check; their
-licence boundary is checked by `tools/check-license.sh`.
-
-## The station passphrase
-
-The station join/throughput images and the encrypted WPA2 AP images need the
-bench passphrase as a build input.  Open AP images do not.  It is not a
-configuration value and is never committed:
-
-```sh
-install -m 0600 /dev/null build/sta_psk
-printf '%s' '<passphrase>' > build/sta_psk
-# or: export STA_PSK_FILE=/path/to/secret
-```
-
-`tools/gen-sta-psk.sh` turns the file into a generated header and refuses a
-destination inside the tracked tree.  `./make.rtos check` and the image build
-fail early when the file is missing.
+Host tools: a C compiler, GNU make, `python3`, `pkg-config`, and the
+libusb-1.0 development files.  Linux uses `make`; FreeBSD uses `gmake`.  The
+TUN/TAP device is needed only for station connect and AP mode.
 
 ## Build
 
 ```sh
-./make.rtos list                                   # profiles and tiers
-./make.rtos image PROFILE=rk3568-8822bu-tput       # one image
-./make.rtos check PROFILE=rk3568-8822bu-tput       # full gate + image gates
+tools/fetch-firmware.sh          # optional until runtime; verifies sha256
+make -C host -j"$(nproc)"        # FreeBSD: gmake -C host -j"$(sysctl -n hw.ncpu)"
 ```
 
-`./make.rtos image` runs `tools/build-image.sh --profile <name>`, which:
+`make -C host` builds both roles.  `make -C host station` and
+`make -C host ap` build one role.  The defaults are the two profiles:
 
-1. generates the profile's configuration fragment;
-2. builds the BSP library with the handshake values the profile asks for
-   (backend, memory geometry, measurement switches) and verifies the handshake;
-3. compiles the KPI, GPL and application objects and links the flat image;
-4. runs the image gates (no undefined symbol, size budget, exactly one
-   fingerprint naming the BSP profile and `wifi=<profile>+<config-hash>`, no
-   machine path) and writes `build/image-manifest.json`.
+| Profile | Role | Station/AP option | USB endpoint depth | skb pool |
+|---|---|---|---|---|
+| `host-sta` | station | `CONFIG_WPA_STA` | 2 | big (128/64/64) |
+| `host-ap` | AP | `CONFIG_HOSTAP_AP` | 2 | big (128/64/64) |
 
-Outputs (under `build/` unless `BUILD=<dir>` is set):
+The generated configuration is written under
+`build/<host-build>/config/<profile>/generated/`:
 
-```
-rtos.elf                 linked image
-rtos.bin                 flat binary for the board
-image-manifest.json      profile, config hash, tracked trees, firmware hash, image sha256
-config/<profile>/generated/{config.mk,config.h,manifest.json}
+```text
+build/linux-host/config/host-sta/generated/config.mk
+build/linux-host/config/host-sta/generated/config.h
+build/linux-host/config/host-sta/generated/manifest.json
 ```
 
-The inner `make image` target only links; it needs the BSP handshake file and
-is not the public entry.
+The corresponding AP build directory is `build/linux-host-ap/`; on FreeBSD the
+base directories are `build/freebsd-host/` and `build/freebsd-host-ap/`.
 
-Incremental builds are expected to stay under a minute; a change to the
-profile or the build files rebuilds the affected objects through the
-configuration-hash stamp.
+Outputs:
 
-## Run it on the board
-
-The bench is specific to this project (TFTP host, serial console, power
-control); the general form is:
-
-1. put `build/rtos.bin` where the board's TFTP server can read it;
-2. power-cycle the board (a cold start is the only valid boot for a judgement);
-3. in U-Boot, load the binary at `0xa000000` and verify its size/CRC32 against
-   the local file;
-4. `go 0xa000000`;
-5. capture the whole console to a file.
-
-The first console line is the image fingerprint:
-
-```
-image: fingerprint profile=<bsp-profile> sha=... compiler=... freertos=... wifi=<profile>+<config-hash>
+```text
+build/linux-host/wifi-host
+build/linux-host-ap/wifi-host-ap
 ```
 
-A transcript whose first line does not name the profile and hash you built is
-not evidence for that image.  Case-specific anchors are listed in
-`docs/CONSOLE-EVIDENCE.md`; the cases print `PASS`/`FAIL` lines and a final
-`END ok=<0|1> reason=<token>`.
+## Run a radio
 
-## Troubleshooting
+The kernel must not own the adapter's Wi-Fi interface.  Use the device path
+reported by your system; the host binary claims the interface through libusb.
+Firmware is searched under `external/firmware/rtw88/` from the executable
+path; use `--fw-dir DIR` to override.
 
-| Symptom | Cause / fix |
-|---|---|
-| `bsp-flags.mk missing` from `make image` | use `./make.rtos image` (or `tools/build-image.sh --profile`); the inner target needs the BSP handshake |
-| `retired configuration environment variable(s)` | an old runbook still exports `APP=`/`SOAK=`/...; the image is configured by the defconfig, remove the export |
-| `missing STA_PSK_FILE` | create `build/sta_psk` (0600) or set `STA_PSK_FILE` |
-| `configuration generation failed` | run `./make.rtos list`, check `configs/<profile>.defconfig`, run `./make.rtos check-config` |
-| `LINUX_WIRELESS_DIR missing` | the tracked `linux-wireless/` tree is incomplete; check the checkout or set `LINUX_WIRELESS_DIR` |
-| fingerprint does not name your profile | the BSP library or the image came from another build directory; rebuild through `tools/build-image.sh` |
-| link fails on an undefined symbol | the closure allow-lists are for a specific backend; see `manifests/undefined.allow*` and `docs/PATCH-POLICY.md` |
+```sh
+sudo ./build/linux-host/wifi-host --init-only
+sudo ./build/linux-host/wifi-host --timeout 12
+sudo ./build/linux-host/wifi-host --chip rtl8821cu
+sudo ./build/linux-host/wifi-host --connect --ssid '<ssid>' \
+    --psk-file /root/sta_psk --tap uwifi0
+sudo ./build/linux-host-ap/wifi-host-ap --open --ssid hostap-test --freq 2432
+```
+
+The station, TAP setup, DHCP examples, AP mode and every CLI option are in
+[`../host/README.md`](../host/README.md).  FreeBSD specifics are in
+[`FREEBSD-PORT.md`](FREEBSD-PORT.md).
+
+## Gates and cleaning
+
+```sh
+make check-static      # static gates only
+make check             # static gates, both host builds and host regression
+make tests             # host AP runtime regression (builds AP objects as needed)
+make clean             # remove host objects and the regression binary
+make distclean         # remove build/
+```
+
+On FreeBSD use `gmake` for these targets.  `tools/ci.sh static|host|full`
+exposes the same tiers for CI; see [`TESTING.md`](TESTING.md).

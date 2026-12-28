@@ -2,7 +2,7 @@
 /*
  * @file    linux/errno.h
  * @brief   The include a driver names for the error numbers; the numbers are the
- *          platform's on a hosted build and the contract header's on the target.
+ *          platform's on a Linux host and the contract header's on FreeBSD.
  *
  * @design declaration-only compatibility face. The interface (include/linux/errno.h,
  *         which pulls the uapi numbers) defines the errno set; the set this component
@@ -10,16 +10,16 @@
  *         linuxkpi_core.h, its error-number section), together with the project's
  *         private ENOTSUPP.
  *
- *         The hosted branch exists because this face sits in the middle of the C
+ *         The Linux branch exists because this header sits in the middle of the C
  *         library's own errno chain: glibc's <bits/errno.h> includes <linux/errno.h>,
- *         so on a hosted build this header is reached from inside <errno.h> and
+ *         so on a Linux host this header is reached from inside <errno.h> and
  *         anything it drags in lands in the middle of the library's declarations -
  *         pulling the contract header in there leaked its rename macros
  *         (timer_delete and friends) into <time.h> and broke every host build.
- *         The hosted branch therefore serves the platform's own numbers
+ *         The Linux branch therefore serves the platform's own numbers
  *         (<asm/errno.h>, the same values) and the project's private ENOTSUPP
- *         alone; the target build has no system headers and takes the contract
- *         header. Reference for the face shape:
+ *         alone; FreeBSD does not recurse through this header and takes the
+ *         contract header. Reference for the interface shape:
  *         components/linuxkpi/include/linux/usb.h:1-20.
  * @date    10.10.2026
  */

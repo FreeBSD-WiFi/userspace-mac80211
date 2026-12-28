@@ -16,9 +16,7 @@ and stage identifiers; the public documents must not.
 - the workshop words `lever`, `arm`, `face` and the Chinese equivalents used in
   the private records.
 
-Excluded files: `docs/HISTORY.md`, `docs/ARCHIVE-ARMS.md` and
-`docs/CONSOLE-EVIDENCE.md` are records of the private history and console
-output; they may quote the old vocabulary and stage tags.
+`docs/PUBLIC-LANGUAGE.md` itself is excluded because it defines the rule.
 
 ## Baseline
 
@@ -29,13 +27,12 @@ permission: remove a hit and regenerate with
 
 ## Writing a new document
 
-- Say what was measured, on which profile, with which command, and link the
-  evidence the repository actually contains.  Numbers whose raw evidence lives
-  outside the repository belong in the private records, not here.
-- Name mechanisms as mechanisms: "the receive path stopped delivering" rather
-  than a causal claim that has not been tested.
+- Say what was measured, with which command, and link the evidence the
+  repository actually contains.  Numbers whose raw evidence lives outside the
+  repository belong in private records, not here.
+- Name mechanisms as mechanisms rather than making an unverified causal claim.
 - Prefer a small table or a numbered procedure over prose for procedures.
 - Keep every relative link inside the repository; `tools/check-doc-links.py`
   enforces it (a standalone clone must be readable on its own).
 - Keep the English front page (`README.md`) and its Chinese mirror
-  (`README_zh.md`) in sync: same sections, same numbers, same table.
+  (`README_zh.md`) in sync: same sections, same numbers, same tables.

@@ -8,8 +8,8 @@
  * @design declaration-only compatibility face carrying the IPv4 wire header. The face is
  *         the single definition of `struct iphdr` in this build: the mainline drivers here
  *         reach `ip_hdr(skb)->protocol` through it, and the face contract asserts the
- *         layout. A vendored tree that ships its own replacement `include/ip.h` (the SDIO
- *         vendor driver does) must not define the struct a second time, and on the
+ *         layout. A vendored tree that ships its own replacement `include/ip.h` must
+ *         not define the struct a second time, and on the
  *         interface the mechanism that keeps it from doing so is the include guard: the
  *         interface's `linux/ip.h` and the vendored replacement use the same guard name,
  *         so the replacement is skipped once the interface's header has been read. This

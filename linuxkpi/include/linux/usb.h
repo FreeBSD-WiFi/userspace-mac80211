@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * linux/usb.h - the Linux USB host API the verbatim drivers compile
- * against.  The backend is CherryUSB's usbh_urb engine (linuxkpi_usb.c);
+ * against.  The backend is the libusb adapter (host/usb_libusb.c);
  * completion callbacks are deferred to the lkpi workqueue before they
  * reach driver code, which is what lets the driver's spinlocks stay
  * passive mutexes.
@@ -65,7 +65,7 @@ enum usb_device_speed {
 };
 #endif
 
-/* the state enum has no CherryUSB counterpart; values are ours */
+/* the state enum values are this port's */
 enum usb_device_state {
 	USB_STATE_NOTATTACHED = 0,
 	USB_STATE_ATTACHED,
@@ -92,10 +92,9 @@ enum usb_device_state {
 
 /* ------------------------------------------------------------------ */
 /* descriptor shapes (the USB spec layout, byte-identical upstream).    */
-/* The driver world defines them here; when CherryUSB's usb_def.h came  */
-/* in first (the bridge and the class hook), USB_DEF_H is set, these    */
-/* definitions are skipped, and CherryUSB's own spellings win - one     */
-/* descriptor type per image either way.                                */
+/* The driver world defines them here; a backend header that defines    */
+/* USB_DEF_H first makes these definitions skipped, so there is one     */
+/* descriptor type per build.                                           */
 /* ------------------------------------------------------------------ */
 
 #ifndef USB_DEF_H

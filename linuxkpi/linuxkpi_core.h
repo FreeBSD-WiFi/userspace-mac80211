@@ -101,12 +101,10 @@ int sprintf(char *buf, const char *fmt, ...);
 typedef uint8_t			u8;
 typedef uint16_t		u16;
 /* Linux's u32/s32 are `unsigned int`/`signed int` on every architecture
- * (include/uapi/asm-generic/int-ll64.h).  newlib's int32_t is `long` on
- * 32-bit ARM, which is the same 32-bit object but a different type: a vendor
- * prototype written as `s32 f(...)` then conflicts with the same function
- * defined as `int f(...)` (rtl8189fs's issue_probereq_ex, the two C0 failures
- * on the F429 face, 2026-11-16).  Spell the interface's own types; the width
- * and alignment are unchanged. */
+ * (include/uapi/asm-generic/int-ll64.h).  A platform C library may spell a
+ * 32-bit int32_t as `long`, which is the same object but a different type
+ * for prototypes.  Spell the interface's own types; the width and alignment
+ * are unchanged. */
 typedef unsigned int		u32;
 typedef unsigned long long	u64;
 typedef int8_t			s8;
@@ -2048,7 +2046,7 @@ struct rcu_head {
  *
  * The earlier reading - "one core, so there is no grace period to wait for;
  * empty read sections are equivalent" - misses one condition: the reader must
- * not be preempted.  FreeRTOS is preemptible, so a reader can be switched out
+ * not be preempted.  The host is preemptible, so a reader can be switched out
  * inside its section while a writer frees the object.  The port therefore
  * counts readers (the counter update is a short critical section, not the
  * whole read section), lets synchronize_rcu() wait for the count to reach zero,
@@ -2223,10 +2221,9 @@ atomic_fetch_add_unless(atomic_t *v, int a, int u)
 /* time (linux/{jiffies,ktime,delay,math64}.h)                         */
 /* ------------------------------------------------------------------ */
 
-/* the board tick is 1 kHz (CONFIG_TX_TICKS_PER_SECOND, [S3]); HZ must
- * equal the real tick rate or every jiffies<->ms conversion lies.  The
- * platform's vApplicationTickHook() asserts configTICK_RATE_HZ == 1000 on
- * the other side of the same invariant (freertos_hooks.c).
+/* the host tick is 1 kHz; HZ must equal the real tick rate or every
+ * jiffies<->ms conversion lies.  The host platform's tick thread advances
+ * jiffies once per millisecond on the other side of the same invariant.
  *
  * jiffies is a real variable, not a function-like macro: the interface's
  * clock is a variable, and the macro spelling rewrites every occurrence of
@@ -2235,9 +2232,8 @@ atomic_fetch_add_unless(atomic_t *v, int a, int u)
  * The tick hook advances it once per tick; nothing else writes it. */
 #define	HZ			1000
 extern volatile unsigned long jiffies;
-/* called from vApplicationTickHook() (platform/os/freertos/freertos_hooks.c);
- * one increment per 1 kHz tick, so jiffies and the RTOS tick count stay in
- * step.  Single core: an ISR-side increment races with nothing. */
+/* called from the host platform's tick thread; one increment per 1 kHz tick,
+ * so jiffies and the monotonic tick stay in step. */
 void lkpi_tick_advance(void);
 unsigned long lkpi_jiffies(void);
 
@@ -2545,7 +2541,7 @@ dev_name(const struct device *dev)
  * below - so the two walks cannot disturb each other's byte layout: each
  * section is bracketed by its own pair of symbols and holds its own kind of
  * entry. A driver whose entry point is static and only reachable through this
- * macro (the vendored SDIO drivers register that way) is registered by the walk.
+ * macro is registered by the walk.
  */
 typedef int (*lkpi_init_fn_t)(void);
 
@@ -2563,30 +2559,6 @@ struct usb_driver;
 #define	module_usb_driver(__usb_driver)					\
 	static __used __section(".lkpi_module")				\
 	void *__lkpi_module_##__usb_driver = &(__usb_driver)
-
-/*
- * module_sdio_driver(drv): the interface's registration macro for an SDIO
- * function driver (include/linux/mmc/sdio_func.h:124). Its whole body is
- * `module_driver(__sdio_driver, sdio_register_driver, sdio_unregister_driver)`,
- * which is "record the driver so the bus can find it".
- *
- * The port's shape follows module_usb_driver above rather than module_init: the
- * interface's macro does not take an entry point, it takes the driver record, and
- * a vendor tree's record is a `static struct sdio_driver` in the bus file that
- * nothing else names (rtw88/rtw8821cs.c:26). So the record's address lands in a
- * section of its own and the engine registers whatever it finds there - the same
- * division module_usb_driver and lkpi_usb_init() make, and the reason this is not
- * a third use of .lkpi_init (an initcall takes no argument, so a driver
- * registered that way would have to expose its record, which would mean editing
- * the driver's bytes).
- *
- * The walk is lkpi_sdio_register_modules() (linuxkpi_sdio.c), called by
- * lkpi_sdio_start() before the card is brought up.
- */
-struct sdio_driver;
-#define	module_sdio_driver(__sdio_driver)				\
-	static __used __section(".lkpi_sdio_driver")			\
-	void *__lkpi_sdio_driver_##__sdio_driver = &(__sdio_driver)
 
 /*
  * Run the .lkpi_init entries in section order, once. The image's start-up calls
@@ -2748,30 +2720,17 @@ int lkpi_mutex_is_locked(struct mutex *m);
 #define	mutex_is_locked(m)		lkpi_mutex_is_locked(m)
 
 /*
- * Spinlocks are DAIF critical sections on the single-core targets, NOT
- * mutexes (2026-10-05: the old passive-mutex mapping made every skb-queue
- * head own a HEAP allocation - the board trail was the
- * osMutexDelete/lkpi_kmem_free/lkpi_skb_free cycle).  On those targets
- * masking IRQs IS the whole mutual exclusion and the no-flags pair parks
- * the saved DAIF in the lock itself.
- *
- * The host build cannot disable interrupts: all of its threads run on
- * several CPUs, so one process-wide critical section serializes unrelated
- * queues, skb pool, workqueue and USB state.  LKPI_USERSPACE therefore
- * gives each spinlock its own recursive owner/depth pair.  The layout stays
- * 8 bytes and a zeroed object is the unlocked initial state, so the static
- * DEFINE_SPINLOCK and zero-allocated objects keep their existing contract.
+ * The host build cannot disable interrupts: all of its threads run on several
+ * CPUs, so one process-wide critical section serializes unrelated queues, the
+ * skb pool, workqueue and USB state.  Each spinlock therefore has its own
+ * recursive owner/depth pair.  A zeroed object is the unlocked initial state,
+ * so the static DEFINE_SPINLOCK and zero-allocated objects keep their existing
+ * contract.
  */
-#if defined(LKPI_USERSPACE)
 typedef struct {
 	volatile unsigned int	_owner;	/* lock token of the owning thread */
 	volatile unsigned int	_depth;	/* recursion count (owner-written) */
 } spinlock_t;
-#else
-typedef struct {
-	unsigned long long	_daif;
-} spinlock_t;
-#endif
 
 void lkpi_spin_lock(spinlock_t *l);
 void lkpi_spin_unlock(spinlock_t *l);
@@ -2779,17 +2738,13 @@ unsigned long long lkpi_spin_lock_irqsave(spinlock_t *l);
 void lkpi_spin_unlock_irqrestore(spinlock_t *l, unsigned long long flags);
 int lkpi_spin_trylock(spinlock_t *l);
 
-#if defined(LKPI_USERSPACE)
 #define	spin_lock_init(l)		do {					\
 	(l)->_owner = 0u;						\
 	(l)->_depth = 0u;						\
 } while (0)
-#else
-#define	spin_lock_init(l)		((void)((l)->_daif = 0))
-#endif
-/* [LNX] include/linux/spinlock_types.h: the static-initialiser spelling.  Both
- * the single-core DAIF lock and the host owner/depth lock have zero as their
- * unlocked initial state, so a zeroed object is the initialised one. */
+/* [LNX] include/linux/spinlock_types.h: the static-initialiser spelling.  The
+ * owner/depth lock has zero as its unlocked initial state, so a zeroed object
+ * is the initialised one. */
 #define	DEFINE_SPINLOCK(x)		spinlock_t x
 #define	spin_lock_destroy(l)		do { } while (0)
 #define	spin_lock(l)			lkpi_spin_lock(l)
@@ -2809,9 +2764,7 @@ int lkpi_spin_trylock(spinlock_t *l);
  * take is the plain lock; the subclass argument is carried (unused) so a caller
  * reads unchanged. */
 #define	spin_lock_nested(l, subclass)	do { spin_lock(l); } while (0)
-/* The single-core targets make trylock unconditional (the holder masked
- * interrupts and cannot be preempted); the host target's per-lock take can
- * genuinely fail when another thread owns the lock. */
+/* The per-lock take can genuinely fail when another thread owns the lock. */
 #define	spin_trylock(l)			lkpi_spin_trylock(l)
 #define	spin_trylock_bh(l)		spin_trylock(l)
 #define	spin_is_locked(l)		1
@@ -3056,7 +3009,7 @@ unsigned int lkpi_skb_geo_bad_count(void);
 /* init-time (probe): reset + init the queue lock */
 void lkpi_skb_queue_init(struct sk_buff_head *);
 /* live/stack queues: reset the list shape, NEVER touch the lock
- * (re-arming a mutex leaked a ThreadX object per call) */
+ * (re-arming a mutex leaked an OSAL object per call) */
 void lkpi_skb_queue_reset(struct sk_buff_head *);
 /* public ops: take q->lock around the whole operation (Linux's
  * skb_* locking contract - drivers call them bare from any thread) */
@@ -3829,6 +3782,13 @@ void lkpi_work_init(struct work_struct *, void (*)(struct work_struct *));
 void lkpi_delayed_work_init(struct delayed_work *,
     void (*)(struct work_struct *));
 bool lkpi_queue_work(struct workqueue_struct *, struct work_struct *);
+/*
+ * Host-only coalescing knob for a workqueue whose worker may be held briefly
+ * so several queueing contexts collect before the work body drains.  The
+ * host applies it to the rtw88 data TX workqueue for TX aggregation; zero is
+ * the original immediate-drain behaviour.
+ */
+bool lkpi_workqueue_set_batch_us(struct workqueue_struct *, unsigned int hold_us);
 /* the delay parameter must NOT be named "jiffies": the shim macro
  * (#define jiffies lkpi_jiffies()) would turn the prototype into a
  * function-pointer parameter - see lkpi_queue_delayed_work in .c */
@@ -3875,18 +3835,10 @@ struct lkpi_wq_census {
 	uint32_t	busy;		/* a body is executing on this queue */
 	void		*cur;		/* that body's function pointer */
 	uint32_t	stack_free;	/* worker thread's stack high-water */
-	uint32_t	thread_state;	/* osThreadState_t snapshot */
+	uint32_t	thread_state;	/* OSAL thread-state snapshot */
 };
 
 unsigned int	lkpi_wq_census(struct lkpi_wq_census *out, unsigned int max);
-
-/*
- * The body a worker is running right now (its function pointer), or NULL when
- * every worker is idle.  Diagnostic: a stall that holds a driver mutex is
- * placed on the executing work item, not on the thread name.  With the
- * LKPI_JOIN_TRACE lever off this always answers NULL.
- */
-void	*lkpi_wq_current_work_func(void);
 const char	*lkpi_wq_state(void);
 void lkpi_destroy_workqueue(struct workqueue_struct *);
 
@@ -3981,7 +3933,7 @@ int lkpi_timer_pending(const struct timer_list *);
 /*
  * The kernel-timer service account (CONFIG_LKPI_SKBQ_DIAG images only in
  * practice, but the counters are cheap and always compiled): how many arms
- * were requested, how many the CMSIS/FreeRTOS callout refused, and how many
+ * were requested, how many the OSAL callout refused, and how many
  * callbacks actually ran.  A reorder timer whose `mods` climbs while `fires`
  * stays flat is the "armed but never fires" shape; `new_fail` names the other
  * one (no callout object at all).  The counters are observation only -

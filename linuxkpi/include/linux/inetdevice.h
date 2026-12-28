@@ -18,8 +18,8 @@
  *         compiled unit names one and their types belong to the IPv4 configuration
  *         layer this port does not have. The entry points are the interface's, with no
  *         body, because "the set of interface addresses changed" is an event only a
- *         stack with interfaces can raise - this project presents them through lwIP, and
- *         whether that stack can raise it is the port's answer, so an unregistered
+ *         stack with interfaces can raise - this project presents them through its
+ *         host TAP bridge, and an unregistered
  *         caller gets an unresolved symbol rather than a registration that silently
  *         never fires. The notifier record itself comes from <linux/notifier.h>, which
  *         the interface's own header includes for the same reason. Reference for the
