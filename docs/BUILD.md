@@ -16,7 +16,7 @@ are already in this repository; only the firmware blobs are fetched.
 
 Host tools: a C compiler, GNU make, `python3`, `pkg-config`, and the
 libusb-1.0 development files.  Linux uses `make`; FreeBSD uses `gmake`.  The
-TUN/TAP device is needed only for station connect and AP mode.
+TUN/TAP device is needed for station and AP mode.
 
 ## Build
 
@@ -25,8 +25,10 @@ tools/fetch-firmware.sh          # optional until runtime; verifies sha256
 make -C host -j"$(nproc)"        # FreeBSD: gmake -C host -j"$(sysctl -n hw.ncpu)"
 ```
 
-`make -C host` builds both roles.  `make -C host station` and
-`make -C host ap` build one role.  The defaults are the two profiles:
+`make -C host` builds both roles.  `make -C host station` builds the station
+role's three executables (`wifi-host`, standard `wpa_supplicant` and
+`wpa_cli`); `make -C host ap` builds `wifi-host-ap`.  The defaults are the two
+profiles:
 
 | Profile | Role | Station/AP option | USB endpoint depth | skb pool |
 |---|---|---|---|---|
@@ -49,6 +51,8 @@ Outputs:
 
 ```text
 build/linux-host/wifi-host
+build/linux-host/wpa_supplicant
+build/linux-host/wpa_cli
 build/linux-host-ap/wifi-host-ap
 ```
 
@@ -63,22 +67,27 @@ path; use `--fw-dir DIR` to override.
 sudo ./build/linux-host/wifi-host --init-only
 sudo ./build/linux-host/wifi-host --timeout 12
 sudo ./build/linux-host/wifi-host --chip rtl8821cu
-sudo ./build/linux-host/wifi-host --connect --ssid '<ssid>' \
-    --psk-file /root/sta_psk --tap uwifi0
+
+# station: the stack server and the standard supplicant process
+sudo ./build/linux-host/wifi-host --serve --tap uwifi0
+sudo ./build/linux-host/wpa_supplicant -i uwifi0 -D lkpi \
+    -c /root/wpa_supplicant.conf
+
+# AP
 sudo ./build/linux-host-ap/wifi-host-ap --open --ssid hostap-test --freq 2432
 ```
 
-The station, TAP setup, DHCP examples, AP mode and every CLI option are in
-[`../host/README.md`](../host/README.md).  FreeBSD specifics are in
-[`FREEBSD-PORT.md`](FREEBSD-PORT.md).
+The `wpa_supplicant.conf` network block, TAP setup, DHCP examples, AP mode and
+every CLI option are in [`../host/README.md`](../host/README.md).  FreeBSD
+specifics are in [`FREEBSD-PORT.md`](FREEBSD-PORT.md).
 
 ## Gates and cleaning
 
 ```sh
 make check-static      # static gates only
-make check             # static gates, both host builds and host regression
-make tests             # host AP runtime regression (builds AP objects as needed)
-make clean             # remove host objects and the regression binary
+make check             # static gates, both host builds and host regressions
+make tests             # station link, standard supplicant and host AP runtime regressions
+make clean             # remove host objects and the regression binaries
 make distclean         # remove build/
 ```
 

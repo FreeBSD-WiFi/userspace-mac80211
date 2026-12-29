@@ -65,9 +65,9 @@ Rules for both trees:
 
 1. Do not edit the imported files in place.  A change is a new numbered patch
    under that tree's `patches/`, with the mechanism and the failure it prevents
-   in the patch body.  The wpa_supplicant local series registers the in-process
-   driver row; the hostapd local series registers the in-process driver and
-   keeps hostapd's hardware-feature path for it.
+   in the patch body.  The wpa_supplicant local series registers the host station
+   driver row (`lkpi`); the hostapd local series registers the host AP driver
+   and keeps hostapd's hardware-feature path for it.
 2. `tools/check-hostapd.sh` and `tools/check-wpa-supplicant.sh` must pass: each
    reverse-applies its tree's series in a temporary copy and compares every file
    to that tree's `patches/MANIFEST.sha256`.

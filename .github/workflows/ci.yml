@@ -1,7 +1,7 @@
 name: ci
 
 # Public CI runs the host-userspace gates: the static checks, a build of both
-# host roles (station and AP) and the host AP runtime regression.  It needs no
+# host roles (station and AP) and all host regressions.  It needs no
 # radio, no firmware and no cross toolchain.  Board measurements stay outside
 # the repository; the `full` tier of tools/ci.sh checks a pre-fetched firmware
 # pin and is run where the firmware is present.
@@ -44,5 +44,5 @@ jobs:
             git log -1 --format=%B "$c" | tools/check-commit-msg.sh -
           done
 
-      - name: static gates, host build and host regression
+      - name: static gates, host build and host regressions
         run: tools/ci.sh host

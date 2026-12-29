@@ -44,7 +44,7 @@ for every make command in this repository.
 
 ### TUN/TAP
 
-Connect and AP mode need a TUN/TAP device and the privileges to configure it.
+Station and AP mode need a TUN/TAP device and the privileges to configure it.
 Linux uses `/dev/net/tun`; FreeBSD uses a transient `/dev/tap` device.  A scan
 or `--init-only` run does not need the TAP.
 
@@ -56,11 +56,13 @@ make -C host -j"$(nproc)"          # FreeBSD: gmake -C host -j"$(sysctl -n hw.nc
 make check                         # FreeBSD: gmake check
 ```
 
-`make -C host` builds `wifi-host` and `wifi-host-ap`; `make -C host station`
-and `make -C host ap` build one.  On Linux the outputs are
-`build/linux-host/wifi-host` and `build/linux-host-ap/wifi-host-ap`; on FreeBSD
-they are under `build/freebsd-host/` and `build/freebsd-host-ap/`.  The default
-profiles are `host-sta` and `host-ap`; see
+`make -C host` builds both roles: `wifi-host`, `wpa_supplicant`, `wpa_cli` and
+`wifi-host-ap`.  `make -C host station` and `make -C host ap` build one role.
+On Linux the outputs are `build/linux-host/wifi-host`,
+`build/linux-host/wpa_supplicant`, `build/linux-host/wpa_cli` and
+`build/linux-host-ap/wifi-host-ap`; on FreeBSD they are under
+`build/freebsd-host/` and `build/freebsd-host-ap/`.
+The default profiles are `host-sta` and `host-ap`; see
 [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
 
 ## Firmware
@@ -80,8 +82,12 @@ the search.
 ```sh
 sudo ./build/linux-host/wifi-host --init-only
 sudo ./build/linux-host/wifi-host --timeout 12
-sudo ./build/linux-host/wifi-host --connect --ssid '<ssid>' \
-    --psk-file /root/sta_psk --tap uwifi0
+
+# station: one terminal for the stack server, one for the standard supplicant
+sudo ./build/linux-host/wifi-host --serve --tap uwifi0
+sudo ./build/linux-host/wpa_supplicant -i uwifi0 -D lkpi \
+    -c /root/wpa_supplicant.conf
+
 sudo ./build/linux-host-ap/wifi-host-ap --open --ssid hostap-test --freq 2432
 ```
 
@@ -92,7 +98,7 @@ reference and TAP setup are in [`host/README.md`](host/README.md).
 
 ```sh
 make check-static      # static gates
-make check             # static gates + both builds + host regression
+make check             # static gates + both builds + all host regressions
 tools/fetch-firmware.sh --check
 ```
 
@@ -114,7 +120,13 @@ recorded in [`docs/PINS.md`](docs/PINS.md) and
 - The adapter is not found or cannot be claimed: check that no kernel wireless
   driver owns its Wi-Fi interface, and check permissions for the USB device.
 - Firmware is not found: run `tools/fetch-firmware.sh` or pass `--fw-dir`.
-- Connect/AP mode fails to open the TAP: check `/dev/net/tun` (Linux) or the
+- Station/AP mode fails to open the TAP: check `/dev/net/tun` (Linux) or the
   `if_tuntap` driver and `/dev/tap` (FreeBSD), and the process privileges.
+- `wpa_supplicant` cannot connect: start `wifi-host --serve` first, check the
+  host's `--control-socket`/`--event-socket`/`--eapol-socket` paths match the
+  `driver_param` in `wpa_supplicant.conf`, and check the socket permissions
+  (the host creates them mode 0600).
+- `wpa_cli` cannot connect: check `ctrl_interface` in `wpa_supplicant.conf`,
+  the `-i` label, and the `-p` ctrl_iface directory.
 - The TAP name is rejected: use a name of at most 15 characters that does not
   already exist.

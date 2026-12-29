@@ -6,15 +6,16 @@ host build consumes.  Profile values are not passed as command-line macros.
 
 ## Profiles
 
-| Profile | Defconfig | Role | Output |
+| Profile | Defconfig | Role | Outputs |
 |---|---|---|---|
-| `host-sta` | `configs/host-sta.defconfig` | station | `wifi-host` |
+| `host-sta` | `configs/host-sta.defconfig` | station | `wifi-host`, `wpa_supplicant`, `wpa_cli` |
 | `host-ap` | `configs/host-ap.defconfig` | AP | `wifi-host-ap` |
 
 The host Makefile picks the profile by role: `make -C host station` uses
-`host-sta`, `make -C host ap` uses `host-ap`.  A different profile of the same
-role is selected with `PROFILE=<name>` (for example
-`make -C host station PROFILE=host-sta`).
+`host-sta`, `make -C host ap` uses `host-ap`.  The station profile builds the
+three station binaries; they share the profile and the source manifest.
+A different profile of the same role is selected with `PROFILE=<name>` (for
+example `make -C host station PROFILE=host-sta`).
 
 ## Kconfig options
 
@@ -77,6 +78,16 @@ python3 tools/build/kconfig-gen.py --profile host-sta \
 A `-D` macro on a compile or link command is not the profile configuration
 channel.  The host Makefile uses a small number of platform/feature flags
 (`HOST_LINUX_PORT`, `_GNU_SOURCE`); those are not values from Kconfig.
+The station link's runtime socket paths and the standard wpa_supplicant network
+configuration are not profile values.  The host takes its paths from
+`--control-socket`, `--event-socket` and `--eapol-socket`; `wpa_supplicant`
+takes matching `driver_param` tokens (with `WIFI_HOST_*_SOCKET` environment
+fallbacks).  The public station configuration is the upstream
+`wpa_supplicant.conf` format (`ctrl_interface`, `network` blocks and the
+optional `driver_param`).  The compiled station feature set is fixed in
+`ports/wpa_lkpi/include/wpa_sta_config.h`: standard Unix ctrl_iface and
+config-file backend, internal crypto, WPA2-PSK/open; EAP/TLS/WPA3/WPS/P2P are
+not enabled.
 
 ## Configuration identity
 

@@ -9,27 +9,26 @@
 > `linux-wireless/COPYING`).  Those two directories are the only tracked GPL
 > locations.
 >
-> This file is provenance and boundary documentation, not legal advice.  A
-> distributed host binary links the GPL wireless stack and therefore carries
-> GPL-2.0 obligations; see `docs/LICENSE-BOUNDARY.md`.
+> This file is provenance and boundary documentation, not legal advice.  The
+> `wifi-host` and `wifi-host-ap` binaries link the GPL wireless stack and
+> therefore carry GPL-2.0 obligations; `wpa_supplicant` and `wpa_cli` link the
+> BSD-3-Clause supplicant tree and the first-party port code, not the GPL
+> wireless stack.
+> See `docs/LICENSE-BOUNDARY.md`.
 
 ## First party (committed here)
 
 | Unit | Path | Licence |
 |---|---|---|
-| host entry points, TAP bridge, libusb backend, platform tick/log | `host/` | BSD-3-Clause |
+| host entry points, TAP bridge, libusb backend, station link server, platform tick/log | `host/` | BSD-3-Clause |
 | POSIX OSAL and type compatibility header | `ports/posix/` | BSD-3-Clause |
 | mac80211 netdev to TAP bridge seam | `ports/netdev/` | BSD-3-Clause |
-| station port layer (in-process driver, runtime, event loop) | `ports/wpa_lkpi/` | BSD-3-Clause |
+| station port layer (driver glue, l2_packet backend, Unix-socket client) | `ports/wpa_lkpi/` | BSD-3-Clause |
 | AP port layer (in-process driver, runtime) | `ports/hostap/` | BSD-3-Clause |
 | GPL-build shims | `ports/gpl-shim/` | BSD-3-Clause |
-| host regression | `tests/host/hostap-runtime/` | BSD-3-Clause |
+| host regressions | `tests/host/sta-link/`, `tests/host/wpa-standard/`, `tests/host/hostap-runtime/` | BSD-3-Clause |
 | build entry, profile generator and gates | `Makefile`, `Kconfig`, `configs/`, `tools/` | BSD-3-Clause |
 | documentation | `README.md`, `README_zh.md`, `docs/` | CC-BY-4.0 for prose, BSD-3-Clause for code samples |
-
-Some files under `ports/wpa_lkpi/` (notably `block_alloc.c` and
-`block_alloc.h`) retain their original NXP BSD-3-Clause copyright notices;
-they are maintained here as first-party host port code.
 
 ## Maintained in-tree third-party / compatibility code
 
@@ -44,7 +43,7 @@ they are maintained here as first-party host port code.
 | Unit | Path | Licence |
 |---|---|---|
 | Kconfiglib 14.1.0 + menuconfig | `tools/kconfig/` | ISC (see `tools/kconfig/LICENSE.txt`; provenance in `tools/kconfig/VENDOR`) |
-| upstream wpa_supplicant 2.12 (FreeBSD ports `security/wpa_supplicant` 2.12_2 source; station role) | `third-party/wpa_supplicant/` | BSD-3-Clause (see `COPYING` and `VENDOR`; one dual GPL-2.0/ISC file retained, not built) |
+| upstream wpa_supplicant 2.12 (FreeBSD ports `security/wpa_supplicant` 2.12_2 source; station role, including `wpa_cli`) | `third-party/wpa_supplicant/` | BSD-3-Clause (see `COPYING` and `VENDOR`; one dual GPL-2.0/ISC file retained, not built) |
 | upstream hostapd 2.12 (FreeBSD ports `net/hostapd` 2.12_3 source; AP role) | `third-party/hostapd/` | BSD-3-Clause (see `COPYING` and `VENDOR`; one dual GPL-2.0/ISC file retained, not built) |
 
 Both vendored trees are the FreeBSD port source plus the repository's local

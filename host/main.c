@@ -25,7 +25,6 @@
 #include "linux80211/hostap_drv.h"
 #include "linux80211/nl80211_probe.h"
 #include "linux80211/sta_drv.h"
-#include "linux80211/sta_wpa.h"
 #include "lkpinetif_seam.h"
 #include "fw_registry.h"
 #include "tap_netdev.h"
@@ -34,6 +33,8 @@
 #include "usb_libusb.h"
 
 #include "host_common.h"
+#include "sta_link_proto.h"
+#include "sta_link_server.h"
 
 #include <linux/usb.h>
 #include <linux/netdevice.h>
@@ -266,151 +267,168 @@ host_ba_policy_tick(struct net_device *dev, const unsigned char bssid[6],
 	*idle_streak = 0;
 }
 
+static void
+serve_reset_client(struct sta_link_server *srv)
+{
+	int active = sta_link_server_client_active(srv);
+
+	sta_link_server_client_close(srv);
+	if (active)
+		(void)lkpi_sta_drv_disconnect(3u);
+}
+
 /*
- * Join one network with the upstream wpa_supplicant 2.12 station port, then
- * publish the resulting station through the host TAP interface.  The
- * association/4-way state machine and EAPOL are the supplicant's; the TAP
- * bridge is only the Ethernet presentation of the in-process mac80211 netdev.
+ * Station role: serve the Unix-socket station link, wait for wpa_supplicant
+ * to reach the link-ready state, then expose the in-process station through
+ * TAP.  A supplicant disconnect tears the TAP down and the server returns to
+ * accept a new client; the radio and the stack stay up.
  */
 static int
-run_connect(struct net_device *dev, const char *ssid, const char *psk,
-    const unsigned char *bssid, int freq_mhz, unsigned int join_timeout,
-    const char *tap_name, unsigned int run_seconds, int ba_mode)
+run_serve(struct net_device *dev, const char *control_path,
+    const char *event_path, const char *eapol_path, const char *tap_name,
+    unsigned int run_seconds, int ba_mode)
 {
-	struct lkpi_sta_cfg cfg;
-	unsigned char connected_bssid[6];
-	unsigned char mac[6];
-	unsigned int eapol_tx, eapol_rx, drop, ptk, gtk, fail;
-	uint64_t ba_prev_tx = 0, ba_prev_rx = 0;
-	unsigned int ba_rx_streak = 0, ba_idle_streak = 0;
-	uint64_t start_ms, end_ms;
-	unsigned int last_state = 0xffffffffu;
-	int ba_active = 0;
-	int ba_start_failed = 0;
-	int state;
-	char actual[64];
+	struct sta_link_server *srv;
+	char err[256] = "";
+	int fail = 0;
 
-	if (lkpinetif_bind("wlan0") != 0) {
-		fprintf(stderr, "host: lkpinetif_bind(wlan0) failed\n");
+	srv = sta_link_server_start(control_path, event_path, eapol_path,
+	    err, sizeof(err));
+	if (srv == NULL) {
+		fprintf(stderr, "host: %s\n", err);
 		return -1;
 	}
-	/*
-	 * The station driver's init also opens this; do it once here so
-	 * the driver is known to be bound before the supplicant task starts.
-	 */
-	if (lkpi_hostap_drv_open("wlan0") != 0) {
-		fprintf(stderr, "host: hostap driver has no wlan0 netdev\n");
-		return -1;
-	}
-
-	memset(&cfg, 0, sizeof(cfg));
-	cfg.ssid = ssid;
-	cfg.psk = psk;
-	cfg.bssid = bssid;
-	cfg.freq_mhz = freq_mhz;
-	if (lkpi_sta_start(&cfg) != 0) {
-		fprintf(stderr, "host: lkpi_sta_start failed\n");
-		return -1;
-	}
-
 	fprintf(stderr,
-	    "host: joining ssid=%s mode=%s\n", ssid,
-	    psk != NULL ? "wpa2-psk" : "open");
-	start_ms = host_now_ms();
-	while (!g_stop) {
-		state = lkpi_sta_state();
-		if ((unsigned int)state != last_state) {
-			fprintf(stderr, "host: sta state=%d\n", state);
-			last_state = (unsigned int)state;
+	    "host: station link listening control=%s event=%s eapol=%s\n",
+	    control_path, event_path, eapol_path);
+
+	for (;;) {
+		unsigned char connected_bssid[6];
+		unsigned char mac[6];
+		char actual[64];
+		uint64_t prev_tx = 0, prev_rx = 0, end_ms = 0;
+		unsigned int rx_streak = 0, idle_streak = 0;
+		int ba_active = 0, ba_start_failed = 0;
+		int ready = 0;
+		int timed_out = 0;
+		int rc;
+
+		if (g_stop)
+			break;
+		while (!g_stop && !sta_link_server_client_active(srv)) {
+			rc = sta_link_server_accept(srv, 100);
+			if (rc < 0) {
+				fprintf(stderr,
+				    "host: station link accept failed\n");
+				fail = 1;
+				goto out;
+			}
+			if (rc > 0) {
+				fprintf(stderr, "host: supplicant connected\n");
+				break;
+			}
 		}
-		if (lkpi_sta_ready())
+		if (g_stop)
 			break;
-		if (host_now_ms() - start_ms >= (uint64_t)join_timeout * 1000u)
+
+		while (!g_stop) {
+			if (sta_link_server_link_ready(srv)) {
+				ready = 1;
+				break;
+			}
+			if (sta_link_server_client_gone(srv)) {
+				fprintf(stderr,
+				    "host: supplicant disconnected before link ready\n");
+				break;
+			}
+			(void)lkpi_os_delay(100u);
+		}
+		if (g_stop)
 			break;
-		(void)lkpi_os_delay(200u);
-	}
-	lkpi_sta_counts(&eapol_tx, &eapol_rx, &drop, &ptk, &gtk, &fail);
-	state = lkpi_sta_state();
-	fprintf(stderr,
-	    "host: sta state=%d eapol tx=%u rx=%u drop=%u key ptk=%u gtk=%u "
-	    "fail=%u\n", state, eapol_tx, eapol_rx, drop, ptk, gtk, fail);
-	if (g_stop) {
-		fprintf(stderr, "host: interrupted before association\n");
-		return 1;
-	}
-	if (!lkpi_sta_ready()) {
+		if (!ready) {
+			serve_reset_client(srv);
+			continue;
+		}
+
+		memset(connected_bssid, 0, sizeof(connected_bssid));
+		if (lkpi_sta_drv_connected(connected_bssid) != 1) {
+			fprintf(stderr,
+			    "host: station is not connected after READY\n");
+			serve_reset_client(srv);
+			continue;
+		}
+		if (lkpinetif_hwaddr(mac) != 0) {
+			fprintf(stderr, "host: cannot read wlan0 MAC\n");
+			serve_reset_client(srv);
+			continue;
+		}
+		if (host_tap_open(tap_name, mac, actual, sizeof(actual)) != 0) {
+			fprintf(stderr, "host: cannot create TAP interface %s\n",
+			    tap_name);
+			serve_reset_client(srv);
+			continue;
+		}
+		if (host_tap_start() != 0) {
+			fprintf(stderr, "host: cannot start TAP bridge\n");
+			host_tap_stop();
+			serve_reset_client(srv);
+			continue;
+		}
 		fprintf(stderr,
-		    "host: association did not complete in %u s\n",
-		    join_timeout);
-		return -1;
-	}
-	memset(connected_bssid, 0, sizeof(connected_bssid));
-	(void)lkpi_sta_drv_connected(connected_bssid);
-	fprintf(stderr,
-	    "host: JOINED bssid=%02x:%02x:%02x:%02x:%02x:%02x\n",
-	    connected_bssid[0], connected_bssid[1], connected_bssid[2],
-	    connected_bssid[3], connected_bssid[4], connected_bssid[5]);
+		    "host: TAP %s is up mac=%02x:%02x:%02x:%02x:%02x:%02x\n",
+		    actual, mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+		fprintf(stderr, "host: BA mode=%s\n",
+		    ba_mode == HOST_BA_ALWAYS ? "always" :
+		    ba_mode == HOST_BA_OFF ? "off" : "auto");
+		if (ba_mode == HOST_BA_ALWAYS) {
+			if (host_tx_ba_start(dev, connected_bssid,
+			    "initial") == 0)
+				ba_active = 1;
+		} else if (ba_mode == HOST_BA_AUTO) {
+			prev_tx = host_tap_tx_bytes();
+			prev_rx = host_tap_rx_bytes();
+		}
+		fprintf(stderr,
+		    "host: configure %s in the host network stack (DHCP client, "
+		    "or ifconfig/ip addr)\n", actual);
+		printf("host: READY tap=%s\n", actual);
+		fflush(stdout);
+		if (run_seconds != 0u)
+			end_ms = host_now_ms() + (uint64_t)run_seconds * 1000u;
 
-	if (lkpinetif_hwaddr(mac) != 0) {
-		fprintf(stderr, "host: cannot read wlan0 MAC\n");
-		return -1;
-	}
-	if (host_tap_open(tap_name, mac, actual, sizeof(actual)) != 0) {
-		fprintf(stderr, "host: cannot create TAP interface %s\n",
-		    tap_name);
-		return -1;
-	}
-	if (host_tap_start() != 0) {
-		fprintf(stderr, "host: cannot start TAP bridge\n");
+		while (!g_stop) {
+			if (sta_link_server_client_gone(srv)) {
+				fprintf(stderr, "host: supplicant disconnected\n");
+				break;
+			}
+			if (ba_mode == HOST_BA_AUTO)
+				host_ba_policy_tick(dev, connected_bssid,
+				    &ba_active, &ba_start_failed, &prev_tx,
+				    &prev_rx, &rx_streak, &idle_streak);
+			if (g_diag != 0) {
+				g_diag = 0;
+				fprintf(stderr,
+				    "host: TXDIAG requested at %llu ms\n",
+				    (unsigned long long)host_now_ms());
+				host_tx_diag_dump(dev, connected_bssid);
+			}
+			if (end_ms != 0u && host_now_ms() >= end_ms) {
+				timed_out = 1;
+				break;
+			}
+			(void)lkpi_os_delay(100u);
+		}
 		host_tap_stop();
-		return -1;
-	}
-	fprintf(stderr,
-	    "host: TAP %s is up mac=%02x:%02x:%02x:%02x:%02x:%02x\n",
-	    actual, mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-	fprintf(stderr, "host: BA mode=%s\n",
-	    ba_mode == HOST_BA_ALWAYS ? "always" :
-	    ba_mode == HOST_BA_OFF ? "off" : "auto");
-	if (ba_mode == HOST_BA_ALWAYS) {
-		if (host_tx_ba_start(dev, connected_bssid, "initial") == 0)
-			ba_active = 1;
-	} else if (ba_mode == HOST_BA_AUTO) {
-		ba_prev_tx = host_tap_tx_bytes();
-		ba_prev_rx = host_tap_rx_bytes();
-	}
-	fprintf(stderr,
-	    "host: configure %s in the host network stack (DHCP client, "
-	    "or ifconfig/ip addr)\n", actual);
-	printf("host: READY tap=%s\n", actual);
-	fflush(stdout);
-
-	end_ms = 0;
-	if (run_seconds != 0u)
-		end_ms = host_now_ms() + (uint64_t)run_seconds * 1000u;
-	last_state = (unsigned int)-1;
-	while (!g_stop) {
-		state = lkpi_sta_state();
-		if ((unsigned int)state != last_state) {
-			fprintf(stderr, "host: sta state=%d\n", state);
-			last_state = (unsigned int)state;
-		}
-		if (ba_mode == HOST_BA_AUTO)
-			host_ba_policy_tick(dev, connected_bssid, &ba_active,
-			    &ba_start_failed, &ba_prev_tx, &ba_prev_rx,
-			    &ba_rx_streak, &ba_idle_streak);
-		if (g_diag != 0) {
-			g_diag = 0;
-			fprintf(stderr, "host: TXDIAG requested at %llu ms\n",
-			    (unsigned long long)host_now_ms());
-			host_tx_diag_dump(dev, connected_bssid);
-		}
-		if (end_ms != 0u && host_now_ms() >= end_ms)
+		if (timed_out) {
+			fprintf(stderr, "host: run seconds reached\n");
 			break;
-		(void)lkpi_os_delay(100u);
+		}
+		serve_reset_client(srv);
 	}
-	host_tap_stop();
-	fprintf(stderr, "host: link shut down\n");
-	return 0;
+
+out:
+	sta_link_server_stop(srv);
+	return fail ? -1 : 0;
 }
 
 static void
@@ -418,12 +436,10 @@ usage(const char *argv0)
 {
 	fprintf(stderr,
 	    "usage: %s [options]\n"
-	    "  --connect             join --ssid and expose the station via TAP\n"
-	    "  --open                open network (requires --connect)\n"
-	    "  --psk-file FILE       WPA2 passphrase file, 8-63 chars (requires --connect)\n"
-	    "  --psk PASS            WPA2 passphrase on the command line (prefer --psk-file)\n"
-	    "  --bssid MAC           optional BSSID for --connect\n"
-	    "  --join-timeout SEC    association timeout (default: 60)\n"
+	    "  --serve               expose the station through the Unix-socket link\n"
+	    "  --control-socket PATH station control socket (default: %s)\n"
+	    "  --event-socket PATH   station event socket (default: %s)\n"
+	    "  --eapol-socket PATH   EAPOL data socket (default: %s)\n"
 	    "  --tap NAME            TAP interface name (default: uwifi0)\n"
 	    "  --run-seconds SEC     exit SEC after TAP is up (0 = until Ctrl-C)\n"
 	    "  --ba-mode MODE        TX BA policy: auto (default), always, off\n"
@@ -432,15 +448,22 @@ usage(const char *argv0)
 	    "                        0 disables)\n"
 	    "  --chip NAME          rtl8822bu | rtl8821cu (default: probe both)\n"
 	    "  --fw-dir DIR         firmware directory (default: found from the tree)\n"
-	    "  --ssid SSID          scan SSID, or the target for --connect\n"
-	    "  --freq MHZ           scan one channel, or restrict a --connect scan\n"
+	    "  --ssid SSID          scan SSID\n"
+	    "  --freq MHZ           scan one channel\n"
 	    "  --timeout SEC        wait for scan results (default: 12)\n"
 	    "  --init-only          initialise the userspace stack and exit\n"
 	    "  --help               this text\n"
 	    "\n"
+	    "Station association is run by the standard wpa_supplicant process\n"
+	    "against --serve; use a wpa_supplicant.conf network block (see\n"
+	    "docs/ARCHITECTURE.md).  The old --connect/--open/--psk/--bssid/\n"
+	    "--join-timeout host options were removed.\n"
+	    "\n"
 	    "Run as a user with access to the USB device.  The kernel rtw88 driver\n"
 	    "must not own the adapter (blacklist/unbind it first).\n",
-	    argv0, HOST_TX_AGG_DEFAULT_US);
+	    argv0, STA_LINK_DEFAULT_CONTROL_SOCKET,
+	    STA_LINK_DEFAULT_EVENT_SOCKET, STA_LINK_DEFAULT_EAPOL_SOCKET,
+	    HOST_TX_AGG_DEFAULT_US);
 }
 
 int
@@ -449,25 +472,25 @@ main(int argc, char **argv)
 	const struct host_chip *want = NULL;
 	const char *ssid = NULL;
 	const char *fw_dir = NULL;
-	const char *psk_arg = NULL;
-	const char *psk_file = NULL;
-	const char *bssid_text = NULL;
 	const char *tap_name = "uwifi0";
+	const char *control_socket = STA_LINK_DEFAULT_CONTROL_SOCKET;
+	const char *event_socket = STA_LINK_DEFAULT_EVENT_SOCKET;
+	const char *eapol_socket = STA_LINK_DEFAULT_EAPOL_SOCKET;
 	unsigned int freq = 0;
 	unsigned int timeout = 12u;
-	unsigned int join_timeout = 60u;
 	unsigned int run_seconds = 0u;
 	unsigned int tx_agg_us = HOST_TX_AGG_DEFAULT_US;
 	int init_only = 0;
-	int connect_mode = 0;
-	int open_network = 0;
-	int bssid_set = 0;
+	int serve_mode = 0;
 	int ba_mode = HOST_BA_AUTO;
 	int ba_mode_set = 0;
 	int tx_agg_us_set = 0;
-	unsigned char bssid[6];
-	char psk_buf[64];
-	const char *psk = NULL;
+	int run_seconds_set = 0;
+	int tap_set = 0;
+	int timeout_set = 0;
+	int control_set = 0;
+	int event_set = 0;
+	int eapol_set = 0;
 	struct radio radio = { 0 };
 	struct host_bss_list seen;
 	struct wiphy *wiphy;
@@ -482,10 +505,20 @@ main(int argc, char **argv)
 			return 0;
 		} else if (strcmp(argv[i], "--init-only") == 0) {
 			init_only = 1;
-		} else if (strcmp(argv[i], "--connect") == 0) {
-			connect_mode = 1;
-		} else if (strcmp(argv[i], "--open") == 0) {
-			open_network = 1;
+		} else if (strcmp(argv[i], "--serve") == 0) {
+			serve_mode = 1;
+		} else if (strcmp(argv[i], "--connect") == 0 ||
+		    strcmp(argv[i], "--open") == 0 ||
+		    strcmp(argv[i], "--psk") == 0 ||
+		    strcmp(argv[i], "--psk-file") == 0 ||
+		    strcmp(argv[i], "--bssid") == 0 ||
+		    strcmp(argv[i], "--join-timeout") == 0) {
+			fprintf(stderr,
+			    "host: %s was removed; run wifi-host --serve "
+			    "and configure wpa_supplicant with a "
+			    "wpa_supplicant.conf network block instead\n",
+			    argv[i]);
+			return 2;
 		} else if (strcmp(argv[i], "--chip") == 0 && i + 1 < argc) {
 			want = host_find_chip(argv[++i]);
 			if (want == NULL) {
@@ -501,22 +534,27 @@ main(int argc, char **argv)
 			freq = (unsigned int)strtoul(argv[++i], NULL, 10);
 		} else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
 			timeout = (unsigned int)strtoul(argv[++i], NULL, 10);
-		} else if (strcmp(argv[i], "--psk") == 0 && i + 1 < argc) {
-			psk_arg = argv[++i];
-		} else if (strcmp(argv[i], "--psk-file") == 0 && i + 1 < argc) {
-			psk_file = argv[++i];
-		} else if (strcmp(argv[i], "--bssid") == 0 && i + 1 < argc) {
-			bssid_text = argv[++i];
-		} else if (strcmp(argv[i], "--join-timeout") == 0 &&
-		    i + 1 < argc) {
-			join_timeout = (unsigned int)strtoul(argv[++i], NULL,
-			    10);
+			timeout_set = 1;
 		} else if (strcmp(argv[i], "--tap") == 0 && i + 1 < argc) {
 			tap_name = argv[++i];
+			tap_set = 1;
+		} else if (strcmp(argv[i], "--control-socket") == 0 &&
+		    i + 1 < argc) {
+			control_socket = argv[++i];
+			control_set = 1;
+		} else if (strcmp(argv[i], "--event-socket") == 0 &&
+		    i + 1 < argc) {
+			event_socket = argv[++i];
+			event_set = 1;
+		} else if (strcmp(argv[i], "--eapol-socket") == 0 &&
+		    i + 1 < argc) {
+			eapol_socket = argv[++i];
+			eapol_set = 1;
 		} else if (strcmp(argv[i], "--run-seconds") == 0 &&
 		    i + 1 < argc) {
 			run_seconds = (unsigned int)strtoul(argv[++i], NULL,
 			    10);
+			run_seconds_set = 1;
 		} else if (strcmp(argv[i], "--ba-mode") == 0 &&
 		    i + 1 < argc) {
 			const char *mode = argv[++i];
@@ -542,11 +580,10 @@ main(int argc, char **argv)
 		    strcmp(argv[i], "--freq") == 0 ||
 		    strcmp(argv[i], "--timeout") == 0 ||
 		    strcmp(argv[i], "--chip") == 0 ||
-		    strcmp(argv[i], "--psk") == 0 ||
-		    strcmp(argv[i], "--psk-file") == 0 ||
-		    strcmp(argv[i], "--bssid") == 0 ||
-		    strcmp(argv[i], "--join-timeout") == 0 ||
 		    strcmp(argv[i], "--tap") == 0 ||
+		    strcmp(argv[i], "--control-socket") == 0 ||
+		    strcmp(argv[i], "--event-socket") == 0 ||
+		    strcmp(argv[i], "--eapol-socket") == 0 ||
 		    strcmp(argv[i], "--run-seconds") == 0 ||
 		    strcmp(argv[i], "--ba-mode") == 0 ||
 		    strcmp(argv[i], "--tx-agg-us") == 0) {
@@ -562,67 +599,27 @@ main(int argc, char **argv)
 	}
 	if (fw_dir == NULL)
 		fw_dir = host_default_fw_dir();
-	if (connect_mode) {
-		if (ssid == NULL || ssid[0] == '\0') {
-			fprintf(stderr, "host: --connect needs --ssid\n");
-			return 2;
-		}
-		if (open_network && (psk_arg != NULL || psk_file != NULL)) {
+	if (tap_name == NULL || tap_name[0] == '\0') {
+		fprintf(stderr, "host: --tap needs a name\n");
+		return 2;
+	}
+	if (serve_mode) {
+		if (ssid != NULL || freq != 0u || timeout_set) {
 			fprintf(stderr,
-			    "host: --open and a WPA2 passphrase are mutually "
-			    "exclusive\n");
+			    "host: --ssid/--freq/--timeout are scan-only\n");
 			return 2;
 		}
-		if (!open_network && psk_arg == NULL && psk_file == NULL) {
-			fprintf(stderr,
-			    "host: --connect needs --open or --psk/--psk-file\n");
-			return 2;
-		}
-		if (psk_arg != NULL && psk_file != NULL) {
-			fprintf(stderr,
-			    "host: use either --psk or --psk-file, not both\n");
-			return 2;
-		}
-		if (psk_arg != NULL) {
-			psk = psk_arg;
-		} else if (psk_file != NULL) {
-			if (host_read_psk_file(psk_file, psk_buf, sizeof(psk_buf)) !=
-			    0)
-				return 2;
-			psk = psk_buf;
-		}
-		if (psk != NULL &&
-		    (strlen(psk) < 8u || strlen(psk) > 63u)) {
-			fprintf(stderr,
-			    "host: WPA2 passphrase must be 8-63 characters\n");
-			return 2;
-		}
-		if (bssid_text != NULL) {
-			if (host_parse_bssid(bssid_text, bssid) != 0) {
-				fprintf(stderr, "host: bad --bssid '%s'\n",
-				    bssid_text);
-				return 2;
-			}
-			bssid_set = 1;
-		}
-		if (join_timeout == 0u) {
-			fprintf(stderr,
-			    "host: --join-timeout must be at least 1 second\n");
-			return 2;
-		}
-		if (tap_name == NULL || tap_name[0] == '\0') {
-			fprintf(stderr, "host: --tap needs a name\n");
-			return 2;
-		}
-		if (host_install_signals() != 0)
+		if (host_install_signals() != 0) {
 			fprintf(stderr,
 			    "host: cannot install signal handlers\n");
-	} else if (open_network || psk_arg != NULL || psk_file != NULL ||
-	    bssid_text != NULL || run_seconds != 0u || ba_mode_set != 0 ||
-	    tx_agg_us_set != 0) {
+			return 1;
+		}
+	} else if (tap_set || control_set || event_set || eapol_set ||
+	    run_seconds_set || ba_mode_set || tx_agg_us_set) {
 		fprintf(stderr,
-		    "host: --open/--psk/--psk-file/--bssid/--run-seconds/"
-		    "--ba-mode need --connect\n");
+		    "host: --tap/--control-socket/--event-socket/"
+		    "--eapol-socket/--run-seconds/--ba-mode/--tx-agg-us need "
+		    "--serve\n");
 		return 2;
 	}
 
@@ -652,20 +649,29 @@ main(int argc, char **argv)
 		fprintf(stderr, "host: dev_open(wlan0) failed\n");
 		return 1;
 	}
-	if (connect_mode && tx_agg_us != 0u) {
-		if (host_tx_agg_set_hold(radio.dev, tx_agg_us) != 0) {
-			fprintf(stderr,
-			    "host: cannot set TX aggregation hold %u us; continuing without it\n",
-			    tx_agg_us);
-		} else {
-			fprintf(stderr, "host: TX aggregation hold=%u us\n",
-			    tx_agg_us);
+	if (serve_mode) {
+		if (lkpinetif_bind("wlan0") != 0) {
+			fprintf(stderr, "host: lkpinetif_bind(wlan0) failed\n");
+			return 1;
 		}
-	}
-	if (connect_mode) {
-		if (run_connect(radio.dev, ssid, psk,
-		    bssid_set ? bssid : NULL, (int)freq, join_timeout,
-		    tap_name, run_seconds, ba_mode) != 0)
+		if (lkpi_hostap_drv_open("wlan0") != 0) {
+			fprintf(stderr,
+			    "host: hostap driver has no wlan0 netdev\n");
+			return 1;
+		}
+		if (tx_agg_us != 0u) {
+			if (host_tx_agg_set_hold(radio.dev, tx_agg_us) != 0) {
+				fprintf(stderr,
+				    "host: cannot set TX aggregation hold %u us; continuing without it\n",
+				    tx_agg_us);
+			} else {
+				fprintf(stderr,
+				    "host: TX aggregation hold=%u us\n",
+				    tx_agg_us);
+			}
+		}
+		if (run_serve(radio.dev, control_socket, event_socket,
+		    eapol_socket, tap_name, run_seconds, ba_mode) != 0)
 			return 1;
 		return 0;
 	}

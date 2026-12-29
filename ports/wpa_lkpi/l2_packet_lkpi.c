@@ -1,21 +1,22 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
- * l2_packet backend for the in-process station port.
+ * l2_packet backend for the standard station supplicant process.
  *
- * The in-process host station has no packet socket: lkpinetif classifies
- * ETH_P_PAE and offers a sink.  This file copies the EAPOL PDU into the
- * supplicant task's event queue and hands transmit frames to the same
- * lkpinetif transmit entry.
+ * The host station has no packet socket here: the Unix-socket station link
+ * carries the EAPOL RX PDUs from wifi-host and the complete transmit frames
+ * back.  The EAPOL descriptor is read by the standard upstream eloop and the
+ * callback runs in the supplicant thread, just like the stock l2_packet
+ * backends.
  */
 #include "includes.h"
+#include <errno.h>
 
 #include "utils/common.h"
+#include "utils/eloop.h"
 #include "l2_packet/l2_packet.h"
 
-#include "lkpinetif_seam.h"
-#include "wpa_lkpi_runtime.h"
-
-#include "linux80211/sta_wpa.h"
+#include "linux80211/hostap_drv.h"
+#include "sta_link_client.h"
 
 struct l2_packet_data {
 	char	ifname[17];
@@ -25,17 +26,33 @@ struct l2_packet_data {
 	void	*rx_callback_ctx;
 	int	l2_hdr;
 	u16	protocol;
+	int	fd;
 };
 
-static void
-lkpi_l2_rx(const uint8_t src[6], const uint8_t *pdu, size_t len, void *arg)
-{
-	struct l2_packet_data *l2 = arg;
+/* The station port supports one EAPOL socket.  The normal wpa_supplicant
+ * interface creates exactly one l2_packet object; a bridge packet socket is
+ * not part of this port, so a second concurrent user is rejected rather than
+ * risking two eloop handlers on the same descriptor. */
+static struct l2_packet_data *s_eapol_owner;
 
-	if (l2 == NULL || l2->rx_callback == NULL || pdu == NULL || len == 0u)
+static void
+lkpi_l2_rx_handler(int sock, void *eloop_ctx, void *sock_ctx)
+{
+	struct l2_packet_data *l2 = eloop_ctx;
+	unsigned char src[6];
+	unsigned char pdu[STA_LINK_MAX_EAPOL];
+	size_t len = 0;
+	int rc;
+
+	(void)sock;
+	(void)sock_ctx;
+	if (l2 == NULL)
 		return;
-	lkpi_sta_note_eapol_rx();
-	(void)lkpi_wpa_post_eapol(l2->rx_callback_ctx, src, pdu, len);
+	rc = lkpi_sta_link_read_eapol(src, pdu, sizeof(pdu), &len);
+	if (rc <= 0)
+		return;
+	if (l2->rx_callback != NULL)
+		l2->rx_callback(l2->rx_callback_ctx, src, pdu, len);
 }
 
 int
@@ -59,8 +76,7 @@ l2_packet_send(struct l2_packet_data *l2, const u8 *dst_addr, u16 proto,
 	if (l2 == NULL || buf == NULL || len == 0u)
 		return -1;
 	if (l2->l2_hdr) {
-		rc = lkpinetif_tx_frame(buf, len);
-		lkpi_sta_note_eapol_tx(rc);
+		rc = lkpi_sta_link_eapol_tx(buf, len);
 		return rc == 0 ? 0 : -1;
 	}
 	if (dst_addr == NULL)
@@ -74,9 +90,8 @@ l2_packet_send(struct l2_packet_data *l2, const u8 *dst_addr, u16 proto,
 	os_memcpy(eth->h_source, l2->own_addr, ETH_ALEN);
 	eth->h_proto = host_to_be16(proto);
 	os_memcpy(frame + sizeof(*eth), buf, len);
-	rc = lkpinetif_tx_frame(frame, flen);
+	rc = lkpi_sta_link_eapol_tx(frame, flen);
 	os_free(frame);
-	lkpi_sta_note_eapol_tx(rc);
 	return rc == 0 ? 0 : -1;
 }
 
@@ -87,7 +102,13 @@ l2_packet_init(const char *ifname, const u8 *own_addr, unsigned short protocol,
 	       void *rx_callback_ctx, int l2_hdr)
 {
 	struct l2_packet_data *l2;
+	int fd;
 
+	if (s_eapol_owner != NULL)
+		return NULL;
+	fd = lkpi_sta_link_eapol_fd();
+	if (fd < 0)
+		return NULL;
 	l2 = os_zalloc(sizeof(*l2));
 	if (l2 == NULL)
 		return NULL;
@@ -97,17 +118,27 @@ l2_packet_init(const char *ifname, const u8 *own_addr, unsigned short protocol,
 	l2->rx_callback_ctx = rx_callback_ctx;
 	l2->l2_hdr = l2_hdr;
 	l2->protocol = (u16)protocol;
+	l2->fd = fd;
 	if (own_addr != NULL) {
 		os_memcpy(l2->own_addr, own_addr, ETH_ALEN);
-	} else if (lkpinetif_hwaddr(l2->own_addr) != 0) {
+	} else {
+		const unsigned char *mac = lkpi_hostap_drv_mac();
+
+		if (mac == NULL) {
+			os_free(l2);
+			return NULL;
+		}
+		os_memcpy(l2->own_addr, mac, ETH_ALEN);
+	}
+	if (eloop_register_read_sock(l2->fd, lkpi_l2_rx_handler, l2,
+	    NULL) != 0) {
 		os_free(l2);
 		return NULL;
 	}
-	if (rx_callback != NULL)
-		lkpinetif_set_eapol_sink(lkpi_l2_rx, l2);
-	printf("lkpi: l2_packet ifname=%s mac=%02x:%02x:%02x:%02x:%02x:%02x\n",
-	       l2->ifname, l2->own_addr[0], l2->own_addr[1], l2->own_addr[2],
-	       l2->own_addr[3], l2->own_addr[4], l2->own_addr[5]);
+	s_eapol_owner = l2;
+	wpa_printf(MSG_DEBUG,
+	    "lkpi: l2_packet ifname=%s mac=" MACSTR,
+	    l2->ifname, MAC2STR(l2->own_addr));
 	return l2;
 }
 
@@ -119,6 +150,7 @@ l2_packet_init_bridge(const char *br_ifname, const char *ifname,
 		      void *rx_callback_ctx, int l2_hdr)
 {
 	(void)br_ifname;
+	/* The host TAP is not wired as a Linux bridge in this port. */
 	return l2_packet_init(ifname, own_addr, protocol, rx_callback,
 			      rx_callback_ctx, l2_hdr);
 }
@@ -128,7 +160,10 @@ l2_packet_deinit(struct l2_packet_data *l2)
 {
 	if (l2 == NULL)
 		return;
-	lkpinetif_set_eapol_sink(NULL, NULL);
+	if (s_eapol_owner == l2) {
+		eloop_unregister_read_sock(l2->fd);
+		s_eapol_owner = NULL;
+	}
 	os_free(l2);
 }
 

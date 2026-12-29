@@ -2,14 +2,19 @@
 #
 # Host build of the real cfg80211/mac80211/rtw88 stack.
 #
-# Two normal hosted ELFs share the common LinuxKPI/mac80211/rtw88 and USB/TAP
-# objects:
-#   wifi-host      station, upstream wpa_supplicant 2.12 + ports/wpa_lkpi/
-#   wifi-host-ap   AP,      upstream hostapd 2.12 + ports/hostap/
+# The hosted ELFs share the common LinuxKPI/mac80211/rtw88 and USB/TAP objects
+# where their roles need them:
+#   wifi-host        station stack, TAP, libusb backend and Unix-socket server
+#   wpa_supplicant   standard upstream wpa_supplicant 2.12 + ports/wpa_lkpi/
+#                    over the Unix-socket station link
+#   wpa_cli          standard upstream control tool for wpa_supplicant
+#   wifi-host-ap     AP, upstream hostapd 2.12 + ports/hostap/
 #
-# Both use the first-party POSIX OSAL in ports/posix/ and the libusb backend in
-# host/usb_libusb.c.  `make -C host` builds both roles; `make -C host station`
-# and `make -C host ap` build one.
+# The station role's processes communicate only through the station link
+# sockets.  The host process uses the first-party POSIX OSAL in ports/posix/;
+# the supplicant/CLI use upstream's POSIX os_unix.c and eloop.c, and the host
+# processes use the libusb backend in host/usb_libusb.c.  `make -C host` builds
+# both roles; `make -C host station` and `make -C host ap` build one.
 
 ROOT		:= $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 CC		?= cc
@@ -182,12 +187,25 @@ WPA_FORCE	:= -DHOST_LINUX_PORT=1 -include $(CONFIG_H) \
 WPA_CFLAGS	:= $(HOSTED_CFLAGS) -funsigned-char $(WPA_INC) \
 	$(WPA_FORCE) -w
 WPA_OBJ		:= $(addprefix $(BUILD)/wpa/obj/,$(WPA_SRCS:.c=.o))
+WPA_CLI_OBJ	:= $(addprefix $(BUILD)/wpa/obj/,$(WPA_CLI_SRCS:.c=.o)) \
+	$(BUILD)/wpa/obj/third-party/wpa_supplicant/src/utils/common.o \
+	$(BUILD)/wpa/obj/third-party/wpa_supplicant/src/utils/wpa_debug.o \
+	$(BUILD)/wpa/obj/third-party/wpa_supplicant/src/utils/os_unix.o \
+	$(BUILD)/wpa/obj/third-party/wpa_supplicant/src/utils/eloop.o
 STACK_KPI_SRCS	:= ports/hostap_nl80211.c ports/netdev/lkpinetif.c
 HOST_OBJS	:= $(HOST_COMMON_OBJS) $(BUILD)/host/tx_diag.o \
-	$(BUILD)/host/main.o $(BUILD)/host/tx_agg.o
+	$(BUILD)/host/main.o $(BUILD)/host/tx_agg.o \
+	$(BUILD)/host/sta_link_server.o $(BUILD)/host/sta_link_events.o
 BIN		:= $(BUILD)/wifi-host
-LINK_WRAPS	:= -Wl,--wrap=ieee80211_tx_dequeue
-ROLE_OBJS	:= $(WPA_OBJ)
+SUPP_BIN	:= $(BUILD)/wpa_supplicant
+CLI_BIN		:= $(BUILD)/wpa_cli
+LINK_WRAPS	:= -Wl,--wrap=ieee80211_tx_dequeue \
+	-Wl,--wrap=cfg80211_scan_done \
+	-Wl,--wrap=cfg80211_rx_assoc_resp \
+	-Wl,--wrap=cfg80211_auth_timeout \
+	-Wl,--wrap=cfg80211_assoc_failure \
+	-Wl,--wrap=__cfg80211_disconnected
+ROLE_OBJS	:=
 else
 include $(ROOT)/manifests/host-hostapd-sources.mk
 HOSTAPD_DIR	:= $(ROOT)/third-party/hostapd
@@ -206,6 +224,8 @@ STACK_KPI_SRCS	:= ports/hostap_nl80211.c ports/hostap_rx_wrap.c \
 	ports/netdev/lkpinetif.c
 HOST_OBJS	:= $(HOST_COMMON_OBJS) $(BUILD)/host/ap_main.o
 BIN		:= $(BUILD)/wifi-host-ap
+SUPP_BIN	:=
+CLI_BIN		:=
 LINK_WRAPS	:= -Wl,--wrap=ieee80211_tx_dequeue \
 	-Wl,--wrap=cfg80211_rx_mgmt_ext \
 	-Wl,--wrap=cfg80211_new_sta \
@@ -217,7 +237,19 @@ STACK_KPI_OBJ	:= $(addprefix $(BUILD)/stack/,$(STACK_KPI_SRCS:.c=.o))
 KPI_OBJ		:= $(addprefix $(BUILD)/kpi/,$(KPI_SRCS:.c=.o))
 GPL_OBJ		:= $(addprefix $(BUILD)/gpl/,$(GPL_SRCS:.c=.o))
 
-all: $(BIN)
+all: $(BIN) $(SUPP_BIN) $(CLI_BIN)
+
+ifneq ($(strip $(SUPP_BIN)),)
+$(SUPP_BIN): $(WPA_OBJ)
+	@mkdir -p $(dir $@)
+	$(LD) $(TARGET_LDFLAGS) -Wl,--gc-sections \
+		-o $@ $(WPA_OBJ) -lpthread -lm $(TARGET_LIBS)
+
+$(CLI_BIN): $(WPA_CLI_OBJ)
+	@mkdir -p $(dir $@)
+	$(LD) $(TARGET_LDFLAGS) -Wl,--gc-sections \
+		-o $@ $(WPA_CLI_OBJ) -lpthread -lm $(TARGET_LIBS)
+endif
 
 $(BIN): $(KPI_OBJ) $(STACK_KPI_OBJ) $(GPL_OBJ) $(ROLE_OBJS) \
 	$(HOST_OBJS) $(ROOT)/host/linux-host.ld
@@ -269,17 +301,22 @@ $(BUILD)/posix/lkpi_os.o: $(ROOT)/ports/posix/lkpi_os.c
 $(BUILD)/host/%.o: $(ROOT)/host/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(HOST_CFLAGS) $(KPI_INC) $(GPL_INC) $(USB_CFLAGS) \
-		-I$(ROOT)/host -c $< -o $@
+		-I$(ROOT)/host -I$(ROOT)/ports/wpa_lkpi/include -c $< -o $@
 
 $(BUILD)/host/main.o: $(ROOT)/host/main.c
 	@mkdir -p $(dir $@)
 	$(CC) $(HOST_CFLAGS) $(APP_FORCE) $(KPI_INC) $(GPL_INC) $(USB_CFLAGS) \
-		-I$(ROOT)/host -c $< -o $@
+		-I$(ROOT)/host -I$(ROOT)/ports/wpa_lkpi/include -c $< -o $@
 
 $(BUILD)/host/ap_main.o: $(ROOT)/host/ap_main.c
 	@mkdir -p $(dir $@)
 	$(CC) $(HOST_CFLAGS) $(APP_FORCE) $(KPI_INC) $(GPL_INC) $(USB_CFLAGS) \
 		-I$(ROOT)/host -c $< -o $@
+
+$(BUILD)/host/sta_link_events.o: $(ROOT)/host/sta_link_events.c
+	@mkdir -p $(dir $@)
+	$(CC) $(HOST_CFLAGS) $(APP_FORCE) $(KPI_INC) $(GPL_INC) $(USB_CFLAGS) \
+		-I$(ROOT)/host -I$(ROOT)/ports/wpa_lkpi/include -c $< -o $@
 
 $(BUILD)/host/host_common.o: $(ROOT)/host/host_common.c
 	@mkdir -p $(dir $@)
@@ -302,6 +339,7 @@ clean:
 .PHONY: all clean
 
 -include $(KPI_OBJ:.o=.d) $(STACK_KPI_OBJ:.o=.d) $(GPL_OBJ:.o=.d) \
-	$(ROLE_OBJS:.o=.d) $(HOST_OBJS:.o=.d)
+	$(ROLE_OBJS:.o=.d) $(WPA_OBJ:.o=.d) $(WPA_CLI_OBJ:.o=.d) \
+	$(HOST_OBJS:.o=.d)
 
 endif

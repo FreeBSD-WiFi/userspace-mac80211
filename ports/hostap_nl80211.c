@@ -296,16 +296,6 @@ lkpi_sta_drv_connected(unsigned char bssid[6])
 }
 
 int
-lkpi_sta_drv_assoc_progress(void)
-{
-	if (hostap_dev == NULL)
-		return -ENODEV;
-	/* the BSS-table bit needs a name; the wait loop only needs the two
-	 * state bits, and the associate path already proved the BSS was there */
-	return lkpi_nl80211_assoc_progress(hostap_dev, NULL, 0u);
-}
-
-int
 lkpi_sta_drv_disconnect(unsigned int reason)
 {
 	if (hostap_dev == NULL)
@@ -322,23 +312,123 @@ lkpi_sta_drv_mac(unsigned char mac[6])
 	return 0;
 }
 
+struct lkpi_scan_iter {
+	unsigned int		 wanted;
+	unsigned int		 seen;
+	unsigned int		 count;
+	struct lkpi_sta_bss	*out;
+	unsigned char		*ie;
+	unsigned int		 ie_max;
+	unsigned int		*ie_len;
+	int			 found;
+	int			 rc;
+};
+
+static const struct cfg80211_bss_ies *
+lkpi_scan_iter_ies(struct cfg80211_bss *bss)
+{
+	const struct cfg80211_bss_ies *ies;
+
+	ies = rcu_dereference(bss->ies);
+	if (ies == NULL)
+		ies = rcu_dereference(bss->beacon_ies);
+	return ies;
+}
+
+static void
+lkpi_scan_count_iter(struct wiphy *wiphy, struct cfg80211_bss *bss,
+		     void *data)
+{
+	struct lkpi_scan_iter *it = data;
+
+	(void)wiphy;
+	if (it == NULL || bss == NULL)
+		return;
+	rcu_read_lock();
+	if (lkpi_scan_iter_ies(bss) != NULL)
+		it->count++;
+	rcu_read_unlock();
+}
+
+static void
+lkpi_scan_get_iter(struct wiphy *wiphy, struct cfg80211_bss *bss, void *data)
+{
+	struct lkpi_scan_iter *it = data;
+	const struct cfg80211_bss_ies *ies;
+	unsigned int len;
+
+	(void)wiphy;
+	if (it == NULL || bss == NULL || it->found)
+		return;
+	rcu_read_lock();
+	ies = lkpi_scan_iter_ies(bss);
+	if (ies == NULL) {
+		rcu_read_unlock();
+		return;
+	}
+	if (it->seen++ != it->wanted) {
+		rcu_read_unlock();
+		return;
+	}
+	it->found = 1;
+	len = (unsigned int)ies->len;
+	if (it->ie != NULL && len > it->ie_max) {
+		it->rc = -EMSGSIZE;
+		rcu_read_unlock();
+		return;
+	}
+	if (it->ie != NULL && len != 0u)
+		memcpy(it->ie, ies->data, len);
+	if (it->out != NULL) {
+		memset(it->out, 0, sizeof(*it->out));
+		memcpy(it->out->bssid, bss->bssid, 6);
+		it->out->freq = bss->channel != NULL ?
+		    bss->channel->center_freq : 0;
+		it->out->signal = bss->signal / 100;
+		it->out->beacon_int = bss->beacon_interval;
+		it->out->capability = bss->capability;
+	}
+	if (it->ie_len != NULL)
+		*it->ie_len = len;
+	it->rc = 0;
+	rcu_read_unlock();
+}
+
 int
-lkpi_sta_drv_bss_get(const char *ssid, unsigned int ssid_len,
-		     unsigned int freq_mhz,
-		     const unsigned char *bssid,
-		     struct lkpi_sta_bss *out,
-		     unsigned char *ie, unsigned int ie_max,
-		     unsigned int *ie_len)
+lkpi_sta_drv_scan_results_count(void)
 {
 	struct wiphy *wiphy = lkpi_sta_wiphy();
+	struct lkpi_scan_iter it;
 
-	if (wiphy == NULL || out == NULL)
+	if (wiphy == NULL)
 		return -ENODEV;
-	return lkpi_nl80211_bss_get(wiphy, ssid, ssid_len, freq_mhz,
-				    bssid, out->bssid, &out->freq,
-				    &out->signal,
-				    &out->beacon_int, &out->capability,
-				    ie, ie_max, ie_len);
+	memset(&it, 0, sizeof(it));
+	cfg80211_bss_iter(wiphy, NULL, lkpi_scan_count_iter, &it);
+	if (it.count > 0x7fffffffu)
+		return -E2BIG;
+	return (int)it.count;
+}
+
+int
+lkpi_sta_drv_scan_results_get(unsigned int index,
+			      struct lkpi_sta_bss *out,
+			      unsigned char *ie, unsigned int ie_max,
+			      unsigned int *ie_len)
+{
+	struct wiphy *wiphy = lkpi_sta_wiphy();
+	struct lkpi_scan_iter it;
+
+	if (wiphy == NULL || out == NULL || ie_len == NULL)
+		return -ENODEV;
+	memset(&it, 0, sizeof(it));
+	it.wanted = index;
+	it.out = out;
+	it.ie = ie;
+	it.ie_max = ie_max;
+	it.ie_len = ie_len;
+	it.rc = -ENOENT;
+	cfg80211_bss_iter(wiphy, NULL, lkpi_scan_get_iter, &it);
+	return it.found ? it.rc : -ENOENT;
 }
 
 int
@@ -378,12 +468,4 @@ int
 lkpi_hostap_drv_del_key(const unsigned char *addr, int key_idx)
 {
 	return lkpi_nl80211_del_key(hostap_dev, key_idx, addr);
-}
-
-int
-lkpi_sta_drv_eapol_tx(const void *frame, size_t len)
-{
-	if (frame == NULL || len == 0u)
-		return -EINVAL;
-	return lkpinetif_tx_frame(frame, len);
 }

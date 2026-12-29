@@ -2,8 +2,10 @@
 
 ## Reporting a vulnerability
 
-This repository builds a userspace Wi-Fi station/AP binary; the code is not a
-general-purpose service.  If you find a security-relevant defect (memory safety
+This repository builds userspace Wi-Fi station/AP programs (the station role
+is three cooperating processes: `wifi-host`, standard `wpa_supplicant` and
+`wpa_cli`); the code is not a general-purpose service.  If you find a
+security-relevant defect (memory safety
 in first-party code, a credential leak, a licence-boundary violation, or a
 build input that can be substituted silently), please report it privately:
 
@@ -50,6 +52,11 @@ Out of scope:
   dual-licensed radiotap parsers out of every build.
 - `make check-static` verifies the profile tree and Kconfig generation, the
   documentation links, the repository shell and the public-language rules.
-- `make check` builds both host roles and runs the host AP runtime regression.
-- Station and AP passphrases are runtime inputs (`--psk-file`), never build
-  inputs or tracked files.
+- `make check` builds both host roles and runs the station-link, standard
+  wpa_supplicant/wpa_cli and host AP runtime regressions.
+- Station passphrases live in the runtime `wpa_supplicant.conf`; AP passphrases
+  are runtime inputs (`--psk`/`--psk-file`).  Neither is a build input or a
+  tracked file.
+- The station link's three socket files are created mode 0600 and a live
+  listener is not replaced; the control protocol rejects a magic/version
+  mismatch and the private protocol messages are length-checked.

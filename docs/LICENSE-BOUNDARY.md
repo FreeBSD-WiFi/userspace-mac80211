@@ -5,9 +5,11 @@ compatibility layer and its 18 GPL-2.0 used-surface headers are maintained
 in-tree (`linuxkpi/`, `linuxkpi-gpl/`).  The real wireless stack
 (`cfg80211` + `mac80211`) and the `rtw88` driver are also tracked in-tree
 (`linux-wireless/`) and are GPL-2.0 (`rtw88` is GPL-2.0 OR BSD-3-Clause per
-file).  A host binary built from this tree therefore carries GPL-2.0
-obligations that are the user's to decide.  This page states the boundary; it
-is not legal advice.
+file).  The `wifi-host` and `wifi-host-ap` binaries built from this tree
+link that stack and therefore carry GPL-2.0 obligations that are the user's to
+decide.  `wpa_supplicant` and `wpa_cli` link the BSD-3-Clause wpa_supplicant
+tree and the first-party station port, not the GPL wireless stack.  This page
+states the boundary; it is not legal advice.
 
 ## Layers
 
@@ -41,11 +43,13 @@ is not legal advice.
 - No GPL file is placed outside `linux-wireless/` and `linuxkpi-gpl/`.
 - Firmware is fetched by URL and verified by sha256; it is never committed.
 
-A user who distributes a binary built from this tree is distributing a work
+A user who distributes `wifi-host` or `wifi-host-ap` is distributing a work
 that includes GPL-2 components and the GPL used-surface headers in
 `linuxkpi-gpl/`.  The permissive licence of the first-party files does not
 change that.  Choosing the licence of the combined work, and satisfying the
 GPL's source-offer obligations, is outside what this repository can decide.
+`wpa_supplicant` and `wpa_cli` do not include the GPL stack, but a distribution
+that pairs them with a host binary must still account for the host binary.
 
 ## What the gates enforce
 

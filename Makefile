@@ -2,14 +2,17 @@
 #
 # Host-userspace build and test entry.
 #
-# The real Linux cfg80211 + mac80211 + rtw88 stack is built into two normal
-# hosted programs:
-#   wifi-host      station (upstream wpa_supplicant 2.12 + ports/wpa_lkpi)
-#   wifi-host-ap   AP      (upstream hostapd 2.12 + ports/hostap)
+# The real Linux cfg80211 + mac80211 + rtw88 stack is built into normal hosted
+# programs:
+#   wifi-host        station stack, TAP and Unix-socket link server
+#   wpa_supplicant   standard upstream 2.12 station process (wpa_supplicant.conf,
+#                    Unix ctrl_iface, event-driven lkpi wpa_driver_ops)
+#   wpa_cli          standard upstream control client
+#   wifi-host-ap     AP (upstream hostapd 2.12 + ports/hostap)
 #
 # `make` builds both roles.  `make station` and `make ap` build one.
 # `make check` runs the static gates, builds both roles and runs the host
-# regression test.  `make fetch` retrieves the pinned rtw88 firmware blobs.
+# regression tests.  `make fetch` retrieves the pinned rtw88 firmware blobs.
 #
 # GNU make is required.  On FreeBSD use gmake (the host Makefile uses GNU make
 # features); on Linux the default make is GNU make.
@@ -29,6 +32,8 @@ ap:
 
 tests:
 	+$(MAKE) -C tests/host/hostap-runtime
+	+$(MAKE) -C tests/host/sta-link
+	+$(MAKE) -C tests/host/wpa-standard
 
 check-static:
 	$(ROOT)/tools/check-static.sh
@@ -36,10 +41,16 @@ check-static:
 check: check-static
 	+$(MAKE) -C host
 	+$(MAKE) -C tests/host/hostap-runtime
+	+$(MAKE) -C tests/host/sta-link
+	+$(MAKE) -C tests/host/wpa-standard
 
 clean:
 	+$(MAKE) -C host clean
-	rm -f $(ROOT)/build/hostap-runtime-test
+	rm -f $(ROOT)/build/hostap-runtime-test \
+		$(ROOT)/build/sta-link-test-server \
+		$(ROOT)/build/sta-link-test-client \
+		$(ROOT)/build/wpa-standard-test-fake-host \
+		$(ROOT)/build/wpa-standard-test-driver
 
 distclean:
 	rm -rf $(ROOT)/build

@@ -32,29 +32,26 @@ struct lkpi_sta_bss {
 	int		capability;
 };
 
+/* Trigger an asynchronous scan.  Completion arrives through the host's
+ * cfg80211 callback bridge, after which scan_results_* enumerates the BSS
+ * table. */
 int lkpi_sta_drv_scan(const char *ssid, unsigned int ssid_len,
 		      unsigned int freq_mhz);
 int lkpi_sta_drv_connect(const struct lkpi_sta_connect *c);
 int lkpi_sta_drv_connected(unsigned char bssid[6]);
 
-/* Where an association stopped, in the seam's plain integers: bit0 the station
- * authenticated (mac80211's current_bss is set), bit1 cfg80211 reports it
- * connected.  The driver answers connect synchronously, so the wait loop needs
- * this to tell "never authenticated" from "authenticated, no association"; a
- * negative value is an error. */
-int lkpi_sta_drv_assoc_progress(void);
 int lkpi_sta_drv_disconnect(unsigned int reason);
 int lkpi_sta_drv_mac(unsigned char mac[6]);
-int lkpi_sta_drv_eapol_tx(const void *frame, size_t len);
 
-/* Copy the target BSS's IEs into `ie` (up to `ie_max`) and fill the metadata.
- * Returns 0 on success, -ENOENT when the scan has no such BSS, -EMSGSIZE when
- * the caller's IE buffer is too small. */
-int lkpi_sta_drv_bss_get(const char *ssid, unsigned int ssid_len,
-			 unsigned int freq_mhz,
-			 const unsigned char *bssid,
-			 struct lkpi_sta_bss *out,
-			 unsigned char *ie, unsigned int ie_max,
-			 unsigned int *ie_len);
+/* The standard wpa_supplicant scan-results path: enumerate the whole
+ * cfg80211 BSS table.  The count includes every BSS exposed by the host;
+ * scan_results_get() returns -ENOENT once the table changes underneath the
+ * caller and the index no longer exists.  IEs larger than ie_max return
+ * -EMSGSIZE. */
+int lkpi_sta_drv_scan_results_count(void);
+int lkpi_sta_drv_scan_results_get(unsigned int index,
+				  struct lkpi_sta_bss *out,
+				  unsigned char *ie, unsigned int ie_max,
+				  unsigned int *ie_len);
 
 #endif /* LINUX80211_STA_DRV_H */

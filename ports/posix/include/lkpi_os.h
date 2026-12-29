@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
- * First-party POSIX OS abstraction used by the LinuxKPI layer, the host
- * binaries, and the in-process station port.
+ * First-party POSIX OS abstraction used by the LinuxKPI layer and the host
+ * binaries.  The station wpa_supplicant and wpa_cli processes use upstream
+ * wpa_supplicant's own POSIX layer instead.
  *
  * This is the only OS surface the host build reaches: threads, mutexes,
  * semaphores, timers, message queues, event groups, critical sections and

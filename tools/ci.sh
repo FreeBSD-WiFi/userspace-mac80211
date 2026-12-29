@@ -4,7 +4,7 @@
 # ci.sh - the host userspace gate tiers.
 #
 #   tools/ci.sh static   static gates only: no compiler, firmware or libusb
-#   tools/ci.sh host     static gates + build both host roles + host regression
+#   tools/ci.sh host     static gates + both host builds + host regressions
 #   tools/ci.sh full     host gate + pinned firmware check (firmware pre-fetched)
 #
 # The radio measurements are not part of any tier: they need hardware and are
@@ -41,8 +41,10 @@ fi
 say "host build (both roles)"
 "$MAKE" -C host -j"$JOBS" || die "host build failed"
 
-say "host regression"
+say "host regressions"
 "$MAKE" -C tests/host/hostap-runtime || die "host regression failed"
+"$MAKE" -C tests/host/sta-link || die "station link regression failed"
+"$MAKE" -C tests/host/wpa-standard || die "standard wpa_supplicant/wpa_cli regression failed"
 
 if [ "$tier" = full ]; then
 	say "firmware pin"

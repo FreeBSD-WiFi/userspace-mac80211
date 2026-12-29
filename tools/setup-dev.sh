@@ -6,7 +6,7 @@
 #   * checks the host toolchain and libusb development files,
 #   * optionally installs the Debian/Ubuntu build packages (--install-deps),
 #   * fetches the pinned rtw88 firmware blobs (needs the network),
-#   * builds wifi-host and wifi-host-ap.
+#   * builds wifi-host, wpa_supplicant, wpa_cli and wifi-host-ap.
 #
 # The firmware is needed at run time, not for the compile.  Use --no-fetch to
 # skip the network step and --no-build to stop after the checks.
@@ -103,7 +103,11 @@ fi
 if [ "$DO_BUILD" = 1 ]; then
 	say "building host station and AP"
 	"$MAKE" -C "$ROOT/host" -j"$JOBS"
-	ls -l "$ROOT/build/"*-host/wifi-host "$ROOT/build/"*-host-ap/wifi-host-ap 2>/dev/null || true
+	ls -l "$ROOT/build/"*-host/wifi-host \
+		"$ROOT/build/"*-host/wpa_supplicant \
+		"$ROOT/build/"*-host/wpa_cli \
+		"$ROOT/build/"*-host-ap/wifi-host-ap 2>/dev/null || true
 fi
 
 say "done.  Next: make check, or run build/linux-host/wifi-host (FreeBSD: build/freebsd-host/wifi-host)"
+say "station join: wifi-host --serve plus wpa_supplicant/wpa_cli (see host/README.md)"

@@ -2,8 +2,9 @@
 /*
  * POSIX implementation of the first-party lkpi_os abstraction.
  *
- * The LinuxKPI layer, the host binaries and the in-process station port reach
- * the operating system only through this surface.  It is deliberately boring:
+ * The LinuxKPI layer and the host binaries, not the upstream wpa_supplicant
+ * process, reach the operating system only through this surface.  It is
+ * deliberately boring:
  * pthreads, POSIX semaphores, POSIX timers, a condvar message queue and an
  * auto-clearing event group.  Ticks are milliseconds.
  *

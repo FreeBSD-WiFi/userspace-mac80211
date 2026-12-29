@@ -28,6 +28,11 @@ violates one needs a recorded reason, not just a commit.
   and the profile defconfig; the generated header is force-included.
 - Do not make a kernel `net_device` or a kernel nl80211 socket a requirement.
   The kernel-visible interface is the TAP; external tools see the TAP.
+- Keep the station supplicant in a separate process.  The control/event plane
+  and the EAPOL data plane between `wifi-host` and `wpa_supplicant` are
+  Unix-domain sockets; do not link wpa_supplicant back into `wifi-host`.  Use
+  the standard upstream wpa_supplicant control interface (`wpa_cli`) for
+  external control instead of adding a private host-facing CLI.
 - Do not add an embedded-target build path back to the tree.  This repository
   builds host userspace programs only.
 

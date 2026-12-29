@@ -8,6 +8,43 @@ stack and driver are part of the repository and are not fetched.
 
 ### Added
 
+- **Standard station architecture.**  The station role now builds the standard
+  upstream `wpa_supplicant` 2.12 executable (upstream `main()`,
+  `wpa_supplicant.conf` file backend, Unix `ctrl_iface`, upstream `eloop`) and
+  the matching `wpa_cli` 2.12 executable.  The public control and
+  configuration surfaces are the standard wpa_supplicant ones.  The `lkpi`
+  `wpa_driver_ops` drives cfg80211 through a private three-socket Unix link
+  served by `wifi-host`: a synchronous control socket
+  (`/var/run/wifi-host-control.sock`), an asynchronous event socket
+  (`/var/run/wifi-host-event.sock`) and an EAPOL data socket
+  (`/var/run/wifi-host-eapol.sock`).  `wpa_supplicant` selects the paths with
+  the standard `driver_param` string or `WIFI_HOST_*_SOCKET` environment
+  variables; `wifi-host` selects them with `--control-socket`,
+  `--event-socket` and `--eapol-socket`.
+- **Event-driven driver path.**  `wifi-host` wraps cfg80211 scan-done,
+  association result, authentication/association timeout and deauthentication
+  callbacks and pushes them as asynchronous `wpa_supplicant_event()` events.
+  `scan2` and `associate` no longer block; `get_scan_results2` enumerates the
+  complete cfg80211 BSS table.  `set_operstate(1)` at `WPA_COMPLETED` remains
+  the READY signal that lets the host raise its TAP.
+- **Station link regression** (`tests/host/sta-link`): the real socket server
+  and supplicant client against a stub cfg80211 seam, covering the event
+  channel, full scan results, EAPOL RX/TX, keys, READY and reconnect with no
+  radio or root.
+- **Standard station regression** (`tests/host/wpa-standard`): the real
+  `wpa_supplicant` and `wpa_cli` binaries against a fake host over a standard
+  config file and ctrl_iface, covering scan-done/association events, local and
+  remote disconnects, READY and `save_config`.
+- **5 GHz split-station bench.**  The split standard station completed a
+  WPA2-PSK association on a 5 GHz link with an RTL8822BU adapter and
+  60-second iperf3 runs on FreeBSD 15.1; the link stayed up at 5200 MHz.  The
+  32-stream and 16-stream upload runs measured 70.6 and 62.2 Mbit/s at the
+  receiver, and the 16-stream
+  reverse run measured 82.2 Mbit/s.  A 32-stream reverse attempt failed during
+  iperf3 reverse-stream setup after 11 streams; 8- and 16-stream reverse probes
+  succeeded.  The same-run wired reference was 97-99 Mbit/s at the receiver.
+  See [`docs/TESTING.md`](docs/TESTING.md) for run identity and the remaining
+  coverage limits.
 - First-party POSIX OSAL (`ports/posix/lkpi_os.c`, `lkpi_os.h`).
 - Host AP runtime regression (`tests/host/hostap-runtime`).
 - `tools/check-static.sh`, host-profile Kconfig generation and the
@@ -26,12 +63,20 @@ stack and driver are part of the repository and are not fetched.
 - **POSIX OSAL.**  A first-party OS abstraction in `ports/posix/` replaces the
   former CMSIS-RTOS2/OSA surface.  It is used by LinuxKPI, the host binaries and
   the station port.
-- **Station and AP ports.**  The station runs upstream wpa_supplicant 2.12 with
-  the first-party driver/runtime in `ports/wpa_lkpi/`; the AP runs upstream
-  hostapd 2.12 with `ports/hostap/`.  Both use the TAP bridge in `host/`.
-- **Build entry.**  `make` builds both host roles; `make check` runs the static
-  gates, both builds and the host AP runtime regression.  Profiles are
-  `host-sta` and `host-ap` with the host-only Kconfig options.
+- **Station and AP ports.**  The station runs the standard upstream
+  wpa_supplicant 2.12 process with the first-party driver and l2 backend in
+  `ports/wpa_lkpi/`; `wifi-host` owns cfg80211/mac80211/rtw88, the TAP bridge
+  and the private socket server (`host/sta_link_server.c` and
+  `host/sta_link_events.c`).  The AP runs upstream hostapd 2.12 with
+  `ports/hostap/` in `wifi-host-ap`.  Both roles use the TAP bridge in `host/`.
+- **Build entry.**  `make` builds both host roles; the station role produces
+  `wifi-host`, `wpa_supplicant` and `wpa_cli`.  `make check` runs the static
+  gates, both builds and the three host regressions.  Profiles are `host-sta`
+  and `host-ap` with the host-only Kconfig options.
+- **Station security feature set.**  The station keeps the port's existing
+  internal-crypto WPA2-PSK/open feature set while gaining the standard
+  config/ctrl_iface surface.  EAP/TLS, WPA3/SAE, WPS, P2P and D-Bus remain
+  disabled and are documented as limits.
 - **USB backend.**  `host/usb_libusb.c` is the only USB backend; the libusb
   seam contract is unchanged in shape.
 - **Documentation.**  Architecture, build, configuration, testing, licence and
@@ -56,6 +101,16 @@ stack and driver are part of the repository and are not fetched.
 
 ### Removed
 
+- The in-process station mode: `wifi-host` no longer links wpa_supplicant.
+  Its `--connect`, `--open`, `--psk`, `--psk-file`, `--bssid` and
+  `--join-timeout` options were removed; the standard `wpa_supplicant.conf`
+  network block and `wpa_supplicant -i IFNAME -c CONF -D lkpi` replace them.
+  `wifi-host --serve` plus the private station link serves the standard
+  `wpa_supplicant` process.
+- The custom `wifi-supplicant` CLI, private `wpa_runtime`/`eloop_lkpi` event
+  loop and its event queue, the one-network `sta_wpa` bootstrap, and the old
+  synchronous BSS-lookup/assoc-progress helper RPCs.  The station now uses
+  upstream main/config/ctrl_iface/eloop and event-driven driver operations.
 - The embedded-target build entry, image profiles, cases and tooling.
 - The FreeRTOS and lwIP integration, the CMSIS-RTOS2 compatibility layer and
   its OSA/FreeRTOS glue.
@@ -65,6 +120,15 @@ stack and driver are part of the repository and are not fetched.
 
 ### Fixed
 
+- Association events now carry the selected operating frequency into
+  wpa_supplicant.  The standard `wpa_cli status` therefore reports `freq=5200`
+  (or the actual channel) instead of `freq=0`, and wpa_supplicant's internal
+  `assoc_freq` is populated for channel-aware operations.
+- Open-network association now sends the cfg80211 connect privacy flag only
+  when an RSN/WPA IE or WPA protocol selection is present.  `WPA_KEY_MGMT_NONE`
+  is a non-zero bitmask and an open network can still carry association IEs
+  such as supported operating classes, so the previous test broke open-network
+  join in the standard supplicant configuration.
 - Station port: defer the optional pairwise `KEY_FLAG_NEXT` pre-install from
   upstream wpa_supplicant 2.12.  Installing it as a full pairwise key caused the
   AP to time out the 4-way handshake (reason 15); 2.4 GHz and 5 GHz association

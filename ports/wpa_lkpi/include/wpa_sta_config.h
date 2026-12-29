@@ -3,10 +3,13 @@
  * Build-time configuration for the host upstream 2.12 wpa_supplicant station
  * port (third-party/wpa_supplicant), forced into every translation unit.
  *
- * The feature set is the one the host station has always built: one WPA2-PSK
- * station, internal crypto, no control interface, no configuration file and no
- * TLS/EAP.  The upstream Makefile is not used; the host source manifest picks
- * the matching units.  The OS bottom is upstream's POSIX os_unix.c.
+ * The station now uses the standard upstream execution model: main(),
+ * wpa_supplicant.conf via the file backend, and the standard Unix control
+ * interface (wpa_cli).  The upstream Makefile is not used; the host source
+ * manifest picks the matching units.  The security/crypto feature set remains
+ * the port's internal-crypto WPA2-PSK/open set (no TLS/EAP; tls_none.c is
+ * linked for the unconditionally referenced TLS query helpers).  The OS
+ * bottom is upstream's POSIX os_unix.c and eloop.c.
  */
 #ifndef LKPI_WPA_STA_CONFIG_H
 #define LKPI_WPA_STA_CONFIG_H
@@ -16,14 +19,11 @@
 /* The driver row added to src/drivers/drivers.c by the local patch series. */
 #define CONFIG_DRIVER_LKPI 1
 
-/* No ctrl_iface and no config-file backend: the CLI configures one network
- * through the wpa_supplicant API.  Keeping CONFIG_CTRL_IFACE undefined is
- * what selects ctrl_iface.h's inline stubs. */
-#define CONFIG_NO_CTRL_IFACE 1
-#define CONFIG_NO_CONFIG_WRITE 1
-#define CONFIG_NO_CONFIG_BLOBS 1
+/* The standard control interface and configuration-file backend. */
+#define CONFIG_BACKEND_FILE 1
+#define CONFIG_CTRL_IFACE 1
+#define CONFIG_CTRL_IFACE_UNIX 1
 #define CONFIG_NO_RANDOM_POOL 1
-#define CONFIG_BACKEND_NONE 1
 
 /* Internal crypto only.  The matching objects are listed by the manifests;
  * defining the algorithm switches here is what keeps those objects and the
@@ -54,8 +54,8 @@
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
 
-/* The host OS/eloop units and block_alloc print through PRINTF; the
- * host port maps that to the host console. */
+/* A few upstream diagnostics print through PRINTF; the host port maps that
+ * to the host console. */
 #ifndef PRINTF
 #define PRINTF printf
 #endif
