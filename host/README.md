@@ -70,6 +70,10 @@ wpa_cli -i uwifi0 -p /var/run/wpa_supplicant status
 - `ctrl_interface` comes from `wpa_supplicant.conf`; the usual
   `ctrl_interface=/var/run/wpa_supplicant` gives
   `/var/run/wpa_supplicant/uwifi0`.
+- The rtw88 LED class device is built and bound to mac80211's throughput
+  trigger.  It is solid on with an active radio and idle link, blinks with
+  traffic, and turns off when the trigger stops.  Brightness updates run on the
+  host workqueue.
 
 The current security/crypto feature set remains the port's existing one:
 WPA2-PSK/open and internal crypto.  EAP/TLS, WPA3/SAE, WPS, P2P and D-Bus are

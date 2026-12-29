@@ -61,6 +61,8 @@ station 对外的控制接口是**标准的 wpa_supplicant Unix `ctrl_iface`**�
 
 - station 角色构建 `wifi-host`、`wpa_supplicant` 与 `wpa_cli`；AP 角色构建
   `wifi-host-ap`。
+- rtw88 的 LED class device 已绑定到 mac80211 的 throughput trigger：无线开启且
+  链路空闲时 LED 常亮，有流量时闪烁，trigger 停止时熄灭。
 - station 的对外控制面使用标准上游接口：
   `wpa_supplicant -i IFNAME -c /path/wpa_supplicant.conf -D lkpi`、标准的
   `wpa_supplicant.conf` 解析、Unix `ctrl_iface` 以及 `wpa_cli` 命令；底层的

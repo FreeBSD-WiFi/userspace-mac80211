@@ -141,6 +141,7 @@ endif
 
 KPI_SRCS	:= \
 	linuxkpi_core.c \
+	linuxkpi_led.c \
 	linuxkpi_compat.c \
 	linuxkpi_osdep.c \
 	linuxkpi_netdev.c \

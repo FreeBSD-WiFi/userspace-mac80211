@@ -71,6 +71,9 @@ through its initial `0bda:1a2b` ZeroCD mode); the device is chosen at run time.
 
 - The station role builds `wifi-host`, `wpa_supplicant` and `wpa_cli`; the AP
   role builds `wifi-host-ap`.
+- The rtw88 LED class device is bound to mac80211's throughput trigger: the
+  adapter LED is solid on with an active radio and idle link, blinks with
+  traffic, and turns off when the trigger is stopped.
 - The station's external control surface is the standard upstream one:
   `wpa_supplicant -i IFNAME -c /path/wpa_supplicant.conf -D lkpi`, the
   `wpa_supplicant.conf` backend, the Unix `ctrl_iface`, and `wpa_cli`'s

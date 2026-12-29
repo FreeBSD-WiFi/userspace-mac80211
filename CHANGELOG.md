@@ -53,6 +53,13 @@ stack and driver are part of the repository and are not fetched.
   the rtw88 TX workqueue waits briefly before draining so frames collect in
   the mac80211 TXQ and mac80211 can merge them into A-MSDUs.  `0` restores
   immediate draining.
+- **RTL8822BU/RTL8821CU LED support.**  `CONFIG_MAC80211_LEDS` and
+  `CONFIG_RTW88_LEDS` are now built.  A first-party LinuxKPI LED class/trigger
+  service binds the rtw88 LED class device to mac80211's throughput trigger:
+  the LED is solid on while the radio is active and the link is idle, blinks
+  with traffic, and turns off when the trigger is stopped.  LED brightness
+  updates run on the system workqueue because the rtw88 callback performs USB
+  register I/O.
 
 ### Changed
 

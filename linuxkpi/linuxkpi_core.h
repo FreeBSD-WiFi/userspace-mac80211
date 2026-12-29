@@ -4137,6 +4137,7 @@ memcpy_toio(volatile void *dst, const void *src, size_t len)
 
 int lkpi_strcasecmp(const char *, const char *);
 char *lkpi_strnstr(const char *, const char *, size_t);
+char *kasprintf(gfp_t gfp, const char *fmt, ...);
 unsigned long simple_strtoul(const char *, char **, unsigned int base);
 int kstrtou8(const char *s, unsigned int base, u8 *res);
 int kstrtou16(const char *s, unsigned int base, u16 *res);
@@ -4145,10 +4146,10 @@ int kstrtobool(const char *s, bool *res);
 
 
 /* ------------------------------------------------------------------ */
-/* LED class types: main.h's own <linux/leds.h> include is version-     */
-/* gated (< 5.14), and the drivers need the shapes at struct level, so  */
-/* they ride the core (the register/unregister calls are no-ops - the   */
-/* image has no LED subsystem).                                         */
+/* LED class and trigger service: rtw88 registers a LED class device   */
+/* and mac80211 registers its throughput trigger; the LinuxKPI service */
+/* binds matching default_trigger names and runs brightness work on    */
+/* the system workqueue because the rtw88 callback does USB I/O.       */
 /* ------------------------------------------------------------------ */
 
 #ifndef _LINUXKPI_LINUX_LEDS_TYPES_
@@ -4161,6 +4162,8 @@ enum led_brightness {
 	LED_FULL	= 255,
 };
 
+struct led_trigger;
+
 struct led_classdev {
 	const char		*name;
 	const char		*default_trigger;
@@ -4171,17 +4174,60 @@ struct led_classdev {
 				    enum led_brightness);
 	int			(*brightness_set_blocking)(struct led_classdev *,
 				    enum led_brightness);
+
+	/* LinuxKPI service state: the kernel's LED core is not linked. */
+	struct led_trigger	*trigger;
+	struct list_head	 node;
+	struct work_struct	 set_brightness_work;
+	struct timer_list	 blink_timer;
+	enum led_brightness	 set_brightness;
+	unsigned long		 blink_delay_on;
+	unsigned long		 blink_delay_off;
+	bool			 blink_active;
+	bool			 blink_on;
+	bool			 blink_oneshot;
+	bool			 registered;
 };
 
-struct led_trigger;
+struct led_trigger {
+	const char		*name;
+	enum led_brightness	 brightness;
+	int			(*activate)(struct led_classdev *);
+	void			(*deactivate)(struct led_classdev *);
+	struct list_head	 node;
+	bool			 registered;
+};
 
 /* struct ieee80211_tpt_blink and the IEEE80211_TPT_LEDTRIG_FL_* bits live in
- * include/net/mac80211.h at the pin; stating them here as well was a second
- * definition of the same names (S0 run-19: 32 redefinition errors).  The LED
- * class types above stay: no pinned header carries them for this port. */
+ * include/net/mac80211.h at the pin; this header defines only the class and
+ * trigger records and the service entry points. */
 
-#define	led_classdev_register(dev, cdev)	0
-#define	led_classdev_unregister(cdev)		do { (void)(cdev); } while (0)
+int lkpi_led_classdev_register(struct device *dev,
+    struct led_classdev *led_cdev);
+void lkpi_led_classdev_unregister(struct led_classdev *led_cdev);
+int lkpi_led_trigger_register(struct led_trigger *trigger);
+void lkpi_led_trigger_unregister(struct led_trigger *trigger);
+void lkpi_led_trigger_event(struct led_trigger *trigger,
+    enum led_brightness brightness);
+void lkpi_led_trigger_blink(struct led_trigger *trigger,
+    unsigned long delay_on, unsigned long delay_off);
+void lkpi_led_trigger_blink_oneshot(struct led_trigger *trigger,
+    unsigned long delay_on, unsigned long delay_off, int invert);
+
+#define	led_classdev_register(dev, cdev) \
+	lkpi_led_classdev_register((dev), (cdev))
+#define	led_classdev_unregister(cdev) \
+	lkpi_led_classdev_unregister((cdev))
+#define	led_trigger_register(trigger) \
+	lkpi_led_trigger_register((trigger))
+#define	led_trigger_unregister(trigger) \
+	lkpi_led_trigger_unregister((trigger))
+#define	led_trigger_event(trigger, brightness) \
+	lkpi_led_trigger_event((trigger), (brightness))
+#define	led_trigger_blink(trigger, on, off) \
+	lkpi_led_trigger_blink((trigger), (on), (off))
+#define	led_trigger_blink_oneshot(trigger, on, off, invert) \
+	lkpi_led_trigger_blink_oneshot((trigger), (on), (off), (invert))
 
 #endif /* _LINUXKPI_LINUX_LEDS_TYPES_ */
 

@@ -152,6 +152,32 @@ int scnprintf(char *buf, size_t size, const char *fmt, ...)
 }
 
 /*
+ * [LNX] lib/vsprintf.c: kasprintf() formats into a freshly allocated buffer.
+ * The two-pass form uses the port's formatter; the allocation is the same heap
+ * the rest of the LinuxKPI helpers use, and kfree() releases it.
+ */
+char *kasprintf(gfp_t gfp, const char *fmt, ...)
+{
+	va_list args, args2;
+	char *buf;
+	int len;
+
+	va_start(args, fmt);
+	va_copy(args2, args);
+	len = vsnprintf(NULL, 0, fmt, args);
+	va_end(args);
+	if (len < 0) {
+		va_end(args2);
+		return NULL;
+	}
+	buf = kmalloc((size_t)len + 1u, gfp);
+	if (buf != NULL)
+		(void)vsnprintf(buf, (size_t)len + 1u, fmt, args2);
+	va_end(args2);
+	return buf;
+}
+
+/*
  * [LNX] fs/sysfs/file.c: sysfs_emit().  The interface formats a show caller's
  * answer into its PAGE_SIZE buffer and clamps the count the way scnprintf does;
  * this port has no sysfs, so the body is the formatting half and the size rule.

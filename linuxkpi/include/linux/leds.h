@@ -1,15 +1,16 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * @file    linux/leds.h
- * @brief   The LED class surface under the name a driver includes it.
+ * @brief   The LED class/trigger surface under the name a driver includes it.
  *
  * @design declaration-only compatibility face, and a pure forward: the brightness enum,
- *         the class-device record and the register/unregister pair already live in the
- *         contract header (components/linuxkpi/linuxkpi_core.h, whose LED section is the
- *         single definition of them). The interface keeps this header for the same names;
- *         this face keeps one mechanism, so the interface's name reaches the contract
- *         header and nothing is stated twice. The multicolor companion record - which the
- *         driver's device struct embeds next to the plain one - is
+ *         the class-device and trigger records, and the register/event/blink entry points
+ *         already live in the contract header (components/linuxkpi/linuxkpi_core.h, whose
+ *         LED section is the single definition of them) and are implemented by
+ *         components/linuxkpi/linuxkpi_led.c. The interface keeps this header for the same
+ *         names; this face keeps one mechanism, so the interface's name reaches the
+ *         contract header and nothing is stated twice. The multicolor companion record -
+ *         which the driver's device struct embeds next to the plain one - is
  *         components/linuxkpi/include/linux/led-class-multicolor.h.
  *         Reference for the face shape: components/linuxkpi/include/linux/usb.h:1-20.
  * @date    09.10.2026
