@@ -1,91 +1,111 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# Gate for the host-only vendored upstream wpa_supplicant 2.12 tree:
+# Gate for the host wpa_supplicant vendor repository:
 #
-#   1. VENDOR names the upstream 2.12 tarball, the FreeBSD ports
-#      security/wpa_supplicant 2.12_2 source and its nine port patches;
-#   2. the tracked payload is exactly patches/MANIFEST.sha256 plus the
-#      recorded local patch series: a temporary copy is reverse-patched in
-#      reverse order and every file must then match the manifest byte for byte;
-#   3. the upstream dual-licensed src/utils/radiotap.c is retained for
-#      upstream fidelity but is not in any build source list;
-#   4. the payload count matches the manifest.
+#   1. third-party/wpa_supplicant is its own git repository and the parent
+#      index records the commit it is checked out at;
+#   2. VENDOR names upstream hostap 2.12 at hostap_2_12 and the FreeBSD
+#      ports security/wpa_supplicant 2.12_2 source;
+#   3. the complete upstream history is present: the hostap_2_12 commit and
+#      the oldest hostap commit are ancestors of HEAD and the repository is
+#      not shallow;
+#   4. the branch is the wpa_supplicant subtree only, plus VENDOR, and the
+#      working tree is clean;
+#   5. the lkpi driver registration is present and the upstream
+#      dual-licensed src/utils/radiotap.c is not in any build source list.
 #
-# The gate is cheap and needs no external tree, so it runs in `make check`,
+# The gate needs no external tree, so it runs in `make check`,
 # `make check-static` and `tools/ci.sh full`.
 set -eu
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SELF_DIR/.." && pwd)"
-TREE="$ROOT/third-party/wpa_supplicant"
+REL="third-party/wpa_supplicant"
+TREE="$ROOT/$REL"
+UPSTREAM_COMMIT=831364bf02710ad09c2f27d3efa92abeeb5634c0
+OLDEST_COMMIT=6fc6879bd55a394f807cbbe927df736c190cb8ab
 fail=0
 note() { printf '%s\n' "$*"; }
 bad() { printf 'FAIL: %s\n' "$*" >&2; fail=1; }
 
-tmp=""
-cleanup() { [ -z "$tmp" ] || rm -rf "$tmp"; }
-trap cleanup EXIT
+[ -e "$TREE/.git" ] || {
+	bad "missing independent git repository: $REL"
+exit 1
+}
+if ! git -C "$TREE" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+	bad "$REL is not a git work tree"
+	exit 1
+fi
+top="$(git -C "$TREE" rev-parse --show-toplevel)"
+[ "$top" = "$(cd "$TREE" && pwd -P)" ] || {
+	bad "$REL is not the root of its own repository"
+	exit 1
+}
 
-[ -d "$TREE" ] || { bad "missing vendored tree: third-party/wpa_supplicant"; exit 1; }
+# --- 1. the parent records this repository at its current commit ----------
+entry="$(git -C "$ROOT" ls-files -s -- "$REL")"
+mode="$(printf '%s\n' "$entry" | awk '{print $1}')"
+pin="$(printf '%s\n' "$entry" | awk '$1 == "160000" {print $2; exit}')"
+[ "$mode" = "160000" ] || bad "the parent does not record $REL as a submodule"
+head="$(git -C "$TREE" rev-parse HEAD)"
+[ -n "$pin" ] && [ "$pin" = "$head" ] ||
+	bad "submodule HEAD $head is not the parent commit ${pin:-missing}"
+
+# --- 2. provenance ---------------------------------------------------------
 [ -s "$TREE/VENDOR" ] || bad "missing VENDOR"
-[ -s "$TREE/patches/MANIFEST.sha256" ] || bad "missing patches/MANIFEST.sha256"
-[ -s "$TREE/patches/PORT.sha256" ] || bad "missing patches/PORT.sha256"
-[ -d "$TREE/patches" ] || bad "missing patches/"
-[ "$fail" = 0 ] || exit 1
-
-# --- 1. provenance ---------------------------------------------------------
 grep -q '^version: 2\.12$' "$TREE/VENDOR" ||
 	bad "VENDOR does not record version 2.12"
+grep -q '^upstream-tag: hostap_2_12$' "$TREE/VENDOR" ||
+	bad "VENDOR does not record the hostap_2_12 tag"
+grep -q "^upstream-commit: $UPSTREAM_COMMIT\$" "$TREE/VENDOR" ||
+	bad "VENDOR does not record the upstream commit"
 grep -q '^port: FreeBSD ports security/wpa_supplicant 2\.12_2$' "$TREE/VENDOR" ||
 	bad "VENDOR does not record FreeBSD ports security/wpa_supplicant 2.12_2"
-grep -q '^distfile-sha256: 08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6$' \
-	"$TREE/VENDOR" ||
-	bad "VENDOR distfile hash does not match the port distinfo"
+grep -q '^port-patch-count: 9$' "$TREE/VENDOR" ||
+	bad "VENDOR does not record the nine port patches"
 grep -q '^license:.*BSD-3' "$TREE/VENDOR" ||
 	bad "VENDOR does not state the BSD-3 licence"
-[ "$(grep -c '^[0-9a-f]\{64\}  patch-' "$TREE/patches/PORT.sha256")" = 9 ] ||
-	bad "patches/PORT.sha256 does not list the nine port patch files"
-[ "$fail" = 0 ] || exit 1
 
-# --- 2. payload is manifest + series --------------------------------------
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/wpa-supplicant-check.XXXXXX")"
-cp -a "$TREE/." "$tmp/tree"
-rm -rf "$tmp/tree/.git"
+# --- 3. complete upstream history -----------------------------------------
+[ "$(git -C "$TREE" rev-parse --is-shallow-repository)" = "false" ] ||
+	bad "vendor repository is shallow"
+[ "$(git -C "$TREE" rev-parse 'hostap_2_12^{commit}' 2>/dev/null || true)" = \
+	"$UPSTREAM_COMMIT" ] ||
+	bad "hostap_2_12 does not point at $UPSTREAM_COMMIT"
+git -C "$TREE" cat-file -e "$UPSTREAM_COMMIT^{commit}" 2>/dev/null ||
+	bad "upstream commit $UPSTREAM_COMMIT is missing"
+git -C "$TREE" merge-base --is-ancestor "$UPSTREAM_COMMIT" HEAD ||
+	bad "HEAD does not descend from hostap_2_12"
+git -C "$TREE" cat-file -e "$OLDEST_COMMIT^{commit}" 2>/dev/null ||
+	bad "oldest hostap commit $OLDEST_COMMIT is missing"
+git -C "$TREE" merge-base --is-ancestor "$OLDEST_COMMIT" HEAD ||
+	bad "HEAD does not descend from the oldest hostap commit"
 
-patches="$(ls "$TREE/patches"/[0-9][0-9][0-9][0-9]-*.patch 2>/dev/null | LC_ALL=C sort -r || true)"
-[ -n "$patches" ] || { bad "no patch series under patches/"; exit 1; }
-for p in $patches; do
-	if ! ( cd "$tmp/tree" && patch -p1 -R -s -V none < "$p" ); then
-		bad "cannot reverse-apply $(basename "$p")"
-		exit 1
-	fi
-done
-note "ok: reverse-applied $(printf '%s\n' "$patches" | wc -l | tr -d ' ') patches"
+# --- 4. component-only tree and clean checkout ----------------------------
+top_paths="$(git -C "$TREE" ls-tree --name-only HEAD | LC_ALL=C sort | tr '\n' ' ')"
+[ "$top_paths" = "COPYING README VENDOR src wpa_supplicant " ] ||
+	bad "unexpected top-level tree: $top_paths"
+[ -z "$(git -C "$TREE" status --porcelain)" ] ||
+	bad "vendor working tree is not clean"
 
-if ! ( cd "$tmp/tree" && sha256sum --check --strict --quiet patches/MANIFEST.sha256 ); then
-	bad "reverse-patched tree differs from patches/MANIFEST.sha256"
-else
-	note "ok: tree is the port-patched bytes plus the recorded local series"
-fi
+# --- 5. local adaptation and licence checks -------------------------------
+grep -q 'CONFIG_DRIVER_LKPI' "$TREE/src/drivers/drivers.c" ||
+	bad "CONFIG_DRIVER_LKPI is not registered in src/drivers/drivers.c"
+grep -q 'wpa_driver_lkpi_ops' "$TREE/src/drivers/drivers.c" ||
+	bad "wpa_driver_lkpi_ops is not registered in src/drivers/drivers.c"
+note "ok: driver-row registration and local adaptation are present"
 
-want="$(wc -l < "$TREE/patches/MANIFEST.sha256" | tr -d ' ')"
-got="$(find "$tmp/tree" -type f ! -path '*/patches/*' ! -name VENDOR | wc -l | tr -d ' ')"
-[ "$want" = "$got" ] || bad "payload count $got != manifest $want"
-[ "$fail" = 0 ] || exit 1
-
-# --- 3. the one dual-licensed file is never built --------------------------
 if grep -rInE 'wpa_supplicant/[^[:space:]]*radiotap\.c' \
-	"$ROOT/Makefile" "$ROOT/host/Makefile" "$ROOT/manifests" 2>/dev/null |
-	grep -v 'MANIFEST.sha256' >/tmp/wpa-radiotap.$$; then
-	bad "the dual GPL-2.0/ISC radiotap parser is in a build source list:"
-	cat /tmp/wpa-radiotap.$$ >&2
+	"$ROOT/Makefile" "$ROOT/host/Makefile" "$ROOT/manifests" 2>/dev/null \
+	>/dev/null; then
+	bad "the dual GPL-2.0/ISC radiotap parser is in a build source list"
 else
 	note "ok: radiotap parser is not in any build source list"
 fi
-rm -f /tmp/wpa-radiotap.$$
 
-if grep -rIlE 'SPDX-License-Identifier:[[:space:]]*GPL' "$TREE" \
+if grep -rIlE 'SPDX-License-Identifier:[[:space:]]*GPL' \
+	"$TREE/src" "$TREE/wpa_supplicant" \
 	--include='*.c' --include='*.h' >/tmp/wpa-gpl.$$ 2>/dev/null; then
 	bad "imported file declares a GPL SPDX:"
 	cat /tmp/wpa-gpl.$$ >&2

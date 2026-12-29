@@ -98,13 +98,15 @@ station 对外的控制接口是**标准的 wpa_supplicant Unix `ctrl_iface`**�
 ## 快速开始
 
 ```sh
-git clone https://github.com/KevinACoder/rtos-wifi-stack.git
+git clone --recurse-submodules https://github.com/KevinACoder/rtos-wifi-stack.git
 cd rtos-wifi-stack
 ./tools/setup-dev.sh
 ```
 
 `setup-dev.sh` 检查主机工具链与 libusb，拉取固件并构建两个角色；在 FreeBSD 上选择
-`gmake`。手动步骤：
+`gmake`。两个 supplicant vendor 仓库是保留完整 upstream 历史的 submodule，
+`--recurse-submodules` 会一并检出；已有检出可执行
+`git submodule update --init --recursive`。手动步骤：
 
 ```sh
 tools/fetch-firmware.sh
@@ -183,9 +185,9 @@ socket 路径、DHCP、地址、进程命名空间与全部选项见
 | `ports/gpl-shim/`、`ports/posix/kpi_types_compat.h` | 本仓的 GPL 构建与类型覆盖层 |
 | `linuxkpi/`、`linuxkpi-gpl/` | BSD LinuxKPI 兼容层及其 18 个 GPL used-surface 头 |
 | `linux-wireless/` | GPL `cfg80211`、`mac80211`、`rtw88` 源码与头文件闭包 |
-| `third-party/` | 上游 wpa_supplicant 2.12 与 hostapd 2.12 树：FreeBSD port 源码加本地驱动注册补丁 |
+| `third-party/` | 独立 wpa_supplicant 2.12 与 hostapd 2.12 git 仓库（submodule）：完整 upstream 历史外加 FreeBSD port 与本地适配提交 |
 | `manifests/` | 固定栈特性集、已编译源码表、pin 与固件 hash |
-| `tools/` | profile 生成器、静态门、vendor 树校验、固件拉取、开发环境与 CI |
+| `tools/` | profile 生成器、静态门、vendor 仓库校验、固件拉取、开发环境与 CI |
 | `tests/host/sta-link/` | 带 stub cfg80211 接缝的 Unix-socket station 链路回归 |
 | `tests/host/wpa-standard/` | 真实 wpa_supplicant/wpa_cli 对假 host 的标准配置/ctrl_iface 回归 |
 | `tests/host/hostap-runtime/` | 带 stub cfg80211 接缝的主机 AP runtime 回归 |
@@ -200,7 +202,7 @@ socket 路径、DHCP、地址、进程命名空间与全部选项见
 
 | 命令 | 覆盖内容 | 依赖 |
 |---|---|---|
-| `make check-static` | 许可边界、文档链接、仓库骨架、vendor 树校验、公共语言检查、Kconfig 解析 | 仅 python3 与 git |
+| `make check-static` | 许可边界、文档链接、仓库骨架、vendor 仓库校验、公共语言检查、Kconfig 解析 | 仅 python3 与 git |
 | `make check` | 静态门 + 两个主机角色构建 + station 链路、标准 wpa_supplicant/wpa_cli 与主机 AP runtime 回归 | C 编译器、libusb-1.0、make、python3 |
 | `tools/ci.sh host` | 与 `make check` 相同的门禁 | 公共 CI |
 | `tools/ci.sh full` | 主机门禁 + 固件 pin 校验 | 已预取固件 |
@@ -239,7 +241,7 @@ station 的运行期路径属于进程选项，不是 profile 值：`wifi-host` 
 - [`docs/FREEBSD-PORT.md`](docs/FREEBSD-PORT.md) - FreeBSD 目标说明
 - [`docs/TESTING.md`](docs/TESTING.md) - 门禁、主机测试与台架证据
 - [`docs/RTOS-REMAINDERS.md`](docs/RTOS-REMAINDERS.md) - RTOS 与嵌入式 target 清理记录
-- [`docs/PATCH-POLICY.md`](docs/PATCH-POLICY.md) - 导入、vendor 与补丁树规则
+- [`docs/PATCH-POLICY.md`](docs/PATCH-POLICY.md) - 导入、vendor 与 submodule 规则
 - [`docs/PINS.md`](docs/PINS.md) - 导入与拉取组件的 pin
 - [`docs/LICENSE-BOUNDARY.md`](docs/LICENSE-BOUNDARY.md) - 许可分层
 - [`docs/DESIGN-RULES.md`](docs/DESIGN-RULES.md) - 刻意遵守的约束

@@ -15,6 +15,10 @@ violates one needs a recorded reason, not just a commit.
   scratch copy for diagnostics and record the observation; approved host-port
   deltas follow `docs/PATCH-POLICY.md` and `linux-wireless/README.md`.
 - Do not put a station or AP passphrase in git, in a test, or in a build input.
+- Do not flatten the two supplicant vendor repositories into this repository.
+  They are independent submodules that keep the complete upstream hostap
+  history; this repository's changes are commits on top of that history, and
+  the submodule pointer is updated with them.
 
 ## Architecture
 

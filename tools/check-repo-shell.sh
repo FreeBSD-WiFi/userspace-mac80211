@@ -12,7 +12,7 @@ note() { printf '%s\n' "$*"; }
 bad() { printf 'FAIL: %s\n' "$*" >&2; fail=1; }
 
 for f in LICENSE LICENSES.md VERSION CHANGELOG.md README.md README_zh.md \
-	SECURITY.md CONTRIBUTING.md .editorconfig Makefile Kconfig \
+	SECURITY.md CONTRIBUTING.md .editorconfig .gitmodules Makefile Kconfig \
 	configs/host-sta.defconfig configs/host-ap.defconfig \
 	host/Makefile host/README.md \
 	ports/posix/lkpi_os.c ports/posix/include/lkpi_os.h \

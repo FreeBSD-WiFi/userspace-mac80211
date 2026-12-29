@@ -1,8 +1,11 @@
 # Building and running
 
 The repository builds host userspace binaries.  The GPL wireless stack, the BSD
-LinuxKPI layer, its GPL used-surface headers and both supplicant source trees
-are already in this repository; only the firmware blobs are fetched.
+LinuxKPI layer and its GPL used-surface headers are in this repository; the two
+supplicant sources are independent git repositories recorded as submodules;
+only the firmware blobs are fetched.  A clone must initialize the submodules
+with `git clone --recurse-submodules` or
+`git submodule update --init --recursive`.
 
 ## Prerequisites
 
@@ -10,8 +13,8 @@ are already in this repository; only the firmware blobs are fetched.
 |---|---|---|
 | GPL wireless stack and driver | `linux-wireless/` | tracked; provenance in [`PINS.md`](PINS.md) |
 | BSD LinuxKPI layer and GPL used-surface headers | `linuxkpi/`, `linuxkpi-gpl/` | tracked |
-| upstream wpa_supplicant 2.12 | `third-party/wpa_supplicant/` | tracked; local driver-row patch |
-| upstream hostapd 2.12 | `third-party/hostapd/` | tracked; local driver-row patch |
+| upstream wpa_supplicant 2.12 | `third-party/wpa_supplicant/` | submodule; full hostap history, port and adaptation commits |
+| upstream hostapd 2.12 | `third-party/hostapd/` | submodule; full hostap history, port and adaptation commits |
 | rtw88 firmware (RTL8822BU, RTL8821CU) | `external/firmware/rtw88/` | fetched by `tools/fetch-firmware.sh`; gitignored |
 
 Host tools: a C compiler, GNU make, `python3`, `pkg-config`, and the

@@ -20,6 +20,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          submodules: recursive
+
+      - name: vendor repository history
+        shell: bash
+        run: |
+          set -eu
+          for r in third-party/wpa_supplicant third-party/hostapd; do
+            if [ "$(git -C "$r" rev-parse --is-shallow-repository)" = true ]; then
+              git -C "$r" fetch --unshallow --tags
+            fi
+          done
 
       - name: host build dependencies
         run: |

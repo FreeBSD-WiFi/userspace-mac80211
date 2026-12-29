@@ -32,8 +32,8 @@ Out of scope:
 
 - the imported Linux wireless stack and driver (`linux-wireless/`) - report
   defects upstream; provenance is recorded in `docs/PINS.md`;
-- the vendored upstream supplicant trees (`third-party/wpa_supplicant/`,
-  `third-party/hostapd/`) - report those upstream;
+- the vendor upstream supplicant repositories (`third-party/wpa_supplicant/`
+  and `third-party/hostapd/`, both submodules) - report those upstream;
 - radio hardware, firmware redistribution terms, and host or lab credentials.
 
 ## What to expect
@@ -48,8 +48,9 @@ Out of scope:
 - `tools/check-license.sh` refuses tracked `external/` content and GPL SPDX
   headers or source paths outside `linux-wireless/` and `linuxkpi-gpl/`.
 - `tools/check-wpa-supplicant.sh` and `tools/check-hostapd.sh` verify both
-  vendored trees against their port and local patch hashes, and keep the
-  dual-licensed radiotap parsers out of every build.
+  vendor repositories at their submodule pins, with complete upstream history
+  and the port and adaptation commits, and keep the dual-licensed radiotap
+  parsers out of every build.
 - `make check-static` verifies the profile tree and Kconfig generation, the
   documentation links, the repository shell and the public-language rules.
 - `make check` builds both host roles and runs the station-link, standard

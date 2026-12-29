@@ -8,6 +8,8 @@ software lives under `host/` and `ports/`.
 
 ## Before you start
 
+- The two supplicant vendor repositories are submodules.  Clone with
+  `--recurse-submodules` or run `git submodule update --init --recursive`.
 - Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
   [`docs/BUILD.md`](docs/BUILD.md).
 - Read [`docs/DESIGN-RULES.md`](docs/DESIGN-RULES.md).
@@ -50,9 +52,11 @@ The subject check is run by the CI workflow and can be installed locally with
 - Do not modify `linux-wireless/` in place.  A change there requires a new
   provenance update and the appropriate review.  First-party overrides belong
   in `ports/gpl-shim/` or the LinuxKPI layer.
-- Do not edit the vendored `third-party/wpa_supplicant/` or
-  `third-party/hostapd/` trees in place.  Add a numbered patch under the tree's
-  `patches/` directory, update the manifest/check, and run the vendor-tree gate.
+- Do not flatten or edit the vendored `third-party/wpa_supplicant/` or
+  `third-party/hostapd/` repositories outside their own git history.  A change
+  is a commit in the vendor repository with its mechanism and the failure it
+  prevents, plus the submodule pointer update in this repository's same change.
+  Run the two vendor-repository gates.
 - Do not commit generated files under `build/`; edit the defconfig or generator.
 - Do not add a board, target-image or embedded-OS build path.  This repository
   builds host userspace only.

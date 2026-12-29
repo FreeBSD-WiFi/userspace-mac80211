@@ -52,32 +52,46 @@ Changes to the LinuxKPI layer are normal reviewed commits:
 5. A change that only makes a number look better without a recorded mechanism
    is not a patch.
 
-## The vendored third-party trees
+## The vendor repositories
 
-Two BSD-3-Clause vendor source trees are committed, one for each host role.
+The two BSD-3-Clause supplicant sources are independent git repositories,
+recorded as submodules of this repository.  Each carries the complete upstream
+hostap git history to the `hostap_2_12` tag, followed by commits for the
+FreeBSD port patches and for this project's host-userspace adaptation.
 
-| Tree | Default path | Rule |
+| Repository | Default path | Rule |
 |---|---|---|
-| upstream wpa_supplicant 2.12, FreeBSD ports `security/wpa_supplicant` 2.12_2 source (station role only) | `third-party/wpa_supplicant` | the port distfile plus the port's nine `files/patch-*` are the import; the **only** changes after that are `third-party/wpa_supplicant/patches/`; `patches/MANIFEST.sha256` records the port-patched bytes and `tools/check-wpa-supplicant.sh` verifies "port source + local series" |
-| upstream hostapd 2.12, FreeBSD ports `net/hostapd` 2.12_3 source (AP role only) | `third-party/hostapd` | the port distfile plus the port's five `files/patch-*` are the import; the **only** changes after that are `third-party/hostapd/patches/`; `patches/MANIFEST.sha256` records the port-patched bytes and `tools/check-hostapd.sh` verifies "port source + local series" |
+| upstream wpa_supplicant 2.12, FreeBSD ports `security/wpa_supplicant` 2.12_2 source (station role only) | `third-party/wpa_supplicant` | independent git repository, checked out at the commit the parent gitlink records; history starts at `hostap_2_12` (`831364bf02710ad09c2f27d3efa92abeeb5634c0`), then nine FreeBSD port commits and the lkpi driver-row commit |
+| upstream hostapd 2.12, FreeBSD ports `net/hostapd` 2.12_3 source (AP role only) | `third-party/hostapd` | independent git repository, checked out at the commit the parent gitlink records; history starts at `hostap_2_12` (`831364bf02710ad09c2f27d3efa92abeeb5634c0`), then five FreeBSD port commits and the two lkpi adaptation commits |
 
-Rules for both trees:
+Rules for both repositories:
 
-1. Do not edit the imported files in place.  A change is a new numbered patch
-   under that tree's `patches/`, with the mechanism and the failure it prevents
-   in the patch body.  The wpa_supplicant local series registers the host station
-   driver row (`lkpi`); the hostapd local series registers the host AP driver
-   and keeps hostapd's hardware-feature path for it.
-2. `tools/check-hostapd.sh` and `tools/check-wpa-supplicant.sh` must pass: each
-   reverse-applies its tree's series in a temporary copy and compares every file
-   to that tree's `patches/MANIFEST.sha256`.
-3. Both trees are built with hostap's internal BSD-3 crypto and no OpenSSL/TLS
-   engine.  Both retain an upstream dual GPL-2.0/ISC `src/utils/radiotap.c`
-   for fidelity; neither is in any build source list.
-4. The trees are committed; they are not pins to fetch.  Each `VENDOR` is the
-   provenance and `LICENSES.md` states its licence.  GPL wireless-stack sources
-   live in `linux-wireless/`; tracked GPL is confined to `linux-wireless/` and
+1. Do not flatten the vendor history into this repository or edit imported
+   files outside its repository.  A change is a commit in the vendor repository
+   naming the mechanism and the failure it prevents; the submodule pointer in
+   this repository is updated in the same change.  The wpa_supplicant
+   adaptation registers the host station driver row (`lkpi`); the hostapd
+   adaptation registers the host AP driver row and keeps hostapd's
+   hardware-feature path for it.
+2. `tools/check-hostapd.sh` and `tools/check-wpa-supplicant.sh` must pass: they
+   verify the parent gitlink, the complete upstream history (the `hostap_2_12`
+   commit and the oldest hostap commit are ancestors), the component-only tree,
+   the adaptation content, a clean checkout and the licence boundary.
+3. Both repositories are built with hostap's internal BSD-3 crypto and no
+   OpenSSL/TLS engine.  Both retain an upstream dual GPL-2.0/ISC
+   `src/utils/radiotap.c` for fidelity; neither is in any build source list.
+4. The repositories are referenced by submodules, not committed file by file.
+   Their `.gitmodules` URLs are relative (`../wpa_supplicant.git`,
+   `../hostapd.git`), so the two vendor repositories are published next to this
+   repository in the same namespace.  Each `VENDOR` is the provenance and
+   `LICENSES.md` states its licence.  GPL wireless-stack sources live in
+   `linux-wireless/`; tracked GPL is confined to `linux-wireless/` and
    `linuxkpi-gpl/`.
+
+The vendor repositories start from the upstream source tree for their
+component (the component program, shared `src/`, `COPYING`, `README`), record
+their provenance in `VENDOR`, and carry the port and adaptation changes as
+commits.  They are not patch-queue snapshots.
 
 ## Pins
 
@@ -85,15 +99,18 @@ Rules for both trees:
   firmware is checked by `tools/fetch-firmware.sh --check`.
 - LinuxKPI has no external pin: it is maintained in `linuxkpi/` and
   `linuxkpi-gpl/`.
-- The vendored supplicant trees carry their distfile, port-patch and local
-  series hashes in `VENDOR` and `patches/`.
+- The vendor repositories pin the upstream tag and commit in `VENDOR`; the
+  exact pin used by a build is the submodule gitlink in this repository.
+- Initialize the submodules with `git submodule update --init --recursive`
+  (or clone with `--recurse-submodules`) before building or running the vendor
+  gates.
 
 ## What does not belong in the tree
 
 - GPL-only sources or GPL headers outside `linux-wireless/` and
   `linuxkpi-gpl/` (the two upstream dual GPL-2.0/ISC radiotap parsers stay for
   fidelity and never enter a build);
-- an unrecorded or unapproved edit to an imported tree;
+- an unrecorded or unapproved edit to an imported tree or a vendor repository;
 - firmware blobs in git;
 - station or AP passphrases and any lab credential;
 - a patch that only exists to make a number look better without a recorded

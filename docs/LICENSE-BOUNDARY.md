@@ -19,8 +19,8 @@ states the boundary; it is not legal advice.
 | Build system and gates | `Makefile`, `Kconfig`, `configs/`, `tools/` | BSD-3-Clause | yes |
 | Documentation | `README*.md`, `docs/` | prose CC-BY-4.0, code samples BSD-3-Clause | yes |
 | Kconfiglib | `tools/kconfig/` | ISC | yes (vendored; provenance in `tools/kconfig/VENDOR`) |
-| upstream wpa_supplicant 2.12 (FreeBSD ports source; station role) | `third-party/wpa_supplicant/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file, not built) | yes (vendored; port patches + local driver-row patch; provenance in `VENDOR`) |
-| upstream hostapd 2.12 (FreeBSD ports `net/hostapd` source; AP role) | `third-party/hostapd/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file, not built) | yes (vendored; port patches + local series; provenance in `VENDOR`) |
+| upstream wpa_supplicant 2.12 (FreeBSD ports source; station role) | `third-party/wpa_supplicant/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file, not built) | submodule (independent repository; full upstream history, port and adaptation commits; provenance in `VENDOR`) |
+| upstream hostapd 2.12 (FreeBSD ports `net/hostapd` source; AP role) | `third-party/hostapd/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file, not built) | submodule (independent repository; full upstream history, port and adaptation commits; provenance in `VENDOR`) |
 | BSD LinuxKPI compatibility layer | `linuxkpi/` | BSD-3-Clause / Apache-2.0 / MIT per file SPDX | yes (maintained in-tree) |
 | GPL used-surface header overlay | `linuxkpi-gpl/` | GPL-2.0 (see `linuxkpi-gpl/COPYING`) | yes |
 | Wireless stack (`cfg80211` + `mac80211`) | `linux-wireless/` | GPL-2.0 | yes (in-tree; provenance `b98a1dfd4661`) |
@@ -36,7 +36,7 @@ states the boundary; it is not legal advice.
   `linux-wireless/lib/crypto/aes.c`, the 76-header closure under `include/`
   and `COPYING` are imported bytes from Linux `b98a1dfd4661`, with the one
   recorded host-port delta in `linux-wireless/README.md`.
-- The two vendored supplicant trees are BSD-3-Clause; each keeps its
+- The two vendor supplicant repositories are BSD-3-Clause; each keeps its
   dual-licensed `src/utils/radiotap.c` out of every build source list.
 - The BSD compatibility layer and its 18 GPL used-surface headers are
   maintained in `linuxkpi/` and `linuxkpi-gpl/`.
@@ -63,10 +63,10 @@ that pairs them with a host binary must still account for the host binary.
    `linux-wireless/` carries its three source directories, 76 headers and
    `COPYING`.
 
-The two vendored supplicant trees are verified separately by
-`tools/check-wpa-supplicant.sh` and `tools/check-hostapd.sh`; the firmware
-hashes are verified by `tools/fetch-firmware.sh --check`.  See
-`docs/PATCH-POLICY.md` for the imported/vendored tree rules.
+The two vendor supplicant repositories are verified separately by
+`tools/check-wpa-supplicant.sh` and `tools/check-hostapd.sh` at their submodule
+pins; the firmware hashes are verified by `tools/fetch-firmware.sh --check`.
+See `docs/PATCH-POLICY.md` for the imported/vendored tree rules.
 
 ## Adding a file
 

@@ -17,7 +17,7 @@
 #define HOSTAPD 1
 #define NEED_AP_MLME 1
 
-/* The driver row added to src/drivers/drivers.c by the local patch series. */
+/* The driver row added to src/drivers/drivers.c by the vendor adaptation commit. */
 #define CONFIG_DRIVER_LKPI 1
 
 /* No control interface, no config-file backend: the host CLI configures one

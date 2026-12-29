@@ -38,7 +38,7 @@
 | GPL used-surface header overlay (18 headers) | `linuxkpi-gpl/` | GPL-2.0 (see `linuxkpi-gpl/COPYING`) |
 | GPL wireless stack: `cfg80211` + `mac80211`, `rtw88`, 2 lib helpers, GPL header closure | `linux-wireless/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause); see `linux-wireless/COPYING` |
 
-## Vendored, committed
+## Vendored, submodules
 
 | Unit | Path | Licence |
 |---|---|---|
@@ -46,11 +46,12 @@
 | upstream wpa_supplicant 2.12 (FreeBSD ports `security/wpa_supplicant` 2.12_2 source; station role, including `wpa_cli`) | `third-party/wpa_supplicant/` | BSD-3-Clause (see `COPYING` and `VENDOR`; one dual GPL-2.0/ISC file retained, not built) |
 | upstream hostapd 2.12 (FreeBSD ports `net/hostapd` 2.12_3 source; AP role) | `third-party/hostapd/` | BSD-3-Clause (see `COPYING` and `VENDOR`; one dual GPL-2.0/ISC file retained, not built) |
 
-Both vendored trees are the FreeBSD port source plus the repository's local
-patch series: one driver-row patch for wpa_supplicant, two patches (driver row
-and hardware-feature handling) for hostapd.  Each retains the upstream
-dual GPL-2.0/ISC `src/utils/radiotap.c` for fidelity; it is **not compiled** by
-any build.  The final host binaries link the in-tree GPL wireless stack, so
+Both vendor repositories are independent git repositories checked out as
+submodules: the complete upstream hostap history to `hostap_2_12`, then commits
+for the FreeBSD port patches and this repository's adaptation (one driver-row
+commit for wpa_supplicant; driver-row and hardware-feature commits for
+hostapd).  Each retains the upstream dual GPL-2.0/ISC `src/utils/radiotap.c`
+for fidelity; it is **not compiled** by any build.  The final host binaries link the in-tree GPL wireless stack, so
 they carry GPL-2.0 obligations as described in `docs/LICENSE-BOUNDARY.md`.
 
 ## Fetched, never committed (`external/`, `git ls-files external` must stay empty)
@@ -69,7 +70,7 @@ they carry GPL-2.0 obligations as described in `docs/LICENSE-BOUNDARY.md`.
 4. `linuxkpi-gpl/` carries the 18 used-surface headers and `COPYING`;
    `linux-wireless/` carries its source directories, 76 headers and `COPYING`.
 
-The two vendored supplicant trees are checked separately by
+The two vendor supplicant repositories are checked separately by
 `tools/check-wpa-supplicant.sh` and `tools/check-hostapd.sh`; firmware hashes
 are checked by `tools/fetch-firmware.sh --check`.  See
 `docs/LICENSE-BOUNDARY.md` for the per-layer table and `docs/PATCH-POLICY.md`

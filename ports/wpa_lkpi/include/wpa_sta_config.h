@@ -16,7 +16,7 @@
 
 #define NDEBUG 1
 
-/* The driver row added to src/drivers/drivers.c by the local patch series. */
+/* The driver row added to src/drivers/drivers.c by the vendor adaptation commit. */
 #define CONFIG_DRIVER_LKPI 1
 
 /* The standard control interface and configuration-file backend. */

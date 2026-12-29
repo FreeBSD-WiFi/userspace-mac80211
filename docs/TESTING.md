@@ -5,7 +5,7 @@ for another.
 
 | Tier | Command | Answers | Needs |
 |---|---|---|---|
-| static | `make check-static` / `tools/ci.sh static` | do the licence boundary, documentation, vendor trees and configuration agree with the tree? | python3 and git |
+| static | `make check-static` / `tools/ci.sh static` | do the licence boundary, documentation, vendor repositories and configuration agree with the tree? | python3 and git |
 | host | `make check` / `tools/ci.sh host` | do both host roles build, and do the station-link, standard wpa_supplicant/wpa_cli and host AP runtime regressions pass? | a C compiler, make, libusb-1.0 and python3 |
 | full | `tools/ci.sh full` | is the firmware pin present and verified? | the host tier plus pre-fetched firmware |
 | bench | the lab harness | did the radio scan, join, beacon and move bytes? | the hardware, an AP and peer, and lab credentials outside this repository |
@@ -24,10 +24,11 @@ tier and their raw evidence is kept outside this repository.
   repository.
 - `tools/check-repo-shell.sh`: required release files exist, `VERSION` and
   `LICENSE` are well formed, and the documented scripts are executable.
-- `tools/check-wpa-supplicant.sh` and `tools/check-hostapd.sh`: the two
-  vendored supplicant trees are exactly their port-patched source plus the
-  recorded local patch series, and the dual-licensed radiotap parser is not in
-  any build source list.
+- `tools/check-wpa-supplicant.sh` and `tools/check-hostapd.sh`: the two vendor
+  supplicant repositories are at the submodule commits recorded here, retain
+  the complete upstream hostap history and the component-only tree, carry the
+  port and local adaptation commits, and keep the dual-licensed radiotap parser
+  out of every build source list.
 - `tools/build/check-public-language.py`: the public documents use descriptive
   vocabulary, not private run identifiers.
 - `tools/build/kconfig-gen.py --validate`: `Kconfig` and both host defconfigs

@@ -1,20 +1,23 @@
 # Development environment setup
 
 This is the from-zero guide for building and running the host userspace port.
-The repository is self-contained except for the firmware blobs and the host's
-normal build tools.
+The GPL stack, LinuxKPI layer and vendor supplicant repositories are in the
+checkout (the two vendor repositories are submodules); only the firmware blobs
+and the host's normal build tools are outside it.
 
 ## Quick start
 
 ```sh
-git clone https://github.com/KevinACoder/rtos-wifi-stack.git
+git clone --recurse-submodules https://github.com/KevinACoder/rtos-wifi-stack.git
 cd rtos-wifi-stack
 ./tools/setup-dev.sh
 ```
 
 `setup-dev.sh` checks the toolchain and libusb development files, fetches the
 pinned rtw88 firmware, and builds both host roles.  On FreeBSD it selects
-`gmake`.
+`gmake`.  The two supplicant vendor repositories are submodules with complete
+upstream history; `--recurse-submodules` checks them out, and an existing
+checkout can run `git submodule update --init --recursive`.
 
 ### Options
 
@@ -108,8 +111,8 @@ check.  Board measurements are run outside the repository.  See
 
 ## Pins and provenance
 
-The imported Linux stack, both vendored supplicant trees and the firmware are
-recorded in [`docs/PINS.md`](docs/PINS.md) and
+The imported Linux stack, both vendor supplicant repositories and the firmware
+are recorded in [`docs/PINS.md`](docs/PINS.md) and
 [`manifests/pins.md`](manifests/pins.md).  The licence layout is in
 [`docs/LICENSE-BOUNDARY.md`](docs/LICENSE-BOUNDARY.md).
 

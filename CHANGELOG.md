@@ -60,6 +60,12 @@ stack and driver are part of the repository and are not fetched.
   `cfg80211`/`mac80211`/`rtw88` stack only as Linux and FreeBSD userspace
   programs.  The embedded-target image build, its RTOS OS layer, its lightweight
   network-stack bridge and its Rockchip/BSP adaptation were removed.
+- **Vendor repositories.**  `wpa_supplicant` and `hostapd` are now independent
+  git repositories recorded as submodules, keeping the complete upstream hostap
+  history to `hostap_2_12` with the FreeBSD port patches and this project's
+  adaptation as commits on top.  The vendor snapshots, local patch files and
+  hash manifests were removed; the vendor gates now verify the submodule pins,
+  full history, component layout, adaptation and licence boundary.
 - **POSIX OSAL.**  A first-party OS abstraction in `ports/posix/` replaces the
   former CMSIS-RTOS2/OSA surface.  It is used by LinuxKPI, the host binaries and
   the station port.

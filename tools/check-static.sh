@@ -4,7 +4,7 @@
 # Static gates that need no radio, firmware or compiled host artifacts:
 #   - GPL/BSD licence boundary
 #   - Markdown link and repository-shell metadata checks
-#   - vendored wpa_supplicant / hostapd tree verification
+#   - vendor wpa_supplicant / hostapd repository verification
 #   - public-language vocabulary check
 #   - Kconfig tree and every host defconfig parse and render deterministically
 #

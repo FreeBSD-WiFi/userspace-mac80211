@@ -476,12 +476,14 @@ normal commands.  `-h` prints the compiled command list.
 
 ## Provenance
 
-The station supplicant tree is upstream wpa_supplicant 2.12 (FreeBSD ports
-`security/wpa_supplicant` 2.12_2 source plus its nine port patches) with a local
-patch series that adds the `lkpi` driver row; the AP tree is upstream hostapd
-2.12 (FreeBSD ports `net/hostapd` 2.12_3 plus its five port patches) with the
-same kind of driver-row patch.  Both trees keep their dual-licensed
-`src/utils/radiotap.c` for upstream fidelity; it is not compiled.
+The station supplicant repository is upstream wpa_supplicant 2.12 (`hostap_2_12`
+plus the FreeBSD ports `security/wpa_supplicant` 2.12_2 changes) with a commit
+that adds the `lkpi` driver row; the hostapd repository is upstream hostapd
+2.12 (`hostap_2_12` plus the FreeBSD ports `net/hostapd` 2.12_3 changes) with
+the same driver-row commit and a hardware-feature commit.  Both repositories are
+submodules with the complete upstream hostap history; both keep their
+dual-licensed `src/utils/radiotap.c` for upstream fidelity, and it is not
+compiled.
 
 The station port lives in `ports/wpa_lkpi/`: the in-process driver seam is now
 split into the `wifi-host` control/event/EAPOL server

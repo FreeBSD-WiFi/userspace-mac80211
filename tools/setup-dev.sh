@@ -91,6 +91,14 @@ if ! command -v pkg-config >/dev/null 2>&1 ||
 fi
 say "libusb:    $(pkg-config --modversion libusb-1.0)"
 
+# The two supplicant vendor repositories are submodules.  A plain git clone
+# does not check them out, so initialize them before the build.
+if git -C "$ROOT" submodule status 2>/dev/null | grep -q '^-'; then
+	say "submodules: initializing wpa_supplicant and hostapd"
+	git -C "$ROOT" submodule update --init --recursive ||
+		die "cannot initialize the vendor submodules; publish ../wpa_supplicant.git and ../hostapd.git in this repository's namespace"
+fi
+
 if [ "$DO_FETCH" = 1 ]; then
 	if "$ROOT/tools/fetch-firmware.sh" --check >/dev/null 2>&1; then
 		say "firmware:  already present and verified"

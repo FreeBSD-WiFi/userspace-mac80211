@@ -1,0 +1,8 @@
+[submodule "third-party/wpa_supplicant"]
+	path = third-party/wpa_supplicant
+	url = ../wpa_supplicant.git
+	branch = uwifi
+[submodule "third-party/hostapd"]
+	path = third-party/hostapd
+	url = ../hostapd.git
+	branch = uwifi

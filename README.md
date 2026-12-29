@@ -114,14 +114,16 @@ through its initial `0bda:1a2b` ZeroCD mode); the device is chosen at run time.
 ## Quick start
 
 ```sh
-git clone https://github.com/KevinACoder/rtos-wifi-stack.git
+git clone --recurse-submodules https://github.com/KevinACoder/rtos-wifi-stack.git
 cd rtos-wifi-stack
 ./tools/setup-dev.sh
 ```
 
 `setup-dev.sh` checks the host toolchain and libusb, fetches the pinned
-firmware and builds both roles.  On FreeBSD it selects `gmake`.  The manual
-path is:
+firmware and builds both roles.  On FreeBSD it selects `gmake`.  The two
+supplicant vendor repositories are submodules with complete upstream history;
+`--recurse-submodules` checks them out, and an existing checkout can use
+`git submodule update --init --recursive`.  The manual path is:
 
 ```sh
 tools/fetch-firmware.sh
@@ -203,9 +205,9 @@ those features are not compiled.
 | `ports/gpl-shim/`, `ports/posix/kpi_types_compat.h` | first-party GPL-build and type overlays |
 | `linuxkpi/`, `linuxkpi-gpl/` | BSD LinuxKPI compatibility layer and its 18 GPL used-surface headers |
 | `linux-wireless/` | GPL `cfg80211`, `mac80211`, `rtw88` sources and the included header closure |
-| `third-party/` | upstream wpa_supplicant 2.12 and hostapd 2.12 trees, FreeBSD port sources plus the local driver-row patches |
+| `third-party/` | independent wpa_supplicant 2.12 and hostapd 2.12 git repositories (submodules): complete upstream hostap history plus FreeBSD port and host adaptation commits |
 | `manifests/` | fixed stack feature set, compiled source sets, pins and firmware hashes |
-| `tools/` | profile generator, static gates, vendor-tree checks, firmware fetch, setup and CI |
+| `tools/` | profile generator, static gates, vendor repository checks, firmware fetch, setup and CI |
 | `tests/host/sta-link/` | Unix-socket station link regression with a stub cfg80211 seam |
 | `tests/host/wpa-standard/` | real wpa_supplicant/wpa_cli against a fake host over the standard config/ctrl_iface |
 | `tests/host/hostap-runtime/` | host AP runtime regression with a stub cfg80211 seam |
@@ -221,7 +223,7 @@ whole build.
 
 | Command | Covers | Needs |
 |---|---|---|
-| `make check-static` | licence boundary, docs links, repository shell, vendor-tree verification, public-language check, Kconfig parsing | python3 and git |
+| `make check-static` | licence boundary, docs links, repository shell, vendor repository verification, public-language check, Kconfig parsing | python3 and git |
 | `make check` | static gates + both host builds + the station-link, standard wpa_supplicant/wpa_cli and host AP runtime regressions | a C compiler, libusb-1.0, make, python3 |
 | `tools/ci.sh host` | same gates as `make check` | public CI |
 | `tools/ci.sh full` | host gates + firmware pin check | pre-fetched firmware |
@@ -265,7 +267,7 @@ in [`LICENSES.md`](LICENSES.md) and
 - [`docs/FREEBSD-PORT.md`](docs/FREEBSD-PORT.md) - FreeBSD target notes
 - [`docs/TESTING.md`](docs/TESTING.md) - gates, host tests and bench evidence
 - [`docs/RTOS-REMAINDERS.md`](docs/RTOS-REMAINDERS.md) - RTOS cleanup record
-- [`docs/PATCH-POLICY.md`](docs/PATCH-POLICY.md) - imported, vendored and patched trees
+- [`docs/PATCH-POLICY.md`](docs/PATCH-POLICY.md) - imported, vendored and submodule tree policy
 - [`docs/PINS.md`](docs/PINS.md) - imported and fetched component pins
 - [`docs/LICENSE-BOUNDARY.md`](docs/LICENSE-BOUNDARY.md) - licence layout
 - [`docs/DESIGN-RULES.md`](docs/DESIGN-RULES.md) - deliberate constraints

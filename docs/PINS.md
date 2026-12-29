@@ -1,8 +1,9 @@
 # Pins
 
 Every imported, vendored or fetched component this repository builds is
-recorded with a provenance pin.  The GPL wireless stack and the two supplicant
-trees are committed in-tree; only the firmware blobs are fetched.
+recorded with a provenance pin.  The GPL wireless stack is committed in-tree,
+the two supplicant sources are independent git repositories recorded as
+submodules, and only the firmware blobs are fetched.
 
 ## Imported, committed
 
@@ -24,19 +25,22 @@ GPL-2.0 used-surface headers are in `linuxkpi-gpl/` with the licence text in
 from `freewificam@57a7fb1307bb`; the build does not depend on that reference
 tree or on a Linux kernel source tree.
 
-## Vendored, committed
+## Vendored, checked out as submodules
 
 | Component | Version | Pin | Path | Licence |
 |---|---|---|---|---|
 | Kconfiglib + menuconfig | 14.1.0 | `0534e997eacb94bae1df6c9a7dd4a9a6cbf1cecf` (zephyrproject-rtos/zephyr) | `tools/kconfig/` | ISC |
-| upstream wpa_supplicant 2.12 (FreeBSD ports `security/wpa_supplicant` 2.12_2 source; station role) | 2.12_2 | tarball sha256 `08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6`, nine port patches | `third-party/wpa_supplicant/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file retained, not built) |
-| upstream hostapd 2.12 (FreeBSD ports `net/hostapd` 2.12_3 source; AP role) | 2.12_3 | tarball sha256 `f43502561c28ba47ab77e18e1a973d07361c68cc8b14178e619bd5796b70eabd`, five port patches | `third-party/hostapd/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file retained, not built) |
+| upstream wpa_supplicant 2.12 (FreeBSD ports `security/wpa_supplicant` 2.12_2 source; station role) | 2.12_2 | upstream tag `hostap_2_12` (`831364bf02710ad09c2f27d3efa92abeeb5634c0`), FreeBSD port tarball sha256 `08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6` and nine port commits; submodule gitlink in this repository | `third-party/wpa_supplicant/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file retained, not built) |
+| upstream hostapd 2.12 (FreeBSD ports `net/hostapd` 2.12_3 source; AP role) | 2.12_3 | upstream tag `hostap_2_12` (`831364bf02710ad09c2f27d3efa92abeeb5634c0`), FreeBSD port tarball sha256 `f43502561c28ba47ab77e18e1a973d07361c68cc8b14178e619bd5796b70eabd` and five port commits; submodule gitlink in this repository | `third-party/hostapd/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file retained, not built) |
 
-Each tree's `VENDOR` records the distfile hash, the port patch list and the
-local patch series; `patches/MANIFEST.sha256` records the port-patched bytes
-before the local series and `patches/PORT.sha256` records the FreeBSD port
-patches.  The wpa_supplicant local series has one driver-row patch; the
-hostapd local series has two patches (driver row and hardware-feature path).
+Each repository's `VENDOR` records the upstream tag and commit and the FreeBSD
+port source.  The complete upstream hostap history, the port-patch commits and
+the local adaptation commits are in the vendor repository itself; the exact pin
+used by a build is the submodule gitlink recorded here.  The wpa_supplicant
+repository has one local driver-row commit; the hostapd repository has two
+(driver row and hardware-feature path).  The vendor repositories are published
+next to this repository in the same namespace because the `.gitmodules` URLs
+are relative (`../wpa_supplicant.git`, `../hostapd.git`).
 
 ## Fetched by this repository
 
@@ -56,6 +60,9 @@ tools/check-hostapd.sh
 tools/check-wpa-supplicant.sh
 ```
 
-The firmware check runs in `tools/ci.sh full`; the two vendor-tree checks and
-the in-tree licence boundary check run in `make check-static`.  A tree that
-does not match its recorded hashes or patch series fails its gate.
+The firmware check runs in `tools/ci.sh full`; the two vendor-repository
+checks and the in-tree licence boundary check run in `make check-static`.  A
+submodule that is missing history, is not at the recorded pin, has a dirty
+checkout, lost its adaptation or violates the licence boundary fails its gate.
+Initialize the submodules with `git submodule update --init --recursive` before
+running the checks.

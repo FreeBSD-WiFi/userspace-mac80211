@@ -24,7 +24,7 @@ flag world.  The worlds meet only through the plain-C headers in
 `linuxkpi/include/linux80211/` (`hostap_ap.h`, `hostap_drv.h`) and
 `ports/netdev/lkpinetif_seam.h`.
 
-The imported hostapd tree is unchanged except for
-`third-party/hostapd/patches/` (driver row and hardware-feature path);
-`tools/check-hostapd.sh` verifies the FreeBSD port patches plus that local
-series.
+The imported hostapd source is the upstream `hostap_2_12` tree plus the
+FreeBSD port and local adaptation commits in the vendor repository;
+`tools/check-hostapd.sh` verifies the submodule pin, the complete history and
+the driver-row and hardware-feature adaptation.
