@@ -44,8 +44,10 @@ Linux 导入来源 pin 仅作溯源记录，不再需要 Linux 内核源码树�
   + 两个芯片清单子集。
 - `third-party/wpa_supplicant/`、`third-party/hostapd/`：独立 git 仓库（submodule），
   保留 `hostap_2_12` 完整 upstream 历史，其上叠加 FreeBSD port 提交与本次 lkpi 适配提交；
-  只由 `host/Makefile` 链接。`.gitmodules` 使用相对地址，两个仓库须发布在本仓同级的
-  命名空间（`../wpa_supplicant.git`、`../hostapd.git`）。
+  只由 `host/Makefile` 链接。`.gitmodules` 指向 FreeBSD-WiFi 仓库的 SSH 远端
+  （分支 `main`）：`git@github.com:FreeBSD-WiFi/wpa_supplicant.git`、
+  `git@github.com:FreeBSD-WiFi/hostapd.git`；公共 CI 在初始化 submodule 前将这些
+  SSH 地址改写为 HTTPS。
 - `external/` 整目录 gitignored；只放按 hash 拉取的固件。
 - 许可边界：`linuxkpi/` 无 GPL；tracked GPL 只允许在 `linuxkpi-gpl/` 与
   `linux-wireless/`，由 `tools/check-license.sh` 约束。

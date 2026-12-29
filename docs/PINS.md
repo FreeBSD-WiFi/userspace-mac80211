@@ -38,9 +38,9 @@ port source.  The complete upstream hostap history, the port-patch commits and
 the local adaptation commits are in the vendor repository itself; the exact pin
 used by a build is the submodule gitlink recorded here.  The wpa_supplicant
 repository has one local driver-row commit; the hostapd repository has two
-(driver row and hardware-feature path).  The vendor repositories are published
-next to this repository in the same namespace because the `.gitmodules` URLs
-are relative (`../wpa_supplicant.git`, `../hostapd.git`).
+(driver row and hardware-feature path).  The vendor repositories are
+`FreeBSD-WiFi/wpa_supplicant` and `FreeBSD-WiFi/hostapd`, checked out on branch
+`main` at the SSH remotes in `.gitmodules`.
 
 ## Fetched by this repository
 

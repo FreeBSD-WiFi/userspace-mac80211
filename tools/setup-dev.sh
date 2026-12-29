@@ -96,7 +96,7 @@ say "libusb:    $(pkg-config --modversion libusb-1.0)"
 if git -C "$ROOT" submodule status 2>/dev/null | grep -q '^-'; then
 	say "submodules: initializing wpa_supplicant and hostapd"
 	git -C "$ROOT" submodule update --init --recursive ||
-		die "cannot initialize the vendor submodules; publish ../wpa_supplicant.git and ../hostapd.git in this repository's namespace"
+		die "cannot initialize the vendor submodules; check access to the FreeBSD-WiFi wpa_supplicant and hostapd repositories"
 fi
 
 if [ "$DO_FETCH" = 1 ]; then

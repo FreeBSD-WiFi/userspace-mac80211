@@ -81,12 +81,11 @@ Rules for both repositories:
    OpenSSL/TLS engine.  Both retain an upstream dual GPL-2.0/ISC
    `src/utils/radiotap.c` for fidelity; neither is in any build source list.
 4. The repositories are referenced by submodules, not committed file by file.
-   Their `.gitmodules` URLs are relative (`../wpa_supplicant.git`,
-   `../hostapd.git`), so the two vendor repositories are published next to this
-   repository in the same namespace.  Each `VENDOR` is the provenance and
-   `LICENSES.md` states its licence.  GPL wireless-stack sources live in
-   `linux-wireless/`; tracked GPL is confined to `linux-wireless/` and
-   `linuxkpi-gpl/`.
+   Their `.gitmodules` URLs are the SSH remotes of the published FreeBSD-WiFi
+   repositories (`git@github.com:FreeBSD-WiFi/wpa_supplicant.git` and
+   `git@github.com:FreeBSD-WiFi/hostapd.git`), checked out on branch `main`.  Each `VENDOR` is the provenance and `LICENSES.md` states its
+   licence.  GPL wireless-stack sources live in `linux-wireless/`; tracked GPL
+   is confined to `linux-wireless/` and `linuxkpi-gpl/`.
 
 The vendor repositories start from the upstream source tree for their
 component (the component program, shared `src/`, `COPYING`, `README`), record

@@ -1,8 +1,8 @@
 [submodule "third-party/wpa_supplicant"]
 	path = third-party/wpa_supplicant
-	url = ../wpa_supplicant.git
-	branch = uwifi
+	url = git@github.com:FreeBSD-WiFi/wpa_supplicant.git
+	branch = main
 [submodule "third-party/hostapd"]
 	path = third-party/hostapd
-	url = ../hostapd.git
-	branch = uwifi
+	url = git@github.com:FreeBSD-WiFi/hostapd.git
+	branch = main
