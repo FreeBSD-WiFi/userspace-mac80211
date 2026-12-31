@@ -147,8 +147,8 @@ void lkpi_usb_init(void)
         }
         lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: module section walk registered %u driver(s)\n", n);
     } else {
-        lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: no .lkpi_module bracket in this link; "
-                                      "drivers must be registered explicitly\n");
+        lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: no built-in .lkpi_module entries; "
+                                     "using registered driver modules\n");
     }
     lkpi_usb_start();
 }

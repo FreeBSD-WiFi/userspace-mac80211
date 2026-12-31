@@ -123,8 +123,9 @@ cd rtos-wifi-stack
 ```
 
 `setup-dev.sh` checks the host toolchain and libusb, fetches the pinned
-firmware and builds both roles.  On FreeBSD it selects `gmake`.  The two
-supplicant vendor repositories are submodules with complete upstream history;
+firmware and builds both roles.  On FreeBSD it selects `gmake`.  The Linux
+wireless core and driver repositories and the two supplicant vendor
+repositories are submodules with their histories;
 `--recurse-submodules` checks them out, and an existing checkout can use
 `git submodule update --init --recursive`.  The manual path is:
 
@@ -145,10 +146,15 @@ configuration fragment is under `build/<host-build>/config/<profile>/generated/`
 | `host-ap` | AP | `wifi-host-ap` | 2 | big (128/64/64) |
 
 Outputs on Linux: `build/linux-host/wifi-host`,
+`build/linux-host/drivers/rtw88.so`,
 `build/linux-host/wpa_supplicant`, `build/linux-host/wpa_cli` and
-`build/linux-host-ap/wifi-host-ap`.  On FreeBSD they are under
+`build/linux-host-ap/wifi-host-ap` and
+`build/linux-host-ap/drivers/rtw88.so`.  On FreeBSD they are under
 `build/freebsd-host/` and `build/freebsd-host-ap/`.  `make station` and
-`make ap` build one role; `make` builds both roles.
+`make ap` build one role; `make` builds both roles.  The driver shared object
+is built into the `drivers/` directory next to the host executable and is
+loaded at runtime; `--driver-dir` or `WIFI_DRIVER_DIR` selects another
+directory.
 
 ## Run
 
@@ -207,7 +213,7 @@ those features are not compiled.
 | `ports/hostap/` | upstream hostapd 2.12 in-process AP runtime/driver |
 | `ports/gpl-shim/`, `ports/posix/kpi_types_compat.h` | first-party GPL-build and type overlays |
 | `linuxkpi/`, `linuxkpi-gpl/` | BSD LinuxKPI compatibility layer and its 18 GPL used-surface headers |
-| `linux-wireless/` | GPL `cfg80211`, `mac80211`, `rtw88` sources and the included header closure |
+| `linux-wireless/` | GPL wireless core submodule (`cfg80211`, `mac80211`, header closure) with nested `drivers/` rtw88 submodule |
 | `third-party/` | independent wpa_supplicant 2.12 and hostapd 2.12 git repositories (submodules): complete upstream hostap history plus FreeBSD port and host adaptation commits |
 | `manifests/` | fixed stack feature set, compiled source sets, pins and firmware hashes |
 | `tools/` | profile generator, static gates, vendor repository checks, firmware fetch, setup and CI |
@@ -272,6 +278,7 @@ in [`LICENSES.md`](LICENSES.md) and
 - [`docs/RTOS-REMAINDERS.md`](docs/RTOS-REMAINDERS.md) - RTOS cleanup record
 - [`docs/PATCH-POLICY.md`](docs/PATCH-POLICY.md) - imported, vendored and submodule tree policy
 - [`docs/PINS.md`](docs/PINS.md) - imported and fetched component pins
+- [`docs/FILTER-LINUX-WIRELESS.md`](docs/FILTER-LINUX-WIRELESS.md) - filtering the Linux wireless sources into the history repositories
 - [`docs/LICENSE-BOUNDARY.md`](docs/LICENSE-BOUNDARY.md) - licence layout
 - [`docs/DESIGN-RULES.md`](docs/DESIGN-RULES.md) - deliberate constraints
 - [`host/README.md`](host/README.md) - host binary reference

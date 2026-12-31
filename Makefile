@@ -2,8 +2,8 @@
 #
 # Host-userspace build and test entry.
 #
-# The real Linux cfg80211 + mac80211 + rtw88 stack is built into normal hosted
-# programs:
+# The real Linux cfg80211 + mac80211 core is built into normal hosted programs
+# and the driver sources are built as loadable shared objects:
 #   wifi-host        station stack, TAP and Unix-socket link server
 #   wpa_supplicant   standard upstream 2.12 station process (wpa_supplicant.conf,
 #                    Unix ctrl_iface, event-driven lkpi wpa_driver_ops)

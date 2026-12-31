@@ -106,7 +106,8 @@ cd rtos-wifi-stack
 ```
 
 `setup-dev.sh` 检查主机工具链与 libusb，拉取固件并构建两个角色；在 FreeBSD 上选择
-`gmake`。两个 supplicant vendor 仓库是保留完整 upstream 历史的 submodule，
+`gmake`。Linux 无线核心与驱动仓库以及两个 supplicant vendor 仓库都是保留历史的
+submodule，
 `--recurse-submodules` 会一并检出；已有检出可执行
 `git submodule update --init --recursive`。手动步骤：
 
@@ -127,10 +128,12 @@ make check                    # 静态门 + host 构建 + host 回归
 | `host-ap` | AP | `wifi-host-ap` | 2 | big (128/64/64) |
 
 Linux 产物为 `build/linux-host/wifi-host`、
+`build/linux-host/drivers/rtw88.so`、
 `build/linux-host/wpa_supplicant`、`build/linux-host/wpa_cli` 与
-`build/linux-host-ap/wifi-host-ap`；FreeBSD 产物位于 `build/freebsd-host/` 与
-`build/freebsd-host-ap/`。`make station` 与 `make ap` 只构建一个角色；`make` 构建
-两个角色。
+`build/linux-host-ap/wifi-host-ap`、`build/linux-host-ap/drivers/rtw88.so`；FreeBSD
+产物位于 `build/freebsd-host/` 与 `build/freebsd-host-ap/`。`make station` 与
+`make ap` 只构建一个角色；`make` 构建两个角色。驱动 `.so` 会放在可执行文件旁的
+`drivers/` 中并在运行时加载；`--driver-dir` 或 `WIFI_DRIVER_DIR` 可选择其他目录。
 
 ## 运行
 
@@ -186,7 +189,7 @@ socket 路径、DHCP、地址、进程命名空间与全部选项见
 | `ports/hostap/` | 上游 hostapd 2.12 的进程内 AP runtime/驱动 |
 | `ports/gpl-shim/`、`ports/posix/kpi_types_compat.h` | 本仓的 GPL 构建与类型覆盖层 |
 | `linuxkpi/`、`linuxkpi-gpl/` | BSD LinuxKPI 兼容层及其 18 个 GPL used-surface 头 |
-| `linux-wireless/` | GPL `cfg80211`、`mac80211`、`rtw88` 源码与头文件闭包 |
+| `linux-wireless/` | GPL 无线核心 submodule（`cfg80211`、`mac80211`、头文件闭包）及嵌套的 `drivers/` rtw88 submodule |
 | `third-party/` | 独立 wpa_supplicant 2.12 与 hostapd 2.12 git 仓库（submodule）：完整 upstream 历史外加 FreeBSD port 与本地适配提交 |
 | `manifests/` | 固定栈特性集、已编译源码表、pin 与固件 hash |
 | `tools/` | profile 生成器、静态门、vendor 仓库校验、固件拉取、开发环境与 CI |

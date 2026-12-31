@@ -1,11 +1,10 @@
-# Frozen compiled GPL source list for the in-tree linux-wireless/ import.
+# Frozen compiled GPL source list for the linux-wireless/ core submodule.
 # Provenance: Linux mainline v7.3-rc2 df2908090cda368b01ff43709f51890076c56157 (see linux-wireless/README.md).
 #
 # Paths are relative to the repository root.  The list is the liblinux80211
-# stack set (18 cfg80211 + 45 mac80211) plus the two lib helpers and the
-# rtw88 common core (18).
-# The chip-specific rtw88 files are listed in rtw88-8822b.sources and
-# rtw88-8821c.sources; host/Makefile compiles this list with both chip lists.
+# stack set (18 cfg80211 + 45 mac80211) plus the two lib helpers.
+# The rtw88 driver sources are listed in rtw88.sources and the chip
+# manifests; host/Makefile compiles them into the driver shared object.
 
 # cfg80211 (GPL-2.0)
 linux-wireless/net/wireless/core.c
@@ -82,25 +81,3 @@ linux-wireless/lib/math/reciprocal_div.c
 # and PBKDF2, so lib/crypto/sha1.c is no longer linked after ADR-0012 (it was
 # the first-party supplicant's algorithm source).
 linux-wireless/lib/crypto/aes.c
-
-# rtw88 common USB core (GPL-2.0 OR BSD-3-Clause).  The chip-specific files
-# are selected by the profile's WIFI_CHIP choice and listed in
-# manifests/rtw88-8822b.sources or manifests/rtw88-8821c.sources.
-linux-wireless/drivers/net/wireless/realtek/rtw88/main.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/mac80211.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/util.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/debug.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/tx.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/rx.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/mac.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/phy.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/coex.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/efuse.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/fw.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/ps.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/sec.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/bf.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/sar.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/regd.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/led.c
-linux-wireless/drivers/net/wireless/realtek/rtw88/usb.c

@@ -121,6 +121,11 @@ GPL_FORCE	:= -include $(ROOT)/ports/posix/kpi_types_compat.h \
 
 KPI_CFLAGS	:= $(HOST_CFLAGS) -mgeneral-regs-only $(KPI_INC) $(KPI_FORCE)
 GPL_CFLAGS	:= $(HOST_CFLAGS) -mgeneral-regs-only $(GPL_INC) $(GPL_FORCE) -w
+# The executable's --wrap=ieee80211_tx_dequeue does not rewrite references
+# inside a dlopen'd object; map that symbol to the exported shim instead.
+DRIVER_CFLAGS	:= -I$(WIRELESS_DIR)/drivers/net/wireless/realtek/rtw88 \
+	-Dieee80211_tx_dequeue=host_ieee80211_tx_dequeue \
+	$(filter-out -fno-pie,$(GPL_CFLAGS)) -fPIC -I$(ROOT)/host
 APP_FORCE	:= -include $(CONFIG_H) \
 	-include $(ROOT)/manifests/config-mac80211.h \
 	-include $(KPI_DIR)/include/linux80211/stack_config.h \
@@ -163,14 +168,22 @@ KPI_SRCS	:= \
 	linuxkpi_nl80211_probe.c
 
 GPL_SRCS	:= $(shell sed -e 's/#.*//' -e 's/[[:space:]]*$$//' \
-	$(ROOT)/manifests/linux-wireless.sources \
+	$(ROOT)/manifests/linux-wireless.sources | grep -v '^$$')
+
+DRIVER_SRCS	:= $(shell sed -e 's/#.*//' -e 's/[[:space:]]*$$//' \
+	$(ROOT)/manifests/rtw88.sources \
 	$(ROOT)/manifests/rtw88-8821c.sources \
 	$(ROOT)/manifests/rtw88-8822b.sources | grep -v '^$$')
+DRIVER_HOST_SRCS := host/tx_agg.c host/tx_diag.c host/rtw88_plugin.c
+DRIVER_OBJ	:= $(addprefix $(BUILD)/drivers/obj/,$(DRIVER_SRCS:.c=.o) \
+	$(DRIVER_HOST_SRCS:.c=.o))
+DRIVER_SO	:= $(BUILD)/drivers/rtw88.so
 
 HOST_COMMON_OBJS := $(BUILD)/posix/lkpi_os.o $(BUILD)/host/host_platform.o \
 	$(BUILD)/host/usb_libusb.o $(BUILD)/host/tap_netdev.o \
 	$(BUILD)/host/$(notdir $(TARGET_TAP_SRC:.c=.o)) \
-	$(BUILD)/host/tx_dequeue_context.o $(BUILD)/host/host_common.o
+	$(BUILD)/host/tx_dequeue_context.o $(BUILD)/host/host_common.o \
+	$(BUILD)/host/driver_loader.o
 
 ifeq ($(ROLE),station)
 include $(ROOT)/manifests/host-wpa-supplicant-sources.mk
@@ -194,8 +207,8 @@ WPA_CLI_OBJ	:= $(addprefix $(BUILD)/wpa/obj/,$(WPA_CLI_SRCS:.c=.o)) \
 	$(BUILD)/wpa/obj/third-party/wpa_supplicant/src/utils/os_unix.o \
 	$(BUILD)/wpa/obj/third-party/wpa_supplicant/src/utils/eloop.o
 STACK_KPI_SRCS	:= ports/hostap_nl80211.c ports/netdev/lkpinetif.c
-HOST_OBJS	:= $(HOST_COMMON_OBJS) $(BUILD)/host/tx_diag.o \
-	$(BUILD)/host/main.o $(BUILD)/host/tx_agg.o \
+HOST_OBJS	:= $(HOST_COMMON_OBJS) \
+	$(BUILD)/host/main.o \
 	$(BUILD)/host/sta_link_server.o $(BUILD)/host/sta_link_events.o
 BIN		:= $(BUILD)/wifi-host
 SUPP_BIN	:= $(BUILD)/wpa_supplicant
@@ -238,7 +251,7 @@ STACK_KPI_OBJ	:= $(addprefix $(BUILD)/stack/,$(STACK_KPI_SRCS:.c=.o))
 KPI_OBJ		:= $(addprefix $(BUILD)/kpi/,$(KPI_SRCS:.c=.o))
 GPL_OBJ		:= $(addprefix $(BUILD)/gpl/,$(GPL_SRCS:.c=.o))
 
-all: $(BIN) $(SUPP_BIN) $(CLI_BIN)
+all: $(BIN) $(DRIVER_SO) $(SUPP_BIN) $(CLI_BIN)
 
 ifneq ($(strip $(SUPP_BIN)),)
 $(SUPP_BIN): $(WPA_OBJ)
@@ -256,12 +269,17 @@ $(BIN): $(KPI_OBJ) $(STACK_KPI_OBJ) $(GPL_OBJ) $(ROLE_OBJS) \
 	$(HOST_OBJS) $(ROOT)/host/linux-host.ld
 	@mkdir -p $(dir $@)
 	$(LD) $(TARGET_LDFLAGS) -Wl,-T,$(ROOT)/host/linux-host.ld \
-		-Wl,--gc-sections \
+		-Wl,--export-dynamic \
 		$(LINK_WRAPS) \
 		$(HOST_LDFLAGS) \
 		-o $@ $(KPI_OBJ) $(STACK_KPI_OBJ) $(GPL_OBJ) $(ROLE_OBJS) \
-		$(HOST_OBJS) $(USB_LIBS) -lpthread -lm \
+		$(HOST_OBJS) $(USB_LIBS) -lpthread -lm -ldl \
 		$(TARGET_LIBS)
+
+$(DRIVER_SO): $(DRIVER_OBJ) $(ROOT)/host/linux-driver.ld
+	@mkdir -p $(dir $@)
+	$(LD) -shared -Wl,-T,$(ROOT)/host/linux-driver.ld \
+		-o $@ $(DRIVER_OBJ)
 
 $(BUILD)/kpi/%.o: $(KPI_DIR)/%.c
 	@mkdir -p $(dir $@)
@@ -271,15 +289,9 @@ $(BUILD)/gpl/%.o: $(ROOT)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(GPL_CFLAGS) -c $< -o $@
 
-$(BUILD)/host/tx_diag.o: $(ROOT)/host/tx_diag.c
+$(BUILD)/drivers/obj/%.o: $(ROOT)/%.c
 	@mkdir -p $(dir $@)
-	$(CC) -I$(ROOT)/linux-wireless/drivers/net/wireless/realtek/rtw88 \
-		$(GPL_CFLAGS) -c $< -o $@
-
-$(BUILD)/host/tx_agg.o: $(ROOT)/host/tx_agg.c
-	@mkdir -p $(dir $@)
-	$(CC) -I$(ROOT)/linux-wireless/drivers/net/wireless/realtek/rtw88 \
-		$(GPL_CFLAGS) -c $< -o $@
+	$(CC) $(DRIVER_CFLAGS) -c $< -o $@
 
 $(BUILD)/stack/%.o: $(ROOT)/%.c
 	@mkdir -p $(dir $@)
@@ -341,6 +353,6 @@ clean:
 
 -include $(KPI_OBJ:.o=.d) $(STACK_KPI_OBJ:.o=.d) $(GPL_OBJ:.o=.d) \
 	$(ROLE_OBJS:.o=.d) $(WPA_OBJ:.o=.d) $(WPA_CLI_OBJ:.o=.d) \
-	$(HOST_OBJS:.o=.d)
+	$(HOST_OBJS:.o=.d) $(DRIVER_OBJ:.o=.d)
 
 endif

@@ -3,13 +3,14 @@
 First-party code in this repository is permissively licensed.  The BSD LinuxKPI
 compatibility layer and its 18 GPL-2.0 used-surface headers are maintained
 in-tree (`linuxkpi/`, `linuxkpi-gpl/`).  The real wireless stack
-(`cfg80211` + `mac80211`) and the `rtw88` driver are also tracked in-tree
-(`linux-wireless/`) and are GPL-2.0 (`rtw88` is GPL-2.0 OR BSD-3-Clause per
-file).  The `wifi-host` and `wifi-host-ap` binaries built from this tree
-link that stack and therefore carry GPL-2.0 obligations that are the user's to
-decide.  `wpa_supplicant` and `wpa_cli` link the BSD-3-Clause wpa_supplicant
-tree and the first-party station port, not the GPL wireless stack.  This page
-states the boundary; it is not legal advice.
+(`cfg80211` + `mac80211`) and the `rtw88` driver are tracked in the
+`linux-wireless` submodule and its nested `drivers` submodule and are GPL-2.0
+(`rtw88` is GPL-2.0 OR BSD-3-Clause per file).  The `wifi-host` and
+`wifi-host-ap` binaries built from this tree link that stack and load the
+driver shared object, and therefore carry GPL-2.0 obligations that are the
+user's to decide.  `wpa_supplicant` and `wpa_cli` link the BSD-3-Clause
+wpa_supplicant tree and the first-party station port, not the GPL wireless
+stack.  This page states the boundary; it is not legal advice.
 
 ## Layers
 
@@ -23,9 +24,9 @@ states the boundary; it is not legal advice.
 | upstream hostapd 2.12 (FreeBSD ports `net/hostapd` source; AP role) | `third-party/hostapd/` | BSD-3-Clause (one upstream dual GPL-2.0/ISC file, not built) | submodule (independent repository; full upstream history, port and adaptation commits; provenance in `VENDOR`) |
 | BSD LinuxKPI compatibility layer | `linuxkpi/` | BSD-3-Clause / Apache-2.0 / MIT per file SPDX | yes (maintained in-tree) |
 | GPL used-surface header overlay | `linuxkpi-gpl/` | GPL-2.0 (see `linuxkpi-gpl/COPYING`) | yes |
-| Wireless stack (`cfg80211` + `mac80211`) | `linux-wireless/` | GPL-2.0 | yes (in-tree; provenance `df2908090cda`) |
-| `rtw88` driver | `linux-wireless/` | GPL-2.0 OR BSD-3-Clause per file | yes (in-tree; provenance `df2908090cda`) |
-| Linux lib helpers and header closure | `linux-wireless/` | GPL-2.0 | yes (in-tree; provenance `df2908090cda`) |
+| Wireless stack (`cfg80211` + `mac80211`) | `linux-wireless/` | GPL-2.0 | submodule (filtered Linux mainline v7.3-rc2 history; provenance `df2908090cda`) |
+| `rtw88` driver | `linux-wireless/drivers/` | GPL-2.0 OR BSD-3-Clause per file | nested submodule (filtered Linux mainline v7.3-rc2 history; host-port delta recorded) |
+| Linux lib helpers and header closure | `linux-wireless/` | GPL-2.0 | submodule |
 | Firmware blob | `external/firmware/` | vendor redistribution terms | no (fetched by hash) |
 
 ## Where the GPL parts live
@@ -34,9 +35,10 @@ states the boundary; it is not legal advice.
   `linux-wireless/drivers/net/wireless/realtek/rtw88/`,
   `linux-wireless/lib/math/reciprocal_div.c`,
   `linux-wireless/lib/crypto/aes.c`, the 76-header closure under `include/`
-  and `COPYING` are imported from Linux mainline v7.3-rc2 (`df2908090cda`).
-  The code may be `clang-format` formatted and has the one recorded host-port
-  delta in `linux-wireless/README.md`.
+  are imported from Linux mainline v7.3-rc2 (`df2908090cda`) in the filtered
+  submodule histories.  The core is upstream-identical; the nested rtw88
+  repository has the one recorded host-port delta in
+  `linux-wireless/README.md`.  No clang-format pass is applied.
 - The two vendor supplicant repositories are BSD-3-Clause; each keeps its
   dual-licensed `src/utils/radiotap.c` out of every build source list.
 - The BSD compatibility layer and its 18 GPL used-surface headers are
@@ -57,12 +59,13 @@ that pairs them with a host binary must still account for the host binary.
 `tools/check-license.sh` (run by `make check` and `make check-static`):
 
 1. `git ls-files external` is empty;
-2. tracked GPL is confined to `linuxkpi-gpl/` and `linux-wireless/`; no other
-   tracked file declares a GPL SPDX licence or lives on a GPL source path;
+2. tracked GPL is confined to `linuxkpi-gpl/` and the `linux-wireless`
+   submodules; no other tracked file declares a GPL SPDX licence or lives on a
+   GPL source path;
 3. the in-tree BSD compatibility tree (`linuxkpi/`) contains no GPL file;
-4. `linuxkpi-gpl/` carries the 18 used-surface headers and `COPYING`;
-   `linux-wireless/` carries its three source directories, 76 headers and
-   `COPYING`.
+4. `linuxkpi-gpl/` carries the 18 used-surface headers and the project's
+   `COPYING`; the `linux-wireless` submodule and its nested drivers submodule
+   are present with the 76-header closure.
 
 The two vendor supplicant repositories are verified separately by
 `tools/check-wpa-supplicant.sh` and `tools/check-hostapd.sh` at their submodule

@@ -21,20 +21,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: vendor submodules
+      - name: submodules
         shell: bash
         run: |
           set -eu
-          # The vendor submodules use the FreeBSD-WiFi SSH remotes; public CI
+          # The vendor and wireless submodules use the FreeBSD-WiFi SSH remotes; public CI
           # has no SSH key, so fetch those public repositories over HTTPS.
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git submodule update --init --recursive
 
-      - name: vendor repository history
+      - name: submodule repository history
         shell: bash
         run: |
           set -eu
-          for r in third-party/wpa_supplicant third-party/hostapd; do
+          for r in linux-wireless linux-wireless/drivers \
+                   third-party/wpa_supplicant third-party/hostapd; do
             if [ "$(git -C "$r" rev-parse --is-shallow-repository)" = true ]; then
               git -C "$r" fetch --unshallow --tags
             fi

@@ -1,5 +1,5 @@
 # rtw88 RTL8821CU chip sources (GPL-2.0 OR BSD-3-Clause).
-# Compiled with manifests/linux-wireless.sources by host/Makefile.
+# Compiled with manifests/rtw88.sources into the rtw88 driver shared object.
 linux-wireless/drivers/net/wireless/realtek/rtw88/rtw8821c.c
 linux-wireless/drivers/net/wireless/realtek/rtw88/rtw8821c_table.c
 linux-wireless/drivers/net/wireless/realtek/rtw88/rtw8821cu.c

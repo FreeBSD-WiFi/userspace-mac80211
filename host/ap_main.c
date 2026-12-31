@@ -47,6 +47,8 @@ static void usage(const char *argv0)
             "  --run-seconds SEC      exit SEC after AP/TAP is up (0 = until Ctrl-C)\n"
             "  --chip NAME            rtl8822bu | rtl8821cu (default: probe both)\n"
             "  --fw-dir DIR           firmware directory (default: found from the tree)\n"
+            "  --driver-dir DIR       driver module directory (default: <exe-dir>/drivers\n"
+            "                          or $WIFI_DRIVER_DIR)\n"
             "  --init-only            initialise the userspace stack and exit\n"
             "  --help                 this text\n"
             "\n"
@@ -189,6 +191,7 @@ int main(int argc, char **argv)
     const char *fw_dir = NULL;
     const char *psk_arg = NULL;
     const char *psk_file = NULL;
+    const char *driver_dir = NULL;
     const char *tap_name = "uwifi0";
     unsigned int freq = 2432u;
     unsigned int run_seconds = 0u;
@@ -229,10 +232,12 @@ int main(int argc, char **argv)
             }
         } else if (strcmp(argv[i], "--fw-dir") == 0 && i + 1 < argc) {
             fw_dir = argv[++i];
+        } else if (strcmp(argv[i], "--driver-dir") == 0 && i + 1 < argc) {
+            driver_dir = argv[++i];
         } else if (strcmp(argv[i], "--ssid") == 0 || strcmp(argv[i], "--freq") == 0 || strcmp(argv[i], "--psk") == 0 ||
                    strcmp(argv[i], "--psk-file") == 0 || strcmp(argv[i], "--tap") == 0 ||
                    strcmp(argv[i], "--run-seconds") == 0 || strcmp(argv[i], "--chip") == 0 ||
-                   strcmp(argv[i], "--fw-dir") == 0) {
+                   strcmp(argv[i], "--fw-dir") == 0 || strcmp(argv[i], "--driver-dir") == 0) {
             fprintf(stderr, "host-ap: option %s needs a value\n", argv[i]);
             usage(argv[0]);
             return 2;
@@ -288,7 +293,7 @@ int main(int argc, char **argv)
         return 2;
     }
 stack_init:
-    if (host_stack_init() != 0)
+    if (host_stack_init(driver_dir) != 0)
         return 1;
     host_stack_report();
     if (init_only)

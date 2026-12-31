@@ -1,0 +1,21 @@
+# rtw88 common USB core sources (GPL-2.0 OR BSD-3-Clause).
+# Built into the rtw88 driver shared object together with the chip sources in
+# manifests/rtw88-8822b.sources and manifests/rtw88-8821c.sources.
+linux-wireless/drivers/net/wireless/realtek/rtw88/main.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/mac80211.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/util.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/debug.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/tx.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/rx.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/mac.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/phy.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/coex.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/efuse.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/fw.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/ps.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/sec.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/bf.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/sar.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/regd.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/led.c
+linux-wireless/drivers/net/wireless/realtek/rtw88/usb.c

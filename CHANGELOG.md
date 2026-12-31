@@ -2,7 +2,8 @@
 
 All notable changes to this project are recorded here.  The format follows the
 spirit of Keep a Changelog; versions are this project's own.  The GPL wireless
-stack and driver are part of the repository and are not fetched.
+core and driver are tracked as history submodules and are not fetched as
+tarballs.
 
 ## [Unreleased]
 
@@ -63,6 +64,12 @@ stack and driver are part of the repository and are not fetched.
 
 ### Changed
 
+- **Linux wireless submodules and loadable drivers.**  The Linux wireless core
+  is a history submodule at `linux-wireless/` with the rtw88 driver as a
+  nested submodule at `linux-wireless/drivers/`.  The driver is compiled
+  separately as a per-driver shared object under `build/<host-build>/drivers/`
+  and loaded at runtime; future drivers can be added as additional modules.
+  The imported sources are not clang-formatted.
 - **Host-userspace only.**  The repository now builds the real
   `cfg80211`/`mac80211`/`rtw88` stack only as Linux and FreeBSD userspace
   programs.  The embedded-target image build, its RTOS OS layer, its lightweight

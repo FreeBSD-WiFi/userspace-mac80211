@@ -26,6 +26,9 @@ violates one needs a recorded reason, not just a commit.
   here; replacing a piece with a stub breaks the premise of the project.
 - Do not bypass the Linux driver model.  The driver is probed through the Linux
   `usb_driver` path; calling a driver probe function directly is a dead end.
+- Do not link device drivers into the host executable.  Drivers are separate
+  shared objects loaded from the driver directory through the module API in
+  `host/wifi_driver_plugin.h`.
 - Do not change the libusb seam casually.  It is the one interface the USB
   backend implements; a change is an interface decision, with a migration note.
 - Do not add a second profile-configuration channel.  Values live in `Kconfig`

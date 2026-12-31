@@ -1,24 +1,24 @@
 # Patch policy
 
-This repository keeps its own code, the GPL wireless stack/driver and the BSD
-LinuxKPI compatibility layer in the tree.  The policy has three parts:
-imported GPL source directories are kept upstream-identical except for
-repository-wide `clang-format` formatting and explicitly recorded host-port
-deltas, the LinuxKPI layer is maintained in-tree, and fetched firmware has a
-pin verifier.
+This repository keeps its own code and the BSD LinuxKPI compatibility layer in
+the tree, and tracks the GPL wireless core and drivers as history submodules.
+The policy has three parts: the imported wireless repositories are kept
+upstream-identical except for explicitly recorded host-port deltas, the
+LinuxKPI layer is maintained in-tree, and fetched firmware has a pin verifier.
+No clang-format pass is applied to the imported sources.
 
 ## The imported GPL wireless tree and fetched firmware
 
 | Tree | Default path | Rule |
 |---|---|---|
-| GPL wireless stack / driver / GPL headers | `linux-wireless/` | imported from Linux mainline v7.3-rc2 (`df2908090cda`); **upstream-identical except `clang-format` formatting and recorded host-port deltas**; committed |
+| GPL wireless core / driver | `linux-wireless/` and nested `drivers/` | submodule histories filtered from Linux mainline v7.3-rc2 (`df2908090cda`); **upstream-identical except the recorded driver host-port delta** |
 | firmware blob | `external/firmware/` | fetched by URL/hash; never committed |
 
-The imported `linux-wireless/` tree is not edited in place for diagnostics or
-unapproved changes.  `clang-format` formatting is allowed and is not a
-functional delta.  A host-port delta requires explicit owner approval and must
-be minimal, state its mechanism and bench result, and be recorded in
-`linux-wireless/README.md` with its base and local values.  The current import
+The imported `linux-wireless` submodule and its nested `drivers` submodule are
+not edited in place for diagnostics or unapproved changes.  A host-port delta
+requires explicit owner approval, must be minimal, state its mechanism and
+bench result, and must be recorded in `linux-wireless/README.md` with its base
+and local values.  The core is upstream-identical; the current driver import
 has one such functional delta:
 
 | File | Symbol | Base import | Local value | Recorded mechanism |
@@ -29,12 +29,13 @@ The RTL8822B per-chip `usb_tx_agg_desc_num` is not a host tuning knob: HalMAC
 parses at most three descriptors per bulk transfer and the driver already uses
 that value.
 
-Its compiled subsets are frozen in `manifests/linux-wireless.sources`,
-`manifests/rtw88-8822b.sources`, `manifests/rtw88-8821c.sources` and the
-76-header closure in `manifests/linux-wireless-headers.txt`.  A refresh of the
-imported tree is its own change with the new provenance pin recorded in
-`linux-wireless/README.md`, `docs/PINS.md` and the source manifests, and must
-re-evaluate every recorded host-port delta.
+Its compiled subsets are frozen in `manifests/linux-wireless.sources` for the
+core, `manifests/rtw88.sources` plus the two chip manifests for the driver
+shared object, and the 76-header closure in
+`manifests/linux-wireless-headers.txt`.  A refresh of the imported revisions
+is its own change with the new provenance pin recorded in
+`linux-wireless/README.md`, `docs/PINS.md`, `manifests/pins.md` and the source
+manifests, and must re-evaluate every recorded host-port delta.
 
 ## The in-tree LinuxKPI layer
 
@@ -86,8 +87,8 @@ Rules for both repositories:
    Their `.gitmodules` URLs are the SSH remotes of the published FreeBSD-WiFi
    repositories (`git@github.com:FreeBSD-WiFi/wpa_supplicant.git` and
    `git@github.com:FreeBSD-WiFi/hostapd.git`), checked out on branch `main`.  Each `VENDOR` is the provenance and `LICENSES.md` states its
-   licence.  GPL wireless-stack sources live in `linux-wireless/`; tracked GPL
-   is confined to `linux-wireless/` and `linuxkpi-gpl/`.
+   licence.  GPL wireless sources live in the `linux-wireless` submodule and
+   its nested `drivers` submodule; tracked GPL is confined to `linuxkpi-gpl/`.
 
 The vendor repositories start from the upstream source tree for their
 component (the component program, shared `src/`, `COPYING`, `README`), record

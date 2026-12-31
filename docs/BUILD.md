@@ -1,8 +1,9 @@
 # Building and running
 
-The repository builds host userspace binaries.  The GPL wireless stack, the BSD
-LinuxKPI layer and its GPL used-surface headers are in this repository; the two
-supplicant sources are independent git repositories recorded as submodules;
+The repository builds host userspace binaries.  The GPL wireless core and the
+driver repository are history submodules (`linux-wireless/` with a nested
+`drivers/` submodule), the BSD LinuxKPI layer and its GPL used-surface headers
+are in this repository, and the two supplicant sources are also submodules;
 only the firmware blobs are fetched.  A clone must initialize the submodules
 with `git clone --recurse-submodules` or
 `git submodule update --init --recursive`.
@@ -11,7 +12,8 @@ with `git clone --recurse-submodules` or
 
 | Input | Where | Notes |
 |---|---|---|
-| GPL wireless stack and driver | `linux-wireless/` | tracked; provenance in [`PINS.md`](PINS.md) |
+| GPL wireless core | `linux-wireless/` | submodule; filtered Linux v7.3-rc2 history, provenance in [`PINS.md`](PINS.md) |
+| GPL wireless drivers | `linux-wireless/drivers/` | nested submodule; currently rtw88; compiled into a driver shared object |
 | BSD LinuxKPI layer and GPL used-surface headers | `linuxkpi/`, `linuxkpi-gpl/` | tracked |
 | upstream wpa_supplicant 2.12 | `third-party/wpa_supplicant/` | submodule; full hostap history, port and adaptation commits |
 | upstream hostapd 2.12 | `third-party/hostapd/` | submodule; full hostap history, port and adaptation commits |
@@ -54,10 +56,19 @@ Outputs:
 
 ```text
 build/linux-host/wifi-host
+build/linux-host/drivers/rtw88.so
 build/linux-host/wpa_supplicant
 build/linux-host/wpa_cli
+build/linux-host-ap/drivers/rtw88.so
 build/linux-host-ap/wifi-host-ap
 ```
+
+The driver shared object sits in the `drivers/` directory next to its host
+executable.  The host loads every `*.so` there at start-up; use
+`--driver-dir DIR` or set `WIFI_DRIVER_DIR` to select another directory.  The
+rtw88 module is built from `manifests/rtw88.sources` and the two chip
+manifests; the cfg80211/mac80211 core is linked into the executable from
+`manifests/linux-wireless.sources`.
 
 ## Run a radio
 
@@ -68,6 +79,7 @@ path; use `--fw-dir DIR` to override.
 
 ```sh
 sudo ./build/linux-host/wifi-host --init-only
+sudo ./build/linux-host/wifi-host --driver-dir /path/to/drivers --init-only
 sudo ./build/linux-host/wifi-host --timeout 12
 sudo ./build/linux-host/wifi-host --chip rtl8821cu
 

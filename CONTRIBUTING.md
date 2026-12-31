@@ -1,14 +1,15 @@
 # Contributing
 
 This repository builds the Linux wireless stack as host userspace programs for
-Linux and FreeBSD.  The real `cfg80211`/`mac80211`/`rtw88` sources are imported
-under `linux-wireless/`, the BSD LinuxKPI compatibility layer and its 18 GPL
-used-surface headers are under `linuxkpi/` and `linuxkpi-gpl/`, and the host
-software lives under `host/` and `ports/`.
+Linux and FreeBSD.  The real `cfg80211`/`mac80211` core and the `rtw88` driver
+are history submodules under `linux-wireless/` (the driver repository is a
+nested `drivers/` submodule), the BSD LinuxKPI compatibility layer and its 18
+GPL used-surface headers are under `linuxkpi/` and `linuxkpi-gpl/`, and the
+host software lives under `host/` and `ports/`.
 
 ## Before you start
 
-- The two supplicant vendor repositories are submodules.  Clone with
+- The Linux wireless and supplicant repositories are submodules.  Clone with
   `--recurse-submodules` or run `git submodule update --init --recursive`.
 - Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
   [`docs/BUILD.md`](docs/BUILD.md).
@@ -16,8 +17,8 @@ software lives under `host/` and `ports/`.
 - A host role is a **profile**: edit `configs/<profile>.defconfig`, never add a
   command-line macro for a profile value.
 - Do not commit firmware, an image, a passphrase or any other credential.
-- Keep new first-party files BSD-3-Clause and keep GPL files in their two
-  allowed directories.
+- Keep new first-party files BSD-3-Clause and keep GPL files in their allowed
+  directories and submodules.
 
 ## Build and test
 
@@ -49,9 +50,11 @@ The subject check is run by the CI workflow and can be installed locally with
 
 ## What not to do
 
-- Do not modify `linux-wireless/` in place.  A change there requires a new
-  provenance update and the appropriate review.  First-party overrides belong
-  in `ports/gpl-shim/` or the LinuxKPI layer.
+- Do not modify the `linux-wireless` or nested `drivers` sources in place.  A
+  change there is a commit in the respective history repository, with its
+  provenance update and review; update the submodule pointer in the same
+  change.  First-party overrides belong in `ports/gpl-shim/` or the LinuxKPI
+  layer.
 - Do not flatten or edit the vendored `third-party/wpa_supplicant/` or
   `third-party/hostapd/` repositories outside their own git history.  A change
   is a commit in the vendor repository with its mechanism and the failure it

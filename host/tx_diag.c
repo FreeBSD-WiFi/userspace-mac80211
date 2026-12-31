@@ -3,7 +3,7 @@
  * Host-side mac80211 TXQ / BA / station snapshot for the intermittent
  * TX/control stall investigation.  This file is compiled in the GPL world so
  * it can read the private mac80211 station and txq views; the host entry
- * point only calls host_tx_diag_dump() on SIGUSR1.
+ * driver module's host ops call into it on SIGUSR1.
  */
 
 #include <linux/etherdevice.h>
@@ -26,7 +26,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "tx_diag.h"
+#include "rtw88_host.h"
 
 static const char *const qstop_names[] = {
     "driver",     "ps",    "csa",           "aggregation", "suspend",       "skb_add",
@@ -226,7 +226,7 @@ static void host_diag_rtw_radio(struct rtw_dev *rtwdev)
             READ_ONCE(rtwdev->ba_work.wk_running), READ_ONCE(rtwdev->ba_work.wk_cancelled), rtw_txqs);
 }
 
-void host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
+void rtw88_host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6])
 {
     struct ieee80211_vif *vif;
     struct ieee80211_sub_if_data *sdata;

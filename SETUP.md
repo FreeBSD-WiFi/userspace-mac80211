@@ -1,9 +1,10 @@
 # Development environment setup
 
 This is the from-zero guide for building and running the host userspace port.
-The GPL stack, LinuxKPI layer and vendor supplicant repositories are in the
-checkout (the two vendor repositories are submodules); only the firmware blobs
-and the host's normal build tools are outside it.
+The GPL wireless core and its nested driver repository, the LinuxKPI layer,
+and the vendor supplicant repositories are in the checkout (the wireless and
+vendor repositories are submodules); only the firmware blobs and the host's
+normal build tools are outside it.
 
 ## Quick start
 
@@ -15,9 +16,10 @@ cd rtos-wifi-stack
 
 `setup-dev.sh` checks the toolchain and libusb development files, fetches the
 pinned rtw88 firmware, and builds both host roles.  On FreeBSD it selects
-`gmake`.  The two supplicant vendor repositories are submodules with complete
-upstream history; `--recurse-submodules` checks them out, and an existing
-checkout can run `git submodule update --init --recursive`.
+`gmake`.  The Linux wireless core/driver repositories and the two supplicant
+vendor repositories are submodules with their histories;
+`--recurse-submodules` checks them out, and an existing checkout can run
+`git submodule update --init --recursive`.
 
 ### Options
 

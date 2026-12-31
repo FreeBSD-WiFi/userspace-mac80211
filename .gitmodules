@@ -6,3 +6,7 @@
 	path = third-party/hostapd
 	url = git@github.com:FreeBSD-WiFi/hostapd.git
 	branch = main
+[submodule "linux-wireless"]
+	path = linux-wireless
+	url = git@github.com:FreeBSD-WiFi/linux-wireless.git
+	branch = main

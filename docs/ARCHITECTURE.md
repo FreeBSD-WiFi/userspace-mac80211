@@ -1,8 +1,9 @@
 # Architecture
 
 This repository builds a userspace wireless stack: the real Linux
-`cfg80211` + `mac80211` + `rtw88` sources run in a normal host process on Linux
-x86_64 or FreeBSD amd64.  A first-party POSIX OS abstraction
+`cfg80211` + `mac80211` core and the separately built `rtw88` driver shared
+object run in a normal host process on Linux x86_64 or FreeBSD amd64.  A
+first-party POSIX OS abstraction
 (`ports/posix/`) replaces the kernel's thread, lock and timer environment, and a
 libusb backend replaces the kernel's USB host stack.  The kernel sees only a TAP
 interface; the in-process wireless netdev is not a kernel `net_device`.
@@ -16,7 +17,7 @@ and `wpa_cli`); the AP role is one.
 +-------------------------- wifi-host process --------------------------+
 | station role                                                           |
 |   scan mode, private station link server, TAP bridge, diagnostics      |
-|   cfg80211 + mac80211 + rtw88 (GPL-2.0)                                |
+|   cfg80211 + mac80211 (GPL-2.0) <-- dlopen --> drivers/rtw88.so         |
 |   LinuxKPI + USB URB engine                                            |
 |   libusb backend -> RTL8822BU / RTL8821CU                              |
 +-----------------------------------------------------------------------+
@@ -40,7 +41,8 @@ and `wpa_cli`); the AP role is one.
 
 +------------------------ wifi-host-ap process --------------------------+
 | AP role                                                                |
-|   upstream hostapd 2.12 AP MLME + cfg80211/mac80211/rtw88 + TAP         |
+|   upstream hostapd 2.12 AP MLME + cfg80211/mac80211 + TAP               |
+|   driver shared object: drivers/rtw88.so                               |
 +-------------------------------------------------------------------------+
 
 Host network stack (Linux or FreeBSD; DHCP, ARP, IP, ping)
@@ -196,8 +198,9 @@ message closes that client connection.
 
 ## Control and data paths
 
-**Station.**  `host/main.c` initialises LinuxKPI, probes the selected rtw88 USB
-device through the libusb class hook, then either injects a scan through
+**Station.**  `host/main.c` initialises LinuxKPI, loads the driver shared
+objects and registers their USB drivers, then probes the selected rtw88 USB
+device through the libusb class hook.  It either injects a scan through
 cfg80211's own nl80211 handler chain or enters `--serve` mode.  In serve mode
 it opens the three listeners and the stack seam, waits for a `wpa_supplicant`
 client, and follows the driver's READY to create and start the TAP.  The
@@ -270,7 +273,9 @@ file.
 | AP port | `ports/hostap/`, `third-party/hostapd/` |
 | Linux USB URB engine and LinuxKPI | `linuxkpi/` |
 | GPL used-surface headers | `linuxkpi-gpl/` |
-| cfg80211, mac80211, rtw88 | `linux-wireless/` |
+| cfg80211, mac80211 | `linux-wireless/` |
+| rtw88 driver (nested submodule) | `linux-wireless/drivers/` |
+| driver module loader and host-plugin ABI | `host/driver_loader.c`, `host/wifi_driver_plugin.h` |
 | fixed stack config, source sets, firmware hashes | `manifests/` |
 | profile generator, gates, firmware fetch | `tools/` |
 | station link, standard supplicant and AP regressions | `tests/host/sta-link/`, `tests/host/wpa-standard/`, `tests/host/hostap-runtime/` |

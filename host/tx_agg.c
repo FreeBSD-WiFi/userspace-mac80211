@@ -9,10 +9,11 @@
  * workqueue can wake and drain one frame before the next TAP read completes.
  * Holding that worker briefly lets the TXQ collect frames first.
  *
- * This file is compiled in the GPL world because it reads the rtw88 device
- * from the netdev; it configures an explicit hold in the host workqueue
- * implementation.  Queueing continues while the worker sleeps, so the
- * mac80211 TXQ collects frames and the driver sees a multi-frame batch.
+ * This file is compiled into the loadable rtw88 driver module because it
+ * reads the rtw88 device from the netdev; it configures an explicit hold in
+ * the host workqueue implementation.  Queueing continues while the worker
+ * sleeps, so the mac80211 TXQ collects frames and the driver sees a
+ * multi-frame batch.
  */
 #include <linux/netdevice.h>
 #include <linux/workqueue.h>
@@ -23,9 +24,9 @@
 #include "ieee80211_i.h"
 #include "main.h"
 
-#include "tx_agg.h"
+#include "rtw88_host.h"
 
-int host_tx_agg_set_hold(struct net_device *dev, unsigned int hold_us)
+int rtw88_host_tx_agg_set_hold(struct net_device *dev, unsigned int hold_us)
 {
     struct ieee80211_vif *vif;
     struct ieee80211_sub_if_data *sdata;

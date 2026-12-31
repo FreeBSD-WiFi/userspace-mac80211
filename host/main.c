@@ -419,6 +419,8 @@ static void usage(const char *argv0)
             "                        0 disables)\n"
             "  --chip NAME          rtl8822bu | rtl8821cu (default: probe both)\n"
             "  --fw-dir DIR         firmware directory (default: found from the tree)\n"
+            "  --driver-dir DIR     driver module directory (default: <exe-dir>/drivers\n"
+            "                        or $WIFI_DRIVER_DIR)\n"
             "  --ssid SSID          scan SSID\n"
             "  --freq MHZ           scan one channel\n"
             "  --timeout SEC        wait for scan results (default: 12)\n"
@@ -441,6 +443,7 @@ int main(int argc, char **argv)
     const struct host_chip *want = NULL;
     const char *ssid = NULL;
     const char *fw_dir = NULL;
+    const char *driver_dir = NULL;
     const char *tap_name = "uwifi0";
     const char *control_socket = STA_LINK_DEFAULT_CONTROL_SOCKET;
     const char *event_socket = STA_LINK_DEFAULT_EVENT_SOCKET;
@@ -493,6 +496,8 @@ int main(int argc, char **argv)
             }
         } else if (strcmp(argv[i], "--fw-dir") == 0 && i + 1 < argc) {
             fw_dir = argv[++i];
+        } else if (strcmp(argv[i], "--driver-dir") == 0 && i + 1 < argc) {
+            driver_dir = argv[++i];
         } else if (strcmp(argv[i], "--ssid") == 0 && i + 1 < argc) {
             ssid = argv[++i];
         } else if (strcmp(argv[i], "--freq") == 0 && i + 1 < argc) {
@@ -537,7 +542,8 @@ int main(int argc, char **argv)
                    strcmp(argv[i], "--chip") == 0 || strcmp(argv[i], "--tap") == 0 ||
                    strcmp(argv[i], "--control-socket") == 0 || strcmp(argv[i], "--event-socket") == 0 ||
                    strcmp(argv[i], "--eapol-socket") == 0 || strcmp(argv[i], "--run-seconds") == 0 ||
-                   strcmp(argv[i], "--ba-mode") == 0 || strcmp(argv[i], "--tx-agg-us") == 0) {
+                   strcmp(argv[i], "--ba-mode") == 0 || strcmp(argv[i], "--tx-agg-us") == 0 ||
+                   strcmp(argv[i], "--driver-dir") == 0) {
             fprintf(stderr, "host: option %s needs a value\n", argv[i]);
             usage(argv[0]);
             return 2;
@@ -569,7 +575,7 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    if (host_stack_init() != 0)
+    if (host_stack_init(driver_dir) != 0)
         return 1;
     host_stack_report();
     if (init_only)

@@ -12,6 +12,7 @@ struct net_device;
  */
 #define HOST_TX_AGG_DEFAULT_US 500u
 
+/* Implemented by the generic driver-module loader. */
 int host_tx_agg_set_hold(struct net_device *dev, unsigned int hold_us);
 
 #endif /* HOST_TX_AGG_H */

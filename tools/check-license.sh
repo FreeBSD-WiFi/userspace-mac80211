@@ -4,7 +4,8 @@
 # License boundary gate:
 #   1. external/ is never tracked by the stack repo;
 #   2. tracked GPL is confined to linuxkpi-gpl/ (the 18 used-surface headers)
-#      and linux-wireless/ (the imported cfg80211/mac80211/rtw88 tree);
+#      and the linux-wireless/ submodule (the imported cfg80211/mac80211 tree
+#      plus the nested drivers submodule);
 #      every other tracked file carries no GPL SPDX or GPL source path;
 #   3. the in-tree BSD LinuxKPI tree (linuxkpi/) has no GPL file;
 #   4. both GPL trees carry their headers/sources and the GPL text.
@@ -57,7 +58,7 @@ fi
 rm -f /tmp/wifi-gpl-paths.$$
 
 # 3) The BSD KPI layer is in-tree and contains no GPL; the imported wireless
-#    tree carries its own GPL text.
+#    submodules are present.  The project's GPL text is linuxkpi-gpl/COPYING.
 [ -d "$ROOT/linuxkpi" ] || bad "in-tree linuxkpi/ is missing"
 [ -d "$ROOT/linuxkpi-gpl" ] || bad "in-tree linuxkpi-gpl/ is missing"
 [ -d "$ROOT/linux-wireless" ] || bad "in-tree linux-wireless/ is missing"
@@ -79,13 +80,10 @@ for dir in net/wireless net/mac80211 drivers/net/wireless/realtek/rtw88; do
 	[ -d "$ROOT/linux-wireless/$dir" ] ||
 		bad "linux-wireless/$dir is missing"
 done
-[ -s "$ROOT/linux-wireless/COPYING" ] || bad "linux-wireless/COPYING is missing"
-grep -q 'GNU GENERAL PUBLIC LICENSE' "$ROOT/linux-wireless/COPYING" ||
-	bad "linux-wireless/COPYING is not the GPL text"
-wl_headers="$(git -C "$ROOT" ls-files 'linux-wireless/include/**/*.[hH]' | wc -l | tr -d ' ')"
+wl_headers="$(find "$ROOT/linux-wireless/include" -type f -name '*.[hH]' 2>/dev/null | wc -l | tr -d ' ')"
 [ "$wl_headers" = 76 ] ||
 	bad "linux-wireless/include must carry the 76 imported headers (found $wl_headers)"
-note "ok: linux-wireless/ has $wl_headers headers and COPYING"
+note "ok: linux-wireless/ submodules are present with $wl_headers headers"
 
 [ "$fail" = 0 ] && note "license gate: PASS"
 exit "$fail"

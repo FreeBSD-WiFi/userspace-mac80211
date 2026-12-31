@@ -69,8 +69,9 @@ objects against a stub cfg80211 seam; it starts, enables and stops open and
 WPA2 AP configurations without a radio.
 
 `wifi-host` and `wifi-host-ap` can also be exercised with `--init-only`, which
-initialises LinuxKPI, runs the module-init walk, registers the rtw88 USB
-drivers and checks that the in-process nl80211 family exists.  A real-radio
+initialises LinuxKPI, runs the module-init walk, loads the driver shared
+objects, registers the rtw88 USB drivers and checks that the in-process
+nl80211 family exists.  A real-radio
 scan or join needs the hardware and firmware; the split service's 5 GHz
 WPA2-PSK bench is recorded below, while longer soak runs and other adapters or
 APs remain open.  The host's cfg80211 callback wrappers (`cfg80211_scan_done`, `cfg80211_rx_assoc_resp`,

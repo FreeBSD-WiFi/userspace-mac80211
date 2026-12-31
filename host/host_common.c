@@ -22,6 +22,7 @@
 #include "lkpi_os.h"
 #include "linuxkpi_core.h"
 #include "fw_registry.h"
+#include "driver_loader.h"
 #include "usb_libusb.h"
 #include "linuxkpi_usb.h"
 #include "host_platform.h"
@@ -154,6 +155,26 @@ const char *host_default_fw_dir(void)
         *slash = '\0';
     }
     return "external/firmware/rtw88";
+}
+
+const char *host_default_driver_dir(void)
+{
+    static char dir[PATH_MAX];
+    const char *env = getenv("WIFI_DRIVER_DIR");
+    char exe[PATH_MAX];
+    char *slash;
+
+    if (env != NULL && env[0] != '\0')
+        return env;
+    if (host_executable_path(exe, sizeof(exe)) != 0)
+        return "drivers";
+    slash = strrchr(exe, '/');
+    if (slash == NULL)
+        return "drivers";
+    *slash = '\0';
+    if (snprintf(dir, sizeof(dir), "%s/drivers", exe) < (int)sizeof(dir))
+        return dir;
+    return "drivers";
 }
 
 const struct host_chip *host_find_chip(const char *name)
@@ -307,7 +328,7 @@ int host_radio_open(const struct host_chip *want, const char *fw_dir, struct rad
     return -1;
 }
 
-int host_stack_init(void)
+int host_stack_init(const char *driver_dir)
 {
     host_log_init();
     if (host_tick_start() != 0) {
@@ -321,6 +342,10 @@ int host_stack_init(void)
     lkpi_core_init();
     lkpi_usb_force_sync_set(false);
     lkpi_module_init_run();
+    if (driver_dir == NULL || driver_dir[0] == '\0')
+        driver_dir = host_default_driver_dir();
+    if (host_drivers_load(driver_dir) != 0)
+        return -1;
     lkpi_usb_init();
     return 0;
 }

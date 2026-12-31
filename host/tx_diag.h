@@ -6,9 +6,9 @@ struct net_device;
 
 /*
  * Print a one-shot mac80211 TXQ / BA / station view for the current station.
- * Called from the connect loop when SIGUSR1 asks for a snapshot; the GPL build
- * keeps the private mac80211 view in host/tx_diag.c so the host entry point
- * stays in the LinuxKPI world.
+ * Called from the connect loop when SIGUSR1 asks for a snapshot.  The driver
+ * module keeps the private mac80211/rtw88 view in host/tx_diag.c; this entry
+ * point dispatches to the matching loaded module.
  */
 void host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6]);
 

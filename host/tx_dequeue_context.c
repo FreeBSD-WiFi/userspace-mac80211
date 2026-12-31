@@ -24,3 +24,19 @@ struct sk_buff *__wrap_ieee80211_tx_dequeue(struct ieee80211_hw *hw, struct ieee
     lkpi_tx_dequeue_depth--;
     return skb;
 }
+
+/*
+ * Driver shared objects are dynamically loaded, so the executable's
+ * --wrap=ieee80211_tx_dequeue does not rewrite their calls.  The driver build
+ * maps the symbol to this exported entry point, which keeps the same dequeue
+ * context bracket around the real mac80211 function.
+ */
+struct sk_buff *host_ieee80211_tx_dequeue(struct ieee80211_hw *hw, struct ieee80211_txq *txq)
+{
+    struct sk_buff *skb;
+
+    lkpi_tx_dequeue_depth++;
+    skb = __real_ieee80211_tx_dequeue(hw, txq);
+    lkpi_tx_dequeue_depth--;
+    return skb;
+}

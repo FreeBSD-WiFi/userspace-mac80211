@@ -1,10 +1,10 @@
 # Userspace mac80211 host port
 
-This directory builds the real `cfg80211` + `mac80211` + `rtw88` stack into a
-normal host process.  Linux x86_64 is the reference target; FreeBSD amd64 is
-the second target.  The wireless protocol stack itself runs in userspace; the
-only hardware access is a libusb backend, and the kernel wireless subsystem is
-not involved.
+This directory builds the real `cfg80211` + `mac80211` core into a normal host
+process and loads the separately built rtw88 driver as a shared object.  Linux
+x86_64 is the reference target; FreeBSD amd64 is the second target.  The
+wireless protocol stack itself runs in userspace; the only hardware access is
+a libusb backend, and the kernel wireless subsystem is not involved.
 
 The station role is three processes.  `wifi-host` owns the wireless stack, the
 libusb radio backend and the TAP interface, and serves the private station
@@ -29,7 +29,7 @@ wifi-host process                 wpa_supplicant process              wpa_cli
         |    event socket    ---> scan/assoc/disconnect --->
         |    EAPOL socket    <--> 802.1X frames
         |
-  cfg80211 + mac80211 + rtw88
+  cfg80211 + mac80211  <-- dlopen -->  drivers/rtw88.so
         |
   LinuxKPI + POSIX OSAL (lkpi_os)
         |
@@ -170,8 +170,9 @@ tools/fetch-firmware.sh
 make -C host -j"$(nproc)"
 ```
 
-`make -C host` builds both roles.  `make -C host station` builds `wifi-host`,
-`wpa_supplicant` and `wpa_cli`; `make -C host ap` builds `wifi-host-ap`.
+`make -C host` builds both roles and the driver shared objects.  `make -C host
+station` builds `wifi-host`, `wpa_supplicant`, `wpa_cli` and `rtw88.so`;
+`make -C host ap` builds `wifi-host-ap` and its `rtw88.so`.
 The station uses the `host-sta` profile (`CONFIG_WPA_STA=1`, the 128/64/64 skb
 pool, USB endpoint depth 2); the AP uses `host-ap` (`CONFIG_HOSTAP_AP=1`, the
 same geometry).
@@ -180,10 +181,18 @@ Outputs:
 
 ```text
 build/linux-host/wifi-host
+build/linux-host/drivers/rtw88.so
 build/linux-host/wpa_supplicant
 build/linux-host/wpa_cli
+build/linux-host-ap/drivers/rtw88.so
 build/linux-host-ap/wifi-host-ap
 ```
+
+The host loads every `*.so` from the `drivers/` directory next to the
+executable at start-up.  Use `--driver-dir DIR` or `WIFI_DRIVER_DIR` to load
+from another directory.  The driver module interface is
+`host/wifi_driver_plugin.h`; the rtw88 module also carries the host-specific
+TX aggregation and diagnostic callbacks.
 
 ### FreeBSD
 
@@ -197,9 +206,11 @@ gmake -C host ap
 ```
 
 Outputs are `build/freebsd-host/wifi-host`,
+`build/freebsd-host/drivers/rtw88.so`,
 `build/freebsd-host/wpa_supplicant`, `build/freebsd-host/wpa_cli` and
-`build/freebsd-host-ap/wifi-host-ap`.  The TAP driver (`if_tuntap`) must be
-available; see [`../docs/FREEBSD-PORT.md`](../docs/FREEBSD-PORT.md).
+`build/freebsd-host-ap/wifi-host-ap` and
+`build/freebsd-host-ap/drivers/rtw88.so`.  The TAP driver (`if_tuntap`) must
+be available; see [`../docs/FREEBSD-PORT.md`](../docs/FREEBSD-PORT.md).
 
 ### Firmware
 
@@ -224,10 +235,11 @@ sudo ./build/linux-host/wifi-host --chip rtl8821cu
 sudo ./build/linux-host/wifi-host --fw-dir /path/to/firmware --chip rtl8822bu
 ```
 
-`--init-only` initialises LinuxKPI, runs the module-init walk, registers the
-rtw88 USB drivers and checks that the nl80211 family exists, without touching
-the hardware.  A scan prints one line per BSS.  `--freq` restricts the raw scan
-to one channel.  Scan mode is the default when `--serve` is not given.
+`--init-only` initialises LinuxKPI, runs the module-init walk, loads the
+driver modules from the driver directory, registers the rtw88 USB drivers and
+checks that the nl80211 family exists, without touching the hardware.  A scan
+prints one line per BSS.  `--freq` restricts the raw scan to one channel.
+Scan mode is the default when `--serve` is not given.
 
 ### Station, TAP and DHCP
 
@@ -401,6 +413,7 @@ stub seam; run it with `make tests` or `make check`.
 | `--tx-agg-us US` | rtw88 TX workqueue coalescing time in microseconds; default 500, `0` disables |
 | `--chip NAME` | `rtl8822bu`, `rtl8821cu`; default probes both |
 | `--fw-dir DIR` | firmware directory (default found from the tree) |
+| `--driver-dir DIR` | driver module directory (default `<exe-dir>/drivers` or `$WIFI_DRIVER_DIR`) |
 | `--ssid SSID` | scan SSID (scan mode only) |
 | `--freq MHZ` | scan one channel (scan mode only) |
 | `--timeout SEC` | wait for scan results (default 12; scan mode only) |
@@ -445,6 +458,7 @@ normal commands.  `-h` prints the compiled command list.
 | `--run-seconds SEC` | exit after SEC seconds of AP/TAP uptime (0 = until Ctrl-C) |
 | `--chip NAME` | `rtl8822bu`, `rtl8821cu`; default probes both |
 | `--fw-dir DIR` | firmware directory (default found from the tree) |
+| `--driver-dir DIR` | driver module directory (default `<exe-dir>/drivers` or `$WIFI_DRIVER_DIR`) |
 | `--init-only` | initialise the userspace stack and exit |
 | `--help` | usage text |
 
