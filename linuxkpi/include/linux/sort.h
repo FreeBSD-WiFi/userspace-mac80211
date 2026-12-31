@@ -20,15 +20,12 @@
 #include "../../linuxkpi_core.h"
 
 /* [LNX] include/linux/sort.h:22-25 */
-void sort(void *base, size_t num, size_t size,
-	  int (*cmp)(const void *, const void *),
-	  void (*swap)(void *, void *, int));
+void sort(void *base, size_t num, size_t size, int (*cmp)(const void *, const void *),
+          void (*swap)(void *, void *, int));
 
 /* [LNX] include/linux/sort.h:17-20: the reentrant form, whose comparator receives the
  * caller's private pointer. */
-void sort_r(void *base, size_t num, size_t size,
-	    int (*cmp)(const void *, const void *, const void *),
-	    void (*swap)(void *, void *, int),
-	    const void *priv);
+void sort_r(void *base, size_t num, size_t size, int (*cmp)(const void *, const void *, const void *),
+            void (*swap)(void *, void *, int), const void *priv);
 
 #endif /* _LINUXKPI_LINUX_SORT_H_ */

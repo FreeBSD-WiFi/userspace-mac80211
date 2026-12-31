@@ -27,29 +27,25 @@
 /* [LNX] include/linux/numa.h: the "no particular node" value the creation helper takes;
  * this project's targets have one memory node, which is what the value means here too. */
 #ifndef NUMA_NO_NODE
-#define	NUMA_NO_NODE		(-1)
+#define NUMA_NO_NODE (-1)
 #endif
 
 /* [LNX] include/linux/kthread.h:29-33 */
-__printf(4, 5)
-struct task_struct *kthread_create_on_node(int (*threadfn)(void *data),
-					   void *data,
-					   int node,
-					   const char namefmt[], ...);
+__printf(4, 5) struct task_struct *kthread_create_on_node(int (*threadfn)(void *data), void *data, int node,
+                                                          const char namefmt[], ...);
 
 /* [LNX] include/linux/kthread.h:45-46 */
-#define	kthread_create(threadfn, data, namefmt, arg...)			\
-	kthread_create_on_node(threadfn, data, NUMA_NO_NODE, namefmt, ##arg)
+#define kthread_create(threadfn, data, namefmt, arg...) \
+    kthread_create_on_node(threadfn, data, NUMA_NO_NODE, namefmt, ##arg)
 
 /* [LNX] include/linux/kthread.h:69-77 */
-#define	kthread_run(threadfn, data, namefmt, ...)			\
-({									\
-	struct task_struct *__k						\
-		= kthread_create(threadfn, data, namefmt, ## __VA_ARGS__); \
-	if (!IS_ERR(__k))						\
-		wake_up_process(__k);					\
-	__k;								\
-})
+#define kthread_run(threadfn, data, namefmt, ...)                                         \
+    ({                                                                                    \
+        struct task_struct *__k = kthread_create(threadfn, data, namefmt, ##__VA_ARGS__); \
+        if (!IS_ERR(__k))                                                                 \
+            wake_up_process(__k);                                                         \
+        __k;                                                                              \
+    })
 
 /* [LNX] include/linux/kthread.h:104,107-109 */
 void kthread_bind(struct task_struct *k, unsigned int cpu);

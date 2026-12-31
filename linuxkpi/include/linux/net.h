@@ -31,28 +31,28 @@
  * and to the inet helpers' declarations. */
 struct sock;
 struct socket {
-	struct sock	*sk;
+    struct sock *sk;
 };
 
 /* [LNX] include/uapi/linux/net.h:33-40: the socket types. */
-#define	SOCK_STREAM	1
-#define	SOCK_DGRAM	2
-#define	SOCK_RAW	3
+#define SOCK_STREAM 1
+#define SOCK_DGRAM  2
+#define SOCK_RAW    3
 
 /* [LNX] include/uapi/linux/socket.h: the address families the sources test.
  * PF_* and AF_* share the values on Linux; both spellings are stated because
  * cfg80211 and the netlink uapi use one each. */
-#define	PF_UNSPEC	0
-#define	PF_INET		2
-#define	AF_UNSPEC	PF_UNSPEC
-#define	AF_INET		PF_INET
-#define	AF_PACKET	17
-#define	PF_PACKET	AF_PACKET
-#define	AF_NETLINK	16
-#define	PF_NETLINK	AF_NETLINK
+#define PF_UNSPEC   0
+#define PF_INET     2
+#define AF_UNSPEC   PF_UNSPEC
+#define AF_INET     PF_INET
+#define AF_PACKET   17
+#define PF_PACKET   AF_PACKET
+#define AF_NETLINK  16
+#define PF_NETLINK  AF_NETLINK
 
 /* [LNX] include/linux/net.h:305: `void sock_release(struct socket *sock)`.
  * The body is S1's; the stack only releases an already-created socket. */
-void	sock_release(struct socket *sock);
+void sock_release(struct socket *sock);
 
 #endif /* _LINUXKPI_LINUX_NET_H_ */

@@ -23,9 +23,9 @@
 
 /* [LNX] include/linux/circ_buf.h: the ring buffer the helpers below operate on. */
 struct circ_buf {
-	char	*buf;
-	int	head;
-	int	tail;
+    char *buf;
+    int head;
+    int tail;
 };
 
 /* [LNX] include/linux/circ_buf.h:11-12. The spelling of these two (including the
@@ -33,21 +33,25 @@ struct circ_buf {
  * the vendored tree carries its own copy of this header, reached by the bare name
  * `circ_buf.h`, and an identical spelling makes its redefinition a no-op instead of a
  * redefinition warning. */
-#define CIRC_CNT(head,tail,size) (((head) - (tail)) & ((size)-1))
+#define CIRC_CNT(head, tail, size)   (((head) - (tail)) & ((size) - 1))
 
 /* [LNX] include/linux/circ_buf.h:17 */
-#define CIRC_SPACE(head,tail,size) CIRC_CNT((tail),((head)+1),(size))
+#define CIRC_SPACE(head, tail, size) CIRC_CNT((tail), ((head) + 1), (size))
 
 /* [LNX] include/linux/circ_buf.h:22-24 */
-#define	CIRC_CNT_TO_END(head, tail, size)				\
-	({int end = (size) - (tail);					\
-	  int n = ((head) + end) & ((size) - 1);			\
-	  n < end ? n : end;})
+#define CIRC_CNT_TO_END(head, tail, size)      \
+    ({                                         \
+        int end = (size) - (tail);             \
+        int n = ((head) + end) & ((size) - 1); \
+        n < end ? n : end;                     \
+    })
 
 /* [LNX] include/linux/circ_buf.h:27-29 */
-#define	CIRC_SPACE_TO_END(head, tail, size)				\
-	({int end = (size) - 1 - (head);				\
-	  int n = (end + (tail)) & ((size) - 1);			\
-	  n <= end ? n : end + 1;})
+#define CIRC_SPACE_TO_END(head, tail, size)    \
+    ({                                         \
+        int end = (size) - 1 - (head);         \
+        int n = (end + (tail)) & ((size) - 1); \
+        n <= end ? n : end + 1;                \
+    })
 
 #endif /* _LINUXKPI_LINUX_CIRC_BUF_H_ */

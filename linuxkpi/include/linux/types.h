@@ -21,17 +21,16 @@
 /* the asm-generic/posix_types.h spellings the driver's Linux platform layer names
  * (its SIZE_T/SSIZE_T aliases are these two); the interface makes them the word and
  * signed-word types, which is what the LP64 host builds mean by them */
-typedef long		__kernel_long_t;
-typedef unsigned long	__kernel_ulong_t;
-typedef unsigned long	__kernel_size_t;
-typedef long		__kernel_ssize_t;
+typedef long __kernel_long_t;
+typedef unsigned long __kernel_ulong_t;
+typedef unsigned long __kernel_size_t;
+typedef long __kernel_ssize_t;
 
 /* [LNX] include/uapi/linux/types.h + asm-generic/int-ll64.h: the aligned 64-bit
  * scalar the netlink uapi uses for attribute payloads.  On this ABI an unsigned
  * long long is already 8-byte aligned, so the aligned spelling is the plain one on
  * the LP64 host builds. */
-typedef unsigned long long	__aligned_u64;
-
+typedef unsigned long long __aligned_u64;
 
 /* [LNX] include/linux/types.h:100-107: the legacy BSD-style scalar spellings the
  * interface keeps for old sources; the vendored bridge extension's DHCP record is
@@ -44,10 +43,10 @@ typedef unsigned long long	__aligned_u64;
  * targets have no system header and still get the definitions here.
  */
 #if !defined(__FreeBSD__) && !defined(__linux__)
-typedef u8		u_int8_t;
-typedef u16		u_int16_t;
-typedef u32		u_int32_t;
-typedef u64		u_int64_t;
+typedef u8 u_int8_t;
+typedef u16 u_int16_t;
+typedef u32 u_int32_t;
+typedef u64 u_int64_t;
 #endif
 
 /* [LNX] include/linux/types.h:229-233: the remote-coverage handle.  With
@@ -56,7 +55,7 @@ typedef u64		u_int64_t;
  * same arm, and the handle's users see a zero-sized value. */
 struct kcov_common_handle_id {
 #ifdef CONFIG_KCOV
-	u64	val;
+    u64 val;
 #endif
 };
 

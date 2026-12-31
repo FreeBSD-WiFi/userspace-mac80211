@@ -26,7 +26,7 @@
  * return" marker on the kernel-thread exit path ([LNX] include/linux/
  * compiler_attributes.h: __noreturn is __attribute__((__noreturn__))). */
 #ifndef __noreturn
-#define	__noreturn		__attribute__((__noreturn__))
+#define __noreturn __attribute__((__noreturn__))
 #endif
 
 /*
@@ -44,12 +44,12 @@
  * "the spelling __inline is strictly reserved for referring to the bare keyword").
  */
 #ifndef __gnu_inline
-#define	__gnu_inline		__attribute__((__gnu_inline__))
+#define __gnu_inline __attribute__((__gnu_inline__))
 #endif
 #ifndef __inline_maybe_unused
-#define	__inline_maybe_unused	__maybe_unused
+#define __inline_maybe_unused __maybe_unused
 #endif
-#define	inline			inline __gnu_inline __inline_maybe_unused
-#define	__inline__		inline
+#define inline     inline __gnu_inline __inline_maybe_unused
+#define __inline__ inline
 
 #endif /* _LINUXKPI_LINUX_COMPILER_H_ */

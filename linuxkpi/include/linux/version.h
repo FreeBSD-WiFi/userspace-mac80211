@@ -20,12 +20,12 @@
 
 #include "../../linuxkpi_core.h"
 
-#define	KERNEL_VERSION(a, b, c)	(((a) << 16) + ((b) << 8) + ((c) > 255 ? 255 : (c)))
+#define KERNEL_VERSION(a, b, c) (((a) << 16) + ((b) << 8) + ((c) > 255 ? 255 : (c)))
 
-#define	LINUX_VERSION_CODE	KERNEL_VERSION(7, 3, 0)
+#define LINUX_VERSION_CODE      KERNEL_VERSION(7, 3, 0)
 
 /* The matching release string: the interface's utsrelease header carries it, and
  * linux/utsname.h reports it through utsname()->release. */
-#define	UTS_RELEASE		"7.3.0"
+#define UTS_RELEASE             "7.3.0"
 
 #endif /* _LINUXKPI_LINUX_VERSION_H_ */

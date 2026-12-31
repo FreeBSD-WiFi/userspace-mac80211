@@ -20,10 +20,14 @@
 #include "../../linuxkpi_core.h"
 
 /* [LNX] include/linux/percpu-defs.h:256-264: the CONFIG_SMP-off arms. */
-#define	per_cpu_ptr(ptr, cpu)	({ (void)(cpu); (ptr); })
-#define	raw_cpu_ptr(ptr)	per_cpu_ptr((ptr), 0)
-#define	this_cpu_ptr(ptr)	raw_cpu_ptr(ptr)
-#define	per_cpu(var, cpu)	(*per_cpu_ptr(&(var), (cpu)))
+#define per_cpu_ptr(ptr, cpu) \
+    ({                        \
+        (void)(cpu);          \
+        (ptr);                \
+    })
+#define raw_cpu_ptr(ptr)  per_cpu_ptr((ptr), 0)
+#define this_cpu_ptr(ptr) raw_cpu_ptr(ptr)
+#define per_cpu(var, cpu) (*per_cpu_ptr(&(var), (cpu)))
 
 /* [LNX] include/linux/percpu.h:150-151: the typed allocation. With one CPU the
  * per-CPU block is an ordinary zeroed heap block. The core header carries an
@@ -33,16 +37,15 @@
 #ifdef alloc_percpu
 #undef alloc_percpu
 #endif
-#define	alloc_percpu(type)	((typeof(type) *)kzalloc(sizeof(type), GFP_KERNEL))
+#define alloc_percpu(type) ((typeof(type) *)kzalloc(sizeof(type), GFP_KERNEL))
 
 /* [LNX] include/linux/percpu.h:157: the matching release. */
 #ifdef free_percpu
 #undef free_percpu
 #endif
-static __always_inline __unused void
-free_percpu(void *p)
+static __always_inline __unused void free_percpu(void *p)
 {
-	kfree(p);
+    kfree(p);
 }
 
 #endif /* _LINUXKPI_LINUX_PERCPU_H_ */

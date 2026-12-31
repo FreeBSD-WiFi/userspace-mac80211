@@ -48,34 +48,33 @@
  * sg_next(), which visits the same set of entries (every non-chain entry, across
  * the chained tables).
  */
-static __always_inline __unused void
-_devcd_free_sgtable(struct scatterlist *table)
+static __always_inline __unused void _devcd_free_sgtable(struct scatterlist *table)
 {
-	struct page *page;
-	struct scatterlist *iter;
-	struct scatterlist *delete_iter;
+    struct page *page;
+    struct scatterlist *iter;
+    struct scatterlist *delete_iter;
 
-	/* free pages */
-	for (iter = table; iter != NULL; iter = sg_next(iter)) {
-		page = sg_page(iter);
-		if (page)
-			__free_page(page);
-	}
+    /* free pages */
+    for (iter = table; iter != NULL; iter = sg_next(iter)) {
+        page = sg_page(iter);
+        if (page)
+            __free_page(page);
+    }
 
-	/* then free all chained tables */
-	iter = table;
-	delete_iter = table;	/* always points on a head of a table */
-	while (!sg_is_last(iter)) {
-		iter++;
-		if (sg_is_chain(iter)) {
-			iter = sg_chain_ptr(iter);
-			kfree(delete_iter);
-			delete_iter = iter;
-		}
-	}
+    /* then free all chained tables */
+    iter = table;
+    delete_iter = table; /* always points on a head of a table */
+    while (!sg_is_last(iter)) {
+        iter++;
+        if (sg_is_chain(iter)) {
+            iter = sg_chain_ptr(iter);
+            kfree(delete_iter);
+            delete_iter = iter;
+        }
+    }
 
-	/* free the last table */
-	kfree(delete_iter);
+    /* free the last table */
+    kfree(delete_iter);
 }
 
 /*
@@ -85,14 +84,13 @@ _devcd_free_sgtable(struct scatterlist *table)
  * caller is the firmware-error dump (fw/dbg.c:1907), which needs a coredump
  * consumer this port does not have.
  */
-static __always_inline __unused void
-dev_coredumpsg(struct device *dev, struct scatterlist *table, size_t datalen,
-	       gfp_t gfp)
+static __always_inline __unused void dev_coredumpsg(struct device *dev, struct scatterlist *table, size_t datalen,
+                                                    gfp_t gfp)
 {
-	(void)dev;
-	(void)datalen;
-	(void)gfp;
-	_devcd_free_sgtable(table);
+    (void)dev;
+    (void)datalen;
+    (void)gfp;
+    _devcd_free_sgtable(table);
 }
 
 #endif /* _LINUXKPI_LINUX_DEVCOREDUMP_H_ */

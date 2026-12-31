@@ -54,39 +54,36 @@
  * CCMP header (8) must fit before the frame, and an encrypting stack may append
  * a MIC (8) or an IV after it.  64/64 is the same margin the Linux net core
  * gives a device that asks for LL_MAX_HEADER. */
-#define LKPI_XMIT_HEADROOM	64u
-#define LKPI_XMIT_TAILROOM	64u
+#define LKPI_XMIT_HEADROOM 64u
+#define LKPI_XMIT_TAILROOM 64u
 
-int
-lkpi_netdev_xmit(struct net_device *dev, const void *frame, size_t len)
+int lkpi_netdev_xmit(struct net_device *dev, const void *frame, size_t len)
 {
-	const unsigned char *f = frame;
-	const unsigned int extra_head = LKPI_XMIT_HEADROOM > NET_SKB_PAD ?
-		LKPI_XMIT_HEADROOM - NET_SKB_PAD : 0u;
-	struct sk_buff *skb;
-	netdev_tx_t ret;
+    const unsigned char *f = frame;
+    const unsigned int extra_head = LKPI_XMIT_HEADROOM > NET_SKB_PAD ? LKPI_XMIT_HEADROOM - NET_SKB_PAD : 0u;
+    struct sk_buff *skb;
+    netdev_tx_t ret;
 
-	if (dev == NULL || frame == NULL || len < ETH_HLEN)
-		return -EINVAL;
-	if (dev->netdev_ops == NULL || dev->netdev_ops->ndo_start_xmit == NULL)
-		return -ENODEV;
+    if (dev == NULL || frame == NULL || len < ETH_HLEN)
+        return -EINVAL;
+    if (dev->netdev_ops == NULL || dev->netdev_ops->ndo_start_xmit == NULL)
+        return -ENODEV;
 
-	/* The pad the allocator already reserves counts toward the headroom; the
+    /* The pad the allocator already reserves counts toward the headroom; the
 	 * rest of the headroom and the tailroom are this call's. */
-	skb = lkpi_dev_alloc_skb((unsigned int)len + extra_head +
-				 LKPI_XMIT_TAILROOM, GFP_KERNEL);
-	if (skb == NULL)
-		return -ENOMEM;
-	if (extra_head != 0u)
-		skb_reserve(skb, extra_head);
-	if (skb_put(skb, (unsigned int)len) == NULL) {
-		kfree_skb(skb);
-		return -ENOMEM;
-	}
-	memcpy(skb->data, frame, len);
-	skb->dev = dev;
-	skb->protocol = htons((u16)(((u16)f[12] << 8) | f[13]));
-	/*
+    skb = lkpi_dev_alloc_skb((unsigned int)len + extra_head + LKPI_XMIT_TAILROOM, GFP_KERNEL);
+    if (skb == NULL)
+        return -ENOMEM;
+    if (extra_head != 0u)
+        skb_reserve(skb, extra_head);
+    if (skb_put(skb, (unsigned int)len) == NULL) {
+        kfree_skb(skb);
+        return -ENOMEM;
+    }
+    memcpy(skb->data, frame, len);
+    skb->dev = dev;
+    skb->protocol = htons((u16)(((u16)f[12] << 8) | f[13]));
+    /*
 	 * The frame is Ethernet, so its network header is the payload after
 	 * the 14-byte Ethernet header.  The IP stack stamps this on locally
 	 * generated packets before they reach ndo_start_xmit; this path
@@ -97,8 +94,8 @@ lkpi_netdev_xmit(struct net_device *dev, const void *frame, size_t len)
 	 * network header.  Keep the offset consistent with the head-relative
 	 * convention skb_set_network_header() and skb_network_offset() use.
 	 */
-	skb_set_network_header(skb, ETH_HLEN);
+    skb_set_network_header(skb, ETH_HLEN);
 
-	ret = dev->netdev_ops->ndo_start_xmit(skb, dev);
-	return ret == NETDEV_TX_OK ? 0 : -EIO;
+    ret = dev->netdev_ops->ndo_start_xmit(skb, dev);
+    return ret == NETDEV_TX_OK ? 0 : -EIO;
 }

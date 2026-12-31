@@ -23,21 +23,20 @@
  * Move every node of `list` to the front of `head` and leave `list` empty. What
  * distinguishes it from the tail variant is only where the nodes land.
  */
-static inline void list_splice_init(struct list_head *list,
-				    struct list_head *head)
+static inline void list_splice_init(struct list_head *list, struct list_head *head)
 {
-	struct list_head *pos, *tmp, *first;
+    struct list_head *pos, *tmp, *first;
 
-	if (list_empty(list))
-		return;
-	first = head->next;
-	for (pos = list->next; pos != list; pos = tmp) {
-		tmp = pos->next;
-		/* Insert before the first node of `head`, which is what makes this
+    if (list_empty(list))
+        return;
+    first = head->next;
+    for (pos = list->next; pos != list; pos = tmp) {
+        tmp = pos->next;
+        /* Insert before the first node of `head`, which is what makes this
 		 * the front-splicing variant; node order is preserved. */
-		list_add_tail(pos, first);
-	}
-	INIT_LIST_HEAD(list);
+        list_add_tail(pos, first);
+    }
+    INIT_LIST_HEAD(list);
 }
 
 /* [LNX] include/linux/list.h: the splice without reinitialising the source; same node
@@ -45,15 +44,15 @@ static inline void list_splice_init(struct list_head *list,
  * meaning" state. */
 static inline void list_splice(struct list_head *list, struct list_head *head)
 {
-	struct list_head *pos, *tmp, *first;
+    struct list_head *pos, *tmp, *first;
 
-	if (list_empty(list))
-		return;
-	first = head->next;
-	for (pos = list->next; pos != list; pos = tmp) {
-		tmp = pos->next;
-		list_add_tail(pos, first);
-	}
+    if (list_empty(list))
+        return;
+    first = head->next;
+    for (pos = list->next; pos != list; pos = tmp) {
+        tmp = pos->next;
+        list_add_tail(pos, first);
+    }
 }
 
 /* [LNX] include/linux/list.h: the RCU-safe hash-list insert/remove. This port's RCU is
@@ -62,23 +61,23 @@ static inline void list_splice(struct list_head *list, struct list_head *head)
  * the store order, which is preserved. */
 static inline void hlist_add_head_rcu(struct hlist_node *n, struct hlist_head *h)
 {
-	struct hlist_node *first = h->first;
+    struct hlist_node *first = h->first;
 
-	n->next = first;
-	n->pprev = &h->first;
-	WRITE_ONCE(h->first, n);
-	if (first)
-		WRITE_ONCE(first->pprev, &n->next);
+    n->next = first;
+    n->pprev = &h->first;
+    WRITE_ONCE(h->first, n);
+    if (first)
+        WRITE_ONCE(first->pprev, &n->next);
 }
 
 static inline void hlist_del_rcu(struct hlist_node *n)
 {
-	struct hlist_node *next = n->next;
-	struct hlist_node **pprev = n->pprev;
+    struct hlist_node *next = n->next;
+    struct hlist_node **pprev = n->pprev;
 
-	WRITE_ONCE(*pprev, next);
-	if (next)
-		WRITE_ONCE(next->pprev, pprev);
+    WRITE_ONCE(*pprev, next);
+    if (next)
+        WRITE_ONCE(next->pprev, pprev);
 }
 
 #endif /* _LINUXKPI_LINUX_LIST_H_ */

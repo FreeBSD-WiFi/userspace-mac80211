@@ -14,13 +14,12 @@
 #include "../../linuxkpi_core.h"
 
 struct irq_work {
-	void	(*func)(struct irq_work *work);
+    void (*func)(struct irq_work *work);
 };
 
-static __always_inline __unused void
-init_irq_work(struct irq_work *work, void (*func)(struct irq_work *))
+static __always_inline __unused void init_irq_work(struct irq_work *work, void (*func)(struct irq_work *))
 {
-	work->func = func;
+    work->func = func;
 }
 
 void irq_work_queue(struct irq_work *work);

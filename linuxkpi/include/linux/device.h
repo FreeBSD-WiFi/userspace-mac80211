@@ -31,37 +31,30 @@
  * usb.c declares (serial_number/uuid show callbacks).  `struct device`
  * gains the `.groups` slot the driver assigns; nothing walks it. */
 struct device_attribute {
-	struct attribute	attr;
-	ssize_t			(*show)(struct device *dev,
-					struct device_attribute *attr,
-					char *buf);
-	ssize_t			(*store)(struct device *dev,
-					 struct device_attribute *attr,
-					 const char *buf, size_t count);
+    struct attribute attr;
+    ssize_t (*show)(struct device *dev, struct device_attribute *attr, char *buf);
+    ssize_t (*store)(struct device *dev, struct device_attribute *attr, const char *buf, size_t count);
 };
 
-#define	__DEVICE_ATTR_RO(_name)					\
-	{ .attr = { .name = __stringify(_name), .mode = 0444 },	\
-	  .show = _name##_show }
+#define __DEVICE_ATTR_RO(_name) { .attr = { .name = __stringify(_name), .mode = 0444 }, .show = _name##_show }
 
-#define	DEVICE_ATTR_RO(_name)					\
-	struct device_attribute dev_attr_##_name = __DEVICE_ATTR_RO(_name)
+#define DEVICE_ATTR_RO(_name)   struct device_attribute dev_attr_##_name = __DEVICE_ATTR_RO(_name)
 
-#define	DEVICE_ATTR_RW(_name)					\
-	struct device_attribute dev_attr_##_name = {		\
-		.attr = { .name = __stringify(_name), .mode = 0644 }, \
-		.show = _name##_show, .store = _name##_store }
+#define DEVICE_ATTR_RW(_name)                                                                          \
+    struct device_attribute dev_attr_##_name = { .attr = { .name = __stringify(_name), .mode = 0644 }, \
+                                                 .show = _name##_show,                                 \
+                                                 .store = _name##_store }
 
 /* the driver's group-visibility callback receives the kobject that the
  * `struct device` would embed in Linux; here the wiphy's dev IS the
  * top of that chain, so the cast is the identity */
-#define	kobj_to_dev(kobj)	((struct device *)(kobj))
+#define kobj_to_dev(kobj) ((struct device *)(kobj))
 
 /* [LNX] include/linux/device.h: the bus a device sits on. The interface's record
  * is wide (the match/probe/shutdown callbacks and the device lists); this face
  * carries the name a firmware-dump line reads off the device. */
 struct bus_type {
-	const char	*name;
+    const char *name;
 };
 
 /* ------------------------------------------------------------------ */
@@ -86,20 +79,16 @@ void put_device(struct device *dev);
 
 /* [LNX] include/linux/device/devres.h:93-94 (reached from the interface's
  * include/linux/device.h:31): the device-managed format-into-memory helper. */
-char * __printf(3, 4)
-devm_kasprintf(struct device *dev, gfp_t gfp, const char *fmt, ...);
+char *__printf(3, 4) devm_kasprintf(struct device *dev, gfp_t gfp, const char *fmt, ...);
 
 /* [LNX] include/linux/interrupt.h:211-215: the device-managed threaded interrupt
  * request. The interface declares it in the interrupt header; this face states it
  * with the rest of the devm_* family, because the device-managed lifetime is what
  * the call means and the interrupt header is a pinned face this round does not
  * extend. handler is the hard-irq half and thread_fn the threaded half. */
-int __must_check
-devm_request_threaded_irq(struct device *dev, unsigned int irq,
-			  irq_handler_t handler, irq_handler_t thread_fn,
-			  unsigned long irqflags, const char *devname,
-			  void *dev_id);
-
+int __must_check devm_request_threaded_irq(struct device *dev, unsigned int irq, irq_handler_t handler,
+                                           irq_handler_t thread_fn, unsigned long irqflags, const char *devname,
+                                           void *dev_id);
 
 /* [LNX] include/linux/device/class.h: the class record cfg80211's sysfs face
  * registers (name, the device release/groups it installs, the namespace
@@ -110,7 +99,7 @@ devm_request_threaded_irq(struct device *dev, unsigned int irq,
  * the record's callbacks have no consumer on this port. */
 enum kobj_ns_type { KOBJ_NS_TYPE_NONE = 0, KOBJ_NS_TYPE_NET, KOBJ_NS_TYPES };
 struct kobj_ns_type_operations {
-	enum kobj_ns_type	type;
+    enum kobj_ns_type type;
 };
 struct ns_common;
 struct dev_pm_ops;
@@ -119,16 +108,16 @@ struct attribute_group;
 struct device;
 
 struct device_type {
-	const char *name;
+    const char *name;
 };
 
 struct class {
-	const char		*name;
-	const struct attribute_group *const *dev_groups;
-	void			(*dev_release)(struct device *dev);
-	const struct kobj_ns_type_operations *ns_type;
-	const struct ns_common *(*namespace)(const struct device *dev);
-	const struct dev_pm_ops	*pm;
+    const char *name;
+    const struct attribute_group *const *dev_groups;
+    void (*dev_release)(struct device *dev);
+    const struct kobj_ns_type_operations *ns_type;
+    const struct ns_common *(*namespace)(const struct device *dev);
+    const struct dev_pm_ops *pm;
 };
 
 int class_register(const struct class *cls);
@@ -146,11 +135,11 @@ void class_unregister(const struct class *cls);
 extern const struct kobj_ns_type_operations net_ns_type_operations;
 
 struct pernet_operations {
-	int	(*init)(struct net *net);
-	void	(*exit)(struct net *net);
-	void	(*exit_batch)(struct list_head *net_exit_list);
-	unsigned int id;
-	size_t	size;
+    int (*init)(struct net *net);
+    void (*exit)(struct net *net);
+    void (*exit_batch)(struct list_head *net_exit_list);
+    unsigned int id;
+    size_t size;
 };
 
 int register_pernet_device(struct pernet_operations *ops);

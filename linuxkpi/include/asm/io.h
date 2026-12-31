@@ -28,53 +28,45 @@
 #include <asm/barrier.h>
 
 /* [LNX] arch/arm64/include/asm/io.h:26-52 */
-static __always_inline __unused void
-__raw_writeb(u8 val, volatile void __iomem *addr)
+static __always_inline __unused void __raw_writeb(u8 val, volatile void __iomem *addr)
 {
-	*(volatile u8 __iomem *)addr = val;
+    *(volatile u8 __iomem *)addr = val;
 }
 
-static __always_inline __unused void
-__raw_writew(u16 val, volatile void __iomem *addr)
+static __always_inline __unused void __raw_writew(u16 val, volatile void __iomem *addr)
 {
-	*(volatile u16 __iomem *)addr = val;
+    *(volatile u16 __iomem *)addr = val;
 }
 
-static __always_inline __unused void
-__raw_writel(u32 val, volatile void __iomem *addr)
+static __always_inline __unused void __raw_writel(u32 val, volatile void __iomem *addr)
 {
-	*(volatile u32 __iomem *)addr = val;
+    *(volatile u32 __iomem *)addr = val;
 }
 
-static __always_inline __unused void
-__raw_writeq(u64 val, volatile void __iomem *addr)
+static __always_inline __unused void __raw_writeq(u64 val, volatile void __iomem *addr)
 {
-	*(volatile u64 __iomem *)addr = val;
+    *(volatile u64 __iomem *)addr = val;
 }
 
 /* [LNX] arch/arm64/include/asm/io.h:54-98 */
-static __always_inline __unused u8
-__raw_readb(const volatile void __iomem *addr)
+static __always_inline __unused u8 __raw_readb(const volatile void __iomem *addr)
 {
-	return *(const volatile u8 __iomem *)addr;
+    return *(const volatile u8 __iomem *)addr;
 }
 
-static __always_inline __unused u16
-__raw_readw(const volatile void __iomem *addr)
+static __always_inline __unused u16 __raw_readw(const volatile void __iomem *addr)
 {
-	return *(const volatile u16 __iomem *)addr;
+    return *(const volatile u16 __iomem *)addr;
 }
 
-static __always_inline __unused u32
-__raw_readl(const volatile void __iomem *addr)
+static __always_inline __unused u32 __raw_readl(const volatile void __iomem *addr)
 {
-	return *(const volatile u32 __iomem *)addr;
+    return *(const volatile u32 __iomem *)addr;
 }
 
-static __always_inline __unused u64
-__raw_readq(const volatile void __iomem *addr)
+static __always_inline __unused u64 __raw_readq(const volatile void __iomem *addr)
 {
-	return *(const volatile u64 __iomem *)addr;
+    return *(const volatile u64 __iomem *)addr;
 }
 
 /*
@@ -89,35 +81,32 @@ __raw_readq(const volatile void __iomem *addr)
  * are the identity, so the raw volatile access (asm/io.h above) is the whole effect
  * - stated rather than hidden, so a big-endian port would add the swap here.
  */
-static __always_inline __unused u32
-readl(const volatile void __iomem *addr)
+static __always_inline __unused u32 readl(const volatile void __iomem *addr)
 {
-	u32 v = __raw_readl(addr);
+    u32 v = __raw_readl(addr);
 
-	/* __io_ar(): a read that follows this one must not be reordered before
+    /* __io_ar(): a read that follows this one must not be reordered before
 	 * it - the doorbell/status handshake depends on it */
-	dma_rmb();
-	return v;
+    dma_rmb();
+    return v;
 }
 
-static __always_inline __unused void
-writeb(u8 value, volatile void __iomem *addr)
+static __always_inline __unused void writeb(u8 value, volatile void __iomem *addr)
 {
-	/* __io_bw(): orders prior memory writes (the descriptor ring) before
+    /* __io_bw(): orders prior memory writes (the descriptor ring) before
 	 * this device write.  Without it the device can fetch a descriptor that
 	 * the writes behind it have not made visible - the transmit doorbell
 	 * (HBUS_TARG_WRPTR) is the one that matters: the ring fills, the
 	 * firmware never sees the new entries, and no transmit status ever
 	 * comes back. */
-	dma_wmb();
-	__raw_writeb(value, addr);
+    dma_wmb();
+    __raw_writeb(value, addr);
 }
 
-static __always_inline __unused void
-writel(u32 value, volatile void __iomem *addr)
+static __always_inline __unused void writel(u32 value, volatile void __iomem *addr)
 {
-	dma_wmb();
-	__raw_writel(value, addr);
+    dma_wmb();
+    __raw_writel(value, addr);
 }
 
 #endif /* _LINUXKPI_ASM_IO_H_ */

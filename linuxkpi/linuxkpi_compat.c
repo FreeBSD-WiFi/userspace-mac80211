@@ -56,7 +56,7 @@
  */
 unsigned long round_jiffies(unsigned long j)
 {
-	return j;
+    return j;
 }
 
 /*
@@ -66,19 +66,18 @@ unsigned long round_jiffies(unsigned long j)
  */
 struct timespec64 ns_to_timespec64(s64 nsec)
 {
-	struct timespec64 ts = { 0, 0 };
-	u32 rem;
+    struct timespec64 ts = { 0, 0 };
+    u32 rem;
 
-	if (nsec > 0) {
-		ts.tv_sec = (time64_t)div_u64_rem((u64)nsec, (u32)NSEC_PER_SEC, &rem);
-		ts.tv_nsec = (long)rem;
-	} else if (nsec < 0) {
-		ts.tv_sec = -(time64_t)div_u64_rem((u64)(-nsec - 1),
-		    (u32)NSEC_PER_SEC, &rem) - 1;
-		ts.tv_nsec = (long)((u32)NSEC_PER_SEC - rem - 1);
-	}
+    if (nsec > 0) {
+        ts.tv_sec = (time64_t)div_u64_rem((u64)nsec, (u32)NSEC_PER_SEC, &rem);
+        ts.tv_nsec = (long)rem;
+    } else if (nsec < 0) {
+        ts.tv_sec = -(time64_t)div_u64_rem((u64)(-nsec - 1), (u32)NSEC_PER_SEC, &rem) - 1;
+        ts.tv_nsec = (long)((u32)NSEC_PER_SEC - rem - 1);
+    }
 
-	return ts;
+    return ts;
 }
 
 /* ------------------------------------------------------------------ */
@@ -90,10 +89,9 @@ struct timespec64 ns_to_timespec64(s64 nsec)
  * the inline search (carried in linux/bsearch.h). The comparator and the walk are
  * the interface's; nothing here is platform-specific.
  */
-void *bsearch(const void *key, const void *base, size_t num, size_t size,
-	      cmp_func_t cmp)
+void *bsearch(const void *key, const void *base, size_t num, size_t size, cmp_func_t cmp)
 {
-	return __inline_bsearch(key, base, num, size, cmp);
+    return __inline_bsearch(key, base, num, size, cmp);
 }
 
 /*
@@ -107,16 +105,16 @@ void *bsearch(const void *key, const void *base, size_t num, size_t size,
  */
 u32 crc32_le(u32 crc, const void *p, size_t len)
 {
-	const u8 *q = (const u8 *)p;
+    const u8 *q = (const u8 *)p;
 
-	while (len--) {
-		int i;
+    while (len--) {
+        int i;
 
-		crc ^= *q++;
-		for (i = 0; i < 8; i++)
-			crc = (crc >> 1) ^ (0xedb88320u & (u32)-(int)(crc & 1u));
-	}
-	return crc;
+        crc ^= *q++;
+        for (i = 0; i < 8; i++)
+            crc = (crc >> 1) ^ (0xedb88320u & (u32) - (int)(crc & 1u));
+    }
+    return crc;
 }
 
 /*
@@ -127,28 +125,28 @@ u32 crc32_le(u32 crc, const void *p, size_t len)
  */
 static int lkpi_vscnprintf(char *buf, size_t size, const char *fmt, va_list args)
 {
-	int i;
+    int i;
 
-	if (size == 0)
-		return 0;
+    if (size == 0)
+        return 0;
 
-	i = vsnprintf(buf, size, fmt, args);
-	if ((size_t)i < size)
-		return i;
+    i = vsnprintf(buf, size, fmt, args);
+    if ((size_t)i < size)
+        return i;
 
-	return (int)(size - 1);
+    return (int)(size - 1);
 }
 
 int scnprintf(char *buf, size_t size, const char *fmt, ...)
 {
-	va_list args;
-	int i;
+    va_list args;
+    int i;
 
-	va_start(args, fmt);
-	i = lkpi_vscnprintf(buf, size, fmt, args);
-	va_end(args);
+    va_start(args, fmt);
+    i = lkpi_vscnprintf(buf, size, fmt, args);
+    va_end(args);
 
-	return i;
+    return i;
 }
 
 /*
@@ -158,23 +156,23 @@ int scnprintf(char *buf, size_t size, const char *fmt, ...)
  */
 char *kasprintf(gfp_t gfp, const char *fmt, ...)
 {
-	va_list args, args2;
-	char *buf;
-	int len;
+    va_list args, args2;
+    char *buf;
+    int len;
 
-	va_start(args, fmt);
-	va_copy(args2, args);
-	len = vsnprintf(NULL, 0, fmt, args);
-	va_end(args);
-	if (len < 0) {
-		va_end(args2);
-		return NULL;
-	}
-	buf = kmalloc((size_t)len + 1u, gfp);
-	if (buf != NULL)
-		(void)vsnprintf(buf, (size_t)len + 1u, fmt, args2);
-	va_end(args2);
-	return buf;
+    va_start(args, fmt);
+    va_copy(args2, args);
+    len = vsnprintf(NULL, 0, fmt, args);
+    va_end(args);
+    if (len < 0) {
+        va_end(args2);
+        return NULL;
+    }
+    buf = kmalloc((size_t)len + 1u, gfp);
+    if (buf != NULL)
+        (void)vsnprintf(buf, (size_t)len + 1u, fmt, args2);
+    va_end(args2);
+    return buf;
 }
 
 /*
@@ -185,16 +183,16 @@ char *kasprintf(gfp_t gfp, const char *fmt, ...)
  */
 int sysfs_emit(char *buf, const char *fmt, ...)
 {
-	va_list args;
-	int i;
+    va_list args;
+    int i;
 
-	if (buf == NULL || fmt == NULL)
-		return 0;
-	va_start(args, fmt);
-	i = lkpi_vscnprintf(buf, PAGE_SIZE, fmt, args);
-	va_end(args);
+    if (buf == NULL || fmt == NULL)
+        return 0;
+    va_start(args, fmt);
+    i = lkpi_vscnprintf(buf, PAGE_SIZE, fmt, args);
+    va_end(args);
 
-	return i;
+    return i;
 }
 
 /*
@@ -216,19 +214,19 @@ int sysfs_emit(char *buf, const char *fmt, ...)
 #if defined(__SIZEOF_INT128__) && !defined(__FreeBSD__)
 u64 mul_u64_add_u64_div_u64(u64 a, u64 b, u64 c, u64 d)
 {
-	unsigned __int128 prod = (unsigned __int128)a * b + c;
-	unsigned __int128 q;
+    unsigned __int128 prod = (unsigned __int128)a * b + c;
+    unsigned __int128 q;
 
-	if (d == 0)
-		return ~0ULL;
+    if (d == 0)
+        return ~0ULL;
 
-	q = prod / d;
-	if (q > (unsigned __int128)~0ULL)
-		return ~0ULL;
+    q = prod / d;
+    if (q > (unsigned __int128)~0ULL)
+        return ~0ULL;
 
-	return (u64)q;
+    return (u64)q;
 }
-#else /* without the 128-bit form: portable limb fallback */
+#else  /* without the 128-bit form: portable limb fallback */
 /*
  * The 128-bit sum a * b + c in 32-bit limbs: p0 = a0*b0 sits at bit 0, p1 = a0*b1
  * and p2 = a1*b0 at bit 32, p3 = a1*b1 at bit 64. The middle pair is added first;
@@ -240,58 +238,58 @@ u64 mul_u64_add_u64_div_u64(u64 a, u64 b, u64 c, u64 d)
  */
 static int lkpi_mul_u64_add_u64(u64 a, u64 b, u64 c, u64 *hi, u64 *lo)
 {
-	u32 a0 = (u32)a, a1 = (u32)(a >> 32);
-	u32 b0 = (u32)b, b1 = (u32)(b >> 32);
-	u64 p0 = (u64)a0 * b0;
-	u64 p1 = (u64)a0 * b1;
-	u64 p2 = (u64)a1 * b0;
-	u64 p3 = (u64)a1 * b1;
-	u64 mid = p1 + p2;
-	u64 h, low, carry;
+    u32 a0 = (u32)a, a1 = (u32)(a >> 32);
+    u32 b0 = (u32)b, b1 = (u32)(b >> 32);
+    u64 p0 = (u64)a0 * b0;
+    u64 p1 = (u64)a0 * b1;
+    u64 p2 = (u64)a1 * b0;
+    u64 p3 = (u64)a1 * b1;
+    u64 mid = p1 + p2;
+    u64 h, low, carry;
 
-	h = p3 + (mid >> 32) + ((u64)(mid < p1) << 32);
-	low = p0 + ((mid & 0xffffffffULL) << 32);
-	carry = (low < p0);
-	*lo = low + c;
-	carry += (*lo < low);
-	*hi = h + carry;
+    h = p3 + (mid >> 32) + ((u64)(mid < p1) << 32);
+    low = p0 + ((mid & 0xffffffffULL) << 32);
+    carry = (low < p0);
+    *lo = low + c;
+    carry += (*lo < low);
+    *hi = h + carry;
 
-	return *hi < h;
+    return *hi < h;
 }
 
 u64 mul_u64_add_u64_div_u64(u64 a, u64 b, u64 c, u64 d)
 {
-	u64 hi, lo, r, q = 0;
-	int i;
+    u64 hi, lo, r, q = 0;
+    int i;
 
-	if (d == 0)
-		return ~0ULL;
-	if (lkpi_mul_u64_add_u64(a, b, c, &hi, &lo))
-		return ~0ULL;
-	if (hi >= d)		/* the quotient would not fit a u64 */
-		return ~0ULL;
+    if (d == 0)
+        return ~0ULL;
+    if (lkpi_mul_u64_add_u64(a, b, c, &hi, &lo))
+        return ~0ULL;
+    if (hi >= d) /* the quotient would not fit a u64 */
+        return ~0ULL;
 
-	/*
+    /*
 	 * Restoring long division of hi:lo by d, one quotient bit at a time from the
 	 * most significant. hi < d keeps the remainder in range; the doubled remainder
 	 * needs a 65th bit only when it was already >= 2^63, and then it is larger than
 	 * d, so the subtract is taken unconditionally - the wrapped u64 low half of
 	 * (2^64 + t - d) is the true remainder (which is < d < 2^64).
 	 */
-	r = hi;
-	for (i = 63; i >= 0; i--) {
-		u64 t = (r << 1) | ((lo >> i) & 1ULL);
+    r = hi;
+    for (i = 63; i >= 0; i--) {
+        u64 t = (r << 1) | ((lo >> i) & 1ULL);
 
-		if ((r >> 63) || t >= d) {
-			r = t - d;	/* modulo 2^64 is the true value here */
-			q = (q << 1) | 1ULL;
-		} else {
-			r = t;
-			q <<= 1;
-		}
-	}
+        if ((r >> 63) || t >= d) {
+            r = t - d; /* modulo 2^64 is the true value here */
+            q = (q << 1) | 1ULL;
+        } else {
+            r = t;
+            q <<= 1;
+        }
+    }
 
-	return q;
+    return q;
 }
 #endif /* __SIZEOF_INT128__ */
 /* LKPI_MULDIV_END */
@@ -309,24 +307,24 @@ u64 mul_u64_add_u64_div_u64(u64 a, u64 b, u64 c, u64 d)
  * jiffies. It is not a per-call-site state machine: the interface's net_ratelimit()
  * has one global state, which is what this mirrors.
  */
-#define LKPI_RATELIMIT_INTERVAL	(5 * HZ)	/* [LNX] DEFAULT_RATELIMIT_INTERVAL */
-#define LKPI_RATELIMIT_BURST	10		/* [LNX] DEFAULT_RATELIMIT_BURST */
+#define LKPI_RATELIMIT_INTERVAL (5 * HZ) /* [LNX] DEFAULT_RATELIMIT_INTERVAL */
+#define LKPI_RATELIMIT_BURST    10       /* [LNX] DEFAULT_RATELIMIT_BURST */
 
 int net_ratelimit(void)
 {
-	static unsigned long window_start;
-	static int budget = LKPI_RATELIMIT_BURST;
-	unsigned long now = jiffies;
+    static unsigned long window_start;
+    static int budget = LKPI_RATELIMIT_BURST;
+    unsigned long now = jiffies;
 
-	if (time_after(now, window_start + LKPI_RATELIMIT_INTERVAL)) {
-		window_start = now;
-		budget = LKPI_RATELIMIT_BURST;
-	}
-	if (budget > 0) {
-		budget--;
-		return 1;
-	}
-	return 0;
+    if (time_after(now, window_start + LKPI_RATELIMIT_INTERVAL)) {
+        window_start = now;
+        budget = LKPI_RATELIMIT_BURST;
+    }
+    if (budget > 0) {
+        budget--;
+        return 1;
+    }
+    return 0;
 }
 
 /*
@@ -341,12 +339,12 @@ static struct mutex lkpi_rtnl_mutex;
 
 void rtnl_lock(void)
 {
-	lkpi_mutex_lock(&lkpi_rtnl_mutex);
+    lkpi_mutex_lock(&lkpi_rtnl_mutex);
 }
 
 void rtnl_unlock(void)
 {
-	lkpi_mutex_unlock(&lkpi_rtnl_mutex);
+    lkpi_mutex_unlock(&lkpi_rtnl_mutex);
 }
 
 /*
@@ -359,8 +357,8 @@ void rtnl_unlock(void)
  */
 int lockdep_is_held(const void *l)
 {
-	(void)l;
-	return 1;
+    (void)l;
+    return 1;
 }
 
 /* ------------------------------------------------------------------ */
@@ -376,13 +374,12 @@ int lockdep_is_held(const void *l)
  * link; the driver's one call site (a PCIe link-state change notification) is a
  * courtesy to userspace and carries no driver-visible result.
  */
-int kobject_uevent_env(struct kobject *kobj, enum kobject_action action,
-		       char *envp[])
+int kobject_uevent_env(struct kobject *kobj, enum kobject_action action, char *envp[])
 {
-	(void)kobj;
-	(void)action;
-	(void)envp;
-	return 0;
+    (void)kobj;
+    (void)action;
+    (void)envp;
+    return 0;
 }
 
 /*
@@ -393,10 +390,10 @@ int kobject_uevent_env(struct kobject *kobj, enum kobject_action action,
  */
 void synchronize_net(void)
 {
-	/* [LNX] net/core/dev.c: the interface waits for RCU readers and drains the
+    /* [LNX] net/core/dev.c: the interface waits for RCU readers and drains the
 	 * rtnl todo list.  This port's RTNL has no todo list; the RCU half is the
 	 * reader-count grace period (linuxkpi_core.c). */
-	lkpi_synchronize_rcu();
+    lkpi_synchronize_rcu();
 }
 
 /*
@@ -408,7 +405,7 @@ void synchronize_net(void)
  */
 void synchronize_irq(unsigned int irq)
 {
-	(void)irq;
+    (void)irq;
 }
 
 /* ------------------------------------------------------------------ */
@@ -426,26 +423,26 @@ void synchronize_irq(unsigned int irq)
  */
 void *krealloc(const void *p, size_t new_size, gfp_t flags)
 {
-	size_t old_size;
-	void *np;
+    size_t old_size;
+    void *np;
 
-	if (p == NULL)
-		return kmalloc(new_size, flags);
-	if (new_size == 0) {
-		kfree(p);
-		return NULL;
-	}
+    if (p == NULL)
+        return kmalloc(new_size, flags);
+    if (new_size == 0) {
+        kfree(p);
+        return NULL;
+    }
 
-	old_size = lkpi_kmem_size(p);
-	if (old_size >= new_size)
-		return (void *)(uintptr_t)p;
+    old_size = lkpi_kmem_size(p);
+    if (old_size >= new_size)
+        return (void *)(uintptr_t)p;
 
-	np = kmalloc(new_size, flags);
-	if (np == NULL)
-		return NULL;	/* the old block is left untouched, as the interface promises */
-	memcpy(np, p, old_size);
-	kfree(p);
-	return np;
+    np = kmalloc(new_size, flags);
+    if (np == NULL)
+        return NULL; /* the old block is left untouched, as the interface promises */
+    memcpy(np, p, old_size);
+    kfree(p);
+    return np;
 }
 
 /*
@@ -455,7 +452,7 @@ void *krealloc(const void *p, size_t new_size, gfp_t flags)
  */
 void kvfree(const void *addr)
 {
-	kfree(addr);
+    kfree(addr);
 }
 
 /*
@@ -465,7 +462,7 @@ void kvfree(const void *addr)
  */
 void *kvmemdup(const void *src, size_t len, gfp_t gfp)
 {
-	return kmemdup(src, len, gfp);
+    return kmemdup(src, len, gfp);
 }
 
 /*
@@ -477,15 +474,15 @@ void *kvmemdup(const void *src, size_t len, gfp_t gfp)
  */
 void kfree_sensitive(const void *objp)
 {
-	size_t n;
+    size_t n;
 
-	if (objp == NULL)
-		return;
+    if (objp == NULL)
+        return;
 
-	n = lkpi_kmem_size(objp);
-	if (n != 0)
-		memset((void *)(uintptr_t)objp, 0, n);
-	kfree(objp);
+    n = lkpi_kmem_size(objp);
+    if (n != 0)
+        memset((void *)(uintptr_t)objp, 0, n);
+    kfree(objp);
 }
 
 /* ---- the named object cache ---- */
@@ -500,45 +497,44 @@ void kfree_sensitive(const void *objp)
  * object has no per-object size record.
  */
 struct kmem_cache {
-	unsigned int	size;
-	const char	*name;
+    unsigned int size;
+    const char *name;
 };
 
-struct kmem_cache *kmem_cache_create(const char *name, unsigned int size,
-				     unsigned int align, slab_flags_t flags,
-				     void (*ctor)(void *))
+struct kmem_cache *kmem_cache_create(const char *name, unsigned int size, unsigned int align, slab_flags_t flags,
+                                     void (*ctor)(void *))
 {
-	struct kmem_cache *s;
+    struct kmem_cache *s;
 
-	(void)align;
-	(void)flags;
-	(void)ctor;
+    (void)align;
+    (void)flags;
+    (void)ctor;
 
-	s = kmalloc(sizeof(*s), GFP_KERNEL);
-	if (s == NULL)
-		return NULL;
-	s->size = size;
-	s->name = name;
-	return s;
+    s = kmalloc(sizeof(*s), GFP_KERNEL);
+    if (s == NULL)
+        return NULL;
+    s->size = size;
+    s->name = name;
+    return s;
 }
 
 void kmem_cache_destroy(struct kmem_cache *s)
 {
-	/* the interface tolerates a NULL cache (mm/slab_common.c:534) */
-	if (s == NULL)
-		return;
-	kfree(s);
+    /* the interface tolerates a NULL cache (mm/slab_common.c:534) */
+    if (s == NULL)
+        return;
+    kfree(s);
 }
 
 void *kmem_cache_alloc(struct kmem_cache *s, gfp_t flags)
 {
-	return lkpi_kmem_alloc(s->size, (int)flags, (flags & __GFP_ZERO) != 0);
+    return lkpi_kmem_alloc(s->size, (int)flags, (flags & __GFP_ZERO) != 0);
 }
 
 void kmem_cache_free(struct kmem_cache *s, void *objp)
 {
-	(void)s;
-	kfree(objp);
+    (void)s;
+    kfree(objp);
 }
 
 /* ---- the page family ---- */
@@ -576,21 +572,21 @@ void kmem_cache_free(struct kmem_cache *s, void *objp)
  * the DMA face's concern, not this one's.
  */
 struct lkpi_page_base {
-	uintptr_t	base;	/* the heap block the page was carved from */
-	uint32_t	refcnt;	/* the allocator's one plus one per get_page() */
-	uint32_t	order;	/* kept so put_page() can free the block it names */
+    uintptr_t base;  /* the heap block the page was carved from */
+    uint32_t refcnt; /* the allocator's one plus one per get_page() */
+    uint32_t order;  /* kept so put_page() can free the block it names */
 };
 
 struct page *alloc_pages(gfp_t gfp_mask, unsigned int order)
 {
-	size_t size = (size_t)PAGE_SIZE << order;
-	struct lkpi_page_base *hdr;
-	uint8_t *raw, *page;
-	uintptr_t aligned;
+    size_t size = (size_t)PAGE_SIZE << order;
+    struct lkpi_page_base *hdr;
+    uint8_t *raw, *page;
+    uintptr_t aligned;
 
-	raw = lkpi_kmem_alloc(size + PAGE_SIZE, (int)gfp_mask, false);
-	if (raw == NULL) {
-		/*
+    raw = lkpi_kmem_alloc(size + PAGE_SIZE, (int)gfp_mask, false);
+    if (raw == NULL) {
+        /*
 		 * The vendored receive path reports the refusal but not the
 		 * request: its order-carrying line is debug-gated and its
 		 * always-on line is not (third-party/iwlwifi/pcie/gen1_2/
@@ -599,40 +595,37 @@ struct page *alloc_pages(gfp_t gfp_mask, unsigned int order)
 		 * of zero says the caller's order was garbage, which is the
 		 * other defect the same line exposes.
 		 */
-		static bool said;
+        static bool said;
 
-		if (!said) {
-			said = true;
-			lkpi_printf(ULOG_ERROR_LEVEL,
-			    "lkpi: alloc_pages(order=%u) refused, %u bytes\n",
-			    order, (unsigned)size);
-		}
-		return NULL;
-	}
+        if (!said) {
+            said = true;
+            lkpi_printf(ULOG_ERROR_LEVEL, "lkpi: alloc_pages(order=%u) refused, %u bytes\n", order, (unsigned)size);
+        }
+        return NULL;
+    }
 
-	aligned = ((uintptr_t)raw + sizeof(*hdr) + PAGE_SIZE - 1u) &
-	    ~(uintptr_t)(PAGE_SIZE - 1u);
-	hdr = (struct lkpi_page_base *)(aligned - sizeof(*hdr));
-	hdr->base = (uintptr_t)raw;
-	hdr->refcnt = 1;
-	hdr->order = order;
-	page = (uint8_t *)aligned;
+    aligned = ((uintptr_t)raw + sizeof(*hdr) + PAGE_SIZE - 1u) & ~(uintptr_t)(PAGE_SIZE - 1u);
+    hdr = (struct lkpi_page_base *)(aligned - sizeof(*hdr));
+    hdr->base = (uintptr_t)raw;
+    hdr->refcnt = 1;
+    hdr->order = order;
+    page = (uint8_t *)aligned;
 
-	if ((gfp_mask & __GFP_ZERO) != 0)
-		memset(page, 0, size);
-	return (struct page *)page;
+    if ((gfp_mask & __GFP_ZERO) != 0)
+        memset(page, 0, size);
+    return (struct page *)page;
 }
 
 /* [LNX] include/linux/mm.h: the take on a page about to be handed to another
  * owner; the face's get_page() is this call. */
 void lkpi_page_get(struct page *page)
 {
-	struct lkpi_page_base *hdr;
+    struct lkpi_page_base *hdr;
 
-	if (page == NULL)
-		return;
-	hdr = (struct lkpi_page_base *)page - 1;
-	hdr->refcnt++;
+    if (page == NULL)
+        return;
+    hdr = (struct lkpi_page_base *)page - 1;
+    hdr->refcnt++;
 }
 
 /* [LNX] include/linux/mm.h: `put_page()` drops one reference and returns the
@@ -643,32 +636,30 @@ void lkpi_page_get(struct page *page)
  * best-effort, and the heap's own guard is the backstop. */
 void put_page(struct page *page)
 {
-	struct lkpi_page_base *hdr;
+    struct lkpi_page_base *hdr;
 
-	if (page == NULL)
-		return;
-	hdr = (struct lkpi_page_base *)page - 1;
-	if (hdr->refcnt == 0) {
-		static bool said;
+    if (page == NULL)
+        return;
+    hdr = (struct lkpi_page_base *)page - 1;
+    if (hdr->refcnt == 0) {
+        static bool said;
 
-		if (!said) {
-			said = true;
-			lkpi_printf(ULOG_INFO_LEVEL,
-			    "lkpi: release of a page with no references left refused (base=%p)\n",
-			    (void *)hdr->base);
-		}
-		return;
-	}
-	if (--hdr->refcnt != 0)
-		return;
-	lkpi_kmem_free((const void *)hdr->base);
+        if (!said) {
+            said = true;
+            lkpi_printf(ULOG_INFO_LEVEL, "lkpi: release of a page with no references left refused (base=%p)\n",
+                        (void *)hdr->base);
+        }
+        return;
+    }
+    if (--hdr->refcnt != 0)
+        return;
+    lkpi_kmem_free((const void *)hdr->base);
 }
 
 void __free_pages(struct page *page, unsigned int order)
 {
-
-	(void)order;		/* the record carries its own; see put_page() */
-	put_page(page);
+    (void)order; /* the record carries its own; see put_page() */
+    put_page(page);
 }
 
 /*
@@ -678,14 +669,12 @@ void __free_pages(struct page *page, unsigned int order)
  */
 void lkpi_spl_page_put(struct page *page)
 {
-
-	put_page(page);
+    put_page(page);
 }
 
 void free_pages(unsigned long addr, unsigned int order)
 {
-
-	__free_pages((struct page *)(uintptr_t)addr, order);
+    __free_pages((struct page *)(uintptr_t)addr, order);
 }
 
 /* page_address() is the accessor's inline in include/linux/mm.h, not a body here:

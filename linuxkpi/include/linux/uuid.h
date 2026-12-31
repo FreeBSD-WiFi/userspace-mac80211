@@ -21,33 +21,27 @@
 #include "../../linuxkpi_core.h"
 
 /* [LNX] include/linux/uuid.h:11-21 */
-#define	UUID_SIZE	16
+#define UUID_SIZE 16
 
 typedef struct {
-	__u8 b[UUID_SIZE];
+    __u8 b[UUID_SIZE];
 } guid_t;
 
 typedef struct {
-	__u8 b[UUID_SIZE];
+    __u8 b[UUID_SIZE];
 } uuid_t;
 
 /* [LNX] include/linux/uuid.h:23-28 */
-#define	GUID_INIT(a, b, c, d0, d1, d2, d3, d4, d5, d6, d7)		\
-((guid_t)								\
-{{ (a) & 0xff, ((a) >> 8) & 0xff, ((a) >> 16) & 0xff, ((a) >> 24) & 0xff, \
-   (b) & 0xff, ((b) >> 8) & 0xff,					\
-   (c) & 0xff, ((c) >> 8) & 0xff,					\
-   (d0), (d1), (d2), (d3), (d4), (d5), (d6), (d7) }})
+#define GUID_INIT(a, b, c, d0, d1, d2, d3, d4, d5, d6, d7)                                                             \
+    ((guid_t){ { (a) & 0xff, ((a) >> 8) & 0xff, ((a) >> 16) & 0xff, ((a) >> 24) & 0xff, (b) & 0xff, ((b) >> 8) & 0xff, \
+                 (c) & 0xff, ((c) >> 8) & 0xff, (d0), (d1), (d2), (d3), (d4), (d5), (d6), (d7) } })
 
 /* [LNX] include/linux/uuid.h:30-36 */
-#define	UUID_INIT(a, b, c, d0, d1, d2, d3, d4, d5, d6, d7)		\
-((uuid_t)								\
-{{ ((a) >> 24) & 0xff, ((a) >> 16) & 0xff, ((a) >> 8) & 0xff, (a) & 0xff, \
-   ((b) >> 8) & 0xff, (b) & 0xff,					\
-   ((c) >> 8) & 0xff, (c) & 0xff,					\
-   (d0), (d1), (d2), (d3), (d4), (d5), (d6), (d7) }})
+#define UUID_INIT(a, b, c, d0, d1, d2, d3, d4, d5, d6, d7)                                                             \
+    ((uuid_t){ { ((a) >> 24) & 0xff, ((a) >> 16) & 0xff, ((a) >> 8) & 0xff, (a) & 0xff, ((b) >> 8) & 0xff, (b) & 0xff, \
+                 ((c) >> 8) & 0xff, (c) & 0xff, (d0), (d1), (d2), (d3), (d4), (d5), (d6), (d7) } })
 
 /* [LNX] include/linux/uuid.h:41 */
-#define	UUID_STRING_LEN		36
+#define UUID_STRING_LEN 36
 
 #endif /* _LINUXKPI_LINUX_UUID_H_ */

@@ -25,10 +25,9 @@
 u32 crc32_le(u32 crc, const void *p, size_t len);
 
 /* [LNX] include/linux/crc32.h:34-37 */
-static __always_inline __unused u32
-crc32(u32 crc, const void *p, size_t len)
+static __always_inline __unused u32 crc32(u32 crc, const void *p, size_t len)
 {
-	return crc32_le(crc, p, len);
+    return crc32_le(crc, p, len);
 }
 
 /* [LNX] lib/crc32.c: the big-endian polynomial.  Declared only in this round;

@@ -44,7 +44,7 @@ static void (*lkpi_sink)(ulog_level_t level, const char *line);
 
 void lkpi_log_sink_register(void (*sink)(ulog_level_t level, const char *line))
 {
-	lkpi_sink = sink;
+    lkpi_sink = sink;
 }
 
 /*
@@ -64,21 +64,21 @@ static void (*lkpi_log_unlock)(void);
 
 void lkpi_log_guard_register(int (*trylock)(void), void (*unlock)(void))
 {
-	lkpi_log_trylock = trylock;
-	lkpi_log_unlock = unlock;
+    lkpi_log_trylock = trylock;
+    lkpi_log_unlock = unlock;
 }
 
 static int lkpi_log_guard_take(void)
 {
-	if (lkpi_log_trylock == NULL)
-		return 1;
-	return lkpi_log_trylock() ? 1 : 0;
+    if (lkpi_log_trylock == NULL)
+        return 1;
+    return lkpi_log_trylock() ? 1 : 0;
 }
 
 static void lkpi_log_guard_give(int taken)
 {
-	if (taken && lkpi_log_unlock != NULL)
-		lkpi_log_unlock();
+    if (taken && lkpi_log_unlock != NULL)
+        lkpi_log_unlock();
 }
 
 #ifdef CONFIG_LKPI_CENSUS
@@ -91,50 +91,42 @@ static void lkpi_log_guard_give(int taken)
  * by return address, mapped back to a symbol offline.
  */
 struct lkpi_core_census {
-	uint32_t	udelay_calls;
-	uint64_t	udelay_req_us;
-	struct lkpi_census_sites	udelay_where;
-	uint32_t	mdelay_calls;
-	uint64_t	mdelay_req_ms;
-	uint32_t	usleep_calls;
-	uint64_t	usleep_req_us;
-	struct lkpi_census_sites	usleep_where;
-	uint32_t	msleep_calls;
-	uint64_t	msleep_req_ms;
-	struct lkpi_census_sites	msleep_where;
-	uint32_t	printf_calls;
-	uint64_t	printf_bytes;
+    uint32_t udelay_calls;
+    uint64_t udelay_req_us;
+    struct lkpi_census_sites udelay_where;
+    uint32_t mdelay_calls;
+    uint64_t mdelay_req_ms;
+    uint32_t usleep_calls;
+    uint64_t usleep_req_us;
+    struct lkpi_census_sites usleep_where;
+    uint32_t msleep_calls;
+    uint64_t msleep_req_ms;
+    struct lkpi_census_sites msleep_where;
+    uint32_t printf_calls;
+    uint64_t printf_bytes;
 };
 
 static struct lkpi_core_census lkpi_core_census_state;
 
-void
-lkpi_core_census_reset(void)
+void lkpi_core_census_reset(void)
 {
-
-	(void)memset(&lkpi_core_census_state, 0, sizeof(lkpi_core_census_state));
+    (void)memset(&lkpi_core_census_state, 0, sizeof(lkpi_core_census_state));
 }
 
-void
-lkpi_core_census_print(void)
+void lkpi_core_census_print(void)
 {
-	struct lkpi_core_census *c = &lkpi_core_census_state;
+    struct lkpi_core_census *c = &lkpi_core_census_state;
 
-	lkpi_printf(ULOG_INFO_LEVEL, "perf census: D udelay n=%u req_us=%llu\n",
-	    c->udelay_calls, c->udelay_req_us);
-	lkpi_census_sites_print("perf census: D udelay_spent", &c->udelay_where);
-	lkpi_printf(ULOG_INFO_LEVEL, "perf census: D usleep n=%u req_us=%llu\n",
-	    c->usleep_calls, c->usleep_req_us);
-	lkpi_census_sites_print("perf census: D usleep_spent", &c->usleep_where);
-	lkpi_printf(ULOG_INFO_LEVEL, "perf census: D msleep n=%u req_ms=%llu\n",
-	    c->msleep_calls, c->msleep_req_ms);
-	lkpi_census_sites_print("perf census: D msleep_spent", &c->msleep_where);
-	lkpi_printf(ULOG_INFO_LEVEL, "perf census: D mdelay n=%u req_ms=%llu\n",
-	    c->mdelay_calls, c->mdelay_req_ms);
-	lkpi_printf(ULOG_INFO_LEVEL, "perf census: D log printf=%u bytes=%llu\n",
-	    c->printf_calls, c->printf_bytes);
+    lkpi_printf(ULOG_INFO_LEVEL, "perf census: D udelay n=%u req_us=%llu\n", c->udelay_calls, c->udelay_req_us);
+    lkpi_census_sites_print("perf census: D udelay_spent", &c->udelay_where);
+    lkpi_printf(ULOG_INFO_LEVEL, "perf census: D usleep n=%u req_us=%llu\n", c->usleep_calls, c->usleep_req_us);
+    lkpi_census_sites_print("perf census: D usleep_spent", &c->usleep_where);
+    lkpi_printf(ULOG_INFO_LEVEL, "perf census: D msleep n=%u req_ms=%llu\n", c->msleep_calls, c->msleep_req_ms);
+    lkpi_census_sites_print("perf census: D msleep_spent", &c->msleep_where);
+    lkpi_printf(ULOG_INFO_LEVEL, "perf census: D mdelay n=%u req_ms=%llu\n", c->mdelay_calls, c->mdelay_req_ms);
+    lkpi_printf(ULOG_INFO_LEVEL, "perf census: D log printf=%u bytes=%llu\n", c->printf_calls, c->printf_bytes);
 }
-#endif	/* CONFIG_LKPI_CENSUS */
+#endif /* CONFIG_LKPI_CENSUS */
 
 /*
  * ------------------------------------------------------------------ */
@@ -169,12 +161,12 @@ lkpi_core_census_print(void)
  * does not pad the wrapped string either).
  */
 
-#define	LKPI_VAF_MAX_DEPTH	4
+#define LKPI_VAF_MAX_DEPTH 4
 
 /* format classes the scan below reports */
-#define	LKPI_PV_NONE		0	/* no "%pV" at all: hand to the formatter */
-#define	LKPI_PV_ONLY		1	/* only "%pV": expand */
-#define	LKPI_PV_MIXED		2	/* "%pV" beside other conversions */
+#define LKPI_PV_NONE       0 /* no "%pV" at all: hand to the formatter */
+#define LKPI_PV_ONLY       1 /* only "%pV": expand */
+#define LKPI_PV_MIXED      2 /* "%pV" beside other conversions */
 
 /*
  * Classify a format string. LKPI_PV_ONLY means the format carries at least one
@@ -185,26 +177,26 @@ lkpi_core_census_print(void)
  */
 static int lkpi_pV_classify(const char *fmt)
 {
-	int has_wrapped = 0;
-	int has_other = 0;
+    int has_wrapped = 0;
+    int has_other = 0;
 
-	for (; *fmt != '\0'; fmt++) {
-		if (*fmt != '%')
-			continue;
-		if (fmt[1] == '%') {	/* a literal percent, not a conversion */
-			fmt++;
-			continue;
-		}
-		if (fmt[1] == 'p' && fmt[2] == 'V') {
-			has_wrapped = 1;
-			fmt += 2;
-		} else {
-			has_other = 1;
-		}
-	}
-	if (!has_wrapped)
-		return LKPI_PV_NONE;
-	return has_other ? LKPI_PV_MIXED : LKPI_PV_ONLY;
+    for (; *fmt != '\0'; fmt++) {
+        if (*fmt != '%')
+            continue;
+        if (fmt[1] == '%') { /* a literal percent, not a conversion */
+            fmt++;
+            continue;
+        }
+        if (fmt[1] == 'p' && fmt[2] == 'V') {
+            has_wrapped = 1;
+            fmt += 2;
+        } else {
+            has_other = 1;
+        }
+    }
+    if (!has_wrapped)
+        return LKPI_PV_NONE;
+    return has_other ? LKPI_PV_MIXED : LKPI_PV_ONLY;
 }
 
 /*
@@ -214,54 +206,51 @@ static int lkpi_pV_classify(const char *fmt)
  * run is terminated so that a literal tail - a range emitted after the last
  * conversion - leaves a printable string behind.
  */
-static size_t lkpi_lit_emit(char *buf, size_t size, size_t used,
-    const char *s, size_t n)
+static size_t lkpi_lit_emit(char *buf, size_t size, size_t used, const char *s, size_t n)
 {
-	size_t emitted = 0;
+    size_t emitted = 0;
 
-	while (n > 0) {
-		char c = *s++;
+    while (n > 0) {
+        char c = *s++;
 
-		n--;
-		if (c == '%' && n > 0 && *s == '%') {
-			s++;
-			n--;
-		}
-		if (used + emitted < size)
-			buf[used + emitted] = c;
-		emitted++;
-	}
-	if (used + emitted < size)
-		buf[used + emitted] = '\0';
-	return emitted;
+        n--;
+        if (c == '%' && n > 0 && *s == '%') {
+            s++;
+            n--;
+        }
+        if (used + emitted < size)
+            buf[used + emitted] = c;
+        emitted++;
+    }
+    if (used + emitted < size)
+        buf[used + emitted] = '\0';
+    return emitted;
 }
 
 /* the one-time note a mixed format earns (see the class comment above) */
 static void lkpi_pV_note(const char *fmt)
 {
-	static int said;
-	char line[192];
+    static int said;
+    char line[192];
 
-	if (said || lkpi_sink == NULL)
-		return;
-	said = 1;
-	snprintf(line, sizeof(line),
-	    "printk: \"%%pV\" not expanded (unsupported format shape): %s",
-	    fmt != NULL ? fmt : "(null)");
-	lkpi_sink(ULOG_WARNING_LEVEL, line);
+    if (said || lkpi_sink == NULL)
+        return;
+    said = 1;
+    snprintf(line, sizeof(line), "printk: \"%%pV\" not expanded (unsupported format shape): %s",
+             fmt != NULL ? fmt : "(null)");
+    lkpi_sink(ULOG_WARNING_LEVEL, line);
 }
 
-static int lkpi_vformat(char *buf, size_t size, const char *fmt, va_list ap,
-    unsigned depth)
+static int lkpi_vformat(char *buf, size_t size, const char *fmt, va_list ap, unsigned depth)
 {
-	size_t used = 0;
-	const char *seg = fmt;
-	int cls;
+    size_t used = 0;
+    const char *seg = fmt;
+    int cls;
 
-	if (fmt == NULL)
-		return 0;
+    if (fmt == NULL)
+        return 0;
 
-	/*
+    /*
 	 * The one producer with a conversion before the wrapped one: the debug
 	 * path writes the function's own name there
 	 * (wireless-drivers/iwlwifi/iwl-debug.c: __iwl_dbg's "%s %pV", whose first
@@ -270,76 +259,68 @@ static int lkpi_vformat(char *buf, size_t size, const char *fmt, va_list ap,
 	 * formatter's own consumption, which would restart the list - and the
 	 * rest is classified and expanded as usual.
 	 */
-	if (fmt[0] == '%' && fmt[1] == 's') {
-		const char *prefix = va_arg(ap, const char *);
-		int n = snprintf(buf, size, "%s",
-		    prefix != NULL ? prefix : "(null)");
+    if (fmt[0] == '%' && fmt[1] == 's') {
+        const char *prefix = va_arg(ap, const char *);
+        int n = snprintf(buf, size, "%s", prefix != NULL ? prefix : "(null)");
 
-		if (n < 0)
-			return 0;
-		used += (size_t)n;
-		fmt += 2;
-		seg = fmt;
-	}
+        if (n < 0)
+            return 0;
+        used += (size_t)n;
+        fmt += 2;
+        seg = fmt;
+    }
 
-	cls = lkpi_pV_classify(fmt);
-	if (cls == LKPI_PV_NONE)
-		return (int)used + vsnprintf(used < size ? buf + used : buf,
-		    used < size ? size - used : 0, fmt, ap);
-	if (cls != LKPI_PV_ONLY || depth > LKPI_VAF_MAX_DEPTH) {
-		lkpi_pV_note(fmt);
-		return (int)used + vsnprintf(used < size ? buf + used : buf,
-		    used < size ? size - used : 0, fmt, ap);
-	}
+    cls = lkpi_pV_classify(fmt);
+    if (cls == LKPI_PV_NONE)
+        return (int)used + vsnprintf(used < size ? buf + used : buf, used < size ? size - used : 0, fmt, ap);
+    if (cls != LKPI_PV_ONLY || depth > LKPI_VAF_MAX_DEPTH) {
+        lkpi_pV_note(fmt);
+        return (int)used + vsnprintf(used < size ? buf + used : buf, used < size ? size - used : 0, fmt, ap);
+    }
 
-	for (;;) {
-		const char *hit;
+    for (;;) {
+        const char *hit;
 
-		/* the next wrapped conversion in the rest of the format */
-		for (hit = seg; *hit != '\0'; hit++) {
-			if (*hit != '%')
-				continue;
-			if (hit[1] == '%') {	/* a literal percent */
-				hit++;
-				continue;
-			}
-			break;	/* the conversion: the scan above proved it is "%pV" */
-		}
-		if (*hit == '\0') {
-			used += lkpi_lit_emit(buf, size, used, seg,
-			    strlen(seg));
-			return (int)used;
-		}
+        /* the next wrapped conversion in the rest of the format */
+        for (hit = seg; *hit != '\0'; hit++) {
+            if (*hit != '%')
+                continue;
+            if (hit[1] == '%') { /* a literal percent */
+                hit++;
+                continue;
+            }
+            break; /* the conversion: the scan above proved it is "%pV" */
+        }
+        if (*hit == '\0') {
+            used += lkpi_lit_emit(buf, size, used, seg, strlen(seg));
+            return (int)used;
+        }
 
-		/* the literal run before it */
-		used += lkpi_lit_emit(buf, size, used, seg,
-		    (size_t)(hit - seg));
+        /* the literal run before it */
+        used += lkpi_lit_emit(buf, size, used, seg, (size_t)(hit - seg));
 
-		/* its argument: a wrapped format, formatted with its own list
+        /* its argument: a wrapped format, formatted with its own list
 		 * (va_copy, as the kernel's va_format() does - the caller keeps
 		 * using its va_format after the log call) */
-		{
-			struct va_format *vaf = va_arg(ap, struct va_format *);
-			va_list inner;
-			int n;
+        {
+            struct va_format *vaf = va_arg(ap, struct va_format *);
+            va_list inner;
+            int n;
 
-			if (vaf == NULL || vaf->fmt == NULL) {
-				/* nothing to expand: leave a printable string */
-				if (used < size)
-					buf[used] = '\0';
-				return (int)used;
-			}
-			va_copy(inner, *vaf->va);
-			n = lkpi_vformat(
-			    used < size ? buf + used : buf,
-			    used < size ? size - used : 0,
-			    vaf->fmt, inner, depth + 1);
-			va_end(inner);
-			if (n > 0)
-				used += (size_t)n;
-		}
-		seg = hit + 3;	/* past the "%pV" */
-	}
+            if (vaf == NULL || vaf->fmt == NULL) {
+                /* nothing to expand: leave a printable string */
+                if (used < size)
+                    buf[used] = '\0';
+                return (int)used;
+            }
+            va_copy(inner, *vaf->va);
+            n = lkpi_vformat(used < size ? buf + used : buf, used < size ? size - used : 0, vaf->fmt, inner, depth + 1);
+            va_end(inner);
+            if (n > 0)
+                used += (size_t)n;
+        }
+        seg = hit + 3; /* past the "%pV" */
+    }
 }
 
 /*
@@ -350,26 +331,26 @@ static int lkpi_vformat(char *buf, size_t size, const char *fmt, va_list ap,
  */
 static int lkpi_vlog(ulog_level_t level, const char *fmt, va_list ap)
 {
-	char line[256];
-	int n;
-	int guarded;
+    char line[256];
+    int n;
+    int guarded;
 
-	if (lkpi_sink == NULL)
-		return 0;
+    if (lkpi_sink == NULL)
+        return 0;
 
-	guarded = lkpi_log_guard_take();
-	if (!guarded)
-		return 0;
+    guarded = lkpi_log_guard_take();
+    if (!guarded)
+        return 0;
 
-	n = lkpi_vformat(line, sizeof(line), fmt, ap, 0);
+    n = lkpi_vformat(line, sizeof(line), fmt, ap, 0);
 #ifdef CONFIG_LKPI_CENSUS
-	lkpi_core_census_state.printf_calls++;
-	if (n > 0)
-		lkpi_core_census_state.printf_bytes += (uint64_t)n;
+    lkpi_core_census_state.printf_calls++;
+    if (n > 0)
+        lkpi_core_census_state.printf_bytes += (uint64_t)n;
 #endif
-	lkpi_sink(level, line);
-	lkpi_log_guard_give(guarded);
-	return n;
+    lkpi_sink(level, line);
+    lkpi_log_guard_give(guarded);
+    return n;
 }
 
 #ifdef CONFIG_LKPI_MEMCMP_TRACE
@@ -378,95 +359,91 @@ static int lkpi_vlog(ulog_level_t level, const char *fmt, va_list ap)
  * not its caller's caller; a message storm that pays a sink filter per line is
  * named by the return address of the formatting call itself.
  */
-#define LKPI_PRINTF_SITES	8u
+#define LKPI_PRINTF_SITES 8u
 
 static struct lkpi_printf_site lkpi_printf_sites[LKPI_PRINTF_SITES];
 static unsigned long lkpi_printf_calls;
 
-void
-lkpi_printf_trace_reset(void)
+void lkpi_printf_trace_reset(void)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0u; i < LKPI_PRINTF_SITES; i++) {
-		lkpi_printf_sites[i].ra = NULL;
-		lkpi_printf_sites[i].calls = 0u;
-	}
-	lkpi_printf_calls = 0u;
+    for (i = 0u; i < LKPI_PRINTF_SITES; i++) {
+        lkpi_printf_sites[i].ra = NULL;
+        lkpi_printf_sites[i].calls = 0u;
+    }
+    lkpi_printf_calls = 0u;
 }
 
-unsigned int
-lkpi_printf_trace_get(struct lkpi_printf_site *out, unsigned int max,
-    unsigned long *calls)
+unsigned int lkpi_printf_trace_get(struct lkpi_printf_site *out, unsigned int max, unsigned long *calls)
 {
-	unsigned int i;
+    unsigned int i;
 
-	*calls = lkpi_printf_calls;
-	for (i = 0u; i < LKPI_PRINTF_SITES && i < max; i++)
-		out[i] = lkpi_printf_sites[i];
-	return i;
+    *calls = lkpi_printf_calls;
+    for (i = 0u; i < LKPI_PRINTF_SITES && i < max; i++)
+        out[i] = lkpi_printf_sites[i];
+    return i;
 }
 
-static void
-lkpi_printf_trace_note(void *ra)
+static void lkpi_printf_trace_note(void *ra)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0u; i < LKPI_PRINTF_SITES; i++) {
-		if (lkpi_printf_sites[i].ra == ra) {
-			lkpi_printf_sites[i].calls++;
-			break;
-		}
-		if (lkpi_printf_sites[i].ra == NULL) {
-			lkpi_printf_sites[i].ra = ra;
-			lkpi_printf_sites[i].calls = 1u;
-			break;
-		}
-	}
-	lkpi_printf_calls++;
+    for (i = 0u; i < LKPI_PRINTF_SITES; i++) {
+        if (lkpi_printf_sites[i].ra == ra) {
+            lkpi_printf_sites[i].calls++;
+            break;
+        }
+        if (lkpi_printf_sites[i].ra == NULL) {
+            lkpi_printf_sites[i].ra = ra;
+            lkpi_printf_sites[i].calls = 1u;
+            break;
+        }
+    }
+    lkpi_printf_calls++;
 }
 #endif
 
 int lkpi_printf(ulog_level_t level, const char *fmt, ...)
 {
-	va_list ap;
-	int n;
+    va_list ap;
+    int n;
 
 #ifdef CONFIG_LKPI_MEMCMP_TRACE
-	lkpi_printf_trace_note(__builtin_return_address(0));
+    lkpi_printf_trace_note(__builtin_return_address(0));
 #endif
-	va_start(ap, fmt);
-	n = lkpi_vlog(level, fmt, ap);
-	va_end(ap);
-	return n;
+    va_start(ap, fmt);
+    n = lkpi_vlog(level, fmt, ap);
+    va_end(ap);
+    return n;
 }
 
 void lkpi_dev_printk(struct device *dev, ulog_level_t level, const char *fmt, ...)
 {
-	char line[256];
-	va_list ap;
-	int n;
-	int guarded;
+    char line[256];
+    va_list ap;
+    int n;
+    int guarded;
 
-	if (lkpi_sink == NULL)
-		return;
+    if (lkpi_sink == NULL)
+        return;
 
-	guarded = lkpi_log_guard_take();
-	if (!guarded)
-		return;
+    guarded = lkpi_log_guard_take();
+    if (!guarded)
+        return;
 
-	n = snprintf(line, sizeof(line), "%s: ", dev_name(dev));
-	if (n < 0) {
-		lkpi_log_guard_give(guarded);
-		return;
-	}
+    n = snprintf(line, sizeof(line), "%s: ", dev_name(dev));
+    if (n < 0) {
+        lkpi_log_guard_give(guarded);
+        return;
+    }
 
-	va_start(ap, fmt);
-	(void)lkpi_vformat(line + n, sizeof(line) - (size_t)n, fmt, ap, 0);
-	va_end(ap);
+    va_start(ap, fmt);
+    (void)lkpi_vformat(line + n, sizeof(line) - (size_t)n, fmt, ap, 0);
+    va_end(ap);
 
-	lkpi_sink(level, line);
-	lkpi_log_guard_give(guarded);
+    lkpi_sink(level, line);
+    lkpi_log_guard_give(guarded);
 }
 
 /*
@@ -477,9 +454,8 @@ void lkpi_dev_printk(struct device *dev, ulog_level_t level, const char *fmt, ..
  */
 void lkpi_fatal(const char *what)
 {
-	lkpi_printf(ULOG_CRITICAL_LEVEL, "lkpi: fatal: %s\n",
-	    what != NULL ? what : "(unspecified)");
-	abort();
+    lkpi_printf(ULOG_CRITICAL_LEVEL, "lkpi: fatal: %s\n", what != NULL ? what : "(unspecified)");
+    abort();
 }
 
 /* ------------------------------------------------------------------ */
@@ -497,53 +473,53 @@ void lkpi_fatal(const char *what)
  */
 unsigned long simple_strtoul(const char *cp, char **endp, unsigned int base)
 {
-	unsigned long result = 0UL;
+    unsigned long result = 0UL;
 
-	if (cp == NULL) {
-		if (endp != NULL) {
-			*endp = NULL;
-		}
-		return 0UL;
-	}
+    if (cp == NULL) {
+        if (endp != NULL) {
+            *endp = NULL;
+        }
+        return 0UL;
+    }
 
-	if (base == 0U) {
-		if (cp[0] == '0' && (cp[1] == 'x' || cp[1] == 'X')) {
-			base = 16U;
-			cp += 2;
-		} else if (cp[0] == '0') {
-			base = 8U;
-			cp += 1;
-		} else {
-			base = 10U;
-		}
-	} else if (base == 16U && cp[0] == '0' && (cp[1] == 'x' || cp[1] == 'X')) {
-		cp += 2;
-	}
+    if (base == 0U) {
+        if (cp[0] == '0' && (cp[1] == 'x' || cp[1] == 'X')) {
+            base = 16U;
+            cp += 2;
+        } else if (cp[0] == '0') {
+            base = 8U;
+            cp += 1;
+        } else {
+            base = 10U;
+        }
+    } else if (base == 16U && cp[0] == '0' && (cp[1] == 'x' || cp[1] == 'X')) {
+        cp += 2;
+    }
 
-	for (;; cp++) {
-		unsigned char c = (unsigned char)*cp;
-		unsigned long value;
+    for (;; cp++) {
+        unsigned char c = (unsigned char)*cp;
+        unsigned long value;
 
-		if (c >= '0' && c <= '9') {
-			value = (unsigned long)(c - '0');
-		} else if (c >= 'a' && c <= 'z') {
-			value = (unsigned long)(c - 'a') + 10UL;
-		} else if (c >= 'A' && c <= 'Z') {
-			value = (unsigned long)(c - 'A') + 10UL;
-		} else {
-			break;
-		}
-		if (value >= (unsigned long)base) {
-			break;
-		}
-		result = result * (unsigned long)base + value;
-	}
+        if (c >= '0' && c <= '9') {
+            value = (unsigned long)(c - '0');
+        } else if (c >= 'a' && c <= 'z') {
+            value = (unsigned long)(c - 'a') + 10UL;
+        } else if (c >= 'A' && c <= 'Z') {
+            value = (unsigned long)(c - 'A') + 10UL;
+        } else {
+            break;
+        }
+        if (value >= (unsigned long)base) {
+            break;
+        }
+        result = result * (unsigned long)base + value;
+    }
 
-	if (endp != NULL) {
-		*endp = (char *)cp;
-	}
+    if (endp != NULL) {
+        *endp = (char *)cp;
+    }
 
-	return result;
+    return result;
 }
 
 /*
@@ -556,16 +532,16 @@ unsigned long simple_strtoul(const char *cp, char **endp, unsigned int base)
  */
 void seq_printf(struct seq_file *m, const char *fmt, ...)
 {
-	char line[256];
-	va_list ap;
+    char line[256];
+    va_list ap;
 
-	(void)m;
+    (void)m;
 
-	va_start(ap, fmt);
-	(void)vsnprintf(line, sizeof(line), fmt, ap);
-	va_end(ap);
+    va_start(ap, fmt);
+    (void)vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
 
-	lkpi_printf(ULOG_INFO_LEVEL, "%s", line);
+    lkpi_printf(ULOG_INFO_LEVEL, "%s", line);
 }
 
 /* ------------------------------------------------------------------ */
@@ -578,51 +554,51 @@ void seq_printf(struct seq_file *m, const char *fmt, ...)
  * foreign or already-released pointer into a named refusal instead of heap corruption.
  */
 struct lkpi_mem_hdr {
-	uint32_t	magic;
-	uint32_t	size;
+    uint32_t magic;
+    uint32_t size;
 };
 
-#define	LKPI_MEM_MAGIC	0x49504b4cu	/* "LKPI" */
+#define LKPI_MEM_MAGIC 0x49504b4cu /* "LKPI" */
 
 void *lkpi_kmem_alloc(size_t size, int flags, bool zero)
 {
-	struct lkpi_mem_hdr *hdr;
-	void *p;
+    struct lkpi_mem_hdr *hdr;
+    void *p;
 
-	/* The flags select wait-or-fail upstream; this heap never waits, so they are
+    /* The flags select wait-or-fail upstream; this heap never waits, so they are
 	 * accepted and ignored rather than silently changing the size. */
-	(void)flags;
+    (void)flags;
 
-	if (size == 0)
-		return NULL;
+    if (size == 0)
+        return NULL;
 
-	hdr = lkpi_os_alloc(sizeof(*hdr) + size);
-	if (hdr == NULL)
-		return NULL;
+    hdr = lkpi_os_alloc(sizeof(*hdr) + size);
+    if (hdr == NULL)
+        return NULL;
 
-	hdr->magic = LKPI_MEM_MAGIC;
-	hdr->size = (uint32_t)size;
+    hdr->magic = LKPI_MEM_MAGIC;
+    hdr->size = (uint32_t)size;
 
-	p = (void *)(hdr + 1);
-	if (zero)
-		memset(p, 0, size);
-	return p;
+    p = (void *)(hdr + 1);
+    if (zero)
+        memset(p, 0, size);
+    return p;
 }
 
 void lkpi_kmem_free(const void *ptr)
 {
-	struct lkpi_mem_hdr *hdr;
+    struct lkpi_mem_hdr *hdr;
 
-	if (ptr == NULL)
-		return;
+    if (ptr == NULL)
+        return;
 
-	hdr = ((struct lkpi_mem_hdr *)ptr) - 1;
-	if (hdr->magic != LKPI_MEM_MAGIC) {
-		lkpi_printf(ULOG_INFO_LEVEL, "lkpi: free of a pointer this allocator never handed out\n");
-		return;
-	}
-	hdr->magic = 0;
-	lkpi_os_free(hdr);
+    hdr = ((struct lkpi_mem_hdr *)ptr) - 1;
+    if (hdr->magic != LKPI_MEM_MAGIC) {
+        lkpi_printf(ULOG_INFO_LEVEL, "lkpi: free of a pointer this allocator never handed out\n");
+        return;
+    }
+    hdr->magic = 0;
+    lkpi_os_free(hdr);
 }
 
 /*
@@ -635,15 +611,15 @@ void lkpi_kmem_free(const void *ptr)
  */
 size_t lkpi_kmem_size(const void *ptr)
 {
-	const struct lkpi_mem_hdr *hdr;
+    const struct lkpi_mem_hdr *hdr;
 
-	if (ptr == NULL)
-		return 0;
+    if (ptr == NULL)
+        return 0;
 
-	hdr = ((const struct lkpi_mem_hdr *)ptr) - 1;
-	if (hdr->magic != LKPI_MEM_MAGIC)
-		return 0;
-	return hdr->size;
+    hdr = ((const struct lkpi_mem_hdr *)ptr) - 1;
+    if (hdr->magic != LKPI_MEM_MAGIC)
+        return 0;
+    return hdr->size;
 }
 
 /* ------------------------------------------------------------------ */
@@ -669,17 +645,17 @@ volatile unsigned long jiffies;
  */
 __attribute__((retain)) void lkpi_tick_advance(void)
 {
-	jiffies = jiffies + 1ul;
+    jiffies = jiffies + 1ul;
 }
 
 unsigned long lkpi_jiffies(void)
 {
-	return jiffies;
+    return jiffies;
 }
 
 ktime_t lkpi_ktime_get(void)
 {
-	return (ktime_t)jiffies * 1000000LL;
+    return (ktime_t)jiffies * 1000000LL;
 }
 
 /*
@@ -691,75 +667,71 @@ ktime_t lkpi_ktime_get(void)
 void lkpi_udelay(unsigned int us)
 {
 #ifdef CONFIG_LKPI_CENSUS
-	uint64_t t0;
+    uint64_t t0;
 #endif
 
-	if (us == 0)
-		return;
+    if (us == 0)
+        return;
 #ifdef CONFIG_LKPI_CENSUS
-	t0 = lkpi_census_now_ns();
+    t0 = lkpi_census_now_ns();
 #endif
-	(void)lkpi_os_delay(1);
+    (void)lkpi_os_delay(1);
 #ifdef CONFIG_LKPI_CENSUS
-	lkpi_core_census_state.udelay_calls++;
-	lkpi_core_census_state.udelay_req_us += us;
-	lkpi_census_sites_add(&lkpi_core_census_state.udelay_where,
-	    __builtin_return_address(0), lkpi_census_now_ns() - t0);
+    lkpi_core_census_state.udelay_calls++;
+    lkpi_core_census_state.udelay_req_us += us;
+    lkpi_census_sites_add(&lkpi_core_census_state.udelay_where, __builtin_return_address(0), lkpi_census_now_ns() - t0);
 #endif
 }
 
 void lkpi_mdelay(unsigned int ms)
 {
-
-	if (ms == 0)
-		return;
-	(void)lkpi_os_delay(ms);
+    if (ms == 0)
+        return;
+    (void)lkpi_os_delay(ms);
 #ifdef CONFIG_LKPI_CENSUS
-	lkpi_core_census_state.mdelay_calls++;
-	lkpi_core_census_state.mdelay_req_ms += ms;
+    lkpi_core_census_state.mdelay_calls++;
+    lkpi_core_census_state.mdelay_req_ms += ms;
 #endif
 }
 
 void lkpi_usleep_range(unsigned int min_us, unsigned int max_us)
 {
-	unsigned int ms;
+    unsigned int ms;
 #ifdef CONFIG_LKPI_CENSUS
-	uint64_t t0;
+    uint64_t t0;
 #endif
 
-	(void)max_us;
-	if (min_us == 0)
-		return;
-	ms = (min_us + 999u) / 1000u;
+    (void)max_us;
+    if (min_us == 0)
+        return;
+    ms = (min_us + 999u) / 1000u;
 #ifdef CONFIG_LKPI_CENSUS
-	t0 = lkpi_census_now_ns();
+    t0 = lkpi_census_now_ns();
 #endif
-	(void)lkpi_os_delay(ms == 0 ? 1u : ms);
+    (void)lkpi_os_delay(ms == 0 ? 1u : ms);
 #ifdef CONFIG_LKPI_CENSUS
-	lkpi_core_census_state.usleep_calls++;
-	lkpi_core_census_state.usleep_req_us += min_us;
-	lkpi_census_sites_add(&lkpi_core_census_state.usleep_where,
-	    __builtin_return_address(0), lkpi_census_now_ns() - t0);
+    lkpi_core_census_state.usleep_calls++;
+    lkpi_core_census_state.usleep_req_us += min_us;
+    lkpi_census_sites_add(&lkpi_core_census_state.usleep_where, __builtin_return_address(0), lkpi_census_now_ns() - t0);
 #endif
 }
 
 void lkpi_msleep(unsigned int ms)
 {
 #ifdef CONFIG_LKPI_CENSUS
-	uint64_t t0;
+    uint64_t t0;
 #endif
 
-	if (ms == 0)
-		return;
+    if (ms == 0)
+        return;
 #ifdef CONFIG_LKPI_CENSUS
-	t0 = lkpi_census_now_ns();
+    t0 = lkpi_census_now_ns();
 #endif
-	(void)lkpi_os_delay(ms);
+    (void)lkpi_os_delay(ms);
 #ifdef CONFIG_LKPI_CENSUS
-	lkpi_core_census_state.msleep_calls++;
-	lkpi_core_census_state.msleep_req_ms += ms;
-	lkpi_census_sites_add(&lkpi_core_census_state.msleep_where,
-	    __builtin_return_address(0), lkpi_census_now_ns() - t0);
+    lkpi_core_census_state.msleep_calls++;
+    lkpi_core_census_state.msleep_req_ms += ms;
+    lkpi_census_sites_add(&lkpi_core_census_state.msleep_where, __builtin_return_address(0), lkpi_census_now_ns() - t0);
 #endif
 }
 
@@ -769,37 +741,37 @@ void lkpi_msleep(unsigned int ms)
 
 void lkpi_atomic_inc(atomic_t *v)
 {
-	(void)__atomic_add_fetch(&v->counter, 1, __ATOMIC_SEQ_CST);
+    (void)__atomic_add_fetch(&v->counter, 1, __ATOMIC_SEQ_CST);
 }
 
 void lkpi_atomic_dec(atomic_t *v)
 {
-	(void)__atomic_sub_fetch(&v->counter, 1, __ATOMIC_SEQ_CST);
+    (void)__atomic_sub_fetch(&v->counter, 1, __ATOMIC_SEQ_CST);
 }
 
 void lkpi_atomic_add(int i, atomic_t *v)
 {
-	(void)__atomic_add_fetch(&v->counter, i, __ATOMIC_SEQ_CST);
+    (void)__atomic_add_fetch(&v->counter, i, __ATOMIC_SEQ_CST);
 }
 
 void lkpi_atomic_sub(int i, atomic_t *v)
 {
-	(void)__atomic_sub_fetch(&v->counter, i, __ATOMIC_SEQ_CST);
+    (void)__atomic_sub_fetch(&v->counter, i, __ATOMIC_SEQ_CST);
 }
 
 int lkpi_atomic_inc_return(atomic_t *v)
 {
-	return __atomic_add_fetch(&v->counter, 1, __ATOMIC_SEQ_CST);
+    return __atomic_add_fetch(&v->counter, 1, __ATOMIC_SEQ_CST);
 }
 
 int lkpi_atomic_dec_return(atomic_t *v)
 {
-	return __atomic_sub_fetch(&v->counter, 1, __ATOMIC_SEQ_CST);
+    return __atomic_sub_fetch(&v->counter, 1, __ATOMIC_SEQ_CST);
 }
 
 int lkpi_atomic_dec_and_test(atomic_t *v)
 {
-	return __atomic_sub_fetch(&v->counter, 1, __ATOMIC_SEQ_CST) == 0;
+    return __atomic_sub_fetch(&v->counter, 1, __ATOMIC_SEQ_CST) == 0;
 }
 
 /*
@@ -808,19 +780,19 @@ int lkpi_atomic_dec_and_test(atomic_t *v)
  */
 unsigned int lkpi_random_u32(void)
 {
-	static uint32_t state;
+    static uint32_t state;
 
-	if (state == 0)
-		state = (uint32_t)lkpi_os_tick_count() ^ 0x9e3779b9u;
-	state ^= state << 13;
-	state ^= state >> 17;
-	state ^= state << 5;
-	return state;
+    if (state == 0)
+        state = (uint32_t)lkpi_os_tick_count() ^ 0x9e3779b9u;
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    return state;
 }
 
 unsigned int get_random_int(void)
 {
-	return lkpi_random_u32();
+    return lkpi_random_u32();
 }
 
 /* [LNX] include/linux/random.h: the byte filler netdev_rss_key_fill() and the
@@ -829,45 +801,45 @@ unsigned int get_random_int(void)
  * cryptography). */
 void get_random_bytes(void *buf, size_t len)
 {
-	u8 *out = buf;
-	size_t i;
+    u8 *out = buf;
+    size_t i;
 
-	if (out == NULL)
-		return;
-	for (i = 0; i < len; i++)
-		out[i] = (u8)(lkpi_random_u32() >> ((i & 3u) * 8u));
+    if (out == NULL)
+        return;
+    for (i = 0; i < len; i++)
+        out[i] = (u8)(lkpi_random_u32() >> ((i & 3u) * 8u));
 }
 
 int lkpi_strcasecmp(const char *a, const char *b)
 {
-	int ca, cb;
+    int ca, cb;
 
-	for (;; a++, b++) {
-		ca = (unsigned char)*a;
-		cb = (unsigned char)*b;
-		if (ca >= 'A' && ca <= 'Z')
-			ca += 'a' - 'A';
-		if (cb >= 'A' && cb <= 'Z')
-			cb += 'a' - 'A';
-		if (ca != cb)
-			return ca - cb;
-		if (ca == 0)
-			return 0;
-	}
+    for (;; a++, b++) {
+        ca = (unsigned char)*a;
+        cb = (unsigned char)*b;
+        if (ca >= 'A' && ca <= 'Z')
+            ca += 'a' - 'A';
+        if (cb >= 'A' && cb <= 'Z')
+            cb += 'a' - 'A';
+        if (ca != cb)
+            return ca - cb;
+        if (ca == 0)
+            return 0;
+    }
 }
 
 char *lkpi_strnstr(const char *haystack, const char *needle, size_t len)
 {
-	size_t nlen = strlen(needle);
+    size_t nlen = strlen(needle);
 
-	if (nlen == 0)
-		return (char *)haystack;
+    if (nlen == 0)
+        return (char *)haystack;
 
-	for (; len >= nlen && *haystack != '\0'; haystack++, len--) {
-		if (*haystack == *needle && memcmp(haystack, needle, nlen) == 0)
-			return (char *)haystack;
-	}
-	return NULL;
+    for (; len >= nlen && *haystack != '\0'; haystack++, len--) {
+        if (*haystack == *needle && memcmp(haystack, needle, nlen) == 0)
+            return (char *)haystack;
+    }
+    return NULL;
 }
 
 /* ------------------------------------------------------------------ */
@@ -876,68 +848,68 @@ char *lkpi_strnstr(const char *haystack, const char *needle, size_t len)
 
 static struct lkpi_mutex_shell *lkpi_mutex_of(struct mutex *m)
 {
-	return (struct lkpi_mutex_shell *)(void *)m->_storage;
+    return (struct lkpi_mutex_shell *)(void *)m->_storage;
 }
 
 void lkpi_mutex_init(struct mutex *m)
 {
-	struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
+    struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
 
-	memset(m->_storage, 0, sizeof(m->_storage));
-	/* A non-recursive mutex, as the interface's mutex is: taking it twice from
+    memset(m->_storage, 0, sizeof(m->_storage));
+    /* A non-recursive mutex, as the interface's mutex is: taking it twice from
 	 * one context is a bug in the caller, and it stays visible as one. */
-	s->id = lkpi_os_mutex_new(NULL);
-	s->inited = (s->id != NULL) ? 1u : 0u;
+    s->id = lkpi_os_mutex_new(NULL);
+    s->inited = (s->id != NULL) ? 1u : 0u;
 }
 
 void lkpi_mutex_destroy(struct mutex *m)
 {
-	struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
+    struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
 
-	if (s->inited && s->id != NULL)
-		(void)lkpi_os_mutex_delete(s->id);
-	s->id = NULL;
-	s->inited = 0;
-	s->locked = 0;
+    if (s->inited && s->id != NULL)
+        (void)lkpi_os_mutex_delete(s->id);
+    s->id = NULL;
+    s->inited = 0;
+    s->locked = 0;
 }
 
 void lkpi_mutex_lock(struct mutex *m)
 {
-	struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
+    struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
 
-	if (s->id == NULL) {
-		/* A mutex used before init_completion-style initialisation: create it
+    if (s->id == NULL) {
+        /* A mutex used before init_completion-style initialisation: create it
 		 * here rather than corrupt the slot, and say so once. */
-		s->id = lkpi_os_mutex_new(NULL);
-		s->inited = (s->id != NULL) ? 1u : 0u;
-	}
-	(void)lkpi_os_mutex_acquire(s->id, LKPI_OS_WAIT_FOREVER);
-	s->locked = 1;
+        s->id = lkpi_os_mutex_new(NULL);
+        s->inited = (s->id != NULL) ? 1u : 0u;
+    }
+    (void)lkpi_os_mutex_acquire(s->id, LKPI_OS_WAIT_FOREVER);
+    s->locked = 1;
 }
 
 void lkpi_mutex_unlock(struct mutex *m)
 {
-	struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
+    struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
 
-	s->locked = 0;
-	(void)lkpi_os_mutex_release(s->id);
+    s->locked = 0;
+    (void)lkpi_os_mutex_release(s->id);
 }
 
 int lkpi_mutex_trylock(struct mutex *m)
 {
-	struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
+    struct lkpi_mutex_shell *s = lkpi_mutex_of(m);
 
-	if (s->id == NULL)
-		return 0;
-	if (lkpi_os_mutex_acquire(s->id, 0) != LKPI_OS_OK)
-		return 0;
-	s->locked = 1;
-	return 1;
+    if (s->id == NULL)
+        return 0;
+    if (lkpi_os_mutex_acquire(s->id, 0) != LKPI_OS_OK)
+        return 0;
+    s->locked = 1;
+    return 1;
 }
 
 int lkpi_mutex_is_locked(struct mutex *m)
 {
-	return lkpi_mutex_of(m)->locked != 0;
+    return lkpi_mutex_of(m)->locked != 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -955,104 +927,96 @@ int lkpi_mutex_is_locked(struct mutex *m)
 static _Thread_local unsigned int lkpi_spin_token;
 static unsigned int lkpi_spin_next_token;
 
-static unsigned int
-lkpi_spin_self(void)
+static unsigned int lkpi_spin_self(void)
 {
-	if (lkpi_spin_token == 0u) {
-		unsigned int id;
+    if (lkpi_spin_token == 0u) {
+        unsigned int id;
 
-		id = __atomic_add_fetch(&lkpi_spin_next_token, 1u,
-		    __ATOMIC_RELAXED);
-		if (id == 0u)
-			id = __atomic_add_fetch(&lkpi_spin_next_token, 1u,
-			    __ATOMIC_RELAXED);
-		lkpi_spin_token = id;
-	}
-	return lkpi_spin_token;
+        id = __atomic_add_fetch(&lkpi_spin_next_token, 1u, __ATOMIC_RELAXED);
+        if (id == 0u)
+            id = __atomic_add_fetch(&lkpi_spin_next_token, 1u, __ATOMIC_RELAXED);
+        lkpi_spin_token = id;
+    }
+    return lkpi_spin_token;
 }
 
-static inline void
-lkpi_spin_relax(void)
+static inline void lkpi_spin_relax(void)
 {
 #if defined(__x86_64__) || defined(__i386__)
-	__asm__ __volatile__("pause" ::: "memory");
+    __asm__ __volatile__("pause" ::: "memory");
 #elif defined(__aarch64__)
-	__asm__ __volatile__("yield" ::: "memory");
+    __asm__ __volatile__("yield" ::: "memory");
 #else
-	__asm__ __volatile__("" ::: "memory");
+    __asm__ __volatile__("" ::: "memory");
 #endif
 }
 
-static void
-lkpi_spin_take(spinlock_t *l)
+static void lkpi_spin_take(spinlock_t *l)
 {
-	unsigned int me = lkpi_spin_self();
-	unsigned int spins = 0u;
+    unsigned int me = lkpi_spin_self();
+    unsigned int spins = 0u;
 
-	for (;;) {
-		unsigned int owner = __atomic_load_n(&l->_owner,
-		    __ATOMIC_RELAXED);
+    for (;;) {
+        unsigned int owner = __atomic_load_n(&l->_owner, __ATOMIC_RELAXED);
 
-		if (owner == me) {
-			l->_depth++;
-			return;
-		}
-		if (owner == 0u) {
-			unsigned int zero = 0u;
+        if (owner == me) {
+            l->_depth++;
+            return;
+        }
+        if (owner == 0u) {
+            unsigned int zero = 0u;
 
-			if (__atomic_compare_exchange_n(&l->_owner, &zero, me,
-			    false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
-				l->_depth = 1u;
-				return;
-			}
-		}
-		if (++spins < 4096u) {
-			lkpi_spin_relax();
-			continue;
-		}
-		{
-			(void)lkpi_os_yield();
-			spins = 0u;
-		}
-	}
+            if (__atomic_compare_exchange_n(&l->_owner, &zero, me, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
+                l->_depth = 1u;
+                return;
+            }
+        }
+        if (++spins < 4096u) {
+            lkpi_spin_relax();
+            continue;
+        }
+        {
+            (void)lkpi_os_yield();
+            spins = 0u;
+        }
+    }
 }
 
 void lkpi_spin_lock(spinlock_t *l)
 {
-	lkpi_spin_take(l);
+    lkpi_spin_take(l);
 }
 
 void lkpi_spin_unlock(spinlock_t *l)
 {
-	if (l->_depth == 0u)
-		return;
-	if (--l->_depth != 0u)
-		return;
-	__atomic_store_n(&l->_owner, 0u, __ATOMIC_RELEASE);
+    if (l->_depth == 0u)
+        return;
+    if (--l->_depth != 0u)
+        return;
+    __atomic_store_n(&l->_owner, 0u, __ATOMIC_RELEASE);
 }
 
 unsigned long long lkpi_spin_lock_irqsave(spinlock_t *l)
 {
-	lkpi_spin_take(l);
-	return 0ULL;
+    lkpi_spin_take(l);
+    return 0ULL;
 }
 
 void lkpi_spin_unlock_irqrestore(spinlock_t *l, unsigned long long flags)
 {
-	(void)flags;
-	lkpi_spin_unlock(l);
+    (void)flags;
+    lkpi_spin_unlock(l);
 }
 
 int lkpi_spin_trylock(spinlock_t *l)
 {
-	unsigned int me = lkpi_spin_self();
-	unsigned int zero = 0u;
+    unsigned int me = lkpi_spin_self();
+    unsigned int zero = 0u;
 
-	if (!__atomic_compare_exchange_n(&l->_owner, &zero, me, false,
-	    __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
-		return 0;
-	l->_depth = 1u;
-	return 1;
+    if (!__atomic_compare_exchange_n(&l->_owner, &zero, me, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
+        return 0;
+    l->_depth = 1u;
+    return 1;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1061,64 +1025,64 @@ int lkpi_spin_trylock(spinlock_t *l)
 
 static struct lkpi_mutex_shell *lkpi_c_mtx(struct completion *c)
 {
-	return (struct lkpi_mutex_shell *)(void *)c->_mtx;
+    return (struct lkpi_mutex_shell *)(void *)c->_mtx;
 }
 
 static struct lkpi_cv_shell *lkpi_c_cv(struct completion *c)
 {
-	return (struct lkpi_cv_shell *)(void *)c->_cv;
+    return (struct lkpi_cv_shell *)(void *)c->_cv;
 }
 
 void lkpi_completion_init(struct completion *c)
 {
-	struct lkpi_cv_shell *cv = lkpi_c_cv(c);
+    struct lkpi_cv_shell *cv = lkpi_c_cv(c);
 
-	memset(c->_mtx, 0, sizeof(c->_mtx));
-	memset(c->_cv, 0, sizeof(c->_cv));
-	c->done = 0;
+    memset(c->_mtx, 0, sizeof(c->_mtx));
+    memset(c->_cv, 0, sizeof(c->_cv));
+    c->done = 0;
 
-	/* The mutex goes through the shared shell implementation; the condition is a
+    /* The mutex goes through the shared shell implementation; the condition is a
 	 * counting semaphore with one permit, which is what makes a completion both
 	 * consumable once and idempotent when it was already signalled. */
-	lkpi_mutex_init((struct mutex *)c->_mtx);
-	cv->sem = lkpi_os_sem_new(1u, 0u, NULL);
-	cv->inited = (cv->sem != NULL) ? 1u : 0u;
+    lkpi_mutex_init((struct mutex *)c->_mtx);
+    cv->sem = lkpi_os_sem_new(1u, 0u, NULL);
+    cv->inited = (cv->sem != NULL) ? 1u : 0u;
 }
 
 void lkpi_completion_destroy(struct completion *c)
 {
-	struct lkpi_cv_shell *cv = lkpi_c_cv(c);
+    struct lkpi_cv_shell *cv = lkpi_c_cv(c);
 
-	if (cv->inited && cv->sem != NULL)
-		(void)lkpi_os_sem_delete(cv->sem);
-	cv->sem = NULL;
-	cv->inited = 0;
-	lkpi_mutex_destroy((struct mutex *)c->_mtx);
+    if (cv->inited && cv->sem != NULL)
+        (void)lkpi_os_sem_delete(cv->sem);
+    cv->sem = NULL;
+    cv->inited = 0;
+    lkpi_mutex_destroy((struct mutex *)c->_mtx);
 }
 
 void lkpi_completion_reinit(struct completion *c)
 {
-	struct lkpi_cv_shell *cv = lkpi_c_cv(c);
-	struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
+    struct lkpi_cv_shell *cv = lkpi_c_cv(c);
+    struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
 
-	/* Drain a permit left over from the previous round, then start over. */
-	while (lkpi_os_sem_acquire(cv->sem, 0) == LKPI_OS_OK)
-		;
-	(void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
-	c->done = 0;
-	(void)lkpi_os_mutex_release(m->id);
+    /* Drain a permit left over from the previous round, then start over. */
+    while (lkpi_os_sem_acquire(cv->sem, 0) == LKPI_OS_OK)
+        ;
+    (void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
+    c->done = 0;
+    (void)lkpi_os_mutex_release(m->id);
 }
 
 void lkpi_complete(struct completion *c)
 {
-	struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
+    struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
 
-	(void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
-	if (c->done == 0) {
-		c->done = 1;
-		(void)lkpi_os_sem_release(lkpi_c_cv(c)->sem);
-	}
-	(void)lkpi_os_mutex_release(m->id);
+    (void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
+    if (c->done == 0) {
+        c->done = 1;
+        (void)lkpi_os_sem_release(lkpi_c_cv(c)->sem);
+    }
+    (void)lkpi_os_mutex_release(m->id);
 }
 
 /*
@@ -1128,115 +1092,113 @@ void lkpi_complete(struct completion *c)
  */
 void lkpi_complete_all(struct completion *c)
 {
-	struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
+    struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
 
-	(void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
-	c->done = LKPI_COMPLETION_STICKY;
-	(void)lkpi_os_sem_release(lkpi_c_cv(c)->sem);
-	(void)lkpi_os_mutex_release(m->id);
+    (void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
+    c->done = LKPI_COMPLETION_STICKY;
+    (void)lkpi_os_sem_release(lkpi_c_cv(c)->sem);
+    (void)lkpi_os_mutex_release(m->id);
 }
 
 void complete(struct completion *c)
 {
-	lkpi_complete(c);
+    lkpi_complete(c);
 }
 
 void complete_all(struct completion *c)
 {
-	lkpi_complete_all(c);
+    lkpi_complete_all(c);
 }
 
 static int lkpi_completion_consume(struct completion *c)
 {
-	struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
-	int got = 0;
+    struct lkpi_mutex_shell *m = lkpi_c_mtx(c);
+    int got = 0;
 
-	(void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
-	if (c->done != 0) {
-		if (c->done != LKPI_COMPLETION_STICKY)
-			c->done = 0;
-		got = 1;
-	}
-	(void)lkpi_os_mutex_release(m->id);
-	return got;
+    (void)lkpi_os_mutex_acquire(m->id, LKPI_OS_WAIT_FOREVER);
+    if (c->done != 0) {
+        if (c->done != LKPI_COMPLETION_STICKY)
+            c->done = 0;
+        got = 1;
+    }
+    (void)lkpi_os_mutex_release(m->id);
+    return got;
 }
 
 void lkpi_wait_for_completion(struct completion *c)
 {
-	struct lkpi_cv_shell *cv = lkpi_c_cv(c);
+    struct lkpi_cv_shell *cv = lkpi_c_cv(c);
 
-	for (;;) {
-		if (lkpi_completion_consume(c))
-			return;
-		(void)lkpi_os_sem_acquire(cv->sem, LKPI_OS_WAIT_FOREVER);
-	}
+    for (;;) {
+        if (lkpi_completion_consume(c))
+            return;
+        (void)lkpi_os_sem_acquire(cv->sem, LKPI_OS_WAIT_FOREVER);
+    }
 }
 
-unsigned long lkpi_wait_for_completion_timeout(struct completion *c,
-					       unsigned long timeout)
+unsigned long lkpi_wait_for_completion_timeout(struct completion *c, unsigned long timeout)
 {
-	struct lkpi_cv_shell *cv = lkpi_c_cv(c);
-	unsigned long deadline = lkpi_jiffies() + timeout;
+    struct lkpi_cv_shell *cv = lkpi_c_cv(c);
+    unsigned long deadline = lkpi_jiffies() + timeout;
 
-	for (;;) {
-		unsigned long now;
+    for (;;) {
+        unsigned long now;
 
-		if (lkpi_completion_consume(c))
-			return (deadline > lkpi_jiffies()) ?
-			    (deadline - lkpi_jiffies()) : 1ul;
+        if (lkpi_completion_consume(c))
+            return (deadline > lkpi_jiffies()) ? (deadline - lkpi_jiffies()) : 1ul;
 
-		now = lkpi_jiffies();
-		if (time_after_eq(now, deadline))
-			return 0;
-		(void)lkpi_os_sem_acquire(cv->sem, (uint32_t)(deadline - now));
-	}
+        now = lkpi_jiffies();
+        if (time_after_eq(now, deadline))
+            return 0;
+        (void)lkpi_os_sem_acquire(cv->sem, (uint32_t)(deadline - now));
+    }
 }
 
 int lkpi_try_wait_for_completion(struct completion *c)
 {
-	return lkpi_completion_consume(c);
+    return lkpi_completion_consume(c);
 }
 
 int lkpi_completion_done(const struct completion *c)
 {
-	return c->done != 0;
+    return c->done != 0;
 }
 
 /* ------------------------------------------------------------------ */
 /* workqueues                                                          */
 /* ------------------------------------------------------------------ */
 
-#define	LKPI_WQ_DEPTH		32
+#define LKPI_WQ_DEPTH 32
 
 struct lkpi_wq_impl {
-	lkpi_os_thread_t		thread;
-	/*
+    lkpi_os_thread_t thread;
+    /*
 	 * The executor uses a small locked ring.  The worker drains the ring
 	 * until it is empty and only sleeps on the wake semaphore then, so work
 	 * queued while the callback is running does not need a futex wake and a
 	 * producer burst needs one wake at most.
 	 */
-	lkpi_os_sem_t		wake;
-	struct work_struct	*ring[LKPI_WQ_DEPTH];
-	unsigned int		ring_head;
-	unsigned int		ring_tail;
-	unsigned int		ring_count;
-	int			worker_idle;
-	/*
+    lkpi_os_sem_t wake;
+    struct work_struct *ring[LKPI_WQ_DEPTH];
+    unsigned int ring_head;
+    unsigned int ring_tail;
+    unsigned int ring_count;
+    int worker_idle;
+    /*
 	 * Opt-in hold before a worker drains a non-empty ring.  TX producers
 	 * use it to let several frames collect in the mac80211 TXQ before the
 	 * driver work runs.  Zero preserves immediate draining.
 	 */
-	unsigned int		batch_hold_us;
-	char			name[24];
-	unsigned long		runs;
-	unsigned long		refused;
-	unsigned int		busy;
-	void			*cur;
+    unsigned int batch_hold_us;
+    char name[24];
+    unsigned long runs;
+    unsigned long refused;
+    unsigned int busy;
+    void *cur;
 };
 
 /* every live queue, for the per-queue service account (creation order) */
-#define	LKPI_WQ_REG_MAX		8
+#define LKPI_WQ_REG_MAX 8
 static struct lkpi_wq_impl *lkpi_wq_reg[LKPI_WQ_REG_MAX];
 static unsigned int lkpi_wq_reg_n;
 
@@ -1252,20 +1214,19 @@ static spinlock_t lkpi_work_lock;
 
 static struct lkpi_wq_impl *lkpi_wq_of(struct workqueue_struct *wq)
 {
-	return (struct lkpi_wq_impl *)wq->_wq;
+    return (struct lkpi_wq_impl *)wq->_wq;
 }
 
 void lkpi_work_init(struct work_struct *w, void (*func)(struct work_struct *))
 {
-	memset(w, 0, sizeof(*w));
-	w->func = func;
+    memset(w, 0, sizeof(*w));
+    w->func = func;
 }
 
-void lkpi_delayed_work_init(struct delayed_work *dw,
-			    void (*func)(struct work_struct *))
+void lkpi_delayed_work_init(struct delayed_work *dw, void (*func)(struct work_struct *))
 {
-	memset(dw, 0, sizeof(*dw));
-	lkpi_work_init(&dw->work, func);
+    memset(dw, 0, sizeof(*dw));
+    lkpi_work_init(&dw->work, func);
 }
 
 /*
@@ -1276,58 +1237,53 @@ void lkpi_delayed_work_init(struct delayed_work *dw,
  */
 static void lkpi_worker_entry(void *arg)
 {
-	struct lkpi_wq_impl *impl = arg;
-	struct work_struct *w;
+    struct lkpi_wq_impl *impl = arg;
+    struct work_struct *w;
 
-	for (;;) {
-		for (;;) {
-			unsigned long long state;
+    for (;;) {
+        for (;;) {
+            unsigned long long state;
 
-			state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-			if (impl->ring_count == 0u) {
-				impl->worker_idle = 1;
-				lkpi_wq_stats_state.queue_depth = 0u;
-				lkpi_spin_unlock_irqrestore(&lkpi_work_lock,
-				    state);
-				(void)lkpi_os_sem_acquire(impl->wake,
-				    LKPI_OS_WAIT_FOREVER);
-				continue;
-			}
-			if (impl->batch_hold_us != 0u) {
-				unsigned int hold = impl->batch_hold_us;
+            state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+            if (impl->ring_count == 0u) {
+                impl->worker_idle = 1;
+                lkpi_wq_stats_state.queue_depth = 0u;
+                lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+                (void)lkpi_os_sem_acquire(impl->wake, LKPI_OS_WAIT_FOREVER);
+                continue;
+            }
+            if (impl->batch_hold_us != 0u) {
+                unsigned int hold = impl->batch_hold_us;
 
-				lkpi_spin_unlock_irqrestore(&lkpi_work_lock,
-				    state);
-				(void)lkpi_os_delay_us(hold);
-				state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-			}
-			w = impl->ring[impl->ring_head];
-			impl->ring_head =
-			    (impl->ring_head + 1u) % LKPI_WQ_DEPTH;
-			impl->ring_count--;
-			impl->worker_idle = 0;
-			lkpi_wq_stats_state.queue_depth = impl->ring_count;
+                lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+                (void)lkpi_os_delay_us(hold);
+                state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+            }
+            w = impl->ring[impl->ring_head];
+            impl->ring_head = (impl->ring_head + 1u) % LKPI_WQ_DEPTH;
+            impl->ring_count--;
+            impl->worker_idle = 0;
+            lkpi_wq_stats_state.queue_depth = impl->ring_count;
 
-			w->wk_queued = 0;
-			if (w->wk_cancelled != 0) {
-				/* cancel_work_sync() named this item before the
+            w->wk_queued = 0;
+            if (w->wk_cancelled != 0) {
+                /* cancel_work_sync() named this item before the
 				 * worker reached it: consume the arm, do not
 				 * run the body. */
-				w->wk_cancelled = 0;
-				w->wk_running = 0;
-				lkpi_spin_unlock_irqrestore(&lkpi_work_lock,
-				    state);
-				continue;
-			}
-			w->wk_running = 1;
-			impl->busy = 1;
-			impl->cur = w;
-			lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-			break;
-		}
-		if (w->func != NULL)
-			w->func(w);
-		/*
+                w->wk_cancelled = 0;
+                w->wk_running = 0;
+                lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+                continue;
+            }
+            w->wk_running = 1;
+            impl->busy = 1;
+            impl->cur = w;
+            lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+            break;
+        }
+        if (w->func != NULL)
+            w->func(w);
+        /*
 		 * The callback may free the object that contains this work item:
 		 * a self-freeing work is a normal Linux workqueue pattern, and the
 		 * worker must not touch the work_struct after the callback returns.
@@ -1336,136 +1292,131 @@ static void lkpi_worker_entry(void *arg)
 		 * work); w->wk_running stays set and is reset by lkpi_queue_work()
 		 * when the item is queued again.
 		 */
-		impl->busy = 0;
-		impl->cur = NULL;
-		impl->runs++;
-		lkpi_wq_stats_state.runs++;
-		/* queue_depth is maintained with the ring under the work lock. */
-	}
+        impl->busy = 0;
+        impl->cur = NULL;
+        impl->runs++;
+        lkpi_wq_stats_state.runs++;
+        /* queue_depth is maintained with the ring under the work lock. */
+    }
 }
 
-struct workqueue_struct *lkpi_alloc_workqueue(const char *fmt, int flags,
-					      int max_active)
+struct workqueue_struct *lkpi_alloc_workqueue(const char *fmt, int flags, int max_active)
 {
-	struct workqueue_struct *wq;
-	struct lkpi_wq_impl *impl;
-	lkpi_os_thread_attr_t attr;
+    struct workqueue_struct *wq;
+    struct lkpi_wq_impl *impl;
+    lkpi_os_thread_attr_t attr;
 
-	(void)flags;
-	(void)max_active;
+    (void)flags;
+    (void)max_active;
 
-	wq = kmalloc(sizeof(*wq), GFP_KERNEL);
-	impl = kzalloc(sizeof(*impl), GFP_KERNEL);
-	if (wq == NULL || impl == NULL) {
-		kfree(wq);
-		kfree(impl);
-		return NULL;
-	}
+    wq = kmalloc(sizeof(*wq), GFP_KERNEL);
+    impl = kzalloc(sizeof(*impl), GFP_KERNEL);
+    if (wq == NULL || impl == NULL) {
+        kfree(wq);
+        kfree(impl);
+        return NULL;
+    }
 
-	impl->wake = lkpi_os_sem_new(1u, 0u, NULL);
-	if (impl->wake == NULL) {
-		kfree(impl);
-		kfree(wq);
-		return NULL;
-	}
+    impl->wake = lkpi_os_sem_new(1u, 0u, NULL);
+    if (impl->wake == NULL) {
+        kfree(impl);
+        kfree(wq);
+        return NULL;
+    }
 
-	if (fmt != NULL)
-		(void)snprintf(impl->name, sizeof(impl->name), "%s", fmt);
-	else
-		(void)snprintf(impl->name, sizeof(impl->name), "lkpi-wq");
+    if (fmt != NULL)
+        (void)snprintf(impl->name, sizeof(impl->name), "%s", fmt);
+    else
+        (void)snprintf(impl->name, sizeof(impl->name), "lkpi-wq");
 
-	memset(&attr, 0, sizeof(attr));
-	attr.name = impl->name;
-	/* The system queue sits below the submitter (a driver callback must not
+    memset(&attr, 0, sizeof(attr));
+    attr.name = impl->name;
+    /* The system queue sits below the submitter (a driver callback must not
 	 * starve the context that queued it); the BH queue is the one exception -
 	 * a softirq outranks a task - and is created with WQ_HIGHPRI. */
-	attr.priority = (flags & WQ_HIGHPRI) ? LKPI_OS_PRIORITY_ABOVE_NORMAL
-					     : LKPI_OS_PRIORITY_NORMAL;
-	impl->thread = lkpi_os_thread_new(lkpi_worker_entry, impl, &attr);
-	if (impl->thread == NULL) {
-		(void)lkpi_os_sem_delete(impl->wake);
-		kfree(impl);
-		kfree(wq);
-		return NULL;
-	}
+    attr.priority = (flags & WQ_HIGHPRI) ? LKPI_OS_PRIORITY_ABOVE_NORMAL : LKPI_OS_PRIORITY_NORMAL;
+    impl->thread = lkpi_os_thread_new(lkpi_worker_entry, impl, &attr);
+    if (impl->thread == NULL) {
+        (void)lkpi_os_sem_delete(impl->wake);
+        kfree(impl);
+        kfree(wq);
+        return NULL;
+    }
 
-	wq->_wq = impl;
-	if (lkpi_wq_reg_n < LKPI_WQ_REG_MAX)
-		lkpi_wq_reg[lkpi_wq_reg_n++] = impl;
-	return wq;
+    wq->_wq = impl;
+    if (lkpi_wq_reg_n < LKPI_WQ_REG_MAX)
+        lkpi_wq_reg[lkpi_wq_reg_n++] = impl;
+    return wq;
 }
 
 void lkpi_destroy_workqueue(struct workqueue_struct *wq)
 {
-	struct lkpi_wq_impl *impl;
+    struct lkpi_wq_impl *impl;
 
-	if (wq == NULL)
-		return;
-	impl = lkpi_wq_of(wq);
-	if (impl != NULL) {
-		if (impl->thread != NULL)
-			(void)lkpi_os_thread_terminate(impl->thread);
-		if (impl->wake != NULL)
-			(void)lkpi_os_sem_delete(impl->wake);
-		kfree(impl);
-	}
-	kfree(wq);
+    if (wq == NULL)
+        return;
+    impl = lkpi_wq_of(wq);
+    if (impl != NULL) {
+        if (impl->thread != NULL)
+            (void)lkpi_os_thread_terminate(impl->thread);
+        if (impl->wake != NULL)
+            (void)lkpi_os_sem_delete(impl->wake);
+        kfree(impl);
+    }
+    kfree(wq);
 }
 
 bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
 {
-	struct lkpi_wq_impl *impl;
-	unsigned long long state;
-	int queued = 0;
-	int wake = 0;
-	int full = 0;
+    struct lkpi_wq_impl *impl;
+    unsigned long long state;
+    int queued = 0;
+    int wake = 0;
+    int full = 0;
 
-	if (wq == NULL || w == NULL) {
-		return false;
-	}
-	impl = lkpi_wq_of(wq);
-	if (impl == NULL)
-		return false;
+    if (wq == NULL || w == NULL) {
+        return false;
+    }
+    impl = lkpi_wq_of(wq);
+    if (impl == NULL)
+        return false;
 
-	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-	if (w->wk_queued == 0) {
-		w->wk_queued = 1;
-		/* A queued item is not running; the worker sets this before the
+    state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+    if (w->wk_queued == 0) {
+        w->wk_queued = 1;
+        /* A queued item is not running; the worker sets this before the
 		 * callback and does not clear it afterwards (the callback may
 		 * free the work), so a requeue resets it here. */
-		w->wk_running = 0;
-		w->_wq = impl;
-		queued = 1;
-		if (impl->ring_count >= LKPI_WQ_DEPTH) {
-			w->wk_queued = 0;
-			queued = 0;
-			full = 1;
-		} else {
-			impl->ring[impl->ring_tail] = w;
-			impl->ring_tail =
-			    (impl->ring_tail + 1u) % LKPI_WQ_DEPTH;
-			impl->ring_count++;
-			if (impl->worker_idle) {
-				impl->worker_idle = 0;
-				wake = 1;
-			}
-			lkpi_wq_stats_state.queue_depth = impl->ring_count;
-			if (impl->ring_count >
-			    lkpi_wq_stats_state.queue_max)
-				lkpi_wq_stats_state.queue_max =
-				    impl->ring_count;
-		}
-	}
-	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+        w->wk_running = 0;
+        w->_wq = impl;
+        queued = 1;
+        if (impl->ring_count >= LKPI_WQ_DEPTH) {
+            w->wk_queued = 0;
+            queued = 0;
+            full = 1;
+        } else {
+            impl->ring[impl->ring_tail] = w;
+            impl->ring_tail = (impl->ring_tail + 1u) % LKPI_WQ_DEPTH;
+            impl->ring_count++;
+            if (impl->worker_idle) {
+                impl->worker_idle = 0;
+                wake = 1;
+            }
+            lkpi_wq_stats_state.queue_depth = impl->ring_count;
+            if (impl->ring_count > lkpi_wq_stats_state.queue_max)
+                lkpi_wq_stats_state.queue_max = impl->ring_count;
+        }
+    }
+    lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 
-	if (full) {
-		impl->refused++;
-		lkpi_wq_stats_state.full++;
-		return false;
-	}
-	if (queued && wake)
-		(void)lkpi_os_sem_release(impl->wake);
-	return queued != 0;
+    if (full) {
+        impl->refused++;
+        lkpi_wq_stats_state.full++;
+        return false;
+    }
+    if (queued && wake)
+        (void)lkpi_os_sem_release(impl->wake);
+    return queued != 0;
 }
 
 /*
@@ -1474,19 +1425,18 @@ bool lkpi_queue_work(struct workqueue_struct *wq, struct work_struct *w)
  * several frames.  This is only for queues whose work is safe to hold; the
  * host applies it to the rtw88 data TX workqueue, not to control work.
  */
-bool
-lkpi_workqueue_set_batch_us(struct workqueue_struct *wq, unsigned int hold_us)
+bool lkpi_workqueue_set_batch_us(struct workqueue_struct *wq, unsigned int hold_us)
 {
-	struct lkpi_wq_impl *impl;
-	unsigned long long state;
+    struct lkpi_wq_impl *impl;
+    unsigned long long state;
 
-	impl = lkpi_wq_of(wq);
-	if (impl == NULL)
-		return false;
-	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-	impl->batch_hold_us = hold_us;
-	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-	return true;
+    impl = lkpi_wq_of(wq);
+    if (impl == NULL)
+        return false;
+    state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+    impl->batch_hold_us = hold_us;
+    lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+    return true;
 }
 
 /*
@@ -1496,84 +1446,78 @@ lkpi_workqueue_set_batch_us(struct workqueue_struct *wq, unsigned int hold_us)
  */
 static void lkpi_delayed_timer_cb(void *arg)
 {
-	struct delayed_work *dw = arg;
-	struct lkpi_callout_shell *shell =
-	    (struct lkpi_callout_shell *)(void *)dw->_callout;
-	struct workqueue_struct *wq = dw->work._wq;
+    struct delayed_work *dw = arg;
+    struct lkpi_callout_shell *shell = (struct lkpi_callout_shell *)(void *)dw->_callout;
+    struct workqueue_struct *wq = dw->work._wq;
 
-	shell->pending = 0;
-	dw->dw_scheduled = false;
+    shell->pending = 0;
+    dw->dw_scheduled = false;
 
-	if (wq != NULL && !dw->dw_cancel) {
-		dw->work._wq = NULL;
-		(void)lkpi_queue_work(wq, &dw->work);
-	}
+    if (wq != NULL && !dw->dw_cancel) {
+        dw->work._wq = NULL;
+        (void)lkpi_queue_work(wq, &dw->work);
+    }
 }
 
-bool lkpi_queue_delayed_work(struct workqueue_struct *wq, struct delayed_work *dw,
-			     unsigned long delay)
+bool lkpi_queue_delayed_work(struct workqueue_struct *wq, struct delayed_work *dw, unsigned long delay)
 {
-	struct lkpi_callout_shell *shell =
-	    (struct lkpi_callout_shell *)(void *)dw->_callout;
-	uint32_t ms;
+    struct lkpi_callout_shell *shell = (struct lkpi_callout_shell *)(void *)dw->_callout;
+    uint32_t ms;
 
-	if (wq == NULL || dw == NULL)
-		return false;
+    if (wq == NULL || dw == NULL)
+        return false;
 
-	if (!shell->inited) {
-		shell->owner = dw;
-		shell->timer = lkpi_os_timer_new(lkpi_delayed_timer_cb, LKPI_OS_TIMER_ONCE, dw,
-					  NULL);
-		shell->inited = (shell->timer != NULL) ? 1u : 0u;
-		if (!shell->inited)
-			return false;
-	}
+    if (!shell->inited) {
+        shell->owner = dw;
+        shell->timer = lkpi_os_timer_new(lkpi_delayed_timer_cb, LKPI_OS_TIMER_ONCE, dw, NULL);
+        shell->inited = (shell->timer != NULL) ? 1u : 0u;
+        if (!shell->inited)
+            return false;
+    }
 
-	/* Re-arming an already scheduled delayed work overwrites the pending expiry,
+    /* Re-arming an already scheduled delayed work overwrites the pending expiry,
 	 * which is the interface's mod_delayed_work semantics. */
-	dw->work._wq = wq;
-	dw->dw_cancel = false;
-	ms = (delay == 0) ? 1u : (uint32_t)jiffies_to_msecs(delay);
-	shell->pending = 1;
-	dw->dw_scheduled = true;
-	return lkpi_os_timer_start(shell->timer, ms) == LKPI_OS_OK;
+    dw->work._wq = wq;
+    dw->dw_cancel = false;
+    ms = (delay == 0) ? 1u : (uint32_t)jiffies_to_msecs(delay);
+    shell->pending = 1;
+    dw->dw_scheduled = true;
+    return lkpi_os_timer_start(shell->timer, ms) == LKPI_OS_OK;
 }
 
 bool lkpi_cancel_delayed_work(struct delayed_work *dw)
 {
-	struct lkpi_callout_shell *shell =
-	    (struct lkpi_callout_shell *)(void *)dw->_callout;
-	bool was;
+    struct lkpi_callout_shell *shell = (struct lkpi_callout_shell *)(void *)dw->_callout;
+    bool was;
 
-	if (!shell->inited)
-		return false;
+    if (!shell->inited)
+        return false;
 
-	was = shell->pending != 0;
-	dw->dw_cancel = true;
-	(void)lkpi_os_timer_stop(shell->timer);
-	shell->pending = 0;
-	dw->dw_scheduled = false;
-	return was;
+    was = shell->pending != 0;
+    dw->dw_cancel = true;
+    (void)lkpi_os_timer_stop(shell->timer);
+    shell->pending = 0;
+    dw->dw_scheduled = false;
+    return was;
 }
 
 void lkpi_work_flush(struct work_struct *w)
 {
-	struct lkpi_wq_impl *impl;
+    struct lkpi_wq_impl *impl;
 
-	if (w == NULL)
-		return;
-	impl = (struct lkpi_wq_impl *)w->_wq;
-	/*
+    if (w == NULL)
+        return;
+    impl = (struct lkpi_wq_impl *)w->_wq;
+    /*
 	 * The worker clears wk_queued before running the body and publishes
 	 * impl->cur = w for the duration of the callback; it does not touch the
 	 * work after the callback, because the callback may free the object that
 	 * contains it.  Waiting on those two (the second only by pointer
 	 * comparison) is therefore safe for the work's owner.
 	 */
-	while (w->wk_queued != 0 ||
-	    (impl != NULL && impl->cur == (void *)w)) {
-		(void)lkpi_os_delay(1);
-	}
+    while (w->wk_queued != 0 || (impl != NULL && impl->cur == (void *)w)) {
+        (void)lkpi_os_delay(1);
+    }
 }
 
 /*
@@ -1584,110 +1528,103 @@ void lkpi_work_flush(struct work_struct *w)
  */
 bool lkpi_cancel_work_sync(struct work_struct *w)
 {
-	unsigned long long state;
-	bool was;
+    unsigned long long state;
+    bool was;
 
-	if (w == NULL)
-		return false;
-	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-	was = w->wk_queued != 0;
-	if (was)
-		w->wk_cancelled = 1;
-	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-	/* A body that is already running is waited for, not interrupted (the
+    if (w == NULL)
+        return false;
+    state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+    was = w->wk_queued != 0;
+    if (was)
+        w->wk_cancelled = 1;
+    lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+    /* A body that is already running is waited for, not interrupted (the
 	 * interface's own contract: cancel does not stop a running callback). */
-	lkpi_work_flush(w);
-	return was;
+    lkpi_work_flush(w);
+    return was;
 }
 
 void lkpi_flush_delayed_work(struct delayed_work *dw)
 {
-	(void)lkpi_cancel_delayed_work(dw);
-	lkpi_work_flush(&dw->work);
+    (void)lkpi_cancel_delayed_work(dw);
+    lkpi_work_flush(&dw->work);
 }
 
 bool lkpi_cancel_delayed_work_sync(struct delayed_work *dw)
 {
-	bool was = lkpi_cancel_delayed_work(dw);
+    bool was = lkpi_cancel_delayed_work(dw);
 
-	lkpi_work_flush(&dw->work);
-	return was;
+    lkpi_work_flush(&dw->work);
+    return was;
 }
 
-unsigned int
-lkpi_wq_census(struct lkpi_wq_census *out, unsigned int max)
+unsigned int lkpi_wq_census(struct lkpi_wq_census *out, unsigned int max)
 {
-	unsigned int i;
+    unsigned int i;
 
-	if (out == NULL || max == 0u)
-		return 0;
-	if (max > LKPI_WQ_CENSUS_MAX)
-		max = LKPI_WQ_CENSUS_MAX;
-	if (lkpi_wq_reg_n < max)
-		max = lkpi_wq_reg_n;
-	for (i = 0; i < max; i++) {
-		struct lkpi_wq_impl *impl = lkpi_wq_reg[i];
+    if (out == NULL || max == 0u)
+        return 0;
+    if (max > LKPI_WQ_CENSUS_MAX)
+        max = LKPI_WQ_CENSUS_MAX;
+    if (lkpi_wq_reg_n < max)
+        max = lkpi_wq_reg_n;
+    for (i = 0; i < max; i++) {
+        struct lkpi_wq_impl *impl = lkpi_wq_reg[i];
 
-		memset(&out[i], 0, sizeof(out[i]));
-		if (impl == NULL)
-			continue;
-		(void)snprintf(out[i].name, sizeof(out[i].name), "%s",
-			       impl->name);
-		out[i].runs = (uint32_t)impl->runs;
-		out[i].refused = (uint32_t)impl->refused;
-		out[i].busy = impl->busy;
-		out[i].cur = impl->cur;
-		out[i].depth = (uint32_t)impl->ring_count;
-		if (impl->thread != NULL) {
-			out[i].stack_free =
-			    (uint32_t)lkpi_os_thread_stack_space(impl->thread);
-			out[i].thread_state =
-			    (uint32_t)lkpi_os_thread_state(impl->thread);
-		}
-	}
-	return max;
+        memset(&out[i], 0, sizeof(out[i]));
+        if (impl == NULL)
+            continue;
+        (void)snprintf(out[i].name, sizeof(out[i].name), "%s", impl->name);
+        out[i].runs = (uint32_t)impl->runs;
+        out[i].refused = (uint32_t)impl->refused;
+        out[i].busy = impl->busy;
+        out[i].cur = impl->cur;
+        out[i].depth = (uint32_t)impl->ring_count;
+        if (impl->thread != NULL) {
+            out[i].stack_free = (uint32_t)lkpi_os_thread_stack_space(impl->thread);
+            out[i].thread_state = (uint32_t)lkpi_os_thread_state(impl->thread);
+        }
+    }
+    return max;
 }
 
-void
-lkpi_wq_stats_get(struct lkpi_wq_stats *out)
+void lkpi_wq_stats_get(struct lkpi_wq_stats *out)
 {
-
-	if (out == NULL)
-		return;
-	*out = lkpi_wq_stats_state;
+    if (out == NULL)
+        return;
+    *out = lkpi_wq_stats_state;
 }
 
-const char *
-lkpi_wq_state(void)
+const char *lkpi_wq_state(void)
 {
-	struct lkpi_wq_impl *impl;
+    struct lkpi_wq_impl *impl;
 
-	if (lkpi_system_wq == NULL)
-		return "-";
-	impl = lkpi_wq_of(lkpi_system_wq);
-	if (impl == NULL || impl->thread == NULL)
-		return "-";
-	switch (lkpi_os_thread_state(impl->thread)) {
-	case LKPI_OS_THREAD_RUNNING:
-		return "run";
-	case LKPI_OS_THREAD_READY:
-		return "ready";
-	case LKPI_OS_THREAD_BLOCKED:
-		return "block";
-	case LKPI_OS_THREAD_TERMINATED:
-		return "term";
-	case LKPI_OS_THREAD_INACTIVE:
-		return "inactive";
-	default:
-		return "err";
-	}
+    if (lkpi_system_wq == NULL)
+        return "-";
+    impl = lkpi_wq_of(lkpi_system_wq);
+    if (impl == NULL || impl->thread == NULL)
+        return "-";
+    switch (lkpi_os_thread_state(impl->thread)) {
+        case LKPI_OS_THREAD_RUNNING:
+            return "run";
+        case LKPI_OS_THREAD_READY:
+            return "ready";
+        case LKPI_OS_THREAD_BLOCKED:
+            return "block";
+        case LKPI_OS_THREAD_TERMINATED:
+            return "term";
+        case LKPI_OS_THREAD_INACTIVE:
+            return "inactive";
+        default:
+            return "err";
+    }
 }
 
 void *lkpi_worker_thread_id(void)
 {
-	if (lkpi_system_wq == NULL)
-		return NULL;
-	return (void *)lkpi_wq_of(lkpi_system_wq)->thread;
+    if (lkpi_system_wq == NULL)
+        return NULL;
+    return (void *)lkpi_wq_of(lkpi_system_wq)->thread;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1707,65 +1644,58 @@ static volatile int lkpi_bh_depth;
 static volatile int lkpi_bh_inside;
 static lkpi_os_sem_t lkpi_bh_unbarrier;
 
-void
-lkpi_local_bh_disable(void)
+void lkpi_local_bh_disable(void)
 {
-	(void)__atomic_add_fetch(&lkpi_bh_depth, 1, __ATOMIC_ACQ_REL);
+    (void)__atomic_add_fetch(&lkpi_bh_depth, 1, __ATOMIC_ACQ_REL);
 }
 
-void
-lkpi_local_bh_enable(void)
+void lkpi_local_bh_enable(void)
 {
-	int release = 0;
+    int release = 0;
 
-	for (;;) {
-		int depth = __atomic_load_n(&lkpi_bh_depth, __ATOMIC_ACQUIRE);
+    for (;;) {
+        int depth = __atomic_load_n(&lkpi_bh_depth, __ATOMIC_ACQUIRE);
 
-		if (depth == 0) {
-			release = lkpi_bh_unbarrier != NULL;
-			break;
-		}
-		if (__atomic_compare_exchange_n(&lkpi_bh_depth, &depth,
-		    depth - 1, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-			release = (depth - 1 == 0) &&
-			    (lkpi_bh_unbarrier != NULL);
-			break;
-		}
-	}
-	/* Wake the BH consumer outside the critical section: an OSAL semaphore
+        if (depth == 0) {
+            release = lkpi_bh_unbarrier != NULL;
+            break;
+        }
+        if (__atomic_compare_exchange_n(&lkpi_bh_depth, &depth, depth - 1, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+            release = (depth - 1 == 0) && (lkpi_bh_unbarrier != NULL);
+            break;
+        }
+    }
+    /* Wake the BH consumer outside the critical section: an OSAL semaphore
 	 * release may yield, and a yield inside the port's critical section is
 	 * exactly the move that deadlocks the host build. */
-	if (release)
-		(void)lkpi_os_sem_release(lkpi_bh_unbarrier);
+    if (release)
+        (void)lkpi_os_sem_release(lkpi_bh_unbarrier);
 }
 
 extern unsigned int lkpi_napi_poll_depth;
 extern unsigned int lkpi_tx_dequeue_depth;
 
-int
-lkpi_in_softirq(void)
+int lkpi_in_softirq(void)
 {
-	/* Tasklet/BH drain, the synchronous NAPI poll (the driver's deferred
+    /* Tasklet/BH drain, the synchronous NAPI poll (the driver's deferred
 	 * receive context), or the driver's iTXQ dequeue (the deferred transmit
 	 * context).  All three are what the stack's softirq checks mean here. */
-	return lkpi_bh_inside != 0 || lkpi_napi_poll_depth != 0 ||
-	       lkpi_tx_dequeue_depth != 0;
+    return lkpi_bh_inside != 0 || lkpi_napi_poll_depth != 0 || lkpi_tx_dequeue_depth != 0;
 }
 
-static void
-lkpi_bh_wait_open(void)
+static void lkpi_bh_wait_open(void)
 {
-	/* A callback may not start while a section is open; waiting here defers
+    /* A callback may not start while a section is open; waiting here defers
 	 * every pending tasklet, which is the softirq semantics.  The 100 ms cap is
 	 * only a liveness escape: a leaked count would otherwise park the BH
 	 * thread silently (the interface's own failure mode), and the census
 	 * counters record it. */
-	while (__atomic_load_n(&lkpi_bh_depth, __ATOMIC_ACQUIRE) > 0) {
-		if (lkpi_bh_unbarrier != NULL)
-			(void)lkpi_os_sem_acquire(lkpi_bh_unbarrier, 100u);
-		else
-			(void)lkpi_os_delay(1);
-	}
+    while (__atomic_load_n(&lkpi_bh_depth, __ATOMIC_ACQUIRE) > 0) {
+        if (lkpi_bh_unbarrier != NULL)
+            (void)lkpi_os_sem_acquire(lkpi_bh_unbarrier, 100u);
+        else
+            (void)lkpi_os_delay(1);
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1781,127 +1711,123 @@ lkpi_bh_wait_open(void)
  */
 static void lkpi_tasklet_run(struct work_struct *w)
 {
-	struct tasklet_struct *t = container_of(w, struct tasklet_struct, work);
-	unsigned long long state;
+    struct tasklet_struct *t = container_of(w, struct tasklet_struct, work);
+    unsigned long long state;
 
-	/* The SCHED bit stays set until the callback is actually about to run:
+    /* The SCHED bit stays set until the callback is actually about to run:
 	 * an arm that arrives while the consumer is waiting for the BH section to
 	 * open must coalesce into this same callback (the second arm would
 	 * otherwise see the bit clear and queue a second run). */
-	lkpi_bh_wait_open();
-	if (t->count.counter > 0) {
-		/* disabled while queued: the arm stays remembered; enable() kicks */
-		return;
-	}
-	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-	t->state &= ~(1UL << TASKLET_STATE_SCHED);
-	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-	lkpi_bh_inside = 1;
-	if (t->use_callback) {
-		if (t->callback != NULL)
-			t->callback(t);
-	} else if (t->func != NULL) {
-		t->func(t->data);
-	}
-	lkpi_bh_inside = 0;
+    lkpi_bh_wait_open();
+    if (t->count.counter > 0) {
+        /* disabled while queued: the arm stays remembered; enable() kicks */
+        return;
+    }
+    state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+    t->state &= ~(1UL << TASKLET_STATE_SCHED);
+    lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+    lkpi_bh_inside = 1;
+    if (t->use_callback) {
+        if (t->callback != NULL)
+            t->callback(t);
+    } else if (t->func != NULL) {
+        t->func(t->data);
+    }
+    lkpi_bh_inside = 0;
 }
 
 void lkpi_tasklet_schedule(struct tasklet_struct *t)
 {
-	unsigned long long state;
-	int disabled;
+    unsigned long long state;
+    int disabled;
 
-	if (t == NULL)
-		return;
-	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-	if ((t->state & (1UL << TASKLET_STATE_SCHED)) != 0) {
-		lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-		return;
-	}
-	t->state |= (1UL << TASKLET_STATE_SCHED);
-	disabled = t->count.counter > 0;
-	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+    if (t == NULL)
+        return;
+    state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+    if ((t->state & (1UL << TASKLET_STATE_SCHED)) != 0) {
+        lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+        return;
+    }
+    t->state |= (1UL << TASKLET_STATE_SCHED);
+    disabled = t->count.counter > 0;
+    lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 
-	if (disabled)
-		return;
-	if (lkpi_bh_wq != NULL && lkpi_queue_work(lkpi_bh_wq, &t->work))
-		return;
-	/* no BH seam yet (init not run) or a refused slot: keep the arm and let
+    if (disabled)
+        return;
+    if (lkpi_bh_wq != NULL && lkpi_queue_work(lkpi_bh_wq, &t->work))
+        return;
+    /* no BH seam yet (init not run) or a refused slot: keep the arm and let
 	 * the next arm deliver it; running it here would violate the "not in the
 	 * armer's context" contract. */
-	lkpi_wq_stats_state.direct++;
+    lkpi_wq_stats_state.direct++;
 }
 
 void tasklet_hi_schedule(struct tasklet_struct *t)
 {
-	/* One seam carries both lists; the priority split has no counterpart. */
-	lkpi_tasklet_schedule(t);
+    /* One seam carries both lists; the priority split has no counterpart. */
+    lkpi_tasklet_schedule(t);
 }
 
-void tasklet_init(struct tasklet_struct *t, void (*func)(unsigned long),
-    unsigned long data)
+void tasklet_init(struct tasklet_struct *t, void (*func)(unsigned long), unsigned long data)
 {
-
-	if (t == NULL)
-		return;
-	t->next = NULL;
-	t->state = 0;
-	t->count.counter = 0;
-	t->use_callback = false;
-	t->func = func;
-	t->data = data;
-	lkpi_work_init(&t->work, lkpi_tasklet_run);
+    if (t == NULL)
+        return;
+    t->next = NULL;
+    t->state = 0;
+    t->count.counter = 0;
+    t->use_callback = false;
+    t->func = func;
+    t->data = data;
+    lkpi_work_init(&t->work, lkpi_tasklet_run);
 }
 
 void tasklet_disable(struct tasklet_struct *t)
 {
-	unsigned long long state;
+    unsigned long long state;
 
-	if (t == NULL)
-		return;
-	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-	t->count.counter++;
-	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+    if (t == NULL)
+        return;
+    state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+    t->count.counter++;
+    lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 }
 
 void tasklet_enable(struct tasklet_struct *t)
 {
-	unsigned long long state;
-	int kick = 0;
+    unsigned long long state;
+    int kick = 0;
 
-	if (t == NULL)
-		return;
-	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-	if (t->count.counter > 0)
-		t->count.counter--;
-	kick = (t->count.counter == 0) &&
-	       ((t->state & (1UL << TASKLET_STATE_SCHED)) != 0) &&
-	       (t->work.wk_queued == 0);
-	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-	if (kick && lkpi_bh_wq != NULL)
-		(void)lkpi_queue_work(lkpi_bh_wq, &t->work);
+    if (t == NULL)
+        return;
+    state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+    if (t->count.counter > 0)
+        t->count.counter--;
+    kick = (t->count.counter == 0) && ((t->state & (1UL << TASKLET_STATE_SCHED)) != 0) && (t->work.wk_queued == 0);
+    lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+    if (kick && lkpi_bh_wq != NULL)
+        (void)lkpi_queue_work(lkpi_bh_wq, &t->work);
 }
 
 void tasklet_kill(struct tasklet_struct *t)
 {
-	unsigned long long state;
+    unsigned long long state;
 
-	if (t == NULL)
-		return;
-	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-	t->state &= ~(1UL << TASKLET_STATE_SCHED);
-	if (t->work.wk_queued == 0 && t->work.wk_running == 0) {
-		lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-		return;
-	}
-	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
-	/* Wait for an armed or running callback to leave the seam.  A queued item
+    if (t == NULL)
+        return;
+    state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+    t->state &= ~(1UL << TASKLET_STATE_SCHED);
+    if (t->work.wk_queued == 0 && t->work.wk_running == 0) {
+        lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+        return;
+    }
+    lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+    /* Wait for an armed or running callback to leave the seam.  A queued item
 	 * that finds itself disabled re-arms the state bit; clear it once more
 	 * after the wait so kill is final. */
-	lkpi_work_flush(&t->work);
-	state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
-	t->state &= ~(1UL << TASKLET_STATE_SCHED);
-	lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
+    lkpi_work_flush(&t->work);
+    state = lkpi_spin_lock_irqsave(&lkpi_work_lock);
+    t->state &= ~(1UL << TASKLET_STATE_SCHED);
+    lkpi_spin_unlock_irqrestore(&lkpi_work_lock, state);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1912,20 +1838,19 @@ static struct lkpi_timer_stats lkpi_tstats;
 
 static void lkpi_timer_cb(void *arg)
 {
-	struct timer_list *t = arg;
+    struct timer_list *t = arg;
 
-	t->tl_pending = false;
-	lkpi_tstats.fires++;
-	if (t->tl_func != NULL)
-		t->tl_func(t);
+    t->tl_pending = false;
+    lkpi_tstats.fires++;
+    if (t->tl_func != NULL)
+        t->tl_func(t);
 }
 
 void lkpi_timer_setup(struct timer_list *t, void (*func)(struct timer_list *))
 {
-	struct lkpi_callout_shell *shell =
-	    (struct lkpi_callout_shell *)(void *)t->_callout;
+    struct lkpi_callout_shell *shell = (struct lkpi_callout_shell *)(void *)t->_callout;
 
-	/*
+    /*
 	 * timer_setup is called once per timer object in Linux, but this shim's
 	 * callers are not all that careful: wiphy_delayed_work_queue calls it on
 	 * every queue (linuxkpi_wiphy_work.c:254).  Creating an OS timer each time
@@ -1935,128 +1860,120 @@ void lkpi_timer_setup(struct timer_list *t, void (*func)(struct timer_list *))
 	 * initialised timer keeps its OS object and only takes the new callback
 	 * (its pending flag is the scheduler's, not the setup's).
 	 */
-	if (shell->inited) {
-		t->tl_func = func;
-		return;
-	}
-	memset(t->_callout, 0, sizeof(t->_callout));
-	t->tl_func = func;
-	t->tl_pending = false;
+    if (shell->inited) {
+        t->tl_func = func;
+        return;
+    }
+    memset(t->_callout, 0, sizeof(t->_callout));
+    t->tl_func = func;
+    t->tl_pending = false;
 
-	shell->owner = t;
-	shell->timer = lkpi_os_timer_new(lkpi_timer_cb, LKPI_OS_TIMER_ONCE, t, NULL);
-	shell->inited = (shell->timer != NULL) ? 1u : 0u;
-	lkpi_tstats.setups++;
-	if (shell->timer == NULL)
-		lkpi_tstats.new_fail++;
+    shell->owner = t;
+    shell->timer = lkpi_os_timer_new(lkpi_timer_cb, LKPI_OS_TIMER_ONCE, t, NULL);
+    shell->inited = (shell->timer != NULL) ? 1u : 0u;
+    lkpi_tstats.setups++;
+    if (shell->timer == NULL)
+        lkpi_tstats.new_fail++;
 }
 
 int lkpi_mod_timer(struct timer_list *t, unsigned long expires)
 {
-	struct lkpi_callout_shell *shell =
-	    (struct lkpi_callout_shell *)(void *)t->_callout;
-	long delta = (long)(expires - lkpi_jiffies());
-	int was;
+    struct lkpi_callout_shell *shell = (struct lkpi_callout_shell *)(void *)t->_callout;
+    long delta = (long)(expires - lkpi_jiffies());
+    int was;
 
-	if (!shell->inited)
-		return 0;
+    if (!shell->inited)
+        return 0;
 
-	was = shell->pending ? 1 : 0;
-	if (delta < 1)
-		delta = 1;
+    was = shell->pending ? 1 : 0;
+    if (delta < 1)
+        delta = 1;
 
-	t->tl_pending = true;
-	shell->pending = 1;
-	lkpi_tstats.mods++;
-	if (lkpi_os_timer_start(shell->timer, (uint32_t)delta) != LKPI_OS_OK) {
-		unsigned int i;
+    t->tl_pending = true;
+    shell->pending = 1;
+    lkpi_tstats.mods++;
+    if (lkpi_os_timer_start(shell->timer, (uint32_t)delta) != LKPI_OS_OK) {
+        unsigned int i;
 
-		lkpi_tstats.mod_fail++;
-		for (i = 0; i < 4u; i++) {
-			if (lkpi_tstats.fail_fn[i] == (void *)t->tl_func) {
-				lkpi_tstats.fail_fn_n[i]++;
-				break;
-			}
-			if (lkpi_tstats.fail_fn[i] == NULL) {
-				lkpi_tstats.fail_fn[i] = (void *)t->tl_func;
-				lkpi_tstats.fail_fn_n[i] = 1;
-				break;
-			}
-		}
-		if (lkpi_tstats.mod_fail <= 4u)
-			lkpi_printf(ULOG_ERROR_LEVEL,
-			    "lkpi: timer arm refused fn=%p delta=%ld jiffies=%lu thread=%p\n",
-			    (void *)t->tl_func, delta, lkpi_jiffies(),
-			    (void *)lkpi_os_thread_self());
-		t->tl_pending = false;
-		shell->pending = 0;
-	}
-	return was;
+        lkpi_tstats.mod_fail++;
+        for (i = 0; i < 4u; i++) {
+            if (lkpi_tstats.fail_fn[i] == (void *)t->tl_func) {
+                lkpi_tstats.fail_fn_n[i]++;
+                break;
+            }
+            if (lkpi_tstats.fail_fn[i] == NULL) {
+                lkpi_tstats.fail_fn[i] = (void *)t->tl_func;
+                lkpi_tstats.fail_fn_n[i] = 1;
+                break;
+            }
+        }
+        if (lkpi_tstats.mod_fail <= 4u)
+            lkpi_printf(ULOG_ERROR_LEVEL, "lkpi: timer arm refused fn=%p delta=%ld jiffies=%lu thread=%p\n",
+                        (void *)t->tl_func, delta, lkpi_jiffies(), (void *)lkpi_os_thread_self());
+        t->tl_pending = false;
+        shell->pending = 0;
+    }
+    return was;
 }
 
 int lkpi_del_timer(struct timer_list *t)
 {
-	struct lkpi_callout_shell *shell =
-	    (struct lkpi_callout_shell *)(void *)t->_callout;
-	int was;
+    struct lkpi_callout_shell *shell = (struct lkpi_callout_shell *)(void *)t->_callout;
+    int was;
 
-	if (!shell->inited)
-		return 0;
-	was = t->tl_pending ? 1 : 0;
-	(void)lkpi_os_timer_stop(shell->timer);
-	shell->pending = 0;
-	t->tl_pending = false;
-	return was;
+    if (!shell->inited)
+        return 0;
+    was = t->tl_pending ? 1 : 0;
+    (void)lkpi_os_timer_stop(shell->timer);
+    shell->pending = 0;
+    t->tl_pending = false;
+    return was;
 }
 
 int lkpi_del_timer_sync(struct timer_list *t)
 {
-	int was = lkpi_del_timer(t);
+    int was = lkpi_del_timer(t);
 
-	/* The callback clears the pending flag as its first act, so waiting for the
+    /* The callback clears the pending flag as its first act, so waiting for the
 	 * flag is waiting for a callback that was already in flight. */
-	while (t->tl_pending)
-		(void)lkpi_os_delay(1);
-	return was;
+    while (t->tl_pending)
+        (void)lkpi_os_delay(1);
+    return was;
 }
 
 int lkpi_timer_pending(const struct timer_list *t)
 {
-	return t->tl_pending ? 1 : 0;
+    return t->tl_pending ? 1 : 0;
 }
 
-void
-lkpi_timer_stats_get(struct lkpi_timer_stats *out)
+void lkpi_timer_stats_get(struct lkpi_timer_stats *out)
 {
-
-	if (out == NULL)
-		return;
-	*out = lkpi_tstats;
+    if (out == NULL)
+        return;
+    *out = lkpi_tstats;
 }
 
 static void lkpi_timer_selftest_cb(struct timer_list *t)
 {
-
-	(void)t;
+    (void)t;
 }
 
-int
-lkpi_timer_selftest(void)
+int lkpi_timer_selftest(void)
 {
-	static struct timer_list t;
-	static int armed;
-	int fired;
+    static struct timer_list t;
+    static int armed;
+    int fired;
 
-	if (!armed) {
-		timer_setup(&t, lkpi_timer_selftest_cb, 0);
-		armed = 1;
-	}
-	(void)lkpi_mod_timer(&t, lkpi_jiffies() + 20UL);
-	if (!lkpi_timer_pending(&t))
-		return -1;	/* the arm itself was refused */
-	(void)lkpi_os_delay(120);
-	fired = lkpi_timer_pending(&t) ? 0 : 1;
-	return fired;
+    if (!armed) {
+        timer_setup(&t, lkpi_timer_selftest_cb, 0);
+        armed = 1;
+    }
+    (void)lkpi_mod_timer(&t, lkpi_jiffies() + 20UL);
+    if (!lkpi_timer_pending(&t))
+        return -1; /* the arm itself was refused */
+    (void)lkpi_os_delay(120);
+    fired = lkpi_timer_pending(&t) ? 0 : 1;
+    return fired;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2065,44 +1982,44 @@ lkpi_timer_selftest(void)
 
 static struct lkpi_cv_shell *lkpi_wq_cv(struct wait_queue_head *wq)
 {
-	return (struct lkpi_cv_shell *)(void *)wq->_cv;
+    return (struct lkpi_cv_shell *)(void *)wq->_cv;
 }
 
 void lkpi_waitqueue_init(struct wait_queue_head *wq)
 {
-	struct lkpi_cv_shell *cv = lkpi_wq_cv(wq);
+    struct lkpi_cv_shell *cv = lkpi_wq_cv(wq);
 
-	memset(wq->_mtx, 0, sizeof(wq->_mtx));
-	memset(wq->_cv, 0, sizeof(wq->_cv));
+    memset(wq->_mtx, 0, sizeof(wq->_mtx));
+    memset(wq->_cv, 0, sizeof(wq->_cv));
 
-	lkpi_mutex_init((struct mutex *)wq->_mtx);
-	/* Permits up to the number of waiters that can ever queue here; the count is
+    lkpi_mutex_init((struct mutex *)wq->_mtx);
+    /* Permits up to the number of waiters that can ever queue here; the count is
 	 * bounded by the callers' structure, and a release without a waiter leaves a
 	 * permit that the next wait consumes immediately - the same wake-up that
 	 * arrived "early" is honoured, which is what the wait_event macros expect. */
-	cv->sem = lkpi_os_sem_new(64u, 0u, NULL);
-	cv->inited = (cv->sem != NULL) ? 1u : 0u;
+    cv->sem = lkpi_os_sem_new(64u, 0u, NULL);
+    cv->inited = (cv->sem != NULL) ? 1u : 0u;
 }
 
 void lkpi_waitqueue_wake(struct wait_queue_head *wq)
 {
-	struct lkpi_cv_shell *cv = lkpi_wq_cv(wq);
-	uint32_t n = cv->waiters;
+    struct lkpi_cv_shell *cv = lkpi_wq_cv(wq);
+    uint32_t n = cv->waiters;
 
-	/* Wake everyone: this queue's users re-check their condition under the lock,
+    /* Wake everyone: this queue's users re-check their condition under the lock,
 	 * so a spurious wake costs one loop and never a missed one. */
-	while (n-- > 0)
-		(void)lkpi_os_sem_release(cv->sem);
+    while (n-- > 0)
+        (void)lkpi_os_sem_release(cv->sem);
 }
 
 void lkpi_waitq_lock(struct wait_queue_head *wq)
 {
-	lkpi_mutex_lock((struct mutex *)wq->_mtx);
+    lkpi_mutex_lock((struct mutex *)wq->_mtx);
 }
 
 void lkpi_waitq_unlock(struct wait_queue_head *wq)
 {
-	lkpi_mutex_unlock((struct mutex *)wq->_mtx);
+    lkpi_mutex_unlock((struct mutex *)wq->_mtx);
 }
 
 /*
@@ -2112,18 +2029,18 @@ void lkpi_waitq_unlock(struct wait_queue_head *wq)
  */
 int lkpi_waitq_timedwait(struct wait_queue_head *wq, int ms)
 {
-	struct lkpi_cv_shell *cv = lkpi_wq_cv(wq);
-	lkpi_os_status_t st;
+    struct lkpi_cv_shell *cv = lkpi_wq_cv(wq);
+    lkpi_os_status_t st;
 
-	cv->waiters++;
-	if (ms <= 0)
-		st = lkpi_os_sem_acquire(cv->sem, LKPI_OS_WAIT_FOREVER);
-	else
-		st = lkpi_os_sem_acquire(cv->sem, (uint32_t)ms);
-	if (cv->waiters > 0)
-		cv->waiters--;
+    cv->waiters++;
+    if (ms <= 0)
+        st = lkpi_os_sem_acquire(cv->sem, LKPI_OS_WAIT_FOREVER);
+    else
+        st = lkpi_os_sem_acquire(cv->sem, (uint32_t)ms);
+    if (cv->waiters > 0)
+        cv->waiters--;
 
-	return (st == LKPI_OS_OK) ? 1 : 0;
+    return (st == LKPI_OS_OK) ? 1 : 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2144,28 +2061,26 @@ extern lkpi_init_fn_t __lkpi_init_end[] __attribute__((weak));
 
 void lkpi_module_init_run(void)
 {
-	static bool walked;
-	lkpi_init_fn_t *it;
-	unsigned int n = 0;
+    static bool walked;
+    lkpi_init_fn_t *it;
+    unsigned int n = 0;
 
-	if (walked)
-		return;
-	walked = true;
+    if (walked)
+        return;
+    walked = true;
 
-	if (__lkpi_init_start == NULL || __lkpi_init_end == NULL ||
-	    (uintptr_t)__lkpi_init_end <= (uintptr_t)__lkpi_init_start) {
-		lkpi_printf(ULOG_INFO_LEVEL,
-		    "lkpi: no .lkpi_init entries in this link\n");
-		return;
-	}
-	for (it = __lkpi_init_start; it < __lkpi_init_end; it++) {
-		if (*it == NULL)
-			continue;
-		(void)(*it)();
-		n++;
-	}
-	lkpi_printf(ULOG_INFO_LEVEL, "lkpi: %u module init entr%s run\n", n,
-	    n == 1u ? "y" : "ies");
+    if (__lkpi_init_start == NULL || __lkpi_init_end == NULL ||
+        (uintptr_t)__lkpi_init_end <= (uintptr_t)__lkpi_init_start) {
+        lkpi_printf(ULOG_INFO_LEVEL, "lkpi: no .lkpi_init entries in this link\n");
+        return;
+    }
+    for (it = __lkpi_init_start; it < __lkpi_init_end; it++) {
+        if (*it == NULL)
+            continue;
+        (void)(*it)();
+        n++;
+    }
+    lkpi_printf(ULOG_INFO_LEVEL, "lkpi: %u module init entr%s run\n", n, n == 1u ? "y" : "ies");
 }
 
 /* ------------------------------------------------------------------ */
@@ -2182,11 +2097,11 @@ void lkpi_module_init_run(void)
  * thread?" test compares exactly that. The table is sized for the images this
  * repository builds; an overflow is a bring-up bug and prints once.
  */
-#define	LKPI_TASK_SLOTS		16
+#define LKPI_TASK_SLOTS 16
 
 struct lkpi_task_slot {
-	lkpi_os_thread_t		id;
-	struct task_struct	task;
+    lkpi_os_thread_t id;
+    struct task_struct task;
 };
 
 static struct lkpi_task_slot lkpi_task_slots[LKPI_TASK_SLOTS];
@@ -2203,36 +2118,35 @@ extern const char *lkpi_os_thread_name(lkpi_os_thread_t thread_id) __attribute__
 
 struct task_struct *lkpi_current(void)
 {
-	lkpi_os_thread_t id = lkpi_os_thread_self();
-	unsigned int i;
+    lkpi_os_thread_t id = lkpi_os_thread_self();
+    unsigned int i;
 
-	if (id == NULL)
-		return NULL;
-	for (i = 0; i < LKPI_TASK_SLOTS; i++) {
-		if (lkpi_task_slots[i].id == id)
-			return &lkpi_task_slots[i].task;
-	}
-	if (lkpi_task_count >= LKPI_TASK_SLOTS) {
-		lkpi_task_overflow++;
-		if (lkpi_task_overflow == 1u)
-			lkpi_printf(ULOG_ERROR_LEVEL,
-			    "lkpi: task identity table full (%u slots); a thread that "
-			    "needs current must get a slot\n",
-			    (unsigned int)LKPI_TASK_SLOTS);
-		return NULL;
-	}
-	i = lkpi_task_count++;
-	lkpi_task_slots[i].id = id;
-	(void)memset(&lkpi_task_slots[i].task, 0, sizeof(lkpi_task_slots[i].task));
-	lkpi_task_slots[i].task.pid = (pid_t)(i + 1u);
-	if (lkpi_os_thread_name != NULL) {
-		const char *name = lkpi_os_thread_name(id);
+    if (id == NULL)
+        return NULL;
+    for (i = 0; i < LKPI_TASK_SLOTS; i++) {
+        if (lkpi_task_slots[i].id == id)
+            return &lkpi_task_slots[i].task;
+    }
+    if (lkpi_task_count >= LKPI_TASK_SLOTS) {
+        lkpi_task_overflow++;
+        if (lkpi_task_overflow == 1u)
+            lkpi_printf(ULOG_ERROR_LEVEL,
+                        "lkpi: task identity table full (%u slots); a thread that "
+                        "needs current must get a slot\n",
+                        (unsigned int)LKPI_TASK_SLOTS);
+        return NULL;
+    }
+    i = lkpi_task_count++;
+    lkpi_task_slots[i].id = id;
+    (void)memset(&lkpi_task_slots[i].task, 0, sizeof(lkpi_task_slots[i].task));
+    lkpi_task_slots[i].task.pid = (pid_t)(i + 1u);
+    if (lkpi_os_thread_name != NULL) {
+        const char *name = lkpi_os_thread_name(id);
 
-		if (name != NULL)
-			(void)snprintf(lkpi_task_slots[i].task.comm,
-			    sizeof(lkpi_task_slots[i].task.comm), "%s", name);
-	}
-	return &lkpi_task_slots[i].task;
+        if (name != NULL)
+            (void)snprintf(lkpi_task_slots[i].task.comm, sizeof(lkpi_task_slots[i].task.comm), "%s", name);
+    }
+    return &lkpi_task_slots[i].task;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2244,12 +2158,12 @@ struct task_struct *lkpi_current(void)
 /* ------------------------------------------------------------------ */
 
 struct lkpi_rcu_deferred {
-	void		*ptr;
-	struct rcu_head	*head;
-	void		(*func)(struct rcu_head *head);
+    void *ptr;
+    struct rcu_head *head;
+    void (*func)(struct rcu_head *head);
 };
 
-#define	LKPI_RCU_DEFERRED_MAX	64u
+#define LKPI_RCU_DEFERRED_MAX 64u
 
 static int lkpi_rcu_readers;
 static struct lkpi_rcu_deferred lkpi_rcu_deferred[LKPI_RCU_DEFERRED_MAX];
@@ -2258,25 +2172,22 @@ static struct work_struct lkpi_rcu_reclaim_work;
 static volatile unsigned int lkpi_rcu_overflow;
 static spinlock_t lkpi_rcu_lock;
 
-void
-lkpi_rcu_read_lock(void)
+void lkpi_rcu_read_lock(void)
 {
-	(void)__atomic_add_fetch(&lkpi_rcu_readers, 1, __ATOMIC_ACQ_REL);
+    (void)__atomic_add_fetch(&lkpi_rcu_readers, 1, __ATOMIC_ACQ_REL);
 }
 
-void
-lkpi_rcu_read_unlock(void)
+void lkpi_rcu_read_unlock(void)
 {
-	for (;;) {
-		int readers = __atomic_load_n(&lkpi_rcu_readers,
-		    __ATOMIC_ACQUIRE);
+    for (;;) {
+        int readers = __atomic_load_n(&lkpi_rcu_readers, __ATOMIC_ACQUIRE);
 
-		if (readers <= 0)
-			return;
-		if (__atomic_compare_exchange_n(&lkpi_rcu_readers, &readers,
-		    readers - 1, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
-			return;
-	}
+        if (readers <= 0)
+            return;
+        if (__atomic_compare_exchange_n(&lkpi_rcu_readers, &readers, readers - 1, false, __ATOMIC_ACQ_REL,
+                                        __ATOMIC_ACQUIRE))
+            return;
+    }
 }
 
 /*
@@ -2287,105 +2198,94 @@ lkpi_rcu_read_unlock(void)
  * blocking wait needs a wake path the counter does not have yet; the cost is
  * bounded by the length of the read sections (the K2 experiment records it).
  */
-void
-lkpi_synchronize_rcu(void)
+void lkpi_synchronize_rcu(void)
 {
-	while (__atomic_load_n(&lkpi_rcu_readers, __ATOMIC_ACQUIRE) > 0)
-		(void)lkpi_os_delay(1);
+    while (__atomic_load_n(&lkpi_rcu_readers, __ATOMIC_ACQUIRE) > 0)
+        (void)lkpi_os_delay(1);
 }
 
-static void
-lkpi_rcu_reclaim(struct work_struct *w)
+static void lkpi_rcu_reclaim(struct work_struct *w)
 {
-	(void)w;
-	lkpi_synchronize_rcu();
-	for (;;) {
-		struct lkpi_rcu_deferred d;
-		unsigned long long state =
-		    lkpi_spin_lock_irqsave(&lkpi_rcu_lock);
+    (void)w;
+    lkpi_synchronize_rcu();
+    for (;;) {
+        struct lkpi_rcu_deferred d;
+        unsigned long long state = lkpi_spin_lock_irqsave(&lkpi_rcu_lock);
 
-		if (lkpi_rcu_deferred_n == 0) {
-			lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
-			return;
-		}
-		lkpi_rcu_deferred_n--;
-		d = lkpi_rcu_deferred[lkpi_rcu_deferred_n];
-		lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
+        if (lkpi_rcu_deferred_n == 0) {
+            lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
+            return;
+        }
+        lkpi_rcu_deferred_n--;
+        d = lkpi_rcu_deferred[lkpi_rcu_deferred_n];
+        lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
 
-		if (d.head != NULL) {
-			if (d.func != NULL)
-				d.func(d.head);
-		} else {
-			kfree(d.ptr);
-		}
-	}
+        if (d.head != NULL) {
+            if (d.func != NULL)
+                d.func(d.head);
+        } else {
+            kfree(d.ptr);
+        }
+    }
 }
 
-static void
-lkpi_rcu_enqueue(void *ptr, struct rcu_head *head,
-    void (*func)(struct rcu_head *head))
+static void lkpi_rcu_enqueue(void *ptr, struct rcu_head *head, void (*func)(struct rcu_head *head))
 {
-	unsigned long long state = lkpi_spin_lock_irqsave(&lkpi_rcu_lock);
+    unsigned long long state = lkpi_spin_lock_irqsave(&lkpi_rcu_lock);
 
-	if (lkpi_rcu_deferred_n < LKPI_RCU_DEFERRED_MAX) {
-		struct lkpi_rcu_deferred *d = &lkpi_rcu_deferred[lkpi_rcu_deferred_n];
+    if (lkpi_rcu_deferred_n < LKPI_RCU_DEFERRED_MAX) {
+        struct lkpi_rcu_deferred *d = &lkpi_rcu_deferred[lkpi_rcu_deferred_n];
 
-		d->ptr = ptr;
-		d->head = head;
-		d->func = func;
-		lkpi_rcu_deferred_n++;
-		lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
-		(void)lkpi_queue_work(lkpi_bh_wq != NULL ? lkpi_bh_wq : lkpi_system_wq,
-				      &lkpi_rcu_reclaim_work);
-		return;
-	}
-	lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
-	/* The bounded list is full: release now rather than leak, and count it -
+        d->ptr = ptr;
+        d->head = head;
+        d->func = func;
+        lkpi_rcu_deferred_n++;
+        lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
+        (void)lkpi_queue_work(lkpi_bh_wq != NULL ? lkpi_bh_wq : lkpi_system_wq, &lkpi_rcu_reclaim_work);
+        return;
+    }
+    lkpi_spin_unlock_irqrestore(&lkpi_rcu_lock, state);
+    /* The bounded list is full: release now rather than leak, and count it -
 	 * a non-zero overflow means the reclaim pass is not keeping up. */
-	(void)__atomic_add_fetch(&lkpi_rcu_overflow, 1u, __ATOMIC_RELAXED);
-	if (head != NULL) {
-		if (func != NULL)
-			func(head);
-	} else {
-		kfree(ptr);
-	}
+    (void)__atomic_add_fetch(&lkpi_rcu_overflow, 1u, __ATOMIC_RELAXED);
+    if (head != NULL) {
+        if (func != NULL)
+            func(head);
+    } else {
+        kfree(ptr);
+    }
 }
 
-void
-lkpi_kfree_rcu_defer(void *ptr)
+void lkpi_kfree_rcu_defer(void *ptr)
 {
-	if (ptr != NULL)
-		lkpi_rcu_enqueue(ptr, NULL, NULL);
+    if (ptr != NULL)
+        lkpi_rcu_enqueue(ptr, NULL, NULL);
 }
 
-void
-lkpi_call_rcu(struct rcu_head *head, void (*func)(struct rcu_head *head))
+void lkpi_call_rcu(struct rcu_head *head, void (*func)(struct rcu_head *head))
 {
-	if (head != NULL)
-		lkpi_rcu_enqueue(NULL, head, func);
+    if (head != NULL)
+        lkpi_rcu_enqueue(NULL, head, func);
 }
 
-void
-lkpi_rcu_barrier(void)
+void lkpi_rcu_barrier(void)
 {
-	lkpi_synchronize_rcu();
-	lkpi_rcu_reclaim(NULL);
+    lkpi_synchronize_rcu();
+    lkpi_rcu_reclaim(NULL);
 }
-
 
 void lkpi_core_init(void)
 {
-	if (lkpi_system_wq != NULL)
-		return;
+    if (lkpi_system_wq != NULL)
+        return;
 
-	lkpi_system_wq = lkpi_alloc_workqueue("lkpi-system", 0, 1);
-	if (lkpi_system_wq == NULL)
-		lkpi_fatal("the system workqueue could not be created");
+    lkpi_system_wq = lkpi_alloc_workqueue("lkpi-system", 0, 1);
+    if (lkpi_system_wq == NULL)
+        lkpi_fatal("the system workqueue could not be created");
 
-	lkpi_bh_wq = lkpi_alloc_workqueue("lkpi-bh", WQ_HIGHPRI, 1);
-	if (lkpi_bh_wq == NULL)
-		lkpi_fatal("the BH workqueue could not be created");
-	lkpi_bh_unbarrier = lkpi_os_sem_new(8u, 0u, NULL);
-	lkpi_work_init(&lkpi_rcu_reclaim_work, lkpi_rcu_reclaim);
-
+    lkpi_bh_wq = lkpi_alloc_workqueue("lkpi-bh", WQ_HIGHPRI, 1);
+    if (lkpi_bh_wq == NULL)
+        lkpi_fatal("the BH workqueue could not be created");
+    lkpi_bh_unbarrier = lkpi_os_sem_new(8u, 0u, NULL);
+    lkpi_work_init(&lkpi_rcu_reclaim_work, lkpi_rcu_reclaim);
 }

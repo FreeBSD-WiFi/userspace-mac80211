@@ -34,182 +34,163 @@
  * few callers are the wiphy and the regulatory faux device. */
 /* The name is a second allocation with image lifetime; kstrdup is not part of
  * this component's face, so the copy is local. */
-static char *
-lkpi_dev_strdup(const char *s)
+static char *lkpi_dev_strdup(const char *s)
 {
-	size_t n = strlen(s) + 1;
-	char *p = kmalloc(n, GFP_KERNEL);
+    size_t n = strlen(s) + 1;
+    char *p = kmalloc(n, GFP_KERNEL);
 
-	if (p != NULL)
-		memcpy(p, s, n);
-	return p;
+    if (p != NULL)
+        memcpy(p, s, n);
+    return p;
 }
 
-int
-dev_set_name(struct device *dev, const char *fmt, ...)
+int dev_set_name(struct device *dev, const char *fmt, ...)
 {
-	char buf[64];
-	va_list ap;
-	int n;
+    char buf[64];
+    va_list ap;
+    int n;
 
-	if (dev == NULL || fmt == NULL)
-		return -EINVAL;
-	va_start(ap, fmt);
-	n = vsnprintf(buf, sizeof(buf), fmt, ap);
-	va_end(ap);
-	if (n < 0)
-		return -EINVAL;
-	buf[sizeof(buf) - 1] = '\0';
-	dev->name = lkpi_dev_strdup(buf);
-	return dev->name != NULL ? 0 : -ENOMEM;
+    if (dev == NULL || fmt == NULL)
+        return -EINVAL;
+    va_start(ap, fmt);
+    n = vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    if (n < 0)
+        return -EINVAL;
+    buf[sizeof(buf) - 1] = '\0';
+    dev->name = lkpi_dev_strdup(buf);
+    return dev->name != NULL ? 0 : -ENOMEM;
 }
 
-void
-device_initialize(struct device *dev)
+void device_initialize(struct device *dev)
 {
-	/* The device record is caller-allocated (usually zeroed); the model only
+    /* The device record is caller-allocated (usually zeroed); the model only
 	 * has to keep whatever parent/class the caller already set. */
-	(void)dev;
+    (void)dev;
 }
 
-int
-device_add(struct device *dev)
+int device_add(struct device *dev)
 {
-	if (dev == NULL)
-		return -EINVAL;
-	if (dev->name == NULL) {
-		int r = dev_set_name(dev, "device%u", 0U);
+    if (dev == NULL)
+        return -EINVAL;
+    if (dev->name == NULL) {
+        int r = dev_set_name(dev, "device%u", 0U);
 
-		if (r != 0)
-			return r;
-	}
-	return 0;
+        if (r != 0)
+            return r;
+    }
+    return 0;
 }
 
-void
-device_del(struct device *dev)
+void device_del(struct device *dev)
 {
-	(void)dev;
+    (void)dev;
 }
 
-int
-device_rename(struct device *dev, const char *new_name)
+int device_rename(struct device *dev, const char *new_name)
 {
-	if (dev == NULL || new_name == NULL)
-		return -EINVAL;
-	dev->name = lkpi_dev_strdup(new_name);
-	return dev->name != NULL ? 0 : -ENOMEM;
+    if (dev == NULL || new_name == NULL)
+        return -EINVAL;
+    dev->name = lkpi_dev_strdup(new_name);
+    return dev->name != NULL ? 0 : -ENOMEM;
 }
 
-void
-device_enable_async_suspend(struct device *dev)
+void device_enable_async_suspend(struct device *dev)
 {
-	(void)dev;
+    (void)dev;
 }
 
-void
-dev_set_uevent_suppress(struct device *dev, int val)
+void dev_set_uevent_suppress(struct device *dev, int val)
 {
-	(void)dev;
-	(void)val;
+    (void)dev;
+    (void)val;
 }
 
-int
-class_register(const struct class *cls)
+int class_register(const struct class *cls)
 {
-	(void)cls;
-	return 0;
+    (void)cls;
+    return 0;
 }
 
-void
-class_unregister(const struct class *cls)
+void class_unregister(const struct class *cls)
 {
-	(void)cls;
+    (void)cls;
 }
 
-int
-sysfs_create_link(struct kobject *kobj, struct kobject *target, const char *name)
+int sysfs_create_link(struct kobject *kobj, struct kobject *target, const char *name)
 {
-	(void)kobj;
-	(void)target;
-	(void)name;
-	return 0;
+    (void)kobj;
+    (void)target;
+    (void)name;
+    return 0;
 }
 
-void
-sysfs_remove_link(struct kobject *kobj, const char *name)
+void sysfs_remove_link(struct kobject *kobj, const char *name)
 {
-	(void)kobj;
-	(void)name;
+    (void)kobj;
+    (void)name;
 }
 
 /* [LNX] drivers/base/faux.c: a device that exists only to hang data off.  The
  * regulatory core creates one to own the regdb firmware request. */
-struct faux_device *
-faux_device_create(const char *name, struct device *parent,
-		   const struct faux_device_ops *faux_ops)
+struct faux_device *faux_device_create(const char *name, struct device *parent, const struct faux_device_ops *faux_ops)
 {
-	return faux_device_create_with_groups(name, parent, faux_ops, NULL);
+    return faux_device_create_with_groups(name, parent, faux_ops, NULL);
 }
 
-struct faux_device *
-faux_device_create_with_groups(const char *name, struct device *parent,
-			       const struct faux_device_ops *faux_ops,
-			       const struct attribute_group **groups)
+struct faux_device *faux_device_create_with_groups(const char *name, struct device *parent,
+                                                   const struct faux_device_ops *faux_ops,
+                                                   const struct attribute_group **groups)
 {
-	struct faux_device *faux;
-	int r;
+    struct faux_device *faux;
+    int r;
 
-	faux = kzalloc(sizeof(*faux), GFP_KERNEL);
-	if (faux == NULL)
-		return NULL;
-	device_initialize(&faux->dev);
-	faux->dev.parent = parent;
-	faux->dev.groups = groups;
-	r = dev_set_name(&faux->dev, "%s", name != NULL ? name : "faux");
-	if (r != 0) {
-		kfree(faux);
-		return NULL;
-	}
-	if (faux_ops != NULL && faux_ops->probe != NULL &&
-	    faux_ops->probe(faux) != 0) {
-		kfree(faux);
-		return NULL;
-	}
-	return faux;
+    faux = kzalloc(sizeof(*faux), GFP_KERNEL);
+    if (faux == NULL)
+        return NULL;
+    device_initialize(&faux->dev);
+    faux->dev.parent = parent;
+    faux->dev.groups = groups;
+    r = dev_set_name(&faux->dev, "%s", name != NULL ? name : "faux");
+    if (r != 0) {
+        kfree(faux);
+        return NULL;
+    }
+    if (faux_ops != NULL && faux_ops->probe != NULL && faux_ops->probe(faux) != 0) {
+        kfree(faux);
+        return NULL;
+    }
+    return faux;
 }
 
-void
-faux_device_destroy(struct faux_device *faux_dev)
+void faux_device_destroy(struct faux_device *faux_dev)
 {
-	if (faux_dev == NULL)
-		return;
-	if (faux_dev->dev.name != NULL)
-		kfree(faux_dev->dev.name);
-	kfree(faux_dev);
+    if (faux_dev == NULL)
+        return;
+    if (faux_dev->dev.name != NULL)
+        kfree(faux_dev->dev.name);
+    kfree(faux_dev);
 }
 
 /* [LNX] net/core/net_namespace.c: the network namespace type's operations.  This
  * port has one namespace (init_net) and no kobject namespace switching; the
  * record exists because wiphy_class.ns_type points at it. */
 const struct kobj_ns_type_operations net_ns_type_operations = {
-	.type = KOBJ_NS_TYPE_NET,
+    .type = KOBJ_NS_TYPE_NET,
 };
 
 /* [LNX] fs/debugfs/inode.c: there is no debugfs in this image; the creation
  * side is an inline NULL in the face, so the removal side matches it. */
-void
-debugfs_remove(struct dentry *dentry)
+void debugfs_remove(struct dentry *dentry)
 {
-	(void)dentry;
+    (void)dentry;
 }
 
 /* [LNX] drivers/base/core.c: the reference drop.  This port's device records
  * have image lifetime, so the drop is the identity, exactly like get_device().
  * It lives here rather than in the PCI engine because the stack names it in
  * images that carry no PCI engine (C2). */
-void
-put_device(struct device *dev)
+void put_device(struct device *dev)
 {
-	(void)dev;
+    (void)dev;
 }

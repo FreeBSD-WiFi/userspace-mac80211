@@ -10,7 +10,7 @@ struct net_device;
  * mac80211 to build A-MSDUs from the queued frames and giving downstream
  * USB TX aggregation more to work with.  Zero disables the hold.
  */
-#define HOST_TX_AGG_DEFAULT_US	500u
+#define HOST_TX_AGG_DEFAULT_US 500u
 
 int host_tx_agg_set_hold(struct net_device *dev, unsigned int hold_us);
 

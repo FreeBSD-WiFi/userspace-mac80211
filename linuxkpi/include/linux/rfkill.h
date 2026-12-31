@@ -27,18 +27,15 @@ struct rfkill_ops;
  * symbol (S1c) rather than a fake switch. */
 int rfkill_register(struct rfkill *rfkill);
 void rfkill_destroy(struct rfkill *rfkill);
-bool rfkill_set_hw_state_reason(struct rfkill *rfkill, bool blocked,
-				unsigned long reason);
+bool rfkill_set_hw_state_reason(struct rfkill *rfkill, bool blocked, unsigned long reason);
 void rfkill_unregister(struct rfkill *rfkill);
-struct rfkill *rfkill_alloc(const char *name, struct device *parent,
-			    enum rfkill_type type,
-			    const struct rfkill_ops *ops, void *ops_data);
+struct rfkill *rfkill_alloc(const char *name, struct device *parent, enum rfkill_type type,
+                            const struct rfkill_ops *ops, void *ops_data);
 struct rfkill_ops {
-	void	(*poll)(struct rfkill *rfkill, void *data);
-	void	(*query)(struct rfkill *rfkill, void *data);
-	int	(*set_block)(void *data, bool blocked);
+    void (*poll)(struct rfkill *rfkill, void *data);
+    void (*query)(struct rfkill *rfkill, void *data);
+    int (*set_block)(void *data, bool blocked);
 };
-
 
 struct rfkill;
 
@@ -63,32 +60,28 @@ struct rfkill;
  * wiphy registration calls.  The port has no rfkill switch (and therefore no
  * polling to pause); the calls keep their shape and do nothing, which is the
  * no-core arm's answer. */
-static __always_inline __unused void
-rfkill_pause_polling(struct rfkill *rfkill)
+static __always_inline __unused void rfkill_pause_polling(struct rfkill *rfkill)
 {
-	(void)rfkill;
+    (void)rfkill;
 }
 
-static __always_inline __unused void
-rfkill_resume_polling(struct rfkill *rfkill)
+static __always_inline __unused void rfkill_resume_polling(struct rfkill *rfkill)
 {
-	(void)rfkill;
+    (void)rfkill;
 }
 
 /* [LNX] include/linux/rfkill.h: the portable "blocked" test; no switch exists
  * here, so nothing is hard-blocked. */
-static __always_inline __unused bool
-rfkill_blocked(struct rfkill *rfkill)
+static __always_inline __unused bool rfkill_blocked(struct rfkill *rfkill)
 {
-	(void)rfkill;
-	return false;
+    (void)rfkill;
+    return false;
 }
 
-static __always_inline __unused bool
-rfkill_soft_blocked(struct rfkill *rfkill)
+static __always_inline __unused bool rfkill_soft_blocked(struct rfkill *rfkill)
 {
-	(void)rfkill;
-	return false;
+    (void)rfkill;
+    return false;
 }
 
 #endif /* _LINUXKPI_LINUX_RFKILL_H_ */

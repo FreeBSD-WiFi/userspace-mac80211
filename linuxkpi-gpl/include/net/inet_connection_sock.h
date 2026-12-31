@@ -27,14 +27,14 @@
  * members the compiled set reads are carried (the interface's options,
  * cork/timestamp state and address block have no consumer here). */
 struct inet_sock {
-	struct sock		sk;		/* must stay first: inet_sk() is a container_of */
-	unsigned short		inet_num;	/* bound local port */
+    struct sock sk;          /* must stay first: inet_sk() is a container_of */
+    unsigned short inet_num; /* bound local port */
 };
 
 /* [LNX] include/net/inet_sock.h: `container_of(sk, struct inet_sock, sk)`. */
 static inline struct inet_sock *inet_sk(const struct sock *sk)
 {
-	return container_of(sk, struct inet_sock, sk);
+    return container_of(sk, struct inet_sock, sk);
 }
 
 /* [LNX] include/net/inet_connection_sock.h: the bind-port probe nl80211 uses

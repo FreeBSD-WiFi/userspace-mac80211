@@ -38,11 +38,10 @@
  * not a Linux thread_info. Until it grows the flag word, "no signal can be pending" is
  * the platform's real answer.
  */
-static __always_inline __unused int
-signal_pending(struct task_struct *p)
+static __always_inline __unused int signal_pending(struct task_struct *p)
 {
-	(void)p;
-	return 0;
+    (void)p;
+    return 0;
 }
 
 /* [LNX] include/linux/sched/signal.h:283:

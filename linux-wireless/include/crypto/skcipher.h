@@ -16,15 +16,15 @@
 #include <linux/types.h>
 
 /* Set this bit if the lskcipher operation is a continuation. */
-#define CRYPTO_LSKCIPHER_FLAG_CONT	0x00000001
+#define CRYPTO_LSKCIPHER_FLAG_CONT   0x00000001
 /* Set this bit if the lskcipher operation is final. */
-#define CRYPTO_LSKCIPHER_FLAG_FINAL	0x00000002
+#define CRYPTO_LSKCIPHER_FLAG_FINAL  0x00000002
 /* The bit CRYPTO_TFM_REQ_MAY_SLEEP can also be set if needed. */
 
 /* Set this bit if the skcipher operation is a continuation. */
-#define CRYPTO_SKCIPHER_REQ_CONT	0x00000001
+#define CRYPTO_SKCIPHER_REQ_CONT     0x00000001
 /* Set this bit if the skcipher operation is not final. */
-#define CRYPTO_SKCIPHER_REQ_NOTFINAL	0x00000002
+#define CRYPTO_SKCIPHER_REQ_NOTFINAL 0x00000002
 
 struct scatterlist;
 
@@ -38,30 +38,30 @@ struct scatterlist;
  *	@__ctx: Start of private context data
  */
 struct skcipher_request {
-	unsigned int cryptlen;
+    unsigned int cryptlen;
 
-	u8 *iv;
+    u8 *iv;
 
-	struct scatterlist *src;
-	struct scatterlist *dst;
+    struct scatterlist *src;
+    struct scatterlist *dst;
 
-	struct crypto_async_request base;
+    struct crypto_async_request base;
 
-	void *__ctx[] CRYPTO_MINALIGN_ATTR;
+    void *__ctx[] CRYPTO_MINALIGN_ATTR;
 };
 
 struct crypto_skcipher {
-	unsigned int reqsize;
+    unsigned int reqsize;
 
-	struct crypto_tfm base;
+    struct crypto_tfm base;
 };
 
 struct crypto_sync_skcipher {
-	struct crypto_skcipher base;
+    struct crypto_skcipher base;
 };
 
 struct crypto_lskcipher {
-	struct crypto_tfm base;
+    struct crypto_tfm base;
 };
 
 /*
@@ -83,15 +83,16 @@ struct crypto_lskcipher {
  * @statesize: Size of the internal state for the algorithm.
  * @base: Definition of a generic crypto algorithm.
  */
-#define SKCIPHER_ALG_COMMON {		\
-	unsigned int min_keysize;	\
-	unsigned int max_keysize;	\
-	unsigned int ivsize;		\
-	unsigned int chunksize;		\
-	unsigned int statesize;		\
-					\
-	struct crypto_alg base;		\
-}
+#define SKCIPHER_ALG_COMMON       \
+    {                             \
+        unsigned int min_keysize; \
+        unsigned int max_keysize; \
+        unsigned int ivsize;      \
+        unsigned int chunksize;   \
+        unsigned int statesize;   \
+                                  \
+        struct crypto_alg base;   \
+    }
 struct skcipher_alg_common SKCIPHER_ALG_COMMON;
 
 /**
@@ -150,21 +151,20 @@ struct skcipher_alg_common SKCIPHER_ALG_COMMON;
  * All fields except @ivsize are mandatory and must be filled.
  */
 struct skcipher_alg {
-	int (*setkey)(struct crypto_skcipher *tfm, const u8 *key,
-	              unsigned int keylen);
-	int (*encrypt)(struct skcipher_request *req);
-	int (*decrypt)(struct skcipher_request *req);
-	int (*export)(struct skcipher_request *req, void *out);
-	int (*import)(struct skcipher_request *req, const void *in);
-	int (*init)(struct crypto_skcipher *tfm);
-	void (*exit)(struct crypto_skcipher *tfm);
+    int (*setkey)(struct crypto_skcipher *tfm, const u8 *key, unsigned int keylen);
+    int (*encrypt)(struct skcipher_request *req);
+    int (*decrypt)(struct skcipher_request *req);
+    int (*export)(struct skcipher_request *req, void *out);
+    int (*import)(struct skcipher_request *req, const void *in);
+    int (*init)(struct crypto_skcipher *tfm);
+    void (*exit)(struct crypto_skcipher *tfm);
 
-	unsigned int walksize;
+    unsigned int walksize;
 
-	union {
-		struct SKCIPHER_ALG_COMMON;
-		struct skcipher_alg_common co;
-	};
+    union {
+        struct SKCIPHER_ALG_COMMON;
+        struct skcipher_alg_common co;
+    };
 };
 
 /**
@@ -201,31 +201,25 @@ struct skcipher_alg {
  * @co: see struct skcipher_alg_common
  */
 struct lskcipher_alg {
-	int (*setkey)(struct crypto_lskcipher *tfm, const u8 *key,
-	              unsigned int keylen);
-	int (*encrypt)(struct crypto_lskcipher *tfm, const u8 *src,
-		       u8 *dst, unsigned len, u8 *siv, u32 flags);
-	int (*decrypt)(struct crypto_lskcipher *tfm, const u8 *src,
-		       u8 *dst, unsigned len, u8 *siv, u32 flags);
-	int (*init)(struct crypto_lskcipher *tfm);
-	void (*exit)(struct crypto_lskcipher *tfm);
+    int (*setkey)(struct crypto_lskcipher *tfm, const u8 *key, unsigned int keylen);
+    int (*encrypt)(struct crypto_lskcipher *tfm, const u8 *src, u8 *dst, unsigned len, u8 *siv, u32 flags);
+    int (*decrypt)(struct crypto_lskcipher *tfm, const u8 *src, u8 *dst, unsigned len, u8 *siv, u32 flags);
+    int (*init)(struct crypto_lskcipher *tfm);
+    void (*exit)(struct crypto_lskcipher *tfm);
 
-	struct skcipher_alg_common co;
+    struct skcipher_alg_common co;
 };
 
-#define MAX_SYNC_SKCIPHER_REQSIZE      384
+#define MAX_SYNC_SKCIPHER_REQSIZE 384
 /*
  * This performs a type-check against the "_tfm" argument to make sure
  * all users have the correct skcipher tfm for doing on-stack requests.
  */
-#define SYNC_SKCIPHER_REQUEST_ON_STACK(name, _tfm) \
-	char __##name##_desc[sizeof(struct skcipher_request) + \
-			     MAX_SYNC_SKCIPHER_REQSIZE \
-			    ] CRYPTO_MINALIGN_ATTR; \
-	struct skcipher_request *name = \
-		(((struct skcipher_request *)__##name##_desc)->base.tfm = \
-			crypto_sync_skcipher_tfm((_tfm)), \
-		 (void *)__##name##_desc)
+#define SYNC_SKCIPHER_REQUEST_ON_STACK(name, _tfm)                                                          \
+    char __##name##_desc[sizeof(struct skcipher_request) + MAX_SYNC_SKCIPHER_REQSIZE] CRYPTO_MINALIGN_ATTR; \
+    struct skcipher_request *name =                                                                         \
+        (((struct skcipher_request *)__##name##_desc)->base.tfm = crypto_sync_skcipher_tfm((_tfm)),         \
+         (void *)__##name##_desc)
 
 /**
  * DOC: Symmetric Key Cipher API
@@ -257,10 +251,9 @@ struct lskcipher_alg {
  * state information is unused by the kernel crypto API.
  */
 
-static inline struct crypto_skcipher *__crypto_skcipher_cast(
-	struct crypto_tfm *tfm)
+static inline struct crypto_skcipher *__crypto_skcipher_cast(struct crypto_tfm *tfm)
 {
-	return container_of(tfm, struct crypto_skcipher, base);
+    return container_of(tfm, struct crypto_skcipher, base);
 }
 
 /**
@@ -277,12 +270,9 @@ static inline struct crypto_skcipher *__crypto_skcipher_cast(
  * Return: allocated cipher handle in case of success; IS_ERR() is true in case
  *	   of an error, PTR_ERR() returns the error code.
  */
-struct crypto_skcipher *crypto_alloc_skcipher(const char *alg_name,
-					      u32 type, u32 mask);
+struct crypto_skcipher *crypto_alloc_skcipher(const char *alg_name, u32 type, u32 mask);
 
-struct crypto_sync_skcipher *crypto_alloc_sync_skcipher(const char *alg_name,
-					      u32 type, u32 mask);
-
+struct crypto_sync_skcipher *crypto_alloc_sync_skcipher(const char *alg_name, u32 type, u32 mask);
 
 /**
  * crypto_alloc_lskcipher() - allocate linear symmetric key cipher handle
@@ -298,25 +288,21 @@ struct crypto_sync_skcipher *crypto_alloc_sync_skcipher(const char *alg_name,
  * Return: allocated cipher handle in case of success; IS_ERR() is true in case
  *	   of an error, PTR_ERR() returns the error code.
  */
-struct crypto_lskcipher *crypto_alloc_lskcipher(const char *alg_name,
-						u32 type, u32 mask);
+struct crypto_lskcipher *crypto_alloc_lskcipher(const char *alg_name, u32 type, u32 mask);
 
-static inline struct crypto_tfm *crypto_skcipher_tfm(
-	struct crypto_skcipher *tfm)
+static inline struct crypto_tfm *crypto_skcipher_tfm(struct crypto_skcipher *tfm)
 {
-	return &tfm->base;
+    return &tfm->base;
 }
 
-static inline struct crypto_tfm *crypto_lskcipher_tfm(
-	struct crypto_lskcipher *tfm)
+static inline struct crypto_tfm *crypto_lskcipher_tfm(struct crypto_lskcipher *tfm)
 {
-	return &tfm->base;
+    return &tfm->base;
 }
 
-static inline struct crypto_tfm *crypto_sync_skcipher_tfm(
-	struct crypto_sync_skcipher *tfm)
+static inline struct crypto_tfm *crypto_sync_skcipher_tfm(struct crypto_sync_skcipher *tfm)
 {
-	return crypto_skcipher_tfm(&tfm->base);
+    return crypto_skcipher_tfm(&tfm->base);
 }
 
 /**
@@ -327,12 +313,12 @@ static inline struct crypto_tfm *crypto_sync_skcipher_tfm(
  */
 static inline void crypto_free_skcipher(struct crypto_skcipher *tfm)
 {
-	crypto_destroy_tfm(tfm, crypto_skcipher_tfm(tfm));
+    crypto_destroy_tfm(tfm, crypto_skcipher_tfm(tfm));
 }
 
 static inline void crypto_free_sync_skcipher(struct crypto_sync_skcipher *tfm)
 {
-	crypto_free_skcipher(&tfm->base);
+    crypto_free_skcipher(&tfm->base);
 }
 
 /**
@@ -343,7 +329,7 @@ static inline void crypto_free_sync_skcipher(struct crypto_sync_skcipher *tfm)
  */
 static inline void crypto_free_lskcipher(struct crypto_lskcipher *tfm)
 {
-	crypto_destroy_tfm(tfm, crypto_lskcipher_tfm(tfm));
+    crypto_destroy_tfm(tfm, crypto_lskcipher_tfm(tfm));
 }
 
 /**
@@ -358,37 +344,29 @@ static inline void crypto_free_lskcipher(struct crypto_lskcipher *tfm)
  */
 int crypto_has_skcipher(const char *alg_name, u32 type, u32 mask);
 
-static inline const char *crypto_skcipher_driver_name(
-	struct crypto_skcipher *tfm)
+static inline const char *crypto_skcipher_driver_name(struct crypto_skcipher *tfm)
 {
-	return crypto_tfm_alg_driver_name(crypto_skcipher_tfm(tfm));
+    return crypto_tfm_alg_driver_name(crypto_skcipher_tfm(tfm));
 }
 
-static inline const char *crypto_lskcipher_driver_name(
-	struct crypto_lskcipher *tfm)
+static inline const char *crypto_lskcipher_driver_name(struct crypto_lskcipher *tfm)
 {
-	return crypto_tfm_alg_driver_name(crypto_lskcipher_tfm(tfm));
+    return crypto_tfm_alg_driver_name(crypto_lskcipher_tfm(tfm));
 }
 
-static inline struct skcipher_alg_common *crypto_skcipher_alg_common(
-	struct crypto_skcipher *tfm)
+static inline struct skcipher_alg_common *crypto_skcipher_alg_common(struct crypto_skcipher *tfm)
 {
-	return container_of(crypto_skcipher_tfm(tfm)->__crt_alg,
-			    struct skcipher_alg_common, base);
+    return container_of(crypto_skcipher_tfm(tfm)->__crt_alg, struct skcipher_alg_common, base);
 }
 
-static inline struct skcipher_alg *crypto_skcipher_alg(
-	struct crypto_skcipher *tfm)
+static inline struct skcipher_alg *crypto_skcipher_alg(struct crypto_skcipher *tfm)
 {
-	return container_of(crypto_skcipher_tfm(tfm)->__crt_alg,
-			    struct skcipher_alg, base);
+    return container_of(crypto_skcipher_tfm(tfm)->__crt_alg, struct skcipher_alg, base);
 }
 
-static inline struct lskcipher_alg *crypto_lskcipher_alg(
-	struct crypto_lskcipher *tfm)
+static inline struct lskcipher_alg *crypto_lskcipher_alg(struct crypto_lskcipher *tfm)
 {
-	return container_of(crypto_lskcipher_tfm(tfm)->__crt_alg,
-			    struct lskcipher_alg, co.base);
+    return container_of(crypto_lskcipher_tfm(tfm)->__crt_alg, struct lskcipher_alg, co.base);
 }
 
 /**
@@ -402,13 +380,12 @@ static inline struct lskcipher_alg *crypto_lskcipher_alg(
  */
 static inline unsigned int crypto_skcipher_ivsize(struct crypto_skcipher *tfm)
 {
-	return crypto_skcipher_alg_common(tfm)->ivsize;
+    return crypto_skcipher_alg_common(tfm)->ivsize;
 }
 
-static inline unsigned int crypto_sync_skcipher_ivsize(
-	struct crypto_sync_skcipher *tfm)
+static inline unsigned int crypto_sync_skcipher_ivsize(struct crypto_sync_skcipher *tfm)
 {
-	return crypto_skcipher_ivsize(&tfm->base);
+    return crypto_skcipher_ivsize(&tfm->base);
 }
 
 /**
@@ -420,10 +397,9 @@ static inline unsigned int crypto_sync_skcipher_ivsize(
  *
  * Return: IV size in bytes
  */
-static inline unsigned int crypto_lskcipher_ivsize(
-	struct crypto_lskcipher *tfm)
+static inline unsigned int crypto_lskcipher_ivsize(struct crypto_lskcipher *tfm)
 {
-	return crypto_lskcipher_alg(tfm)->co.ivsize;
+    return crypto_lskcipher_alg(tfm)->co.ivsize;
 }
 
 /**
@@ -436,10 +412,9 @@ static inline unsigned int crypto_lskcipher_ivsize(
  *
  * Return: block size of cipher
  */
-static inline unsigned int crypto_skcipher_blocksize(
-	struct crypto_skcipher *tfm)
+static inline unsigned int crypto_skcipher_blocksize(struct crypto_skcipher *tfm)
 {
-	return crypto_tfm_alg_blocksize(crypto_skcipher_tfm(tfm));
+    return crypto_tfm_alg_blocksize(crypto_skcipher_tfm(tfm));
 }
 
 /**
@@ -452,10 +427,9 @@ static inline unsigned int crypto_skcipher_blocksize(
  *
  * Return: block size of cipher
  */
-static inline unsigned int crypto_lskcipher_blocksize(
-	struct crypto_lskcipher *tfm)
+static inline unsigned int crypto_lskcipher_blocksize(struct crypto_lskcipher *tfm)
 {
-	return crypto_tfm_alg_blocksize(crypto_lskcipher_tfm(tfm));
+    return crypto_tfm_alg_blocksize(crypto_lskcipher_tfm(tfm));
 }
 
 /**
@@ -469,10 +443,9 @@ static inline unsigned int crypto_lskcipher_blocksize(
  *
  * Return: chunk size in bytes
  */
-static inline unsigned int crypto_skcipher_chunksize(
-	struct crypto_skcipher *tfm)
+static inline unsigned int crypto_skcipher_chunksize(struct crypto_skcipher *tfm)
 {
-	return crypto_skcipher_alg_common(tfm)->chunksize;
+    return crypto_skcipher_alg_common(tfm)->chunksize;
 }
 
 /**
@@ -486,10 +459,9 @@ static inline unsigned int crypto_skcipher_chunksize(
  *
  * Return: chunk size in bytes
  */
-static inline unsigned int crypto_lskcipher_chunksize(
-	struct crypto_lskcipher *tfm)
+static inline unsigned int crypto_lskcipher_chunksize(struct crypto_lskcipher *tfm)
 {
-	return crypto_lskcipher_alg(tfm)->co.chunksize;
+    return crypto_lskcipher_alg(tfm)->co.chunksize;
 }
 
 /**
@@ -503,10 +475,9 @@ static inline unsigned int crypto_lskcipher_chunksize(
  *
  * Return: state size in bytes
  */
-static inline unsigned int crypto_skcipher_statesize(
-	struct crypto_skcipher *tfm)
+static inline unsigned int crypto_skcipher_statesize(struct crypto_skcipher *tfm)
 {
-	return crypto_skcipher_alg_common(tfm)->statesize;
+    return crypto_skcipher_alg_common(tfm)->statesize;
 }
 
 /**
@@ -520,80 +491,69 @@ static inline unsigned int crypto_skcipher_statesize(
  *
  * Return: state size in bytes
  */
-static inline unsigned int crypto_lskcipher_statesize(
-	struct crypto_lskcipher *tfm)
+static inline unsigned int crypto_lskcipher_statesize(struct crypto_lskcipher *tfm)
 {
-	return crypto_lskcipher_alg(tfm)->co.statesize;
+    return crypto_lskcipher_alg(tfm)->co.statesize;
 }
 
-static inline unsigned int crypto_sync_skcipher_blocksize(
-	struct crypto_sync_skcipher *tfm)
+static inline unsigned int crypto_sync_skcipher_blocksize(struct crypto_sync_skcipher *tfm)
 {
-	return crypto_skcipher_blocksize(&tfm->base);
+    return crypto_skcipher_blocksize(&tfm->base);
 }
 
-static inline unsigned int crypto_skcipher_alignmask(
-	struct crypto_skcipher *tfm)
+static inline unsigned int crypto_skcipher_alignmask(struct crypto_skcipher *tfm)
 {
-	return crypto_tfm_alg_alignmask(crypto_skcipher_tfm(tfm));
+    return crypto_tfm_alg_alignmask(crypto_skcipher_tfm(tfm));
 }
 
-static inline unsigned int crypto_lskcipher_alignmask(
-	struct crypto_lskcipher *tfm)
+static inline unsigned int crypto_lskcipher_alignmask(struct crypto_lskcipher *tfm)
 {
-	return crypto_tfm_alg_alignmask(crypto_lskcipher_tfm(tfm));
+    return crypto_tfm_alg_alignmask(crypto_lskcipher_tfm(tfm));
 }
 
 static inline u32 crypto_skcipher_get_flags(struct crypto_skcipher *tfm)
 {
-	return crypto_tfm_get_flags(crypto_skcipher_tfm(tfm));
+    return crypto_tfm_get_flags(crypto_skcipher_tfm(tfm));
 }
 
-static inline void crypto_skcipher_set_flags(struct crypto_skcipher *tfm,
-					       u32 flags)
+static inline void crypto_skcipher_set_flags(struct crypto_skcipher *tfm, u32 flags)
 {
-	crypto_tfm_set_flags(crypto_skcipher_tfm(tfm), flags);
+    crypto_tfm_set_flags(crypto_skcipher_tfm(tfm), flags);
 }
 
-static inline void crypto_skcipher_clear_flags(struct crypto_skcipher *tfm,
-						 u32 flags)
+static inline void crypto_skcipher_clear_flags(struct crypto_skcipher *tfm, u32 flags)
 {
-	crypto_tfm_clear_flags(crypto_skcipher_tfm(tfm), flags);
+    crypto_tfm_clear_flags(crypto_skcipher_tfm(tfm), flags);
 }
 
-static inline u32 crypto_sync_skcipher_get_flags(
-	struct crypto_sync_skcipher *tfm)
+static inline u32 crypto_sync_skcipher_get_flags(struct crypto_sync_skcipher *tfm)
 {
-	return crypto_skcipher_get_flags(&tfm->base);
+    return crypto_skcipher_get_flags(&tfm->base);
 }
 
-static inline void crypto_sync_skcipher_set_flags(
-	struct crypto_sync_skcipher *tfm, u32 flags)
+static inline void crypto_sync_skcipher_set_flags(struct crypto_sync_skcipher *tfm, u32 flags)
 {
-	crypto_skcipher_set_flags(&tfm->base, flags);
+    crypto_skcipher_set_flags(&tfm->base, flags);
 }
 
-static inline void crypto_sync_skcipher_clear_flags(
-	struct crypto_sync_skcipher *tfm, u32 flags)
+static inline void crypto_sync_skcipher_clear_flags(struct crypto_sync_skcipher *tfm, u32 flags)
 {
-	crypto_skcipher_clear_flags(&tfm->base, flags);
+    crypto_skcipher_clear_flags(&tfm->base, flags);
 }
 
 static inline u32 crypto_lskcipher_get_flags(struct crypto_lskcipher *tfm)
 {
-	return crypto_tfm_get_flags(crypto_lskcipher_tfm(tfm));
+    return crypto_tfm_get_flags(crypto_lskcipher_tfm(tfm));
 }
 
-static inline void crypto_lskcipher_set_flags(struct crypto_lskcipher *tfm,
-					       u32 flags)
+static inline void crypto_lskcipher_set_flags(struct crypto_lskcipher *tfm, u32 flags)
 {
-	crypto_tfm_set_flags(crypto_lskcipher_tfm(tfm), flags);
+    crypto_tfm_set_flags(crypto_lskcipher_tfm(tfm), flags);
 }
 
-static inline void crypto_lskcipher_clear_flags(struct crypto_lskcipher *tfm,
-						 u32 flags)
+static inline void crypto_lskcipher_clear_flags(struct crypto_lskcipher *tfm, u32 flags)
 {
-	crypto_tfm_clear_flags(crypto_lskcipher_tfm(tfm), flags);
+    crypto_tfm_clear_flags(crypto_lskcipher_tfm(tfm), flags);
 }
 
 /**
@@ -612,13 +572,11 @@ static inline void crypto_lskcipher_clear_flags(struct crypto_lskcipher *tfm,
  *
  * Return: 0 if the setting of the key was successful; < 0 if an error occurred
  */
-int crypto_skcipher_setkey(struct crypto_skcipher *tfm,
-			   const u8 *key, unsigned int keylen);
+int crypto_skcipher_setkey(struct crypto_skcipher *tfm, const u8 *key, unsigned int keylen);
 
-static inline int crypto_sync_skcipher_setkey(struct crypto_sync_skcipher *tfm,
-					 const u8 *key, unsigned int keylen)
+static inline int crypto_sync_skcipher_setkey(struct crypto_sync_skcipher *tfm, const u8 *key, unsigned int keylen)
 {
-	return crypto_skcipher_setkey(&tfm->base, key, keylen);
+    return crypto_skcipher_setkey(&tfm->base, key, keylen);
 }
 
 /**
@@ -637,31 +595,26 @@ static inline int crypto_sync_skcipher_setkey(struct crypto_sync_skcipher *tfm,
  *
  * Return: 0 if the setting of the key was successful; < 0 if an error occurred
  */
-int crypto_lskcipher_setkey(struct crypto_lskcipher *tfm,
-			    const u8 *key, unsigned int keylen);
+int crypto_lskcipher_setkey(struct crypto_lskcipher *tfm, const u8 *key, unsigned int keylen);
 
-static inline unsigned int crypto_skcipher_min_keysize(
-	struct crypto_skcipher *tfm)
+static inline unsigned int crypto_skcipher_min_keysize(struct crypto_skcipher *tfm)
 {
-	return crypto_skcipher_alg_common(tfm)->min_keysize;
+    return crypto_skcipher_alg_common(tfm)->min_keysize;
 }
 
-static inline unsigned int crypto_skcipher_max_keysize(
-	struct crypto_skcipher *tfm)
+static inline unsigned int crypto_skcipher_max_keysize(struct crypto_skcipher *tfm)
 {
-	return crypto_skcipher_alg_common(tfm)->max_keysize;
+    return crypto_skcipher_alg_common(tfm)->max_keysize;
 }
 
-static inline unsigned int crypto_lskcipher_min_keysize(
-	struct crypto_lskcipher *tfm)
+static inline unsigned int crypto_lskcipher_min_keysize(struct crypto_lskcipher *tfm)
 {
-	return crypto_lskcipher_alg(tfm)->co.min_keysize;
+    return crypto_lskcipher_alg(tfm)->co.min_keysize;
 }
 
-static inline unsigned int crypto_lskcipher_max_keysize(
-	struct crypto_lskcipher *tfm)
+static inline unsigned int crypto_lskcipher_max_keysize(struct crypto_lskcipher *tfm)
 {
-	return crypto_lskcipher_alg(tfm)->co.max_keysize;
+    return crypto_lskcipher_alg(tfm)->co.max_keysize;
 }
 
 /**
@@ -673,18 +626,16 @@ static inline unsigned int crypto_lskcipher_max_keysize(
  *
  * Return: crypto_skcipher handle
  */
-static inline struct crypto_skcipher *crypto_skcipher_reqtfm(
-	struct skcipher_request *req)
+static inline struct crypto_skcipher *crypto_skcipher_reqtfm(struct skcipher_request *req)
 {
-	return __crypto_skcipher_cast(req->base.tfm);
+    return __crypto_skcipher_cast(req->base.tfm);
 }
 
-static inline struct crypto_sync_skcipher *crypto_sync_skcipher_reqtfm(
-	struct skcipher_request *req)
+static inline struct crypto_sync_skcipher *crypto_sync_skcipher_reqtfm(struct skcipher_request *req)
 {
-	struct crypto_skcipher *tfm = crypto_skcipher_reqtfm(req);
+    struct crypto_skcipher *tfm = crypto_skcipher_reqtfm(req);
 
-	return container_of(tfm, struct crypto_sync_skcipher, base);
+    return container_of(tfm, struct crypto_sync_skcipher, base);
 }
 
 /**
@@ -762,8 +713,7 @@ int crypto_skcipher_import(struct skcipher_request *req, const void *in);
  *	   then this many bytes have been left unprocessed;
  *	   < 0 if an error occurred
  */
-int crypto_lskcipher_encrypt(struct crypto_lskcipher *tfm, const u8 *src,
-			     u8 *dst, unsigned len, u8 *siv);
+int crypto_lskcipher_encrypt(struct crypto_lskcipher *tfm, const u8 *src, u8 *dst, unsigned len, u8 *siv);
 
 /**
  * crypto_lskcipher_decrypt() - decrypt ciphertext
@@ -782,8 +732,7 @@ int crypto_lskcipher_encrypt(struct crypto_lskcipher *tfm, const u8 *src,
  *	   then this many bytes have been left unprocessed;
  *	   < 0 if an error occurred
  */
-int crypto_lskcipher_decrypt(struct crypto_lskcipher *tfm, const u8 *src,
-			     u8 *dst, unsigned len, u8 *siv);
+int crypto_lskcipher_decrypt(struct crypto_lskcipher *tfm, const u8 *src, u8 *dst, unsigned len, u8 *siv);
 
 /**
  * DOC: Symmetric Key Cipher Request Handle
@@ -804,7 +753,7 @@ int crypto_lskcipher_decrypt(struct crypto_lskcipher *tfm, const u8 *src,
  */
 static inline unsigned int crypto_skcipher_reqsize(struct crypto_skcipher *tfm)
 {
-	return tfm->reqsize;
+    return tfm->reqsize;
 }
 
 /**
@@ -815,22 +764,19 @@ static inline unsigned int crypto_skcipher_reqsize(struct crypto_skcipher *tfm)
  * Allow the caller to replace the existing skcipher handle in the request
  * data structure with a different one.
  */
-static inline void skcipher_request_set_tfm(struct skcipher_request *req,
-					    struct crypto_skcipher *tfm)
+static inline void skcipher_request_set_tfm(struct skcipher_request *req, struct crypto_skcipher *tfm)
 {
-	req->base.tfm = crypto_skcipher_tfm(tfm);
+    req->base.tfm = crypto_skcipher_tfm(tfm);
 }
 
-static inline void skcipher_request_set_sync_tfm(struct skcipher_request *req,
-					    struct crypto_sync_skcipher *tfm)
+static inline void skcipher_request_set_sync_tfm(struct skcipher_request *req, struct crypto_sync_skcipher *tfm)
 {
-	skcipher_request_set_tfm(req, &tfm->base);
+    skcipher_request_set_tfm(req, &tfm->base);
 }
 
-static inline struct skcipher_request *skcipher_request_cast(
-	struct crypto_async_request *req)
+static inline struct skcipher_request *skcipher_request_cast(struct crypto_async_request *req)
 {
-	return container_of(req, struct skcipher_request, base);
+    return container_of(req, struct skcipher_request, base);
 }
 
 /**
@@ -844,20 +790,18 @@ static inline struct skcipher_request *skcipher_request_cast(
  *
  * Return: allocated request handle in case of success, or NULL if out of memory
  */
-static inline struct skcipher_request *skcipher_request_alloc_noprof(
-	struct crypto_skcipher *tfm, gfp_t gfp)
+static inline struct skcipher_request *skcipher_request_alloc_noprof(struct crypto_skcipher *tfm, gfp_t gfp)
 {
-	struct skcipher_request *req;
+    struct skcipher_request *req;
 
-	req = kmalloc_noprof(sizeof(struct skcipher_request) +
-			     crypto_skcipher_reqsize(tfm), gfp);
+    req = kmalloc_noprof(sizeof(struct skcipher_request) + crypto_skcipher_reqsize(tfm), gfp);
 
-	if (likely(req))
-		skcipher_request_set_tfm(req, tfm);
+    if (likely(req))
+        skcipher_request_set_tfm(req, tfm);
 
-	return req;
+    return req;
 }
-#define skcipher_request_alloc(...)	alloc_hooks(skcipher_request_alloc_noprof(__VA_ARGS__))
+#define skcipher_request_alloc(...) alloc_hooks(skcipher_request_alloc_noprof(__VA_ARGS__))
 
 /**
  * skcipher_request_free() - zeroize and free request data structure
@@ -865,14 +809,14 @@ static inline struct skcipher_request *skcipher_request_alloc_noprof(
  */
 static inline void skcipher_request_free(struct skcipher_request *req)
 {
-	kfree_sensitive(req);
+    kfree_sensitive(req);
 }
 
 static inline void skcipher_request_zero(struct skcipher_request *req)
 {
-	struct crypto_skcipher *tfm = crypto_skcipher_reqtfm(req);
+    struct crypto_skcipher *tfm = crypto_skcipher_reqtfm(req);
 
-	memzero_explicit(req, sizeof(*req) + crypto_skcipher_reqsize(tfm));
+    memzero_explicit(req, sizeof(*req) + crypto_skcipher_reqsize(tfm));
 }
 
 /**
@@ -900,14 +844,12 @@ static inline void skcipher_request_zero(struct skcipher_request *req)
  *
  *	void callback_function(struct crypto_async_request *req, int error)
  */
-static inline void skcipher_request_set_callback(struct skcipher_request *req,
-						 u32 flags,
-						 crypto_completion_t compl,
-						 void *data)
+static inline void skcipher_request_set_callback(struct skcipher_request *req, u32 flags, crypto_completion_t compl,
+                                                 void *data)
 {
-	req->base.complete = compl;
-	req->base.data = data;
-	req->base.flags = flags;
+    req->base.complete = compl;
+    req->base.data = data;
+    req->base.flags = flags;
 }
 
 /**
@@ -926,16 +868,13 @@ static inline void skcipher_request_set_callback(struct skcipher_request *req,
  * destination is the ciphertext. For a decryption operation, the use is
  * reversed - the source is the ciphertext and the destination is the plaintext.
  */
-static inline void skcipher_request_set_crypt(
-	struct skcipher_request *req,
-	struct scatterlist *src, struct scatterlist *dst,
-	unsigned int cryptlen, void *iv)
+static inline void skcipher_request_set_crypt(struct skcipher_request *req, struct scatterlist *src,
+                                              struct scatterlist *dst, unsigned int cryptlen, void *iv)
 {
-	req->src = src;
-	req->dst = dst;
-	req->cryptlen = cryptlen;
-	req->iv = iv;
+    req->src = src;
+    req->dst = dst;
+    req->cryptlen = cryptlen;
+    req->iv = iv;
 }
 
-#endif	/* _CRYPTO_SKCIPHER_H */
-
+#endif /* _CRYPTO_SKCIPHER_H */

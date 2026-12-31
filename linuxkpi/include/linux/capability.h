@@ -26,24 +26,22 @@
  * plane names.  Only the networking pair is stated: they are the ones the
  * wireless stack tests, and an unused number would be a claim this port does
  * not make. */
-#define	CAP_NET_ADMIN		12
-#define	CAP_NET_RAW		13
+#define CAP_NET_ADMIN 12
+#define CAP_NET_RAW   13
 
 /* [LNX] include/linux/capability.h: `bool capable(int cap)`.  One privileged
  * context: allowed, for the capability the caller names. */
-static __always_inline __unused bool
-capable(int cap)
+static __always_inline __unused bool capable(int cap)
 {
-	(void)cap;
-	return true;
+    (void)cap;
+    return true;
 }
 
-static __always_inline __unused bool
-ns_capable(void *ns, int cap)
+static __always_inline __unused bool ns_capable(void *ns, int cap)
 {
-	(void)ns;
-	(void)cap;
-	return true;
+    (void)ns;
+    (void)cap;
+    return true;
 }
 
 #endif /* _LINUXKPI_LINUX_CAPABILITY_H_ */

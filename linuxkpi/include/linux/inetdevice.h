@@ -45,8 +45,8 @@ struct net_device;
  * layer's, so they are not carried.
  */
 struct in_device {
-	struct net_device	*dev;
-	struct in_ifaddr	__rcu *ifa_list;	/* IP ifaddr chain */
+    struct net_device *dev;
+    struct in_ifaddr __rcu *ifa_list; /* IP ifaddr chain */
 };
 
 /* [LNX] include/linux/inetdevice.h:127-152 (struct in_ifaddr), field for field. The
@@ -55,26 +55,26 @@ struct in_device {
  * because every member is a plain word and a partial copy of a record the interface
  * hands out whole would be a different record. */
 struct in_ifaddr {
-	struct hlist_node	addr_lst;
-	struct in_ifaddr	__rcu *ifa_next;
-	struct in_device	*ifa_dev;
-	struct rcu_head		rcu_head;
-	__be32			ifa_local;
-	__be32			ifa_address;
-	__be32			ifa_mask;
-	__u32			ifa_rt_priority;
-	__be32			ifa_broadcast;
-	unsigned char		ifa_scope;
-	unsigned char		ifa_prefixlen;
-	unsigned char		ifa_proto;
-	__u32			ifa_flags;
-	char			ifa_label[IFNAMSIZ];
+    struct hlist_node addr_lst;
+    struct in_ifaddr __rcu *ifa_next;
+    struct in_device *ifa_dev;
+    struct rcu_head rcu_head;
+    __be32 ifa_local;
+    __be32 ifa_address;
+    __be32 ifa_mask;
+    __u32 ifa_rt_priority;
+    __be32 ifa_broadcast;
+    unsigned char ifa_scope;
+    unsigned char ifa_prefixlen;
+    unsigned char ifa_proto;
+    __u32 ifa_flags;
+    char ifa_label[IFNAMSIZ];
 
-	/* In seconds, relative to tstamp. Expiry is at tstamp + HZ * lft. */
-	__u32			ifa_valid_lft;
-	__u32			ifa_preferred_lft;
-	unsigned long		ifa_cstamp; /* created timestamp */
-	unsigned long		ifa_tstamp; /* updated timestamp */
+    /* In seconds, relative to tstamp. Expiry is at tstamp + HZ * lft. */
+    __u32 ifa_valid_lft;
+    __u32 ifa_preferred_lft;
+    unsigned long ifa_cstamp; /* created timestamp */
+    unsigned long ifa_tstamp; /* updated timestamp */
 };
 
 /* [LNX] include/linux/inetdevice.h:172-173 */

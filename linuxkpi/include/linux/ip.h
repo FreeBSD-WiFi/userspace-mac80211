@@ -48,29 +48,26 @@ struct iphdr;
  * data frame, or one too short to hold what the derivation names, has no network
  * header and answers NULL.
  */
-static __always_inline __unused struct iphdr *
-ip_hdr(const struct sk_buff *skb)
+static __always_inline __unused struct iphdr *ip_hdr(const struct sk_buff *skb)
 {
-	return (struct iphdr *)skb_network_header(skb);
+    return (struct iphdr *)skb_network_header(skb);
 }
-
 
 /* [LNX] include/uapi/linux/ip.h: the IPv4 wire header. The interface selects its
  * bitfield order from the target's endianness; this port is little-endian, so the
  * __LITTLE_ENDIAN_BITFIELD arm is the one stated. */
 struct iphdr {
-	__u8	ihl:4,
-		version:4;
-	__u8	tos;
-	__be16	tot_len;
-	__be16	id;
-	__be16	frag_off;
-	__u8	ttl;
-	__u8	protocol;
-	__sum16	check;
-	__be32	saddr;
-	__be32	daddr;
-	/*The options start here. */
+    __u8 ihl : 4, version : 4;
+    __u8 tos;
+    __be16 tot_len;
+    __be16 id;
+    __be16 frag_off;
+    __u8 ttl;
+    __u8 protocol;
+    __sum16 check;
+    __be32 saddr;
+    __be32 daddr;
+    /*The options start here. */
 };
 
 /*
@@ -90,14 +87,13 @@ struct iphdr {
 
 /* [LNX] include/linux/skbuff.h:3270: `return skb->transport_header -
  * skb->network_header;` - the length of the network header alone. */
-static __always_inline __unused u32
-skb_network_header_len(const struct sk_buff *skb)
+static __always_inline __unused u32 skb_network_header_len(const struct sk_buff *skb)
 {
-	const struct iphdr *iph = ip_hdr(skb);
+    const struct iphdr *iph = ip_hdr(skb);
 
-	if (iph == NULL)
-		return 0;
-	return (u32)iph->ihl * 4;
+    if (iph == NULL)
+        return 0;
+    return (u32)iph->ihl * 4;
 }
 
 /*

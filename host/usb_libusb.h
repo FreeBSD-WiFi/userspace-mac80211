@@ -11,10 +11,9 @@
 #include <stdint.h>
 
 struct uwifi_libusb;
-struct usb_interface;	/* LinuxKPI USB interface, <linux/usb.h> */
+struct usb_interface; /* LinuxKPI USB interface, <linux/usb.h> */
 
-struct uwifi_libusb *uwifi_libusb_open(uint16_t vid, uint16_t pid,
-    char *err, size_t errlen);
+struct uwifi_libusb *uwifi_libusb_open(uint16_t vid, uint16_t pid, char *err, size_t errlen);
 struct usb_interface *uwifi_libusb_interface(struct uwifi_libusb *usb);
 void uwifi_libusb_close(struct uwifi_libusb *usb);
 

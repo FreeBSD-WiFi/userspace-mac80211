@@ -29,52 +29,64 @@
 #include "generic.h"
 
 #ifndef __LITTLE_ENDIAN
-#define	__LITTLE_ENDIAN		1234
+#define __LITTLE_ENDIAN 1234
 #endif
 #ifndef __LITTLE_ENDIAN_BITFIELD
-#define	__LITTLE_ENDIAN_BITFIELD
+#define __LITTLE_ENDIAN_BITFIELD
 #endif
 
 /*
  * The constant-folded forms: initialisers and switch cases use them, so they have to be
  * integer constant expressions - the swap goes through the compiler builtins, which fold.
  */
-#define	__constant_htonl(x)		___constant_swab32((__u32)(x))
-#define	__constant_ntohl(x)		___constant_swab32((__u32)(x))
-#define	__constant_htons(x)		___constant_swab16((__u16)(x))
-#define	__constant_ntohs(x)		___constant_swab16((__u16)(x))
-#define	__constant_cpu_to_le64(x)	((__u64)(x))
-#define	__constant_le64_to_cpu(x)	((__u64)(x))
-#define	__constant_cpu_to_le32(x)	((__u32)(x))
-#define	__constant_le32_to_cpu(x)	((__u32)(x))
-#define	__constant_cpu_to_le16(x)	((__u16)(x))
-#define	__constant_le16_to_cpu(x)	((__u16)(x))
-#define	__constant_cpu_to_be64(x)	___constant_swab64((__u64)(x))
-#define	__constant_be64_to_cpu(x)	___constant_swab64((__u64)(x))
-#define	__constant_cpu_to_be32(x)	___constant_swab32((__u32)(x))
-#define	__constant_be32_to_cpu(x)	___constant_swab32((__u32)(x))
-#define	__constant_cpu_to_be16(x)	___constant_swab16((__u16)(x))
-#define	__constant_be16_to_cpu(x)	___constant_swab16((__u16)(x))
+#define __constant_htonl(x)       ___constant_swab32((__u32)(x))
+#define __constant_ntohl(x)       ___constant_swab32((__u32)(x))
+#define __constant_htons(x)       ___constant_swab16((__u16)(x))
+#define __constant_ntohs(x)       ___constant_swab16((__u16)(x))
+#define __constant_cpu_to_le64(x) ((__u64)(x))
+#define __constant_le64_to_cpu(x) ((__u64)(x))
+#define __constant_cpu_to_le32(x) ((__u32)(x))
+#define __constant_le32_to_cpu(x) ((__u32)(x))
+#define __constant_cpu_to_le16(x) ((__u16)(x))
+#define __constant_le16_to_cpu(x) ((__u16)(x))
+#define __constant_cpu_to_be64(x) ___constant_swab64((__u64)(x))
+#define __constant_be64_to_cpu(x) ___constant_swab64((__u64)(x))
+#define __constant_cpu_to_be32(x) ___constant_swab32((__u32)(x))
+#define __constant_be32_to_cpu(x) ___constant_swab32((__u32)(x))
+#define __constant_cpu_to_be16(x) ___constant_swab16((__u16)(x))
+#define __constant_be16_to_cpu(x) ___constant_swab16((__u16)(x))
 
 /* the runtime forms the core does not already spell out */
-#define	__cpu_to_le16p(p)	((__u16)cpu_to_le16(*(const __u16 *)(p)))	/* core: le16_to_cpup */
-#define	__le16_to_cpup(p)	((__u16)le16_to_cpu(*(const __le16 *)(p)))
-#define	__cpu_to_be16p(p)	__swab16p(p)
-#define	__be16_to_cpup(p)	__swab16p(p)
+#define __cpu_to_le16p(p)         ((__u16)cpu_to_le16(*(const __u16 *)(p))) /* core: le16_to_cpup */
+#define __le16_to_cpup(p)         ((__u16)le16_to_cpu(*(const __le16 *)(p)))
+#define __cpu_to_be16p(p)         __swab16p(p)
+#define __be16_to_cpup(p)         __swab16p(p)
 
 /* the in-situ forms: little-endian values need no movement on this target, which is
  * exactly what the interface's own little-endian header says */
-#define	__cpu_to_le16s(p)	do { } while (0)
-#define	__le16_to_cpus(p)	do { } while (0)
-#define	__cpu_to_le32s(p)	do { } while (0)
-#define	__le32_to_cpus(p)	do { } while (0)
-#define	__cpu_to_le64s(p)	do { } while (0)
-#define	__le64_to_cpus(p)	do { } while (0)
-#define	__cpu_to_be16s(p)	__swab16s(p)
-#define	__be16_to_cpus(p)	__swab16s(p)
-#define	__cpu_to_be32s(p)	__swab32s(p)
-#define	__be32_to_cpus(p)	__swab32s(p)
-#define	__cpu_to_be64s(p)	__swab64s(p)
-#define	__be64_to_cpus(p)	__swab64s(p)
+#define __cpu_to_le16s(p) \
+    do {                  \
+    } while (0)
+#define __le16_to_cpus(p) \
+    do {                  \
+    } while (0)
+#define __cpu_to_le32s(p) \
+    do {                  \
+    } while (0)
+#define __le32_to_cpus(p) \
+    do {                  \
+    } while (0)
+#define __cpu_to_le64s(p) \
+    do {                  \
+    } while (0)
+#define __le64_to_cpus(p) \
+    do {                  \
+    } while (0)
+#define __cpu_to_be16s(p) __swab16s(p)
+#define __be16_to_cpus(p) __swab16s(p)
+#define __cpu_to_be32s(p) __swab32s(p)
+#define __be32_to_cpus(p) __swab32s(p)
+#define __cpu_to_be64s(p) __swab64s(p)
+#define __be64_to_cpus(p) __swab64s(p)
 
 #endif /* _LINUX_BYTEORDER_LITTLE_ENDIAN_H */

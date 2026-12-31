@@ -37,70 +37,70 @@
 struct net_device;
 
 /* [LNX] include/uapi/linux/ethtool.h:148-150 */
-#define	ETHTOOL_FWVERS_LEN	32
-#define	ETHTOOL_BUSINFO_LEN	32
-#define	ETHTOOL_EROMVERS_LEN	32
+#define ETHTOOL_FWVERS_LEN   32
+#define ETHTOOL_BUSINFO_LEN  32
+#define ETHTOOL_EROMVERS_LEN 32
 
 /* [LNX] include/uapi/linux/ethtool.h:659 */
-#define	ETH_GSTRING_LEN		32
+#define ETH_GSTRING_LEN      32
 
 /* [LNX] include/uapi/linux/ethtool.h (enum ethtool_stringset): the string-set
  * identifiers. The numbering is a user-space contract (it is passed through the
  * interface's ioctl records), so the enumeration is carried whole and in order rather
  * than trimmed to the one member this face names. */
 enum ethtool_stringset {
-	ETH_SS_TEST		= 0,
-	ETH_SS_STATS,
-	ETH_SS_PRIV_FLAGS,
-	ETH_SS_NTUPLE_FILTERS,
-	ETH_SS_FEATURES,
-	ETH_SS_RSS_HASH_FUNCS,
-	ETH_SS_TUNABLES,
-	ETH_SS_PHY_STATS,
-	ETH_SS_PHY_TUNABLES,
-	ETH_SS_LINK_MODES,
-	ETH_SS_MSG_CLASSES,
-	ETH_SS_WOL_MODES,
-	ETH_SS_SOF_TIMESTAMPING,
-	ETH_SS_TS_TX_TYPES,
-	ETH_SS_TS_RX_FILTERS,
-	ETH_SS_UDP_TUNNEL_TYPES,
-	ETH_SS_STATS_STD,
-	ETH_SS_STATS_ETH_PHY,
-	ETH_SS_STATS_ETH_MAC,
-	ETH_SS_STATS_ETH_CTRL,
-	ETH_SS_STATS_RMON,
-	ETH_SS_STATS_PHY,
-	ETH_SS_TS_FLAGS,
+    ETH_SS_TEST = 0,
+    ETH_SS_STATS,
+    ETH_SS_PRIV_FLAGS,
+    ETH_SS_NTUPLE_FILTERS,
+    ETH_SS_FEATURES,
+    ETH_SS_RSS_HASH_FUNCS,
+    ETH_SS_TUNABLES,
+    ETH_SS_PHY_STATS,
+    ETH_SS_PHY_TUNABLES,
+    ETH_SS_LINK_MODES,
+    ETH_SS_MSG_CLASSES,
+    ETH_SS_WOL_MODES,
+    ETH_SS_SOF_TIMESTAMPING,
+    ETH_SS_TS_TX_TYPES,
+    ETH_SS_TS_RX_FILTERS,
+    ETH_SS_UDP_TUNNEL_TYPES,
+    ETH_SS_STATS_STD,
+    ETH_SS_STATS_ETH_PHY,
+    ETH_SS_STATS_ETH_MAC,
+    ETH_SS_STATS_ETH_CTRL,
+    ETH_SS_STATS_RMON,
+    ETH_SS_STATS_PHY,
+    ETH_SS_TS_FLAGS,
 
-	/* add new constants above here */
-	ETH_SS_COUNT
+    /* add new constants above here */
+    ETH_SS_COUNT
 };
 
 /* [LNX] include/uapi/linux/ethtool.h (struct ethtool_drvinfo): the driver-information
  * record. The fixed-size name fields are the interface's sizes, and a driver fills them
  * with bounded copies, so the sizes are contract. */
 struct ethtool_drvinfo {
-	__u32	cmd;
-	char	driver[32];
-	char	version[32];
-	char	fw_version[ETHTOOL_FWVERS_LEN];
-	char	bus_info[ETHTOOL_BUSINFO_LEN];
-	char	erom_version[ETHTOOL_EROMVERS_LEN];
-	char	reserved2[12];
-	__u32	n_priv_flags;
-	__u32	n_stats;
-	__u32	testinfo_len;
-	__u32	eedump_len;
-	__u32	regdump_len;
+    __u32 cmd;
+    char driver[32];
+    char version[32];
+    char fw_version[ETHTOOL_FWVERS_LEN];
+    char bus_info[ETHTOOL_BUSINFO_LEN];
+    char erom_version[ETHTOOL_EROMVERS_LEN];
+    char reserved2[12];
+    __u32 n_priv_flags;
+    __u32 n_stats;
+    __u32 testinfo_len;
+    __u32 eedump_len;
+    __u32 regdump_len;
 };
 
 /* [LNX] include/uapi/linux/ethtool.h (struct ethtool_stats): the statistics-request
  * header; the counter values follow it as the flexible array member. */
 struct ethtool_stats {
-	__u32	cmd;
-	__u32	n_stats;
-	__u64	data[];
+    __u32 cmd;
+    __u32 n_stats;
+    __u64 data[];
 };
 
 /*
@@ -116,20 +116,17 @@ struct kernel_ethtool_ringparam;
 struct netlink_ext_ack;
 
 struct ethtool_ops {
-	void	(*get_drvinfo)(struct net_device *, struct ethtool_drvinfo *);
-	u32	(*get_link)(struct net_device *);
-	void	(*get_strings)(struct net_device *, u32 stringset, u8 *);
-	void	(*get_ethtool_stats)(struct net_device *,
-				     struct ethtool_stats *, u64 *);
-	int	(*get_sset_count)(struct net_device *, int);
-	int	(*get_regs_len)(struct net_device *);
-	void	(*get_regs)(struct net_device *, struct ethtool_regs *, void *);
-	void	(*get_ringparam)(struct net_device *, struct ethtool_ringparam *,
-				struct kernel_ethtool_ringparam *,
-				struct netlink_ext_ack *);
-	int	(*set_ringparam)(struct net_device *, struct ethtool_ringparam *,
-				struct kernel_ethtool_ringparam *,
-				struct netlink_ext_ack *);
+    void (*get_drvinfo)(struct net_device *, struct ethtool_drvinfo *);
+    u32 (*get_link)(struct net_device *);
+    void (*get_strings)(struct net_device *, u32 stringset, u8 *);
+    void (*get_ethtool_stats)(struct net_device *, struct ethtool_stats *, u64 *);
+    int (*get_sset_count)(struct net_device *, int);
+    int (*get_regs_len)(struct net_device *);
+    void (*get_regs)(struct net_device *, struct ethtool_regs *, void *);
+    void (*get_ringparam)(struct net_device *, struct ethtool_ringparam *, struct kernel_ethtool_ringparam *,
+                          struct netlink_ext_ack *);
+    int (*set_ringparam)(struct net_device *, struct ethtool_ringparam *, struct kernel_ethtool_ringparam *,
+                         struct netlink_ext_ack *);
 };
 
 /* [LNX] include/linux/ethtool.h:1470: the generic link-state callback a driver without
@@ -138,36 +135,35 @@ struct ethtool_ops {
  * device entry points this face declares. */
 u32 ethtool_op_get_link(struct net_device *dev);
 
-
 /* [LNX] include/linux/ethtool.h: the ring/registers records mac80211's ethtool
  * callbacks read.  Fields are the interface's; the compiled set names only
  * these members. */
 struct ethtool_regs {
-	u32	version;
-	u32	len;
+    u32 version;
+    u32 len;
 };
 
 struct ethtool_ringparam {
-	u32	rx_max_pending;
-	u32	rx_mini_max_pending;
-	u32	rx_jumbo_max_pending;
-	u32	tx_max_pending;
-	u32	rx_pending;
-	u32	rx_mini_pending;
-	u32	rx_jumbo_pending;
-	u32	tx_pending;
+    u32 rx_max_pending;
+    u32 rx_mini_max_pending;
+    u32 rx_jumbo_max_pending;
+    u32 tx_max_pending;
+    u32 rx_pending;
+    u32 rx_mini_pending;
+    u32 rx_jumbo_pending;
+    u32 tx_pending;
 };
 
 struct kernel_ethtool_ringparam {
-	u32	rx_max_pending;
-	u32	rx_mini_max_pending;
-	u32	rx_jumbo_max_pending;
-	u32	tx_max_pending;
-	u32	rx_pending;
-	u32	rx_mini_pending;
-	u32	rx_jumbo_pending;
-	u32	tx_pending;
-	u32	tx_push_enabled;
+    u32 rx_max_pending;
+    u32 rx_mini_max_pending;
+    u32 rx_jumbo_max_pending;
+    u32 tx_max_pending;
+    u32 rx_pending;
+    u32 rx_mini_pending;
+    u32 rx_jumbo_pending;
+    u32 tx_pending;
+    u32 tx_push_enabled;
 };
 
 #endif /* _LINUXKPI_LINUX_ETHTOOL_H_ */

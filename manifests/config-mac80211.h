@@ -24,20 +24,20 @@
 #define WIFI_STACK_AUTOCONF_H
 
 /* --- 64-bit environment --------------------------------------------------- */
-#define CONFIG_64BIT			1
-#define CONFIG_ARCH_DMA_ADDR_T_64BIT	1
-#define CONFIG_GENERIC_ARCH_TOPOLOGY	1
-#define CONFIG_HAVE_ARCH_SECCOMP		1
+#define CONFIG_64BIT                  1
+#define CONFIG_ARCH_DMA_ADDR_T_64BIT  1
+#define CONFIG_GENERIC_ARCH_TOPOLOGY  1
+#define CONFIG_HAVE_ARCH_SECCOMP      1
 
 /* --- the two stacks ------------------------------------------------------- */
-#define CONFIG_CFG80211			1
-#define CONFIG_MAC80211			1
-#define CONFIG_MAC80211_LEDS		1
+#define CONFIG_CFG80211               1
+#define CONFIG_MAC80211               1
+#define CONFIG_MAC80211_LEDS          1
 
 /* The imported stack's feature identity, read by stack_config.h. */
-#define CONFIG_LIBLINUX80211_CFG80211	1
-#define CONFIG_LIBLINUX80211_MAC80211	1
-#define CONFIG_LIBLINUX80211_RTW88	1
+#define CONFIG_LIBLINUX80211_CFG80211 1
+#define CONFIG_LIBLINUX80211_MAC80211 1
+#define CONFIG_LIBLINUX80211_RTW88    1
 
 /* cfg80211: built-in world regulatory domain, no signed regdb, no wext.
  * The two key/regdb switches stay UNDEFINED on purpose: the stack tests them
@@ -45,22 +45,22 @@
  * and its kernel-only uidgid/rwsem/sysctl closure. */
 
 /* --- rtw88 ---------------------------------------------------------------- */
-#define CONFIG_RTW88_CORE		1
-#define CONFIG_RTW88_8822B		1
-#define CONFIG_RTW88_8822BU		1
-#define CONFIG_RTW88_8821C		1
-#define CONFIG_RTW88_8821CU		1
-#define CONFIG_RTW88_USB		1
-#define CONFIG_RTW88_LEDS		1
+#define CONFIG_RTW88_CORE             1
+#define CONFIG_RTW88_8822B            1
+#define CONFIG_RTW88_8822BU           1
+#define CONFIG_RTW88_8821C            1
+#define CONFIG_RTW88_8821CU           1
+#define CONFIG_RTW88_USB              1
+#define CONFIG_RTW88_LEDS             1
 
 /* --- linuxkpi ------------------------------------------------------------- */
-#define CONFIG_LKPI			1
-#define CONFIG_LKPI_USB			1
-#define CONFIG_LKPI_NETDEV_MAX		4
-#define CONFIG_LKPI_NOTIFIER_MAX	8
+#define CONFIG_LKPI                   1
+#define CONFIG_LKPI_USB               1
+#define CONFIG_LKPI_NETDEV_MAX        4
+#define CONFIG_LKPI_NOTIFIER_MAX      8
 /* 0 = the engine allocates coherent buffers from the page allocator; the
  * fixed pool is a throughput tuning option, not a stack requirement. */
-#define CONFIG_LKPI_USB_COHERENT_POOL	0
+#define CONFIG_LKPI_USB_COHERENT_POOL 0
 
 /* --- disabled on purpose (stated, not implied) ---------------------------- */
 /* CONFIG_MAC80211_DEBUGFS, CONFIG_MAC80211_MESH,

@@ -28,26 +28,26 @@
  * helpers below read are carried; the interface's TCP/queue/accounting blocks
  * have no counterpart on this port and no compiled unit names them. */
 struct sock {
-	struct net	*sk_net;	/* namespace tag (possible_net_t arm) */
-	unsigned long	sk_flags;	/* sock_flag() word */
-	u8		sk_pacing_shift;	/* TCP small-queues scaling */
+    struct net *sk_net;     /* namespace tag (possible_net_t arm) */
+    unsigned long sk_flags; /* sock_flag() word */
+    u8 sk_pacing_shift;     /* TCP small-queues scaling */
 };
 
 /* [LNX] include/net/sock.h: enum sock_flags, the one bit the compiled set names. */
 enum sock_flags {
-	SOCK_WIFI_STATUS,		/* wifi status reporting requested */
+    SOCK_WIFI_STATUS, /* wifi status reporting requested */
 };
 
 /* [LNX] include/net/sock.h:711: `return sk->sk_net;` (the CONFIG_NET_NS off arm). */
 static inline struct net *sock_net(const struct sock *sk)
 {
-	return sk->sk_net;
+    return sk->sk_net;
 }
 
 /* [LNX] include/net/sock.h: `sock_flag(sk, flag)` tests the flag word. */
 static inline bool sock_flag(const struct sock *sk, enum sock_flags flag)
 {
-	return !!(sk->sk_flags & (1ul << flag));
+    return !!(sk->sk_flags & (1ul << flag));
 }
 
 /* [LNX] include/net/sock.h:3041-3044: `sk && sk_fullsock(sk) &&
@@ -55,15 +55,15 @@ static inline bool sock_flag(const struct sock *sk, enum sock_flags flag)
  * full-socket test the interface applies is the record's existence. */
 static inline bool sk_requests_wifi_status(struct sock *sk)
 {
-	return sk != NULL && sock_flag(sk, SOCK_WIFI_STATUS);
+    return sk != NULL && sock_flag(sk, SOCK_WIFI_STATUS);
 }
 
 /* [LNX] include/net/sock.h:3116-3121: store the pacing shift when it changed. */
 static inline void sk_pacing_shift_update(struct sock *sk, int val)
 {
-	if (sk == NULL || sk->sk_pacing_shift == (u8)val)
-		return;
-	sk->sk_pacing_shift = (u8)val;
+    if (sk == NULL || sk->sk_pacing_shift == (u8)val)
+        return;
+    sk->sk_pacing_shift = (u8)val;
 }
 
 #endif /* _LINUXKPI_NET_SOCK_H_ */

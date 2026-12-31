@@ -24,9 +24,9 @@
 /* [LNX] include/linux/sched/types.h:19-23. No caller in the compiled set reads it yet;
  * it is here because it is the whole content of the interface header of this name. */
 struct task_cputime {
-	u64			stime;
-	u64			utime;
-	unsigned long long	sum_exec_runtime;
+    u64 stime;
+    u64 utime;
+    unsigned long long sum_exec_runtime;
 };
 
 #endif /* _LINUXKPI_LINUX_SCHED_TYPES_H_ */

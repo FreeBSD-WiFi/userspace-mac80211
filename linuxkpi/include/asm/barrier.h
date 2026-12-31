@@ -20,21 +20,27 @@
 
 #include <linux/compiler.h>
 
-#define	mb()		__sync_synchronize()
-#define	rmb()		__sync_synchronize()
-#define	wmb()		__sync_synchronize()
-#define	dma_mb()	__sync_synchronize()
+#define mb()      __sync_synchronize()
+#define rmb()     __sync_synchronize()
+#define wmb()     __sync_synchronize()
+#define dma_mb()  __sync_synchronize()
 /* [LNX] include/asm-generic/barrier.h: the DMA-directional pair.  The single
  * core does not relax them (they order memory against a device, not against
  * another CPU), so they keep their direction on this port too. */
-#define	dma_rmb()	__sync_synchronize()
-#define	dma_wmb()	__sync_synchronize()
-#define	io_stop_wc()	do { } while (0)
+#define dma_rmb() __sync_synchronize()
+#define dma_wmb() __sync_synchronize()
+#define io_stop_wc() \
+    do {             \
+    } while (0)
 
 /* uniprocessor: no cross-CPU ordering to establish */
-#define	smp_mb()	barrier()
-#define	smp_rmb()	barrier()
-#define	smp_wmb()	barrier()
-#define	smp_store_mb(var, value)	do { (var) = (value); barrier(); } while (0)
+#define smp_mb()  barrier()
+#define smp_rmb() barrier()
+#define smp_wmb() barrier()
+#define smp_store_mb(var, value) \
+    do {                         \
+        (var) = (value);         \
+        barrier();               \
+    } while (0)
 
 #endif /* _LINUXKPI_ASM_BARRIER_H_ */

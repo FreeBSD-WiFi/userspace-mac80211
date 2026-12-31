@@ -12,7 +12,7 @@
  * as wide as the result!), and we want to evaluate the macro
  * arguments just once each.
  */
-#define __round_mask(x, y) ((__typeof__(x))((y)-1))
+#define __round_mask(x, y)      ((__typeof__(x))((y) - 1))
 
 /**
  * round_up - round up to next specified power of 2
@@ -22,7 +22,7 @@
  * Rounds @x up to next multiple of @y (which must be a power of 2).
  * To perform arbitrary rounding up, use roundup() below.
  */
-#define round_up(x, y) ((((x)-1) | __round_mask(x, y))+1)
+#define round_up(x, y)          ((((x) - 1) | __round_mask(x, y)) + 1)
 
 /**
  * round_down - round down to next specified power of 2
@@ -32,7 +32,7 @@
  * Rounds @x down to next multiple of @y (which must be a power of 2).
  * To perform arbitrary rounding down, use rounddown() below.
  */
-#define round_down(x, y) ((x) & ~__round_mask(x, y))
+#define round_down(x, y)        ((x) & ~__round_mask(x, y))
 
 /**
  * DIV_ROUND_UP_POW2 - divide and round up
@@ -43,21 +43,23 @@
  * of 2). Avoids integer overflows that may occur with __KERNEL_DIV_ROUND_UP().
  * Performance is roughly equivalent to __KERNEL_DIV_ROUND_UP().
  */
-#define DIV_ROUND_UP_POW2(n, d) \
-	((n) / (d) + !!((n) & ((d) - 1)))
+#define DIV_ROUND_UP_POW2(n, d) ((n) / (d) + !!((n) & ((d) - 1)))
 
-#define DIV_ROUND_UP __KERNEL_DIV_ROUND_UP
+#define DIV_ROUND_UP            __KERNEL_DIV_ROUND_UP
 
-#define DIV_ROUND_DOWN_ULL(ll, d) \
-	({ unsigned long long _tmp = (ll); do_div(_tmp, d); _tmp; })
+#define DIV_ROUND_DOWN_ULL(ll, d)       \
+    ({                                  \
+        unsigned long long _tmp = (ll); \
+        do_div(_tmp, d);                \
+        _tmp;                           \
+    })
 
-#define DIV_ROUND_UP_ULL(ll, d) \
-	DIV_ROUND_DOWN_ULL((unsigned long long)(ll) + (d) - 1, (d))
+#define DIV_ROUND_UP_ULL(ll, d) DIV_ROUND_DOWN_ULL((unsigned long long)(ll) + (d) - 1, (d))
 
 #if BITS_PER_LONG == 32
-# define DIV_ROUND_UP_SECTOR_T(ll,d) DIV_ROUND_UP_ULL(ll, d)
+#define DIV_ROUND_UP_SECTOR_T(ll, d) DIV_ROUND_UP_ULL(ll, d)
 #else
-# define DIV_ROUND_UP_SECTOR_T(ll,d) DIV_ROUND_UP(ll,d)
+#define DIV_ROUND_UP_SECTOR_T(ll, d) DIV_ROUND_UP(ll, d)
 #endif
 
 /**
@@ -68,12 +70,11 @@
  * Rounds @x up to next multiple of @y. If @y will always be a power
  * of 2, consider using the faster round_up().
  */
-#define roundup(x, y) (					\
-{							\
-	typeof(y) __y = y;				\
-	(((x) + (__y - 1)) / __y) * __y;		\
-}							\
-)
+#define roundup(x, y)                    \
+    ({                                   \
+        typeof(y) __y = y;               \
+        (((x) + (__y - 1)) / __y) * __y; \
+    })
 /**
  * rounddown - round down to next specified multiple
  * @x: the value to round
@@ -82,32 +83,30 @@
  * Rounds @x down to next multiple of @y. If @y will always be a power
  * of 2, consider using the faster round_down().
  */
-#define rounddown(x, y) (				\
-{							\
-	typeof(x) __x = (x);				\
-	__x - (__x % (y));				\
-}							\
-)
+#define rounddown(x, y)      \
+    ({                       \
+        typeof(x) __x = (x); \
+        __x - (__x % (y));   \
+    })
 
 #define DIV_ROUND_CLOSEST __KERNEL_DIV_ROUND_CLOSEST
 /*
  * Same as above but for u64 dividends. divisor must be a 32-bit
  * number.
  */
-#define DIV_ROUND_CLOSEST_ULL(x, divisor)(		\
-{							\
-	typeof(divisor) __d = divisor;			\
-	unsigned long long _tmp = (x) + (__d) / 2;	\
-	do_div(_tmp, __d);				\
-	_tmp;						\
-}							\
-)
+#define DIV_ROUND_CLOSEST_ULL(x, divisor)          \
+    ({                                             \
+        typeof(divisor) __d = divisor;             \
+        unsigned long long _tmp = (x) + (__d) / 2; \
+        do_div(_tmp, __d);                         \
+        _tmp;                                      \
+    })
 
-#define __STRUCT_FRACT(type)				\
-struct type##_fract {					\
-	__##type numerator;				\
-	__##type denominator;				\
-};
+#define __STRUCT_FRACT(type)  \
+    struct type##_fract {     \
+        __##type numerator;   \
+        __##type denominator; \
+    };
 __STRUCT_FRACT(s8)
 __STRUCT_FRACT(u8)
 __STRUCT_FRACT(s16)
@@ -117,16 +116,16 @@ __STRUCT_FRACT(u32)
 #undef __STRUCT_FRACT
 
 /* Calculate "x * n / d" without unnecessary overflow or loss of precision. */
-#define mult_frac(x, n, d)	\
-({				\
-	typeof(x) x_ = (x);	\
-	typeof(n) n_ = (n);	\
-	typeof(d) d_ = (d);	\
-				\
-	typeof(x_) q = x_ / d_;	\
-	typeof(x_) r = x_ % d_;	\
-	q * n_ + r * n_ / d_;	\
-})
+#define mult_frac(x, n, d)      \
+    ({                          \
+        typeof(x) x_ = (x);     \
+        typeof(n) n_ = (n);     \
+        typeof(d) d_ = (d);     \
+                                \
+        typeof(x_) q = x_ / d_; \
+        typeof(x_) r = x_ % d_; \
+        q *n_ + r *n_ / d_;     \
+    })
 
 #define sector_div(a, b) do_div(a, b)
 
@@ -143,20 +142,30 @@ __STRUCT_FRACT(u32)
  *
  * Return: an absolute value of @x.
  */
-#define abs(x)	__abs_choose_expr(x, long long,				\
-		__abs_choose_expr(x, long,				\
-		__abs_choose_expr(x, int,				\
-		__abs_choose_expr(x, short,				\
-		__abs_choose_expr(x, char,				\
-		__builtin_choose_expr(					\
-			__builtin_types_compatible_p(typeof(x), char),	\
-			(char)({ signed char __x = (x); __x<0?-__x:__x; }), \
-			((void)0)))))))
+#define abs(x)                                                                                                      \
+    __abs_choose_expr(                                                                                              \
+        x, long long,                                                                                               \
+        __abs_choose_expr(                                                                                          \
+            x, long,                                                                                                \
+            __abs_choose_expr(                                                                                      \
+                x, int,                                                                                             \
+                __abs_choose_expr(                                                                                  \
+                    x, short,                                                                                       \
+                    __abs_choose_expr(x, char,                                                                      \
+                                      __builtin_choose_expr(__builtin_types_compatible_p(typeof(x), char), (char)({ \
+                                                                signed char __x = (x);                              \
+                                                                __x < 0 ? -__x : __x;                               \
+                                                            }),                                                     \
+                                                            ((void)0)))))))
 
-#define __abs_choose_expr(x, type, other) __builtin_choose_expr(	\
-	__builtin_types_compatible_p(typeof(x),   signed type) ||	\
-	__builtin_types_compatible_p(typeof(x), unsigned type),		\
-	({ signed type __x = (x); __x < 0 ? -__x : __x; }), other)
+#define __abs_choose_expr(x, type, other)                                             \
+    __builtin_choose_expr(__builtin_types_compatible_p(typeof(x), signed type) ||     \
+                              __builtin_types_compatible_p(typeof(x), unsigned type), \
+                          ({                                                          \
+                              signed type __x = (x);                                  \
+                              __x < 0 ? -__x : __x;                                   \
+                          }),                                                         \
+                          other)
 
 /**
  * abs_diff - return absolute value of the difference between the arguments
@@ -170,12 +179,13 @@ __STRUCT_FRACT(u32)
  *
  * Return: an absolute value of the difference between the @a and @b.
  */
-#define abs_diff(a, b) ({			\
-	typeof(a) __a = (a);			\
-	typeof(b) __b = (b);			\
-	(void)(&__a == &__b);			\
-	__a > __b ? (__a - __b) : (__b - __a);	\
-})
+#define abs_diff(a, b)                         \
+    ({                                         \
+        typeof(a) __a = (a);                   \
+        typeof(b) __b = (b);                   \
+        (void)(&__a == &__b);                  \
+        __a > __b ? (__a - __b) : (__b - __a); \
+    })
 
 /**
  * reciprocal_scale - "scale" a value into range [0, ep_ro)
@@ -193,7 +203,7 @@ __STRUCT_FRACT(u32)
  */
 static inline u32 reciprocal_scale(u32 val, u32 ep_ro)
 {
-	return (u32)(((u64) val * ep_ro) >> 32);
+    return (u32)(((u64)val * ep_ro) >> 32);
 }
 
 u64 int_pow(u64 base, unsigned int exp);
@@ -204,8 +214,8 @@ u32 int_sqrt64(u64 x);
 #else
 static inline u32 int_sqrt64(u64 x)
 {
-	return (u32)int_sqrt(x);
+    return (u32)int_sqrt(x);
 }
 #endif
 
-#endif	/* _LINUX_MATH_H */
+#endif /* _LINUX_MATH_H */

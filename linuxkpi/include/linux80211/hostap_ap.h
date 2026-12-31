@@ -13,20 +13,20 @@
 #define LINUX80211_HOSTAP_AP_H
 
 struct lkpi_hostap_cfg {
-	const char	*ifname;	/* "wlan0" */
-	const char	*ssid;
-	unsigned int	 channel;	/* 11 */
-	unsigned int	 beacon_int;	/* 100 */
-	unsigned int	 dtim;		/* 2 */
-	const char	*passphrase;	/* NULL = open; WPA2-PSK otherwise */
-	/* --- 5 GHz (docs/HANDOFF-5GHZ.md) ---
+    const char *ifname; /* "wlan0" */
+    const char *ssid;
+    unsigned int channel;    /* 11 */
+    unsigned int beacon_int; /* 100 */
+    unsigned int dtim;       /* 2 */
+    const char *passphrase;  /* NULL = open; WPA2-PSK otherwise */
+    /* --- 5 GHz (docs/HANDOFF-5GHZ.md) ---
 	 * freq_mhz != 0 makes the frequency authoritative: the channel number
 	 * and the band come from it (hw_mode MUST agree with the band, because
 	 * hostapd selects iface->current_mode by hw_mode before it ever looks
 	 * at the channel).  freq_mhz == 0 keeps the 2.4 GHz path this struct
 	 * has always described, so an existing caller needs no change. */
-	unsigned int	 freq_mhz;	/* 0 = derive nothing, use channel */
-	unsigned int	 hw_mode;	/* LKPI_HOSTAP_MODE_11G unless 5 GHz */
+    unsigned int freq_mhz; /* 0 = derive nothing, use channel */
+    unsigned int hw_mode;  /* LKPI_HOSTAP_MODE_11G unless 5 GHz */
 };
 
 /* 0 on success, negative errno otherwise.  The interface must already exist
@@ -58,12 +58,9 @@ int lkpi_hostap_eapol_rx(const void *src, const void *pdu, unsigned int len);
  * listener, so the RX wrap forwards those records to hostapd through the two
  * task-context event builders below.
  */
-int lkpi_hostap_sta_assoc(const void *mac, const void *ies,
-			  unsigned int ies_len);
+int lkpi_hostap_sta_assoc(const void *mac, const void *ies, unsigned int ies_len);
 int lkpi_hostap_sta_del(const void *mac);
-void lkpi_hostap_sta_queue_counts(unsigned *queued, unsigned *dropped,
-				  unsigned *delivered);
-
+void lkpi_hostap_sta_queue_counts(unsigned *queued, unsigned *dropped, unsigned *delivered);
 
 /* RX path (interrupt-masked, from the --wrap shim): copy one management frame
  * into the port queue.  Never sleeps; returns 1 when queued, 0 when the queue

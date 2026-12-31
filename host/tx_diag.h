@@ -10,6 +10,6 @@ struct net_device;
  * keeps the private mac80211 view in host/tx_diag.c so the host entry point
  * stays in the LinuxKPI world.
  */
-void	host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6]);
+void host_tx_diag_dump(struct net_device *dev, const unsigned char bssid[6]);
 
 #endif

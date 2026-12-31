@@ -23,53 +23,50 @@
 #include <linux/percpu.h>
 
 /* [LNX] include/linux/cpumask.h:1262 */
-#define	num_online_cpus()	1U
+#define num_online_cpus()          1U
 
 /* [LNX] include/linux/cpumask.h:1131 */
-#define	for_each_possible_cpu(cpu)	for ((cpu) = 0; (cpu) < 1; (cpu)++)
+#define for_each_possible_cpu(cpu) for ((cpu) = 0; (cpu) < 1; (cpu)++)
 
 /* [LNX] include/linux/cpumask.h: the CPU mask record and the two accessors a
  * compiled consumer names. This port runs a single CPU, so the mask has one word
  * with bit 0 set as the online set, and both accessors keep the interface's
  * shapes. */
-#define	NR_CPUS			1
+#define NR_CPUS                    1
 
 struct cpumask {
-	unsigned long	bits[1];
+    unsigned long bits[1];
 };
-typedef struct cpumask		cpumask_t;
+typedef struct cpumask cpumask_t;
 
-#define	cpumask_bits(maskp)	((maskp)->bits)
+#define cpumask_bits(maskp) ((maskp)->bits)
 
-static __always_inline __unused void
-cpumask_set_cpu(unsigned int cpu, struct cpumask *dstp)
+static __always_inline __unused void cpumask_set_cpu(unsigned int cpu, struct cpumask *dstp)
 {
-	if (cpu < 64)
-		dstp->bits[0] |= (1UL << cpu);
+    if (cpu < 64)
+        dstp->bits[0] |= (1UL << cpu);
 }
 
 /* [LNX] include/linux/cpumask.h: the next set bit above `n`, or the first index
  * past the mask when there is none. */
-static __always_inline __unused int
-cpumask_next(int n, const struct cpumask *srcp)
+static __always_inline __unused int cpumask_next(int n, const struct cpumask *srcp)
 {
-	int cpu;
+    int cpu;
 
-	for (cpu = n + 1; cpu < 64; cpu++)
-		if (srcp->bits[0] & (1UL << cpu))
-			return cpu;
-	return (int)NR_CPUS;
+    for (cpu = n + 1; cpu < 64; cpu++)
+        if (srcp->bits[0] & (1UL << cpu))
+            return cpu;
+    return (int)NR_CPUS;
 }
 
 /* [LNX] include/linux/cpumask.h:119,125: the online set, which on this port is the
  * single CPU. */
-static __always_inline __unused const struct cpumask *
-lkpi_cpu_online_mask(void)
+static __always_inline __unused const struct cpumask *lkpi_cpu_online_mask(void)
 {
-	static const struct cpumask m = { { 1UL } };
+    static const struct cpumask m = { { 1UL } };
 
-	return &m;
+    return &m;
 }
-#define	cpu_online_mask		lkpi_cpu_online_mask()
+#define cpu_online_mask lkpi_cpu_online_mask()
 
 #endif /* _LINUXKPI_LINUX_CPU_H_ */

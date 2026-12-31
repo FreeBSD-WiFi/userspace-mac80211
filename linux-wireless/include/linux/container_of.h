@@ -5,7 +5,7 @@
 #include <linux/build_bug.h>
 #include <linux/stddef.h>
 
-#define typeof_member(T, m)	typeof(((T*)0)->m)
+#define typeof_member(T, m) typeof(((T *)0)->m)
 
 /**
  * container_of - cast a member of a structure out to the containing structure
@@ -16,11 +16,12 @@
  * WARNING: any const qualifier of @ptr is lost.
  * Do not use container_of() in new code.
  */
-#define container_of(ptr, type, member) ({				\
-	static_assert(__same_type(*(ptr), typeof_member(type, member)) || \
-		      __same_type(*(ptr), void),			\
-		      "pointer type mismatch in container_of()");	\
-	(type *)((void *)(ptr) - offsetof(type, member)); })
+#define container_of(ptr, type, member)                                                              \
+    ({                                                                                               \
+        static_assert(__same_type(*(ptr), typeof_member(type, member)) || __same_type(*(ptr), void), \
+                      "pointer type mismatch in container_of()");                                    \
+        (type *)((void *)(ptr) - offsetof(type, member));                                            \
+    })
 
 /**
  * container_of_const - cast a member of a structure out to the containing
@@ -31,10 +32,9 @@
  *
  * Always prefer container_of_const() instead of container_of() in new code.
  */
-#define container_of_const(ptr, type, member)				\
-	_Generic(ptr,							\
-		const typeof(*(ptr)) *: ((const type *)container_of(ptr, type, member)),\
-		default: ((type *)container_of(ptr, type, member))	\
-	)
+#define container_of_const(ptr, type, member)                                    \
+    _Generic(ptr,                                                                \
+        const typeof(*(ptr)) *: ((const type *)container_of(ptr, type, member)), \
+        default: ((type *)container_of(ptr, type, member)))
 
-#endif	/* _LINUX_CONTAINER_OF_H */
+#endif /* _LINUX_CONTAINER_OF_H */

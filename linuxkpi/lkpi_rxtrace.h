@@ -35,60 +35,48 @@
  * status records too: an errored receive completion is itself a finding.
  */
 #ifdef CONFIG_LKPI_RXTRACE
-void	lkpi_rxtrace_completion(unsigned int ep_addr, int status, u32 len,
-	    const void *data);
-void	lkpi_rxtrace_delivery(struct sk_buff *skb);
-void	lkpi_rxtrace_stats(u32 *completions, u32 *deliveries,
-	    u32 *anomalies, u32 *shorts, u32 *dumps);
+void lkpi_rxtrace_completion(unsigned int ep_addr, int status, u32 len, const void *data);
+void lkpi_rxtrace_delivery(struct sk_buff *skb);
+void lkpi_rxtrace_stats(u32 *completions, u32 *deliveries, u32 *anomalies, u32 *shorts, u32 *dumps);
 /*
  * The first delivery-side anomaly, kept for the ledger print so the decisive
  * datum survives even if the console ring drops the live dump: `len` what was
  * handed up, `ptr` the skb, `st` its fcs_bad flag, `head` its first 16 bytes.
  * Returns 0 when no delivery anomaly happened.
  */
-int	lkpi_rxtrace_first_anom(u32 *len, u32 *ptr, int *st, u8 head[16]);
+int lkpi_rxtrace_first_anom(u32 *len, u32 *ptr, int *st, u8 head[16]);
 #else
-static inline void
-lkpi_rxtrace_completion(unsigned int ep_addr, int status, u32 len,
-    const void *data)
+static inline void lkpi_rxtrace_completion(unsigned int ep_addr, int status, u32 len, const void *data)
 {
-
-	(void)ep_addr;
-	(void)status;
-	(void)len;
-	(void)data;
+    (void)ep_addr;
+    (void)status;
+    (void)len;
+    (void)data;
 }
-static inline void
-lkpi_rxtrace_delivery(struct sk_buff *skb)
+static inline void lkpi_rxtrace_delivery(struct sk_buff *skb)
 {
-
-	(void)skb;
+    (void)skb;
 }
-static inline void
-lkpi_rxtrace_stats(u32 *completions, u32 *deliveries, u32 *anomalies,
-    u32 *shorts, u32 *dumps)
+static inline void lkpi_rxtrace_stats(u32 *completions, u32 *deliveries, u32 *anomalies, u32 *shorts, u32 *dumps)
 {
-
-	if (completions != NULL)
-		*completions = 0;
-	if (deliveries != NULL)
-		*deliveries = 0;
-	if (anomalies != NULL)
-		*anomalies = 0;
-	if (shorts != NULL)
-		*shorts = 0;
-	if (dumps != NULL)
-		*dumps = 0;
+    if (completions != NULL)
+        *completions = 0;
+    if (deliveries != NULL)
+        *deliveries = 0;
+    if (anomalies != NULL)
+        *anomalies = 0;
+    if (shorts != NULL)
+        *shorts = 0;
+    if (dumps != NULL)
+        *dumps = 0;
 }
-static inline int
-lkpi_rxtrace_first_anom(u32 *len, u32 *ptr, int *st, u8 head[16])
+static inline int lkpi_rxtrace_first_anom(u32 *len, u32 *ptr, int *st, u8 head[16])
 {
-
-	(void)len;
-	(void)ptr;
-	(void)st;
-	(void)head;
-	return 0;
+    (void)len;
+    (void)ptr;
+    (void)st;
+    (void)head;
+    return 0;
 }
 #endif /* CONFIG_LKPI_RXTRACE */
 

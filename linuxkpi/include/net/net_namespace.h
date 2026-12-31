@@ -30,17 +30,17 @@
 struct sock;
 struct user_namespace;
 struct net {
-	struct sock	*genl_sock;
-	struct user_namespace *user_ns;
-	/* [LNX] include/net/net_namespace.h: the namespace identity record the
+    struct sock *genl_sock;
+    struct user_namespace *user_ns;
+    /* [LNX] include/net/net_namespace.h: the namespace identity record the
 	 * sysfs class returns through to_ns_common(). */
-	struct ns_common ns;
+    struct ns_common ns;
 };
 
 /* [LNX] include/net/net_namespace.h: `return &net->ns;`. */
 static inline struct ns_common *to_ns_common(struct net *net)
 {
-	return &net->ns;
+    return &net->ns;
 }
 
 /* [LNX] include/net/net_namespace.h:38: `extern struct net init_net;` - the initial
@@ -50,13 +50,15 @@ extern struct net init_net;
 /* [LNX] include/net/net_namespace.h: the pid-to-namespace lookup nl80211's
  * wiphy-netns command uses; the body is the port's (S1c). */
 /* [LNX] include/net/net_namespace.h: one namespace, no reference count. */
-#define	get_net(net)		(net)
-#define	put_net(net)		do { (void)(net); } while (0)
+#define get_net(net) (net)
+#define put_net(net) \
+    do {             \
+        (void)(net); \
+    } while (0)
 
 struct net *get_net_ns_by_pid(pid_t pid);
 struct net *get_net_ns_by_fd(int fd);
-int dev_change_net_namespace(struct net_device *dev, struct net *net,
-			     const char *pat);
+int dev_change_net_namespace(struct net_device *dev, struct net *net, const char *pat);
 
 /* [LNX] include/net/net_namespace.h: with CONFIG_NET_NS off the interface's
  * possible_net_t is the bare pointer and read_pnet/write_pnet are the identity;
@@ -67,11 +69,14 @@ int dev_change_net_namespace(struct net_device *dev, struct net *net,
  * answer; nl80211.c compares wiphy_net(wiphy) against sock_net(sk). */
 static inline bool net_eq(const struct net *net1, const struct net *net2)
 {
-	return net1 == net2;
+    return net1 == net2;
 }
 
 typedef struct net *possible_net_t;
-#define	read_pnet(pnet)		(*(pnet))
-#define	write_pnet(pnet, net)	do { *(pnet) = (net); } while (0)
+#define read_pnet(pnet) (*(pnet))
+#define write_pnet(pnet, net) \
+    do {                      \
+        *(pnet) = (net);      \
+    } while (0)
 
 #endif /* _LINUXKPI_NET_NET_NAMESPACE_H_ */

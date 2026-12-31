@@ -43,24 +43,23 @@ int lkpinetif_tx_frame(const uint8_t *frame, size_t len);
  * 802.1X PDU (no Ethernet header) of every EAPOL frame the interface
  * receives.  Runs in the mac80211 receive context: the sink must copy and
  * return, never block. */
-void lkpinetif_set_eapol_sink(void (*fn)(const uint8_t src[6],
-    const uint8_t *pdu, size_t len, void *arg), void *arg);
+void lkpinetif_set_eapol_sink(void (*fn)(const uint8_t src[6], const uint8_t *pdu, size_t len, void *arg), void *arg);
 
 /* The adapter's own counters, copied out so the host can print them. */
 struct lkpinetif_diag {
-	unsigned long rx_frames;	/* frames the netdev face handed over */
-	unsigned long rx_foreign;	/* another interface's frames */
-	unsigned long rx_eapol;		/* handed to the EAPOL sink */
-	unsigned long rx_arp_req;
-	unsigned long rx_arp_rep;
-	unsigned long rx_ip;
-	unsigned long rx_other;
-	unsigned long rx_deliver_fail;
-	unsigned long tx_frames;
-	unsigned long tx_fail;
-	unsigned long rx_bytes;
-	unsigned long tx_bytes;
-	unsigned long eapol_sink_null;
+    unsigned long rx_frames;  /* frames the netdev face handed over */
+    unsigned long rx_foreign; /* another interface's frames */
+    unsigned long rx_eapol;   /* handed to the EAPOL sink */
+    unsigned long rx_arp_req;
+    unsigned long rx_arp_rep;
+    unsigned long rx_ip;
+    unsigned long rx_other;
+    unsigned long rx_deliver_fail;
+    unsigned long tx_frames;
+    unsigned long tx_fail;
+    unsigned long rx_bytes;
+    unsigned long tx_bytes;
+    unsigned long eapol_sink_null;
 };
 
 void lkpinetif_get_diag(struct lkpinetif_diag *out);

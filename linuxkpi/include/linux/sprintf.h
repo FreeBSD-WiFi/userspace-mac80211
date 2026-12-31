@@ -35,7 +35,7 @@ __printf(2, 0) int vsprintf(char *buf, const char *fmt, va_list args);
  * ([LNX] include/linux/compiler_attributes.h), stated here because the contract
  * header's attribute block carries its __printf twin but not this one. */
 #ifndef __scanf
-#define	__scanf(a, b)		__attribute__((__format__(scanf, a, b)))
+#define __scanf(a, b) __attribute__((__format__(scanf, a, b)))
 #endif
 __scanf(2, 3) int sscanf(const char *buf, const char *fmt, ...);
 __scanf(2, 0) int vsscanf(const char *buf, const char *fmt, va_list args);

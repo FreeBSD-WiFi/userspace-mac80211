@@ -14,32 +14,32 @@
 #ifndef LKPI_WPA_STA_CONFIG_H
 #define LKPI_WPA_STA_CONFIG_H
 
-#define NDEBUG 1
+#define NDEBUG                      1
 
 /* The driver row added to src/drivers/drivers.c by the vendor adaptation commit. */
-#define CONFIG_DRIVER_LKPI 1
+#define CONFIG_DRIVER_LKPI          1
 
 /* The standard control interface and configuration-file backend. */
-#define CONFIG_BACKEND_FILE 1
-#define CONFIG_CTRL_IFACE 1
-#define CONFIG_CTRL_IFACE_UNIX 1
-#define CONFIG_NO_RANDOM_POOL 1
+#define CONFIG_BACKEND_FILE         1
+#define CONFIG_CTRL_IFACE           1
+#define CONFIG_CTRL_IFACE_UNIX      1
+#define CONFIG_NO_RANDOM_POOL       1
 
 /* Internal crypto only.  The matching objects are listed by the manifests;
  * defining the algorithm switches here is what keeps those objects and the
  * code that calls them on the same side of the fence. */
-#define CONFIG_CRYPTO_INTERNAL 1
-#define CONFIG_INTERNAL_AES 1
-#define CONFIG_INTERNAL_AES_WRAP 1
-#define CONFIG_INTERNAL_AES_UNWRAP 1
-#define CONFIG_INTERNAL_OMAC1_AES 1
-#define CONFIG_INTERNAL_MD4 1
-#define CONFIG_INTERNAL_MD5 1
-#define CONFIG_INTERNAL_DES 1
-#define CONFIG_INTERNAL_RC4 1
-#define CONFIG_INTERNAL_SHA1 1
-#define CONFIG_INTERNAL_SHA256 1
-#define CONFIG_SHA256 1
+#define CONFIG_CRYPTO_INTERNAL      1
+#define CONFIG_INTERNAL_AES         1
+#define CONFIG_INTERNAL_AES_WRAP    1
+#define CONFIG_INTERNAL_AES_UNWRAP  1
+#define CONFIG_INTERNAL_OMAC1_AES   1
+#define CONFIG_INTERNAL_MD4         1
+#define CONFIG_INTERNAL_MD5         1
+#define CONFIG_INTERNAL_DES         1
+#define CONFIG_INTERNAL_RC4         1
+#define CONFIG_INTERNAL_SHA1        1
+#define CONFIG_INTERNAL_SHA256      1
+#define CONFIG_SHA256               1
 
 /* The supplicant task's own knob. */
 #define CONFIG_LKPI_WPA_DEBUG_LEVEL 3 /* MSG_INFO */

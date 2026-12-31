@@ -24,10 +24,10 @@
 #define _LINUX80211_DRIVER_CONFIG_H_
 
 /* The device family this line drives: the 7260 is an IWLMVM part. */
-#define CONFIG_IWLWIFI				1
-#define CONFIG_IWLMVM				1
+#define CONFIG_IWLWIFI                1
+#define CONFIG_IWLMVM                 1
 /* The driver's two-module shape; the image links both halves statically. */
-#define CONFIG_IWLWIFI_OPMODE_MODULAR		1
+#define CONFIG_IWLWIFI_OPMODE_MODULAR 1
 
 /*
  * The RX path allocates `alloc_skb(128)` and then hands the frame to mac80211,
@@ -37,7 +37,7 @@
  * stack's own receive path sees the beacon/probe-response bytes.  Stack and
  * host allocations keep the exact size they ask for.
  */
-#define LKPI_ALLOC_SKB_MIN			2048u
+#define LKPI_ALLOC_SKB_MIN            2048u
 
 /*
  * Deliberately absent (the `#ifdef` arms stay closed):

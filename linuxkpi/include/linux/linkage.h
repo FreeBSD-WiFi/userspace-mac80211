@@ -23,13 +23,13 @@
 
 /* [LNX] include/linux/linkage.h:16-23 */
 #ifdef __cplusplus
-#define	CPP_ASMLINKAGE	extern "C"
+#define CPP_ASMLINKAGE extern "C"
 #else
-#define	CPP_ASMLINKAGE
+#define CPP_ASMLINKAGE
 #endif
 
 #ifndef asmlinkage
-#define	asmlinkage	CPP_ASMLINKAGE
+#define asmlinkage CPP_ASMLINKAGE
 #endif
 
 #endif /* _LINUXKPI_LINUX_LINKAGE_H_ */

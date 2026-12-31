@@ -11,10 +11,9 @@
  * control device descriptor, or -1 on error.  The actual interface name is
  * written to actual/actual_len.
  */
-int	host_tap_platform_open(const char *name, const uint8_t mac[6],
-	    char *actual, size_t actual_len);
+int host_tap_platform_open(const char *name, const uint8_t mac[6], char *actual, size_t actual_len);
 
 /* Close the control device and release any interface the open created. */
-void	host_tap_platform_close(int fd);
+void host_tap_platform_close(int fd);
 
 #endif

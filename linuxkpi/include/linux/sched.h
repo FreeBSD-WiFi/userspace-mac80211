@@ -35,7 +35,7 @@
  * makes __kernel_pid_t an int). Stated here because this face's task object needs the
  * interface's own spelling of the field type; an identical typedef in another face
  * header is the same type and C11 permits the repetition. */
-typedef int	pid_t;
+typedef int pid_t;
 
 /*
  * [LNX] include/linux/sched.h:322-327: the command name length is an enum so that it
@@ -43,32 +43,32 @@ typedef int	pid_t;
  * buffers with it.
  */
 enum {
-	TASK_COMM_LEN = 16,
+    TASK_COMM_LEN = 16,
 };
 
 /* [LNX] include/linux/sched.h:106-138: the bits of tsk->__state. Only the ones this
  * project's call sites name are carried; the exit_state group is part of the same
  * block and is carried with it so a reader sees the state word whole. */
-#define	TASK_RUNNING			0x00000000
-#define	TASK_INTERRUPTIBLE		0x00000001
-#define	TASK_UNINTERRUPTIBLE		0x00000002
-#define	__TASK_STOPPED			0x00000004
-#define	__TASK_TRACED			0x00000008
-#define	EXIT_DEAD			0x00000010
-#define	EXIT_ZOMBIE			0x00000020
-#define	EXIT_TRACE			(EXIT_ZOMBIE | EXIT_DEAD)
-#define	TASK_PARKED			0x00000040
-#define	TASK_DEAD			0x00000080
-#define	TASK_WAKEKILL			0x00000100
-#define	TASK_WAKING			0x00000200
-#define	TASK_NOLOAD			0x00000400
-#define	TASK_NEW			0x00000800
+#define TASK_RUNNING         0x00000000
+#define TASK_INTERRUPTIBLE   0x00000001
+#define TASK_UNINTERRUPTIBLE 0x00000002
+#define __TASK_STOPPED       0x00000004
+#define __TASK_TRACED        0x00000008
+#define EXIT_DEAD            0x00000010
+#define EXIT_ZOMBIE          0x00000020
+#define EXIT_TRACE           (EXIT_ZOMBIE | EXIT_DEAD)
+#define TASK_PARKED          0x00000040
+#define TASK_DEAD            0x00000080
+#define TASK_WAKEKILL        0x00000100
+#define TASK_WAKING          0x00000200
+#define TASK_NOLOAD          0x00000400
+#define TASK_NEW             0x00000800
 
-#define	TASK_KILLABLE			(TASK_WAKEKILL | TASK_UNINTERRUPTIBLE)
-#define	TASK_STOPPED			(TASK_WAKEKILL | __TASK_STOPPED)
-#define	TASK_TRACED			__TASK_TRACED
-#define	TASK_IDLE			(TASK_UNINTERRUPTIBLE | TASK_NOLOAD)
-#define	TASK_NORMAL			(TASK_INTERRUPTIBLE | TASK_UNINTERRUPTIBLE)
+#define TASK_KILLABLE        (TASK_WAKEKILL | TASK_UNINTERRUPTIBLE)
+#define TASK_STOPPED         (TASK_WAKEKILL | __TASK_STOPPED)
+#define TASK_TRACED          __TASK_TRACED
+#define TASK_IDLE            (TASK_UNINTERRUPTIBLE | TASK_NOLOAD)
+#define TASK_NORMAL          (TASK_INTERRUPTIBLE | TASK_UNINTERRUPTIBLE)
 
 /*
  * The task object, cut down to the fields the compiled drivers read.
@@ -80,9 +80,9 @@ enum {
  * thread bookkeeping rather than a transcription.
  */
 struct task_struct {
-	unsigned int	__state;
-	pid_t		pid;
-	char		comm[TASK_COMM_LEN];
+    unsigned int __state;
+    pid_t pid;
+    char comm[TASK_COMM_LEN];
 };
 
 /*
@@ -94,11 +94,11 @@ struct task_struct {
  * implementation, and until then the linker says so.
  */
 struct task_struct *lkpi_current(void);
-#define	get_current()			lkpi_current()
-#define	current				get_current()
+#define get_current()       lkpi_current()
+#define current             get_current()
 
 /* [LNX] include/linux/sched.h:318: get_current_state() is READ_ONCE(current->__state). */
-#define	get_current_state()		READ_ONCE(current->__state)
+#define get_current_state() READ_ONCE(current->__state)
 
 /*
  * [LNX] include/linux/sched.h:240-252, with the debug_normal_state_change() and
@@ -107,15 +107,15 @@ struct task_struct *lkpi_current(void);
  * schedulers observe the store directly, so the store is the plain READ_ONCE/WRITE_ONCE
  * pair the core carries.
  */
-#define	__set_current_state(state_value)				\
-	do {								\
-		WRITE_ONCE(current->__state, (state_value));		\
-	} while (0)
+#define __set_current_state(state_value)             \
+    do {                                             \
+        WRITE_ONCE(current->__state, (state_value)); \
+    } while (0)
 
-#define	set_current_state(state_value)					\
-	do {								\
-		WRITE_ONCE(current->__state, (state_value));		\
-	} while (0)
+#define set_current_state(state_value)               \
+    do {                                             \
+        WRITE_ONCE(current->__state, (state_value)); \
+    } while (0)
 
 /* [LNX] include/linux/sched.h:332-347. Declarations only: making a task wait, and
  * picking the next task to run, are port mechanisms with no first-party body yet. */
@@ -132,22 +132,21 @@ extern int wake_up_process(struct task_struct *tsk);
  * scheduling class ([LNX] include/uapi/linux/sched.h:124-131). The vendored thread
  * start path builds the one-field block and asks for SCHED_FIFO. */
 struct sched_param {
-	int	sched_priority;
+    int sched_priority;
 };
 
-#define	SCHED_NORMAL		0
-#define	SCHED_FIFO		1
-#define	SCHED_RR		2
-#define	SCHED_BATCH		3
-#define	SCHED_IDLE		5
-#define	SCHED_DEADLINE		6
-#define	SCHED_EXT		7
+#define SCHED_NORMAL   0
+#define SCHED_FIFO     1
+#define SCHED_RR       2
+#define SCHED_BATCH    3
+#define SCHED_IDLE     5
+#define SCHED_DEADLINE 6
+#define SCHED_EXT      7
 
 /* [LNX] include/linux/sched.h:1962: extern int sched_setscheduler(struct task_struct *,
  * int, const struct sched_param *); a declaration only - the policy of a task is the
  * port's scheduler state, so a caller must be given a real implementation. */
-extern int sched_setscheduler(struct task_struct *, int,
-			      const struct sched_param *);
+extern int sched_setscheduler(struct task_struct *, int, const struct sched_param *);
 
 /* [LNX] include/linux/sched.h: `void __sched yield(void);` - the cooperative
  * reschedule the vendored polling paths call. Declared, not defined: what "yield" means
@@ -162,12 +161,15 @@ void yield(void);
  * __might_resched(); this port's might_sleep() is the core's no-op, stated here so
  * the shape a caller reads matches the interface.
  */
-static __always_inline __unused int
-lkpi_cond_resched(void)
+static __always_inline __unused int lkpi_cond_resched(void)
 {
-	return 0;
+    return 0;
 }
 
-#define	cond_resched()		({ might_sleep(); lkpi_cond_resched(); })
+#define cond_resched()       \
+    ({                       \
+        might_sleep();       \
+        lkpi_cond_resched(); \
+    })
 
 #endif /* _LINUXKPI_LINUX_SCHED_H_ */

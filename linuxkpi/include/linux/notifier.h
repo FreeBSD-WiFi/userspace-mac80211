@@ -28,39 +28,38 @@
  * block carries: the block itself, the event and its payload. */
 struct notifier_block;
 
-typedef int (*notifier_fn_t)(struct notifier_block *nb,
-			     unsigned long action, void *data);
+typedef int (*notifier_fn_t)(struct notifier_block *nb, unsigned long action, void *data);
 
 /* [LNX] include/linux/notifier.h:54-58, transcribed field for field. */
 struct notifier_block {
-	notifier_fn_t		notifier_call;
-	struct notifier_block __rcu *next;
-	int			priority;
+    notifier_fn_t notifier_call;
+    struct notifier_block __rcu *next;
+    int priority;
 };
 
 /* [LNX] include/linux/notifier.h:185-193: the result codes. NOTIFY_DONE is the one the
  * compiled set returns ("nothing to do with this event"). */
-#define	NOTIFY_DONE		0x0000		/* Don't care */
-#define	NOTIFY_OK		0x0001		/* Suits me */
-#define	NOTIFY_STOP_MASK	0x8000		/* Don't call further */
-#define	NOTIFY_BAD		(NOTIFY_STOP_MASK | 0x0002)
-#define	NOTIFY_STOP		(NOTIFY_OK | NOTIFY_STOP_MASK)
+#define NOTIFY_DONE      0x0000 /* Don't care */
+#define NOTIFY_OK        0x0001 /* Suits me */
+#define NOTIFY_STOP_MASK 0x8000 /* Don't call further */
+#define NOTIFY_BAD       (NOTIFY_STOP_MASK | 0x0002)
+#define NOTIFY_STOP      (NOTIFY_OK | NOTIFY_STOP_MASK)
 
 /* [LNX] include/linux/notifier.h: a notifier chain's negative answer becomes
  * that errno, NOTIFY_STOP/OK become 0.  Stated as the interface's expression. */
 static __always_inline int notifier_to_errno(int ret)
 {
-	return ret > NOTIFY_OK ? 0 : ret < 0 ? ret : 0;
+    return ret > NOTIFY_OK ? 0 : ret < 0 ? ret : 0;
 }
 
 /* [LNX] include/linux/notifier.h:196: the errno-to-notifier-value encoding
  * (NOTIFY_BAD is the high bit; the value is the wrapped -err). */
-#define	NOTIFY_STOP_MASK	0x8000
+#define NOTIFY_STOP_MASK 0x8000
 static inline int notifier_from_errno(int err)
 {
-	if (err)
-		return NOTIFY_STOP_MASK | (NOTIFY_OK - err);
-	return NOTIFY_OK;
+    if (err)
+        return NOTIFY_STOP_MASK | (NOTIFY_OK - err);
+    return NOTIFY_OK;
 }
 
 #endif /* _LINUXKPI_LINUX_NOTIFIER_H_ */

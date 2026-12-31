@@ -11,8 +11,7 @@
  * carries BUILD_BUG_ON_ZERO's users, not its definition).
  */
 #ifndef __BUILD_BUG_ON_ZERO_MSG
-#define __BUILD_BUG_ON_ZERO_MSG(e, msg, ...)	\
-	((int)sizeof(struct { _Static_assert(!(e), msg); }))
+#define __BUILD_BUG_ON_ZERO_MSG(e, msg, ...) ((int)sizeof(struct { _Static_assert(!(e), msg); }))
 #endif
 
 /*
@@ -24,21 +23,18 @@
  * Take an error message as an optional second argument. If omitted,
  * default to the stringification of the tested expression.
  */
-#define BUILD_BUG_ON_ZERO(e, ...) \
-	__BUILD_BUG_ON_ZERO_MSG(e, ##__VA_ARGS__, #e " is true")
+#define BUILD_BUG_ON_ZERO(e, ...)        __BUILD_BUG_ON_ZERO_MSG(e, ##__VA_ARGS__, #e " is true")
 
 /* Force a compilation error if a constant expression is not a power of 2 */
-#define __BUILD_BUG_ON_NOT_POWER_OF_2(n)	\
-	BUILD_BUG_ON(((n) & ((n) - 1)) != 0)
-#define BUILD_BUG_ON_NOT_POWER_OF_2(n)			\
-	BUILD_BUG_ON((n) == 0 || (((n) & ((n) - 1)) != 0))
+#define __BUILD_BUG_ON_NOT_POWER_OF_2(n) BUILD_BUG_ON(((n) & ((n) - 1)) != 0)
+#define BUILD_BUG_ON_NOT_POWER_OF_2(n)   BUILD_BUG_ON((n) == 0 || (((n) & ((n) - 1)) != 0))
 
 /*
  * BUILD_BUG_ON_INVALID() permits the compiler to check the validity of the
  * expression but avoids the generation of any code, even if that expression
  * has side-effects.
  */
-#define BUILD_BUG_ON_INVALID(e) ((void)(sizeof((__force long)(e))))
+#define BUILD_BUG_ON_INVALID(e)          ((void)(sizeof((__force long)(e))))
 
 /**
  * BUILD_BUG_ON_MSG - break compile if a condition is true & emit supplied
@@ -61,8 +57,7 @@
  * detect if someone changes it.
  */
 #ifndef BUILD_BUG_ON
-#define BUILD_BUG_ON(condition) \
-	BUILD_BUG_ON_MSG(condition, "BUILD_BUG_ON failed: " #condition)
+#define BUILD_BUG_ON(condition) BUILD_BUG_ON_MSG(condition, "BUILD_BUG_ON failed: " #condition)
 #endif
 
 /**
@@ -93,16 +88,13 @@
  * true, while static_assert() fails the build if the expression is
  * false.
  */
-#define static_assert(expr, ...) __static_assert(expr, ##__VA_ARGS__, #expr)
+#define static_assert(expr, ...)        __static_assert(expr, ##__VA_ARGS__, #expr)
 #define __static_assert(expr, msg, ...) _Static_assert(expr, msg)
-
 
 /*
  * Compile time check that field has an expected offset
  */
-#define ASSERT_STRUCT_OFFSET(type, field, expected_offset)	\
-	BUILD_BUG_ON_MSG(offsetof(type, field) != (expected_offset),	\
-		"Offset of " #field " in " #type " has changed.")
+#define ASSERT_STRUCT_OFFSET(type, field, expected_offset) \
+    BUILD_BUG_ON_MSG(offsetof(type, field) != (expected_offset), "Offset of " #field " in " #type " has changed.")
 
-
-#endif	/* _LINUX_BUILD_BUG_H */
+#endif /* _LINUX_BUILD_BUG_H */

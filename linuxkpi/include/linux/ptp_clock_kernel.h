@@ -30,7 +30,7 @@ struct device;
 struct module;
 
 /* [LNX] include/linux/ptp_clock_kernel.h:18 */
-#define	PTP_CLOCK_NAME_LEN	32
+#define PTP_CLOCK_NAME_LEN 32
 
 /* [LNX] include/linux/ptp_clock_kernel.h:229 */
 struct ptp_clock;
@@ -38,43 +38,37 @@ struct ptp_clock;
 /* [LNX] include/linux/ptp_clock_kernel.h:193-231: the clock-description record,
  * carrying the members the compiled set names in the interface's order. */
 struct ptp_clock_info {
-	struct module	*owner;
-	char		name[PTP_CLOCK_NAME_LEN];
-	s32		max_adj;
-	int		(*adjfine)(struct ptp_clock_info *ptp, long scaled_ppm);
-	int		(*adjtime)(struct ptp_clock_info *ptp, s64 delta);
-	int		(*gettime64)(struct ptp_clock_info *ptp,
-				     struct timespec64 *ts);
-	int		(*getcrosststamp)(struct ptp_clock_info *ptp,
-					  struct system_device_crosststamp *cts);
-	int		(*settime64)(struct ptp_clock_info *p,
-				     const struct timespec64 *ts);
+    struct module *owner;
+    char name[PTP_CLOCK_NAME_LEN];
+    s32 max_adj;
+    int (*adjfine)(struct ptp_clock_info *ptp, long scaled_ppm);
+    int (*adjtime)(struct ptp_clock_info *ptp, s64 delta);
+    int (*gettime64)(struct ptp_clock_info *ptp, struct timespec64 *ts);
+    int (*getcrosststamp)(struct ptp_clock_info *ptp, struct system_device_crosststamp *cts);
+    int (*settime64)(struct ptp_clock_info *p, const struct timespec64 *ts);
 };
 
 /* [LNX] include/linux/ptp_clock_kernel.h:345,354,372 (the core entries) and
  * :445-460 (the !CONFIG_PTP_1588_CLOCK arm, which is what this port carries: no
  * PTP clock core exists here, so a registration has no object to return and the
  * driver's iwl_mvm_ptp_init/remove path is unreachable on this line). */
-static __always_inline __unused struct ptp_clock *
-ptp_clock_register(struct ptp_clock_info *info, struct device *parent)
+static __always_inline __unused struct ptp_clock *ptp_clock_register(struct ptp_clock_info *info, struct device *parent)
 {
-	(void)info;
-	(void)parent;
-	return NULL;
+    (void)info;
+    (void)parent;
+    return NULL;
 }
 
-static __always_inline __unused int
-ptp_clock_unregister(struct ptp_clock *ptp)
+static __always_inline __unused int ptp_clock_unregister(struct ptp_clock *ptp)
 {
-	(void)ptp;
-	return 0;
+    (void)ptp;
+    return 0;
 }
 
-static __always_inline __unused int
-ptp_clock_index(struct ptp_clock *ptp)
+static __always_inline __unused int ptp_clock_index(struct ptp_clock *ptp)
 {
-	(void)ptp;
-	return -1;
+    (void)ptp;
+    return -1;
 }
 
 #endif /* _LINUXKPI_LINUX_PTP_CLOCK_KERNEL_H_ */

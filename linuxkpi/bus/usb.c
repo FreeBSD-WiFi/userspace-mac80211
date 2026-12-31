@@ -26,7 +26,7 @@
  * Diagnostics are the engine's own counters, the live-urb registry and the
  * capture ring, available to the host CLI and tests.
  */
-#include "lkpi_os.h"	/* OS primitives: threads, semaphores, the
+#include "lkpi_os.h" /* OS primitives: threads, semaphores, the
 				 * critical-section extension */
 #include "linuxkpi_core.h"
 
@@ -52,69 +52,58 @@
  */
 static u32 lkpi_usb_stage_grants;
 
-unsigned int
-lkpi_usb_stage_grant_count(void)
+unsigned int lkpi_usb_stage_grant_count(void)
 {
-
-	return lkpi_usb_stage_grants;
+    return lkpi_usb_stage_grants;
 }
 
-static void *
-lkpi_usb_stage_get(struct urb *urb, u32 len)
+static void *lkpi_usb_stage_get(struct urb *urb, u32 len)
 {
-
-	if (len == 0)
-		return NULL;
-	lkpi_usb_stage_grants++;
-	return urb->transfer_buffer;
+    if (len == 0)
+        return NULL;
+    lkpi_usb_stage_grants++;
+    return urb->transfer_buffer;
 }
 
-static void
-lkpi_usb_stage_put(struct urb *urb)
+static void lkpi_usb_stage_put(struct urb *urb)
 {
-
-	(void)urb;
+    (void)urb;
 }
 
 /* ------------------------------------------------------------------ */
 /* driver registry (the host drivers register through module_usb_driver) */
 /* ------------------------------------------------------------------ */
 
-#define	LKPI_USB_DRIVERS_MAX	4
+#define LKPI_USB_DRIVERS_MAX 4
 
 static struct usb_driver *lkpi_usb_drivers[LKPI_USB_DRIVERS_MAX];
 static unsigned int lkpi_usb_driver_count;
 
-int
-usb_register(struct usb_driver *driver)
+int usb_register(struct usb_driver *driver)
 {
-
-	if (driver == NULL || driver->probe == NULL)
-		return -EINVAL;
-	if (lkpi_usb_driver_count >= LKPI_USB_DRIVERS_MAX)
-		return -ENOSPC;
-	lkpi_usb_drivers[lkpi_usb_driver_count++] = driver;
-	lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: usb driver '%s' registered\n", driver->name);
-	return 0;
+    if (driver == NULL || driver->probe == NULL)
+        return -EINVAL;
+    if (lkpi_usb_driver_count >= LKPI_USB_DRIVERS_MAX)
+        return -ENOSPC;
+    lkpi_usb_drivers[lkpi_usb_driver_count++] = driver;
+    lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: usb driver '%s' registered\n", driver->name);
+    return 0;
 }
 
-void
-usb_deregister(struct usb_driver *driver)
+void usb_deregister(struct usb_driver *driver)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < lkpi_usb_driver_count; i++) {
-		if (lkpi_usb_drivers[i] == driver)
-			lkpi_usb_drivers[i] = NULL;
-	}
+    for (i = 0; i < lkpi_usb_driver_count; i++) {
+        if (lkpi_usb_drivers[i] == driver)
+            lkpi_usb_drivers[i] = NULL;
+    }
 }
 
 /* how many drivers are registered (the bring-up and its tests read this) */
-unsigned int
-lkpi_usb_driver_count_get(void)
+unsigned int lkpi_usb_driver_count_get(void)
 {
-
-	return lkpi_usb_driver_count;
+    return lkpi_usb_driver_count;
 }
 
 /*
@@ -135,35 +124,33 @@ lkpi_usb_driver_count_get(void)
 extern void *__lkpi_module_start[] __attribute__((weak));
 extern void *__lkpi_module_end[] __attribute__((weak));
 
-void
-lkpi_usb_init(void)
+void lkpi_usb_init(void)
 {
-	static bool walked;
-	void *const *it;
-	unsigned int n = 0;
+    static bool walked;
+    void *const *it;
+    unsigned int n = 0;
 
-	if (walked) {
-		lkpi_usb_start();	/* idempotent: a second call is harmless */
-		return;
-	}
-	walked = true;
-	/* the bracket comparison is arithmetic on the addresses, never a
+    if (walked) {
+        lkpi_usb_start(); /* idempotent: a second call is harmless */
+        return;
+    }
+    walked = true;
+    /* the bracket comparison is arithmetic on the addresses, never a
 	 * relational operator on two distinct arrays */
-	if (__lkpi_module_start != NULL && __lkpi_module_end != NULL &&
-	    (uintptr_t)__lkpi_module_end > (uintptr_t)__lkpi_module_start) {
-		for (it = __lkpi_module_start; it < __lkpi_module_end; it++) {
-			if (*it == NULL)
-				continue;
-			usb_register((struct usb_driver *)*it);
-			n++;
-		}
-		lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: module section walk registered %u driver(s)\n",
-		    n);
-	} else {
-		lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: no .lkpi_module bracket in this link; "
-		    "drivers must be registered explicitly\n");
-	}
-	lkpi_usb_start();
+    if (__lkpi_module_start != NULL && __lkpi_module_end != NULL &&
+        (uintptr_t)__lkpi_module_end > (uintptr_t)__lkpi_module_start) {
+        for (it = __lkpi_module_start; it < __lkpi_module_end; it++) {
+            if (*it == NULL)
+                continue;
+            usb_register((struct usb_driver *)*it);
+            n++;
+        }
+        lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: module section walk registered %u driver(s)\n", n);
+    } else {
+        lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: no .lkpi_module bracket in this link; "
+                                      "drivers must be registered explicitly\n");
+    }
+    lkpi_usb_start();
 }
 
 /*
@@ -171,12 +158,11 @@ lkpi_usb_init(void)
  * port-layer build may raise it; the host and board builds leave it at the
  * default and the driver's own debug parameter drives the noise).
  */
-int
-lkpi_usb_debug_level(void)
+int lkpi_usb_debug_level(void)
 {
-	static int level;
+    static int level;
 
-	return level;
+    return level;
 }
 
 /* ------------------------------------------------------------------ */
@@ -197,15 +183,15 @@ lkpi_usb_debug_level(void)
 /* ------------------------------------------------------------------ */
 
 enum lkpi_urb_qstate {
-	LKPI_Q_IDLE = 0,	/* not owned by any endpoint */
-	LKPI_Q_QUEUED,		/* in an endpoint FIFO, no TD on the HC */
-	LKPI_Q_INFLIGHT,	/* the endpoint's backend urb is on the HC */
-	LKPI_Q_DONE,		/* claimed by the IRQ, riding the done list */
-	LKPI_Q_CALLBACK,	/* the drain thread is in the callback */
+    LKPI_Q_IDLE = 0, /* not owned by any endpoint */
+    LKPI_Q_QUEUED,   /* in an endpoint FIFO, no TD on the HC */
+    LKPI_Q_INFLIGHT, /* the endpoint's backend urb is on the HC */
+    LKPI_Q_DONE,     /* claimed by the IRQ, riding the done list */
+    LKPI_Q_CALLBACK, /* the drain thread is in the callback */
 };
 
-#define	LKPI_EP_N	12	/* every async endpoint incl. ep0 + int */
-#define	LKPI_EP_QLEN	1024	/* a whole fw burst (~690 chunks) queues */
+#define LKPI_EP_N    12   /* every async endpoint incl. ep0 + int */
+#define LKPI_EP_QLEN 1024 /* a whole fw burst (~690 chunks) queues */
 
 /*
  * Per-endpoint software pipeline depth (the T2 tail-bite arm).
@@ -225,7 +211,7 @@ enum lkpi_urb_qstate {
  * images carry 1 or 2 only.
  */
 #ifndef LKPI_USB_EP_DEPTH
-#define	LKPI_USB_EP_DEPTH	1
+#define LKPI_USB_EP_DEPTH 1
 #endif
 #if LKPI_USB_EP_DEPTH < 1
 #error "LKPI_USB_EP_DEPTH must be at least 1"
@@ -237,27 +223,27 @@ struct lkpi_usb_ep;
 /* one software transfer slot: its own backend urb and its own in-flight urb,
  * so the completion callback names the slot and not the endpoint */
 struct lkpi_usb_slot {
-	struct lkpi_usb_ep	*ep;	/* owning endpoint (persistent BSS) */
-	struct lkpi_usb_be_urb	be;	/* this slot's backend transfer */
-	struct urb		*cur;	/* the in-flight urb, NULL = free slot */
+    struct lkpi_usb_ep *ep;    /* owning endpoint (persistent BSS) */
+    struct lkpi_usb_be_urb be; /* this slot's backend transfer */
+    struct urb *cur;           /* the in-flight urb, NULL = free slot */
 };
 #endif
 
 struct lkpi_usb_ep {
-	spinlock_t		lock;	/* protects queue/cur/state/stats */
-	void			*key;	/* backend endpoint (or &hport->ep0) */
-	u8			ep_addr;
+    spinlock_t lock; /* protects queue/cur/state/stats */
+    void *key;       /* backend endpoint (or &hport->ep0) */
+    u8 ep_addr;
 #if LKPI_USB_EP_DEPTH == 1
-	struct lkpi_usb_be_urb be;	/* THE backend urb (one in flight) */
-	struct urb		*cur;	/* the in-flight urb, NULL when idle */
-	struct urb		*q_head, *q_tail;
-	unsigned int		qlen;
-	/* single-slot done handoff (one in flight => one pending) */
-	struct urb		*done_urb;
-	int			done_status;
-	u32			done_len;
+    struct lkpi_usb_be_urb be; /* THE backend urb (one in flight) */
+    struct urb *cur;           /* the in-flight urb, NULL when idle */
+    struct urb *q_head, *q_tail;
+    unsigned int qlen;
+    /* single-slot done handoff (one in flight => one pending) */
+    struct urb *done_urb;
+    int done_status;
+    u32 done_len;
 #else
-	/* Two (LKPI_USB_EP_DEPTH) slots and the completion ring they feed.
+    /* Two (LKPI_USB_EP_DEPTH) slots and the completion ring they feed.
 	 * The invariant the protocol keeps is
 	 *     inflight + done_count <= LKPI_USB_EP_DEPTH
 	 * so a completion always finds a ring entry: a claim is only made when
@@ -265,73 +251,73 @@ struct lkpi_usb_ep {
 	 * (see lkpi_usb_kick).  When the sum is at the limit the endpoint stops
 	 * starting transfers - that is the natural backpressure, counted in
 	 * done_full. */
-	struct lkpi_usb_slot	slot[LKPI_USB_EP_DEPTH];
-	unsigned int		inflight;	/* slots owning a transfer */
-	struct urb		*done_urb[LKPI_USB_EP_DEPTH];
-	int			done_status[LKPI_USB_EP_DEPTH];
-	u32			done_len[LKPI_USB_EP_DEPTH];
-	unsigned int		done_head;	/* oldest entry */
-	unsigned int		done_count;
-	u32			done_full;	/* claims refused by ring pressure */
-	struct urb		*q_head, *q_tail;
-	unsigned int		qlen;
+    struct lkpi_usb_slot slot[LKPI_USB_EP_DEPTH];
+    unsigned int inflight; /* slots owning a transfer */
+    struct urb *done_urb[LKPI_USB_EP_DEPTH];
+    int done_status[LKPI_USB_EP_DEPTH];
+    u32 done_len[LKPI_USB_EP_DEPTH];
+    unsigned int done_head; /* oldest entry */
+    unsigned int done_count;
+    u32 done_full; /* claims refused by ring pressure */
+    struct urb *q_head, *q_tail;
+    unsigned int qlen;
 #endif
-	struct lkpi_usb_ep	*_done_next;	/* done-list linkage */
-	/* true while this endpoint is on the drain's done list.  A done slot
+    struct lkpi_usb_ep *_done_next; /* done-list linkage */
+    /* true while this endpoint is on the drain's done list.  A done slot
 	 * that is filled without this flag is a completion nothing will
 	 * deliver, and every later claim on the endpoint is refused by the
 	 * done_urb check in lkpi_usb_kick - the queue then stands still with
 	 * in_flight == 0 (see lkpi_usb_reconcile). */
-	bool			done_listed;
-	/* Flow-control parking: the head urb waits for a backend resource the
+    bool done_listed;
+    /* Flow-control parking: the head urb waits for a backend resource the
 	 * controller refused to grant (a transient slot/QH shortage, never a
 	 * device error).  The driver never sees the shortage; a retry pass runs
 	 * wherever a backend resource can have been released (see
 	 * lkpi_usb_retry_parked). */
-	bool			parked;
-	u32			enqueued, completions, kicks, kills, parks, resumes;
-	/* error completions this endpoint saw (status != 0).  The driver above
+    bool parked;
+    u32 enqueued, completions, kicks, kills, parks, resumes;
+    /* error completions this endpoint saw (status != 0).  The driver above
 	 * may silently retire a buffer on a nonzero completion - rtw89's RX
 	 * path re-posts only on status == 0 - so this count is what separates
 	 * "the endpoint is idle" from "the endpoint is shedding transfers". */
-	u32			errors;
-	/* the completion handoff's reconcile accounting (see the header's
+    u32 errors;
+    /* the completion handoff's reconcile accounting (see the header's
 	 * ep stats): a re-offered completion that was already listed, and the
 	 * two recovery actions the drain's reconcile pass can take */
-	u32			done_dup;
-	u32			recovered;
-	u32			idle_kicked;
-	/* the first six words of the most recent successful IN completion, and its
+    u32 done_dup;
+    u32 recovered;
+    u32 idle_kicked;
+    /* the first six words of the most recent successful IN completion, and its
 	 * length: for a driver that receives reports and frames on one bulk-in
 	 * endpoint those words ARE the receive descriptor (type, length, flags,
 	 * ppdu count), which is what separates "the chip sent reports" from "the
 	 * chip sent frames", and shows which of the descriptor's own branches the
 	 * driver's dispatcher will take */
-	u32			last_in_words[6];
-	u32			last_in_len;
+    u32 last_in_words[6];
+    u32 last_in_len;
 #ifdef CONFIG_LKPI_CENSUS
-	/* the endpoint's time partition (see the census block below): when the
+    /* the endpoint's time partition (see the census block below): when the
 	 * in-flight urb was armed, when it completed, and whether work was
 	 * queued behind that completion.  Written by the completion context and
 	 * read by the drain thread; a torn read is a lost sample, never a
 	 * correctness fault - this is an instrument. */
-	u64			census_arm_ns;
-	u64			census_done_ns;
-	bool			census_gap_live;
-	/* The same three states summed per endpoint.  The block below keeps one
+    u64 census_arm_ns;
+    u64 census_done_ns;
+    bool census_gap_live;
+    /* The same three states summed per endpoint.  The block below keeps one
 	 * histogram for the whole engine, which cannot answer "which endpoint is
 	 * the wall": a bulk-in carrying 60-byte reports and a bulk-out carrying
 	 * 1.5 KB frames share that mean, so a slow OUT endpoint and an idle one
 	 * look alike.  These counters are what separate them - count and total
 	 * nanoseconds per state, accumulated where the global histogram is added
 	 * so the two never disagree on what a sample is. */
-	u32			census_svc_n, census_gap_n, census_starved_n;
-	u64			census_svc_ns, census_gap_ns, census_starved_ns;
+    u32 census_svc_n, census_gap_n, census_starved_n;
+    u64 census_svc_ns, census_gap_ns, census_starved_ns;
 #endif
 };
 
 static struct lkpi_usb_ep lkpi_eps[LKPI_EP_N];
-static u32 lkpi_alloc_seq;		/* urb alloc identity source */
+static u32 lkpi_alloc_seq; /* urb alloc identity source */
 
 /*
  * The state fields are read locklessly by the teardown path while the endpoint
@@ -339,28 +325,24 @@ static u32 lkpi_alloc_seq;		/* urb alloc identity source */
  * accessors for the two fields so that snapshot does not need the old global
  * critical section (and does not race a per-endpoint transition).
  */
-static inline u8
-lkpi_urb_qstate(struct urb *urb)
+static inline u8 lkpi_urb_qstate(struct urb *urb)
 {
-	return __atomic_load_n(&urb->_qstate, __ATOMIC_ACQUIRE);
+    return __atomic_load_n(&urb->_qstate, __ATOMIC_ACQUIRE);
 }
 
-static inline void
-lkpi_urb_set_qstate(struct urb *urb, u8 state)
+static inline void lkpi_urb_set_qstate(struct urb *urb, u8 state)
 {
-	__atomic_store_n(&urb->_qstate, state, __ATOMIC_RELEASE);
+    __atomic_store_n(&urb->_qstate, state, __ATOMIC_RELEASE);
 }
 
-static inline struct lkpi_usb_ep *
-lkpi_urb_ep(struct urb *urb)
+static inline struct lkpi_usb_ep *lkpi_urb_ep(struct urb *urb)
 {
-	return __atomic_load_n(&urb->_ep, __ATOMIC_ACQUIRE);
+    return __atomic_load_n(&urb->_ep, __ATOMIC_ACQUIRE);
 }
 
-static inline void
-lkpi_urb_set_ep(struct urb *urb, struct lkpi_usb_ep *ep)
+static inline void lkpi_urb_set_ep(struct urb *urb, struct lkpi_usb_ep *ep)
 {
-	__atomic_store_n(&urb->_ep, ep, __ATOMIC_RELEASE);
+    __atomic_store_n(&urb->_ep, ep, __ATOMIC_RELEASE);
 }
 
 /* the backend seam's storage and the lost-interrupt compensation's counters:
@@ -402,16 +384,15 @@ void lkpi_usb_poll_now(void);
  * device's delivered byte rate.
  */
 static struct {
-	struct lkpi_census_histo	svc;	/* arm -> completion */
-	struct lkpi_census_histo	gap;	/* completion -> next arm */
-	struct lkpi_census_histo	wake;	/* completion -> drain entry */
-	struct lkpi_census_histo	kick;	/* drain entry -> arm returned */
-	struct lkpi_census_histo	cb;	/* deliver -> callback return */
-	struct lkpi_census_histo	starved;	/* completion -> next arm, nothing queued */
+    struct lkpi_census_histo svc;     /* arm -> completion */
+    struct lkpi_census_histo gap;     /* completion -> next arm */
+    struct lkpi_census_histo wake;    /* completion -> drain entry */
+    struct lkpi_census_histo kick;    /* drain entry -> arm returned */
+    struct lkpi_census_histo cb;      /* deliver -> callback return */
+    struct lkpi_census_histo starved; /* completion -> next arm, nothing queued */
 } lkpi_usb_census;
 static u32 lkpi_usb_starved;
-static u32 lkpi_usb_urb_done, lkpi_usb_urb_bytes, lkpi_usb_urb_short,
-	  lkpi_usb_urb_err;
+static u32 lkpi_usb_urb_done, lkpi_usb_urb_bytes, lkpi_usb_urb_short, lkpi_usb_urb_err;
 /* the feed's own depth: how many URBs the driver had queued behind the one in
  * flight at the moment a completion was claimed.  A minimum of zero with the
  * starved histogram flat is the healthy shape; a minimum that sits at zero
@@ -421,97 +402,93 @@ static u32 lkpi_usb_qlen_min, lkpi_usb_qlen_sum, lkpi_usb_qlen_n;
 
 /* record what a completion leaves behind: the service time it closed, and the
  * gap its endpoint is about to spend (armed again by whoever re-arms it). */
-static void
-lkpi_usb_census_completed(struct lkpi_usb_ep *ep, u32 len, int status,
-    u32 buf_len)
+static void lkpi_usb_census_completed(struct lkpi_usb_ep *ep, u32 len, int status, u32 buf_len)
 {
-	u64 now = lkpi_census_now_ns();
+    u64 now = lkpi_census_now_ns();
 
-	if (ep->census_arm_ns != 0u) {
-		u64 d = now - ep->census_arm_ns;
+    if (ep->census_arm_ns != 0u) {
+        u64 d = now - ep->census_arm_ns;
 
-		lkpi_census_histo_add(&lkpi_usb_census.svc, d);
-		ep->census_svc_n++;
-		ep->census_svc_ns += d;
-		ep->census_arm_ns = 0u;
-	}
-	ep->census_done_ns = now;
-	ep->census_gap_live = (ep->qlen != 0u);
-	if (!ep->census_gap_live)
-		lkpi_usb_starved++;
-	lkpi_usb_urb_done++;
-	lkpi_usb_urb_bytes += len;
-	if (len < buf_len)
-		lkpi_usb_urb_short++;
-	if (status != 0)
-		lkpi_usb_urb_err++;
-	if (lkpi_usb_qlen_n == 0u || ep->qlen < lkpi_usb_qlen_min)
-		lkpi_usb_qlen_min = ep->qlen;
-	lkpi_usb_qlen_sum += ep->qlen;
-	lkpi_usb_qlen_n++;
+        lkpi_census_histo_add(&lkpi_usb_census.svc, d);
+        ep->census_svc_n++;
+        ep->census_svc_ns += d;
+        ep->census_arm_ns = 0u;
+    }
+    ep->census_done_ns = now;
+    ep->census_gap_live = (ep->qlen != 0u);
+    if (!ep->census_gap_live)
+        lkpi_usb_starved++;
+    lkpi_usb_urb_done++;
+    lkpi_usb_urb_bytes += len;
+    if (len < buf_len)
+        lkpi_usb_urb_short++;
+    if (status != 0)
+        lkpi_usb_urb_err++;
+    if (lkpi_usb_qlen_n == 0u || ep->qlen < lkpi_usb_qlen_min)
+        lkpi_usb_qlen_min = ep->qlen;
+    lkpi_usb_qlen_sum += ep->qlen;
+    lkpi_usb_qlen_n++;
 }
 
 /* record the arm that closes a gap: called wherever a transfer actually goes
  * in flight (the drain thread's pipeline kick and the retry pass).  When the
  * completion found nothing queued, the arm that finally comes is not a re-arm
  * but a restart, and the interval it closes is the starved one. */
-static void
-lkpi_usb_census_armed(struct lkpi_usb_ep *ep)
+static void lkpi_usb_census_armed(struct lkpi_usb_ep *ep)
 {
-	u64 now = lkpi_census_now_ns();
+    u64 now = lkpi_census_now_ns();
 
-	if (ep->census_done_ns != 0u) {
-		u64 d = now - ep->census_done_ns;
+    if (ep->census_done_ns != 0u) {
+        u64 d = now - ep->census_done_ns;
 
-		if (ep->census_gap_live) {
-			lkpi_census_histo_add(&lkpi_usb_census.gap, d);
-			ep->census_gap_n++;
-			ep->census_gap_ns += d;
-		} else {
-			lkpi_census_histo_add(&lkpi_usb_census.starved, d);
-			ep->census_starved_n++;
-			ep->census_starved_ns += d;
-		}
-		ep->census_gap_live = false;
-		ep->census_done_ns = 0u;
-	}
-	ep->census_arm_ns = now;
+        if (ep->census_gap_live) {
+            lkpi_census_histo_add(&lkpi_usb_census.gap, d);
+            ep->census_gap_n++;
+            ep->census_gap_ns += d;
+        } else {
+            lkpi_census_histo_add(&lkpi_usb_census.starved, d);
+            ep->census_starved_n++;
+            ep->census_starved_ns += d;
+        }
+        ep->census_gap_live = false;
+        ep->census_done_ns = 0u;
+    }
+    ep->census_arm_ns = now;
 }
 
-void
-lkpi_usb_census_reset(void)
+void lkpi_usb_census_reset(void)
 {
-	unsigned int i;
+    unsigned int i;
 
-	lkpi_census_histo_reset(&lkpi_usb_census.svc);
-	lkpi_census_histo_reset(&lkpi_usb_census.gap);
-	lkpi_census_histo_reset(&lkpi_usb_census.wake);
-	lkpi_census_histo_reset(&lkpi_usb_census.kick);
-	lkpi_census_histo_reset(&lkpi_usb_census.cb);
-	lkpi_census_histo_reset(&lkpi_usb_census.starved);
-	lkpi_usb_starved = 0u;
-	lkpi_usb_urb_done = 0u;
-	lkpi_usb_urb_bytes = 0u;
-	lkpi_usb_urb_short = 0u;
-	lkpi_usb_urb_err = 0u;
-	lkpi_usb_qlen_min = 0u;
-	lkpi_usb_qlen_sum = 0u;
-	lkpi_usb_qlen_n = 0u;
-	/* the per-endpoint partition resets with the global histograms above:
+    lkpi_census_histo_reset(&lkpi_usb_census.svc);
+    lkpi_census_histo_reset(&lkpi_usb_census.gap);
+    lkpi_census_histo_reset(&lkpi_usb_census.wake);
+    lkpi_census_histo_reset(&lkpi_usb_census.kick);
+    lkpi_census_histo_reset(&lkpi_usb_census.cb);
+    lkpi_census_histo_reset(&lkpi_usb_census.starved);
+    lkpi_usb_starved = 0u;
+    lkpi_usb_urb_done = 0u;
+    lkpi_usb_urb_bytes = 0u;
+    lkpi_usb_urb_short = 0u;
+    lkpi_usb_urb_err = 0u;
+    lkpi_usb_qlen_min = 0u;
+    lkpi_usb_qlen_sum = 0u;
+    lkpi_usb_qlen_n = 0u;
+    /* the per-endpoint partition resets with the global histograms above:
 	 * a phase's endpoint row must cover that phase only */
-	{
-		u64 now = lkpi_census_now_ns();
+    {
+        u64 now = lkpi_census_now_ns();
 
-		for (i = 0u; i < (unsigned int)LKPI_EP_N; i++) {
-			struct lkpi_usb_ep *ep = &lkpi_eps[i];
+        for (i = 0u; i < (unsigned int)LKPI_EP_N; i++) {
+            struct lkpi_usb_ep *ep = &lkpi_eps[i];
 
-			ep->census_svc_n = 0u;
-			ep->census_gap_n = 0u;
-			ep->census_starved_n = 0u;
-			ep->census_svc_ns = 0u;
-			ep->census_gap_ns = 0u;
-			ep->census_starved_ns = 0u;
-			/*
+            ep->census_svc_n = 0u;
+            ep->census_gap_n = 0u;
+            ep->census_starved_n = 0u;
+            ep->census_svc_ns = 0u;
+            ep->census_gap_ns = 0u;
+            ep->census_starved_ns = 0u;
+            /*
 			 * The phase's clock starts at this reset, not at the
 			 * endpoint's next completion. Zeroing the previous
 			 * completion time made the first arm skip the interval
@@ -523,35 +500,33 @@ lkpi_usb_census_reset(void)
 			 * here for the same reason - the phase is charged only
 			 * for the part of it that falls inside.
 			 */
-			if (ep->census_arm_ns != 0u)
-				ep->census_arm_ns = now;
-			ep->census_done_ns = now;
-			ep->census_gap_live = (ep->qlen != 0u);
-		}
-	}
+            if (ep->census_arm_ns != 0u)
+                ep->census_arm_ns = now;
+            ep->census_done_ns = now;
+            ep->census_gap_live = (ep->qlen != 0u);
+        }
+    }
 }
 
-void
-lkpi_usb_census_print(void)
+void lkpi_usb_census_print(void)
 {
-	unsigned int i;
+    unsigned int i;
 
-	lkpi_census_histo_print("perf census: A usb svc", &lkpi_usb_census.svc);
-	lkpi_census_histo_print("perf census: A usb gap", &lkpi_usb_census.gap);
-	lkpi_census_histo_print("perf census: A usb wake", &lkpi_usb_census.wake);
-	lkpi_census_histo_print("perf census: A usb kick", &lkpi_usb_census.kick);
-	lkpi_census_histo_print("perf census: A usb cb", &lkpi_usb_census.cb);
-	lkpi_census_histo_print("perf census: A usb starved", &lkpi_usb_census.starved);
-	lkpi_printf(ULOG_ALWAYS_LEVEL,
-	    "perf census: A usb urbs done=%u bytes=%u mean_len=%u short=%u "
-	    "err=%u starved=%u\n", lkpi_usb_urb_done, lkpi_usb_urb_bytes,
-	    lkpi_usb_urb_done != 0u ? lkpi_usb_urb_bytes / lkpi_usb_urb_done : 0u,
-	    lkpi_usb_urb_short, lkpi_usb_urb_err, lkpi_usb_starved);
-	lkpi_printf(ULOG_ALWAYS_LEVEL,
-	    "perf census: A usb qlen min=%u mean=%u n=%u\n", lkpi_usb_qlen_min,
-	    lkpi_usb_qlen_n != 0u ? lkpi_usb_qlen_sum / lkpi_usb_qlen_n : 0u,
-	    lkpi_usb_qlen_n);
-	/* the endpoint ledger: which endpoint carried the phase, and how much -
+    lkpi_census_histo_print("perf census: A usb svc", &lkpi_usb_census.svc);
+    lkpi_census_histo_print("perf census: A usb gap", &lkpi_usb_census.gap);
+    lkpi_census_histo_print("perf census: A usb wake", &lkpi_usb_census.wake);
+    lkpi_census_histo_print("perf census: A usb kick", &lkpi_usb_census.kick);
+    lkpi_census_histo_print("perf census: A usb cb", &lkpi_usb_census.cb);
+    lkpi_census_histo_print("perf census: A usb starved", &lkpi_usb_census.starved);
+    lkpi_printf(ULOG_ALWAYS_LEVEL,
+                "perf census: A usb urbs done=%u bytes=%u mean_len=%u short=%u "
+                "err=%u starved=%u\n",
+                lkpi_usb_urb_done, lkpi_usb_urb_bytes,
+                lkpi_usb_urb_done != 0u ? lkpi_usb_urb_bytes / lkpi_usb_urb_done : 0u, lkpi_usb_urb_short,
+                lkpi_usb_urb_err, lkpi_usb_starved);
+    lkpi_printf(ULOG_ALWAYS_LEVEL, "perf census: A usb qlen min=%u mean=%u n=%u\n", lkpi_usb_qlen_min,
+                lkpi_usb_qlen_n != 0u ? lkpi_usb_qlen_sum / lkpi_usb_qlen_n : 0u, lkpi_usb_qlen_n);
+    /* the endpoint ledger: which endpoint carried the phase, and how much -
 	 * the receive bulk-in is otherwise one row among twelve.  The second
 	 * line is the same endpoint's time partition (count/total-ns per state,
 	 * see the block's comment): with one transfer in flight per endpoint the
@@ -560,83 +535,75 @@ lkpi_usb_census_print(void)
 	 * starved-dominant row is the endpoint waiting for the driver to hand it
 	 * a buffer.  The global histograms above stay in place so a boot stays
 	 * comparable with the ones already on the ledger. */
-	for (i = 0u; i < (unsigned int)LKPI_EP_N; i++) {
-		const struct lkpi_usb_ep *ep = &lkpi_eps[i];
+    for (i = 0u; i < (unsigned int)LKPI_EP_N; i++) {
+        const struct lkpi_usb_ep *ep = &lkpi_eps[i];
 
-		if (ep->key == NULL || ep->enqueued == 0u)
-			continue;
-		lkpi_printf(ULOG_ALWAYS_LEVEL,
-		    "perf census: A usb ep%u enq=%u done=%u kicks=%u err=%u "
-		    "lastlen=%u\n", ep->ep_addr, ep->enqueued, ep->completions,
-		    ep->kicks, ep->errors, ep->last_in_len);
-		lkpi_printf(ULOG_ALWAYS_LEVEL,
-		    "perf census: A usb ep%u part svc=%u/%u gap=%u/%u "
-		    "starved=%u/%u\n", ep->ep_addr,
-		    ep->census_svc_n, (u32)(ep->census_svc_ns / 1000u),
-		    ep->census_gap_n, (u32)(ep->census_gap_ns / 1000u),
-		    ep->census_starved_n, (u32)(ep->census_starved_ns / 1000u));
-	}
+        if (ep->key == NULL || ep->enqueued == 0u)
+            continue;
+        lkpi_printf(ULOG_ALWAYS_LEVEL,
+                    "perf census: A usb ep%u enq=%u done=%u kicks=%u err=%u "
+                    "lastlen=%u\n",
+                    ep->ep_addr, ep->enqueued, ep->completions, ep->kicks, ep->errors, ep->last_in_len);
+        lkpi_printf(ULOG_ALWAYS_LEVEL,
+                    "perf census: A usb ep%u part svc=%u/%u gap=%u/%u "
+                    "starved=%u/%u\n",
+                    ep->ep_addr, ep->census_svc_n, (u32)(ep->census_svc_ns / 1000u), ep->census_gap_n,
+                    (u32)(ep->census_gap_ns / 1000u), ep->census_starved_n, (u32)(ep->census_starved_ns / 1000u));
+    }
 }
 #endif /* CONFIG_LKPI_CENSUS */
 
 /* first-violation latches: the FIRST hit prints one compact evidence
  * line and every hit counts */
-static u32 lkpi_vio_dup_claim, lkpi_vio_submit_live, lkpi_vio_free_live,
-	   lkpi_vio_kill_wait_timeout, lkpi_vio_busy_reject,
-	   lkpi_vio_done_state;
+static u32 lkpi_vio_dup_claim, lkpi_vio_submit_live, lkpi_vio_free_live, lkpi_vio_kill_wait_timeout,
+    lkpi_vio_busy_reject, lkpi_vio_done_state;
 /* submit/kill refusals of a freed urb (the _alloc_id poison guard) */
 static u32 lkpi_probe_urb_submit_dead;
 
-#define	LKPI_URB_ID_POISON	0xdeadbeefU
+#define LKPI_URB_ID_POISON 0xdeadbeefU
 
-static void
-lkpi_vio_latch(u32 *cnt, const char *what, u32 id, u32 state)
+static void lkpi_vio_latch(u32 *cnt, const char *what, u32 id, u32 state)
 {
-
-	if (++*cnt == 1)
-		lkpi_printf(ULOG_DEBUG_LEVEL, "usbkpi: VIO %s id=%u state=%u\n",
-		    what, id, state);
+    if (++*cnt == 1)
+        lkpi_printf(ULOG_DEBUG_LEVEL, "usbkpi: VIO %s id=%u state=%u\n", what, id, state);
 }
 
-static struct lkpi_usb_ep *
-lkpi_ep_find(void *key, bool alloc)
+static struct lkpi_usb_ep *lkpi_ep_find(void *key, bool alloc)
 {
-	struct lkpi_usb_ep *slot = NULL;
-	unsigned int i;
+    struct lkpi_usb_ep *slot = NULL;
+    unsigned int i;
 
-	for (i = 0; i < LKPI_EP_N; i++) {
-		if (lkpi_eps[i].key == key && key != NULL)
-			return &lkpi_eps[i];
+    for (i = 0; i < LKPI_EP_N; i++) {
+        if (lkpi_eps[i].key == key && key != NULL)
+            return &lkpi_eps[i];
 #if LKPI_USB_EP_DEPTH == 1
-		if (slot == NULL && lkpi_eps[i].key == NULL &&
-		    lkpi_eps[i].cur == NULL && lkpi_eps[i].qlen == 0)
-			slot = &lkpi_eps[i];
+        if (slot == NULL && lkpi_eps[i].key == NULL && lkpi_eps[i].cur == NULL && lkpi_eps[i].qlen == 0)
+            slot = &lkpi_eps[i];
 #else
-		if (slot == NULL && lkpi_eps[i].key == NULL &&
-		    lkpi_eps[i].inflight == 0 && lkpi_eps[i].qlen == 0 &&
-		    lkpi_eps[i].done_count == 0)
-			slot = &lkpi_eps[i];
+        if (slot == NULL && lkpi_eps[i].key == NULL && lkpi_eps[i].inflight == 0 && lkpi_eps[i].qlen == 0 &&
+            lkpi_eps[i].done_count == 0)
+            slot = &lkpi_eps[i];
 #endif
-	}
-	if (alloc && slot != NULL) {
-		slot->key = key;
-		spin_lock_init(&slot->lock);
+    }
+    if (alloc && slot != NULL) {
+        slot->key = key;
+        spin_lock_init(&slot->lock);
 #if LKPI_USB_EP_DEPTH > 1
-		{
-			unsigned int j;
+        {
+            unsigned int j;
 
-			for (j = 0; j < LKPI_USB_EP_DEPTH; j++) {
-				slot->slot[j].ep = slot;
-				slot->slot[j].cur = NULL;
-			}
-			slot->inflight = 0;
-			slot->done_head = 0;
-			slot->done_count = 0;
-			slot->done_full = 0;
-		}
+            for (j = 0; j < LKPI_USB_EP_DEPTH; j++) {
+                slot->slot[j].ep = slot;
+                slot->slot[j].cur = NULL;
+            }
+            slot->inflight = 0;
+            slot->done_head = 0;
+            slot->done_count = 0;
+            slot->done_full = 0;
+        }
 #endif
-	}
-	return slot;
+    }
+    return slot;
 }
 
 /* ------------------------------------------------------------------ */
@@ -669,51 +636,50 @@ static lkpi_os_thread_t lkpi_usb_drain_thread;
  * to tell them apart.  With the lever off both stores are compiled out and the
  * accessors answer zero.
  */
-static volatile unsigned int lkpi_usb_obs_phase;	/* 1 idle, 2 arm, 3 callback, 4 free */
+static volatile unsigned int lkpi_usb_obs_phase; /* 1 idle, 2 arm, 3 callback, 4 free */
 static volatile unsigned int lkpi_usb_obs_done;
 
 #ifdef CONFIG_LKPI_USB_OBS
-#define LKPI_USB_OBS_PHASE(p)	(lkpi_usb_obs_phase = (p))
-#define LKPI_USB_OBS_BUMP()	(lkpi_usb_obs_done++)
+#define LKPI_USB_OBS_PHASE(p) (lkpi_usb_obs_phase = (p))
+#define LKPI_USB_OBS_BUMP()   (lkpi_usb_obs_done++)
 #else
-#define LKPI_USB_OBS_PHASE(p)	do { } while (0)
-#define LKPI_USB_OBS_BUMP()	do { } while (0)
+#define LKPI_USB_OBS_PHASE(p) \
+    do {                      \
+    } while (0)
+#define LKPI_USB_OBS_BUMP() \
+    do {                    \
+    } while (0)
 #endif
 
 /* the drain thread's scheduler state, coded for the ledger: 0 = none,
  * 1 running, 2 ready, 3 blocked, 4 terminated, 5 other */
-unsigned int
-lkpi_usb_drain_state(void)
+unsigned int lkpi_usb_drain_state(void)
 {
-	if (lkpi_usb_drain_thread == NULL)
-		return 0;
-	switch (lkpi_os_thread_state(lkpi_usb_drain_thread)) {
-	case LKPI_OS_THREAD_RUNNING:
-		return 1;
-	case LKPI_OS_THREAD_READY:
-		return 2;
-	case LKPI_OS_THREAD_BLOCKED:
-		return 3;
-	case LKPI_OS_THREAD_TERMINATED:
-		return 4;
-	default:
-		return 5;
-	}
+    if (lkpi_usb_drain_thread == NULL)
+        return 0;
+    switch (lkpi_os_thread_state(lkpi_usb_drain_thread)) {
+        case LKPI_OS_THREAD_RUNNING:
+            return 1;
+        case LKPI_OS_THREAD_READY:
+            return 2;
+        case LKPI_OS_THREAD_BLOCKED:
+            return 3;
+        case LKPI_OS_THREAD_TERMINATED:
+            return 4;
+        default:
+            return 5;
+    }
 }
 
 /* the drain loop's state, for the net_watch ledger */
-unsigned int
-lkpi_usb_drain_phase(void)
+unsigned int lkpi_usb_drain_phase(void)
 {
-
-	return lkpi_usb_obs_phase;
+    return lkpi_usb_obs_phase;
 }
 
-unsigned int
-lkpi_usb_drain_done_count(void)
+unsigned int lkpi_usb_drain_done_count(void)
 {
-
-	return lkpi_usb_obs_done;
+    return lkpi_usb_obs_done;
 }
 
 /*
@@ -729,25 +695,20 @@ lkpi_usb_drain_done_count(void)
  */
 static unsigned int lkpi_usb_drain_band = 3u;
 
-void
-lkpi_usb_drain_prio_band_set(unsigned int band)
+void lkpi_usb_drain_prio_band_set(unsigned int band)
 {
-
-	if (band < 1u)
-		band = 1u;
-	if (band > 7u)
-		band = 7u;
-	lkpi_usb_drain_band = band;
-	if (lkpi_usb_drain_thread != NULL)
-		(void)lkpi_os_thread_set_priority(lkpi_usb_drain_thread,
-		    (lkpi_os_priority_t)(band * 8u));
+    if (band < 1u)
+        band = 1u;
+    if (band > 7u)
+        band = 7u;
+    lkpi_usb_drain_band = band;
+    if (lkpi_usb_drain_thread != NULL)
+        (void)lkpi_os_thread_set_priority(lkpi_usb_drain_thread, (lkpi_os_priority_t)(band * 8u));
 }
 
-unsigned int
-lkpi_usb_drain_prio_band_get(void)
+unsigned int lkpi_usb_drain_prio_band_get(void)
 {
-
-	return lkpi_usb_drain_band;
+    return lkpi_usb_drain_band;
 }
 
 /* bring-up trace: every transfer crossed, caller-gated */
@@ -759,36 +720,33 @@ static bool lkpi_usb_force_sync = true;
 
 void lkpi_usb_force_sync_set(bool on)
 {
-
-	lkpi_usb_force_sync = on;
-	lkpi_printf(ULOG_INFO_LEVEL, "usb: sync-submit %s\n", on ? "on" : "off");
+    lkpi_usb_force_sync = on;
+    lkpi_printf(ULOG_INFO_LEVEL, "usb: sync-submit %s\n", on ? "on" : "off");
 }
 
-static int
-lkpi_usb_errno(int be_err)
+static int lkpi_usb_errno(int be_err)
 {
-
-	/* backend error codes come back negative of the LKPI_USB_BE_ERR_* values */
-	switch (-be_err) {
-	case 0:
-		return 0;
-	case LKPI_USB_BE_ERR_TIMEOUT:
-		return -ETIMEDOUT;
-	case LKPI_USB_BE_ERR_NOTCONN:
-	case LKPI_USB_BE_ERR_SHUTDOWN:
-	case LKPI_USB_BE_ERR_NODEV:
-		return -ENODEV;
-	case LKPI_USB_BE_ERR_STALL:
-		return -EPIPE;
-	case LKPI_USB_BE_ERR_NOMEM:
-		return -ENOMEM;
-	case LKPI_USB_BE_ERR_SHORT:
-		return -EREMOTEIO;
-	case LKPI_USB_BE_ERR_CANCELLED:
-		return -ENOENT;
-	default:
-		return -EIO;
-	}
+    /* backend error codes come back negative of the LKPI_USB_BE_ERR_* values */
+    switch (-be_err) {
+        case 0:
+            return 0;
+        case LKPI_USB_BE_ERR_TIMEOUT:
+            return -ETIMEDOUT;
+        case LKPI_USB_BE_ERR_NOTCONN:
+        case LKPI_USB_BE_ERR_SHUTDOWN:
+        case LKPI_USB_BE_ERR_NODEV:
+            return -ENODEV;
+        case LKPI_USB_BE_ERR_STALL:
+            return -EPIPE;
+        case LKPI_USB_BE_ERR_NOMEM:
+            return -ENOMEM;
+        case LKPI_USB_BE_ERR_SHORT:
+            return -EREMOTEIO;
+        case LKPI_USB_BE_ERR_CANCELLED:
+            return -ENOENT;
+        default:
+            return -EIO;
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -801,43 +759,41 @@ lkpi_usb_errno(int be_err)
  * moved the async traffic to per-endpoint backends and this static 4-deep
  * pool serves the sync lane - a freed urb never carries a backend urb, so
  * a stale completion has no write target on the heap here either. */
-#define	LKPI_SYNC_BE_N	4
+#define LKPI_SYNC_BE_N 4
 static struct lkpi_usb_be_urb lkpi_sync_be[LKPI_SYNC_BE_N];
 static bool lkpi_sync_be_used[LKPI_SYNC_BE_N];
 static spinlock_t lkpi_sync_be_lock;
 
-static struct lkpi_usb_be_urb *
-lkpi_sync_be_take(void)
+static struct lkpi_usb_be_urb *lkpi_sync_be_take(void)
 {
-	struct lkpi_usb_be_urb *be = NULL;
-	unsigned long long flags;
-	unsigned int i;
+    struct lkpi_usb_be_urb *be = NULL;
+    unsigned long long flags;
+    unsigned int i;
 
-	flags = lkpi_spin_lock_irqsave(&lkpi_sync_be_lock);
-	for (i = 0; i < LKPI_SYNC_BE_N; i++) {
-		if (!lkpi_sync_be_used[i]) {
-			lkpi_sync_be_used[i] = true;
-			memset(&lkpi_sync_be[i], 0, sizeof(lkpi_sync_be[i]));
-			be = &lkpi_sync_be[i];
-			break;
-		}
-	}
-	lkpi_spin_unlock_irqrestore(&lkpi_sync_be_lock, flags);
-	return be;
+    flags = lkpi_spin_lock_irqsave(&lkpi_sync_be_lock);
+    for (i = 0; i < LKPI_SYNC_BE_N; i++) {
+        if (!lkpi_sync_be_used[i]) {
+            lkpi_sync_be_used[i] = true;
+            memset(&lkpi_sync_be[i], 0, sizeof(lkpi_sync_be[i]));
+            be = &lkpi_sync_be[i];
+            break;
+        }
+    }
+    lkpi_spin_unlock_irqrestore(&lkpi_sync_be_lock, flags);
+    return be;
 }
 
-static void
-lkpi_sync_be_put(struct lkpi_usb_be_urb *be)
+static void lkpi_sync_be_put(struct lkpi_usb_be_urb *be)
 {
-	unsigned long long flags;
-	unsigned int i;
+    unsigned long long flags;
+    unsigned int i;
 
-	flags = lkpi_spin_lock_irqsave(&lkpi_sync_be_lock);
-	for (i = 0; i < LKPI_SYNC_BE_N; i++) {
-		if (&lkpi_sync_be[i] == be)
-			lkpi_sync_be_used[i] = false;
-	}
-	lkpi_spin_unlock_irqrestore(&lkpi_sync_be_lock, flags);
+    flags = lkpi_spin_lock_irqsave(&lkpi_sync_be_lock);
+    for (i = 0; i < LKPI_SYNC_BE_N; i++) {
+        if (&lkpi_sync_be[i] == be)
+            lkpi_sync_be_used[i] = false;
+    }
+    lkpi_spin_unlock_irqrestore(&lkpi_sync_be_lock, flags);
 }
 
 static struct lkpi_usb_be_hubport *lkpi_usb_hport(struct usb_device *dev);
@@ -869,197 +825,183 @@ static spinlock_t lkpi_usb_done_lock;
  * overwriting the oldest result - losing a completion is exactly what the
  * single-slot handoff could do under a second in-flight transfer.
  */
-static bool
-lkpi_usb_done_push_locked(struct lkpi_usb_ep *ep, struct urb *urb, int st,
-    u32 len)
+static bool lkpi_usb_done_push_locked(struct lkpi_usb_ep *ep, struct urb *urb, int st, u32 len)
 {
-	unsigned int tail;
+    unsigned int tail;
 
-	if (ep->done_count >= LKPI_USB_EP_DEPTH) {
-		ep->done_full++;
-		lkpi_vio_latch(&lkpi_vio_done_state, "done ring full",
-		    urb != NULL ? urb->_alloc_id : 0u, ep->done_count);
-		return false;
-	}
-	tail = (ep->done_head + ep->done_count) % LKPI_USB_EP_DEPTH;
-	ep->done_urb[tail] = urb;
-	ep->done_status[tail] = st;
-	ep->done_len[tail] = len;
-	ep->done_count++;
-	return true;
+    if (ep->done_count >= LKPI_USB_EP_DEPTH) {
+        ep->done_full++;
+        lkpi_vio_latch(&lkpi_vio_done_state, "done ring full", urb != NULL ? urb->_alloc_id : 0u, ep->done_count);
+        return false;
+    }
+    tail = (ep->done_head + ep->done_count) % LKPI_USB_EP_DEPTH;
+    ep->done_urb[tail] = urb;
+    ep->done_status[tail] = st;
+    ep->done_len[tail] = len;
+    ep->done_count++;
+    return true;
 }
 #endif
 
-static void
-lkpi_usb_done_list_add(struct lkpi_usb_ep *ep)
+static void lkpi_usb_done_list_add(struct lkpi_usb_ep *ep)
 {
-	unsigned long long flags;
+    unsigned long long flags;
 
 #if LKPI_USB_EP_DEPTH > 1
-	flags = lkpi_spin_lock_irqsave(&lkpi_usb_done_lock);
-	/* the endpoint is listed once for the whole ring: a completion that
+    flags = lkpi_spin_lock_irqsave(&lkpi_usb_done_lock);
+    /* the endpoint is listed once for the whole ring: a completion that
 	 * lands before the drain reached the endpoint only fills another ring
 	 * entry, and one drain pass delivers every entry of the ring. */
-	if (ep->done_count == 0u || ep->done_listed) {
-		lkpi_spin_unlock_irqrestore(&lkpi_usb_done_lock, flags);
-		return;
-	}
+    if (ep->done_count == 0u || ep->done_listed) {
+        lkpi_spin_unlock_irqrestore(&lkpi_usb_done_lock, flags);
+        return;
+    }
 #else
-	flags = lkpi_spin_lock_irqsave(&lkpi_usb_done_lock);
-	if (ep->done_urb == NULL || ep->done_listed) {
-		if (ep->done_urb != NULL)
-			ep->done_dup++;
-		lkpi_spin_unlock_irqrestore(&lkpi_usb_done_lock, flags);
-		return;
-	}
+    flags = lkpi_spin_lock_irqsave(&lkpi_usb_done_lock);
+    if (ep->done_urb == NULL || ep->done_listed) {
+        if (ep->done_urb != NULL)
+            ep->done_dup++;
+        lkpi_spin_unlock_irqrestore(&lkpi_usb_done_lock, flags);
+        return;
+    }
 #endif
-	ep->_done_next = NULL;
-	if (lkpi_usb_done_tail != NULL)
-		lkpi_usb_done_tail->_done_next = ep;
-	else
-		lkpi_usb_done_head = ep;
-	lkpi_usb_done_tail = ep;
-	ep->done_listed = true;
-	lkpi_spin_unlock_irqrestore(&lkpi_usb_done_lock, flags);
-	(void)lkpi_os_sem_release(lkpi_usb_done_sem);
+    ep->_done_next = NULL;
+    if (lkpi_usb_done_tail != NULL)
+        lkpi_usb_done_tail->_done_next = ep;
+    else
+        lkpi_usb_done_head = ep;
+    lkpi_usb_done_tail = ep;
+    ep->done_listed = true;
+    lkpi_spin_unlock_irqrestore(&lkpi_usb_done_lock, flags);
+    (void)lkpi_os_sem_release(lkpi_usb_done_sem);
 }
 
 #if LKPI_USB_EP_DEPTH == 1
-static void
-lkpi_usb_be_complete(void *arg, int nbytes)
+static void lkpi_usb_be_complete(void *arg, int nbytes)
 {
-	struct lkpi_usb_ep *ep = arg;
-	struct urb *urb;
-	unsigned long flags;
-	u32 raw_err;
-	int st;
+    struct lkpi_usb_ep *ep = arg;
+    struct urb *urb;
+    unsigned long flags;
+    u32 raw_err;
+    int st;
 
-	/* arg is the endpoint state - a persistent BSS object, never a
+    /* arg is the endpoint state - a persistent BSS object, never a
 	 * heap record (the codex answer-11 discipline).  The claim is
 	 * valid only while ep->cur is the INFLIGHT urb; a completion with
 	 * nothing claimable is a double event / HC anomaly and touches
 	 * nothing else. */
-	spin_lock_irqsave(&ep->lock, flags);
-	urb = ep->cur;
-	if (urb == NULL || lkpi_urb_qstate(urb) != LKPI_Q_INFLIGHT ||
-	    lkpi_urb_ep(urb) != ep) {
-		spin_unlock_irqrestore(&ep->lock, flags);
-		lkpi_vio_latch(&lkpi_vio_dup_claim, "dup claim",
-		    urb != NULL ? urb->_alloc_id : 0,
-		    urb != NULL ? lkpi_urb_qstate(urb) : 0);
-		return;
-	}
-	raw_err = (u32)ep->be.errorcode;
-	st = raw_err != 0 ? lkpi_usb_errno((int)raw_err) : 0;
-	ep->cur = NULL;
-	ep->completions++;
-	if (st != 0)
-		ep->errors++;
-	lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
-	ep->done_urb = urb;
-	ep->done_status = st;
-	ep->done_len = nbytes > 0 ? (u32)nbytes : ep->be.actual_length;
+    spin_lock_irqsave(&ep->lock, flags);
+    urb = ep->cur;
+    if (urb == NULL || lkpi_urb_qstate(urb) != LKPI_Q_INFLIGHT || lkpi_urb_ep(urb) != ep) {
+        spin_unlock_irqrestore(&ep->lock, flags);
+        lkpi_vio_latch(&lkpi_vio_dup_claim, "dup claim", urb != NULL ? urb->_alloc_id : 0,
+                       urb != NULL ? lkpi_urb_qstate(urb) : 0);
+        return;
+    }
+    raw_err = (u32)ep->be.errorcode;
+    st = raw_err != 0 ? lkpi_usb_errno((int)raw_err) : 0;
+    ep->cur = NULL;
+    ep->completions++;
+    if (st != 0)
+        ep->errors++;
+    lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
+    ep->done_urb = urb;
+    ep->done_status = st;
+    ep->done_len = nbytes > 0 ? (u32)nbytes : ep->be.actual_length;
 #ifdef CONFIG_LKPI_CENSUS
-	lkpi_usb_census_completed(ep, ep->done_len, st,
-	    urb->transfer_buffer_length);
+    lkpi_usb_census_completed(ep, ep->done_len, st, urb->transfer_buffer_length);
 #endif
-	spin_unlock_irqrestore(&ep->lock, flags);
+    spin_unlock_irqrestore(&ep->lock, flags);
 
-	/* done list (interrupt-guarded): append the ENDPOINT, wake the drain */
-	lkpi_usb_done_list_add(ep);
+    /* done list (interrupt-guarded): append the ENDPOINT, wake the drain */
+    lkpi_usb_done_list_add(ep);
 }
 #else /* LKPI_USB_EP_DEPTH > 1 */
-static void
-lkpi_usb_be_complete(void *arg, int nbytes)
+static void lkpi_usb_be_complete(void *arg, int nbytes)
 {
-	struct lkpi_usb_slot *slot = arg;
-	struct lkpi_usb_ep *ep = slot->ep;
-	struct urb *urb;
-	unsigned long flags;
-	u32 raw_err;
-	u32 len;
-	int st;
+    struct lkpi_usb_slot *slot = arg;
+    struct lkpi_usb_ep *ep = slot->ep;
+    struct urb *urb;
+    unsigned long flags;
+    u32 raw_err;
+    u32 len;
+    int st;
 
-	/* arg is the SLOT - a persistent BSS object inside lkpi_eps[], never a
+    /* arg is the SLOT - a persistent BSS object inside lkpi_eps[], never a
 	 * heap record.  The claim is valid only while this slot still owns the
 	 * INFLIGHT urb; a completion for a slot nothing owns is a double event
 	 * / HC anomaly and touches nothing else (the latch is also what keeps a
 	 * killed-then-completed transfer from being claimed twice). */
-	spin_lock_irqsave(&ep->lock, flags);
-	urb = slot->cur;
-	if (urb == NULL || lkpi_urb_qstate(urb) != LKPI_Q_INFLIGHT ||
-	    lkpi_urb_ep(urb) != ep) {
-		spin_unlock_irqrestore(&ep->lock, flags);
-		lkpi_vio_latch(&lkpi_vio_dup_claim, "dup claim",
-		    urb != NULL ? urb->_alloc_id : 0,
-		    urb != NULL ? lkpi_urb_qstate(urb) : 0);
-		return;
-	}
-	raw_err = (u32)slot->be.errorcode;
-	st = raw_err != 0 ? lkpi_usb_errno((int)raw_err) : 0;
-	len = nbytes > 0 ? (u32)nbytes : slot->be.actual_length;
-	slot->cur = NULL;
-	if (ep->inflight != 0u)
-		ep->inflight--;
-	ep->completions++;
-	if (st != 0)
-		ep->errors++;
-	lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
-	if (!lkpi_usb_done_push_locked(ep, urb, st, len)) {
-		/* unreachable under the claim protocol; the latch above is the
+    spin_lock_irqsave(&ep->lock, flags);
+    urb = slot->cur;
+    if (urb == NULL || lkpi_urb_qstate(urb) != LKPI_Q_INFLIGHT || lkpi_urb_ep(urb) != ep) {
+        spin_unlock_irqrestore(&ep->lock, flags);
+        lkpi_vio_latch(&lkpi_vio_dup_claim, "dup claim", urb != NULL ? urb->_alloc_id : 0,
+                       urb != NULL ? lkpi_urb_qstate(urb) : 0);
+        return;
+    }
+    raw_err = (u32)slot->be.errorcode;
+    st = raw_err != 0 ? lkpi_usb_errno((int)raw_err) : 0;
+    len = nbytes > 0 ? (u32)nbytes : slot->be.actual_length;
+    slot->cur = NULL;
+    if (ep->inflight != 0u)
+        ep->inflight--;
+    ep->completions++;
+    if (st != 0)
+        ep->errors++;
+    lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
+    if (!lkpi_usb_done_push_locked(ep, urb, st, len)) {
+        /* unreachable under the claim protocol; the latch above is the
 		 * evidence and the slot stays released so the endpoint does not
 		 * stand still forever */
-		spin_unlock_irqrestore(&ep->lock, flags);
-		return;
-	}
+        spin_unlock_irqrestore(&ep->lock, flags);
+        return;
+    }
 #ifdef CONFIG_LKPI_CENSUS
-	lkpi_usb_census_completed(ep, len, st, urb->transfer_buffer_length);
+    lkpi_usb_census_completed(ep, len, st, urb->transfer_buffer_length);
 #endif
-	spin_unlock_irqrestore(&ep->lock, flags);
+    spin_unlock_irqrestore(&ep->lock, flags);
 
-	/* done list (interrupt-guarded): append the ENDPOINT, wake the drain */
-	lkpi_usb_done_list_add(ep);
+    /* done list (interrupt-guarded): append the ENDPOINT, wake the drain */
+    lkpi_usb_done_list_add(ep);
 }
 #endif /* LKPI_USB_EP_DEPTH */
 
-static void
-lkpi_usb_deliver(struct urb *urb)
+static void lkpi_usb_deliver(struct urb *urb)
 {
-
-	/* the giveback contract (Linux __usb_hcd_giveback_urb, hcd.c:1645):
+    /* the giveback contract (Linux __usb_hcd_giveback_urb, hcd.c:1645):
 	 * the anchor's reference is dropped BEFORE the completion callback
 	 * runs.  Without it a completed anchored urb kept refs >= 1 forever
 	 * and the drain-side usb_free_urb never reached 0 - anchored TX
 	 * frames then pinned their buffers without bound.  Idempotent - the
 	 * kill paths clear urb->anchor before calling here. */
-	usb_unanchor_urb(urb);
-	if (urb->complete != NULL)
-		urb->complete(urb);
+    usb_unanchor_urb(urb);
+    if (urb->complete != NULL)
+        urb->complete(urb);
 }
 
-static void
-lkpi_usb_drain_one(struct lkpi_usb_ep *ep)
+static void lkpi_usb_drain_one(struct lkpi_usb_ep *ep)
 {
-	struct urb *urb;
-	int st;
-	u32 len;
-	unsigned long flags;
+    struct urb *urb;
+    int st;
+    u32 len;
+    unsigned long flags;
 #ifdef CONFIG_LKPI_CENSUS
-	u64 t_drain = lkpi_census_now_ns();
+    u64 t_drain = lkpi_census_now_ns();
 #endif
 
-	spin_lock_irqsave(&ep->lock, flags);
+    spin_lock_irqsave(&ep->lock, flags);
 #if LKPI_USB_EP_DEPTH == 1
-	urb = ep->done_urb;
-	if (urb == NULL) {
-		spin_unlock_irqrestore(&ep->lock, flags);
-		return;
-	}
-	if (lkpi_urb_qstate(urb) != LKPI_Q_DONE || lkpi_urb_ep(urb) != ep) {
-		u32 bad_id = urb->_alloc_id;
-		u8 bad_state = lkpi_urb_qstate(urb);
+    urb = ep->done_urb;
+    if (urb == NULL) {
+        spin_unlock_irqrestore(&ep->lock, flags);
+        return;
+    }
+    if (lkpi_urb_qstate(urb) != LKPI_Q_DONE || lkpi_urb_ep(urb) != ep) {
+        u32 bad_id = urb->_alloc_id;
+        u8 bad_state = lkpi_urb_qstate(urb);
 
-		/*
+        /*
 		 * The slot is filled but its bookkeeping disagrees.  Bailing
 		 * here used to leave the endpoint unable to claim again (the
 		 * claim check refuses a filled done slot) with nobody left to
@@ -1068,69 +1010,66 @@ lkpi_usb_drain_one(struct lkpi_usb_ep *ep)
 		 * result the endpoint is owed; repair the two fields the
 		 * delivery reads and deliver it.
 		 */
-		lkpi_vio_latch(&lkpi_vio_done_state, "drain state",
-		    bad_id, bad_state);
-		lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
-		lkpi_urb_set_ep(urb, ep);
-		ep->recovered++;
-	}
-	ep->done_urb = NULL;
-	st = ep->done_status;
-	len = ep->done_len;
+        lkpi_vio_latch(&lkpi_vio_done_state, "drain state", bad_id, bad_state);
+        lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
+        lkpi_urb_set_ep(urb, ep);
+        ep->recovered++;
+    }
+    ep->done_urb = NULL;
+    st = ep->done_status;
+    len = ep->done_len;
 #else
-	/* take the oldest result off the ring; the endpoint was put on the
+    /* take the oldest result off the ring; the endpoint was put on the
 	 * drain list once for the whole ring, so the whole ring is delivered
 	 * here before the batch leaves. */
-	if (ep->done_count == 0u) {
-		spin_unlock_irqrestore(&ep->lock, flags);
-		return;
-	}
-	urb = ep->done_urb[ep->done_head];
-	if (urb == NULL) {
-		/* a hole in the ring cannot be delivered; the ring-full latch in
+    if (ep->done_count == 0u) {
+        spin_unlock_irqrestore(&ep->lock, flags);
+        return;
+    }
+    urb = ep->done_urb[ep->done_head];
+    if (urb == NULL) {
+        /* a hole in the ring cannot be delivered; the ring-full latch in
 		 * the completion path is where a protocol violation is named */
-		spin_unlock_irqrestore(&ep->lock, flags);
-		return;
-	}
-	if (lkpi_urb_qstate(urb) != LKPI_Q_DONE || lkpi_urb_ep(urb) != ep) {
-		u32 bad_id = urb->_alloc_id;
-		u8 bad_state = lkpi_urb_qstate(urb);
+        spin_unlock_irqrestore(&ep->lock, flags);
+        return;
+    }
+    if (lkpi_urb_qstate(urb) != LKPI_Q_DONE || lkpi_urb_ep(urb) != ep) {
+        u32 bad_id = urb->_alloc_id;
+        u8 bad_state = lkpi_urb_qstate(urb);
 
-		lkpi_vio_latch(&lkpi_vio_done_state, "drain state",
-		    bad_id, bad_state);
-		lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
-		lkpi_urb_set_ep(urb, ep);
-		ep->recovered++;
-	}
-	st = ep->done_status[ep->done_head];
-	len = ep->done_len[ep->done_head];
-	ep->done_urb[ep->done_head] = NULL;
-	ep->done_head = (ep->done_head + 1u) % LKPI_USB_EP_DEPTH;
-	ep->done_count--;
+        lkpi_vio_latch(&lkpi_vio_done_state, "drain state", bad_id, bad_state);
+        lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
+        lkpi_urb_set_ep(urb, ep);
+        ep->recovered++;
+    }
+    st = ep->done_status[ep->done_head];
+    len = ep->done_len[ep->done_head];
+    ep->done_urb[ep->done_head] = NULL;
+    ep->done_head = (ep->done_head + 1u) % LKPI_USB_EP_DEPTH;
+    ep->done_count--;
 #endif
-	lkpi_urb_set_qstate(urb, LKPI_Q_CALLBACK);
-	spin_unlock_irqrestore(&ep->lock, flags);
-	LKPI_USB_OBS_PHASE(2);	/* publish/arm the next transfer */
+    lkpi_urb_set_qstate(urb, LKPI_Q_CALLBACK);
+    spin_unlock_irqrestore(&ep->lock, flags);
+    LKPI_USB_OBS_PHASE(2); /* publish/arm the next transfer */
 #ifdef CONFIG_LKPI_CENSUS
-	/* how long the completion sat on the done list before this thread came
+    /* how long the completion sat on the done list before this thread came
 	 * for it: the wake latency, and the drain thread being busy with an
 	 * earlier endpoint's callback shows up here too */
 #if LKPI_USB_EP_DEPTH == 1
-	lkpi_census_histo_add(&lkpi_usb_census.wake, t_drain - ep->census_done_ns);
+    lkpi_census_histo_add(&lkpi_usb_census.wake, t_drain - ep->census_done_ns);
 #else
-	if (ep->census_done_ns != 0u && t_drain >= ep->census_done_ns)
-		lkpi_census_histo_add(&lkpi_usb_census.wake,
-		    t_drain - ep->census_done_ns);
+    if (ep->census_done_ns != 0u && t_drain >= ep->census_done_ns)
+        lkpi_census_histo_add(&lkpi_usb_census.wake, t_drain - ep->census_done_ns);
 #endif
 #endif
 
-	/* publish the captured result into the driver-visible fields; the
+    /* publish the captured result into the driver-visible fields; the
 	 * received bytes are already in the caller's buffer (the seam moves
 	 * data in place), so only an over-long report needs clamping */
-	urb->status = st;
-	urb->actual_length = len;
+    urb->status = st;
+    urb->actual_length = len;
 #ifdef CONFIG_LKPI_RXTRACE
-	/*
+    /*
 	 * The receive boundary's completion record: what the transport says it
 	 * delivered, taken before the driver's callback can parse it and before
 	 * the over-length clamp below rewrites the urb.  Non-ep0 traffic only
@@ -1138,25 +1077,21 @@ lkpi_usb_drain_one(struct lkpi_usb_ep *ep)
 	 * out of a 32-entry ring); an errored completion records regardless
 	 * since it is itself a finding.
 	 */
-	if (ep->ep_addr != 0 && (usb_pipein(urb->pipe) || st != 0))
-		lkpi_rxtrace_completion(ep->ep_addr, st, len,
-		    urb->transfer_buffer);
+    if (ep->ep_addr != 0 && (usb_pipein(urb->pipe) || st != 0))
+        lkpi_rxtrace_completion(ep->ep_addr, st, len, urb->transfer_buffer);
 #endif
-	if (urb->status == 0 && usb_pipein(urb->pipe) &&
-	    urb->transfer_buffer != NULL && len >= sizeof(ep->last_in_words) &&
-	    urb->transfer_buffer_length >= sizeof(ep->last_in_words)) {
-		memcpy(ep->last_in_words, urb->transfer_buffer,
-		    sizeof(ep->last_in_words));
-		ep->last_in_len = len;
-	}
-	if (urb->status == 0 && usb_pipein(urb->pipe) &&
-	    urb->actual_length > urb->transfer_buffer_length) {
-		lkpi_printf(ULOG_WARNING_LEVEL, "lkpi: RX overrun clamp %u -> %u\n",
-		    urb->actual_length, urb->transfer_buffer_length);
-		urb->actual_length = urb->transfer_buffer_length;
-	}
+    if (urb->status == 0 && usb_pipein(urb->pipe) && urb->transfer_buffer != NULL && len >= sizeof(ep->last_in_words) &&
+        urb->transfer_buffer_length >= sizeof(ep->last_in_words)) {
+        memcpy(ep->last_in_words, urb->transfer_buffer, sizeof(ep->last_in_words));
+        ep->last_in_len = len;
+    }
+    if (urb->status == 0 && usb_pipein(urb->pipe) && urb->actual_length > urb->transfer_buffer_length) {
+        lkpi_printf(ULOG_WARNING_LEVEL, "lkpi: RX overrun clamp %u -> %u\n", urb->actual_length,
+                    urb->transfer_buffer_length);
+        urb->actual_length = urb->transfer_buffer_length;
+    }
 
-	/* Pipeline the endpoint: hand the next queued urb to the HC BEFORE the
+    /* Pipeline the endpoint: hand the next queued urb to the HC BEFORE the
 	 * driver callback runs, so the device keeps receiving while this
 	 * completion is being processed.  The endpoint is otherwise left
 	 * unarmed for the whole callback (parse, bridge, crypto, host egress), which
@@ -1169,57 +1104,57 @@ lkpi_usb_drain_one(struct lkpi_usb_ep *ep)
 	 * reads again.  The number of physical transfers in flight is bounded
 	 * by the endpoint's depth, so the endpoint's data toggle and its
 	 * ordering are unchanged (see DIVERGENCES-USB.md). */
-	lkpi_usb_kick(ep);
+    lkpi_usb_kick(ep);
 #ifdef CONFIG_LKPI_CENSUS
-	/* drain entry -> the next transfer in flight: the publish above plus the
+    /* drain entry -> the next transfer in flight: the publish above plus the
 	 * arm and the submit, which is what the host spends before the device can
 	 * be handed work again */
-	lkpi_census_histo_add(&lkpi_usb_census.kick, lkpi_census_now_ns() - t_drain);
+    lkpi_census_histo_add(&lkpi_usb_census.kick, lkpi_census_now_ns() - t_drain);
 #endif
 
-	if (lkpi_usb_poll_fresh) {
-		/* this completion came out of the polled drain: the interrupt
+    if (lkpi_usb_poll_fresh) {
+        /* this completion came out of the polled drain: the interrupt
 		 * for it never arrived */
-		lkpi_usb_poll_fresh = 0;
-		lkpi_usb_poll_drained++;
-	}
-	LKPI_USB_OBS_PHASE(3);	/* inside the driver's completion callback */
+        lkpi_usb_poll_fresh = 0;
+        lkpi_usb_poll_drained++;
+    }
+    LKPI_USB_OBS_PHASE(3); /* inside the driver's completion callback */
 #ifdef CONFIG_LKPI_CENSUS
-	{
-		u64 t_cb = lkpi_census_now_ns();
+    {
+        u64 t_cb = lkpi_census_now_ns();
 
-		lkpi_usb_deliver(urb);
-		lkpi_census_histo_add(&lkpi_usb_census.cb, lkpi_census_now_ns() - t_cb);
-	}
+        lkpi_usb_deliver(urb);
+        lkpi_census_histo_add(&lkpi_usb_census.cb, lkpi_census_now_ns() - t_cb);
+    }
 #else
-	lkpi_usb_deliver(urb);
+    lkpi_usb_deliver(urb);
 #endif
 
-	/* if the callback resubmitted this urb it is QUEUED again and now
+    /* if the callback resubmitted this urb it is QUEUED again and now
 	 * belongs to the queue; otherwise it goes idle */
-	spin_lock_irqsave(&ep->lock, flags);
-	if (lkpi_urb_qstate(urb) == LKPI_Q_CALLBACK)
-		lkpi_urb_set_qstate(urb, LKPI_Q_IDLE);
-	spin_unlock_irqrestore(&ep->lock, flags);
+    spin_lock_irqsave(&ep->lock, flags);
+    if (lkpi_urb_qstate(urb) == LKPI_Q_CALLBACK)
+        lkpi_urb_set_qstate(urb, LKPI_Q_IDLE);
+    spin_unlock_irqrestore(&ep->lock, flags);
 
-	/* the transport reference: the urb may go away here if the caller
+    /* the transport reference: the urb may go away here if the caller
 	 * already dropped its own reference (the submit-then-free pattern
 	 * of rtw88 and rtw89 TX) */
-	usb_free_urb(urb);
-	LKPI_USB_OBS_PHASE(4);	/* freeing the transfer */
-	LKPI_USB_OBS_BUMP();
+    usb_free_urb(urb);
+    LKPI_USB_OBS_PHASE(4); /* freeing the transfer */
+    LKPI_USB_OBS_BUMP();
 
-	/* second pass: when the queue was empty at the kick above there was
+    /* second pass: when the queue was empty at the kick above there was
 	 * nothing to pipeline, and this is what starts a urb the callback just
 	 * resubmitted. */
-	lkpi_usb_kick(ep);
+    lkpi_usb_kick(ep);
 
 #if LKPI_USB_EP_DEPTH > 1
-	/* the other slot's completion may still be on the ring: keep the
+    /* the other slot's completion may still be on the ring: keep the
 	 * endpoint on the drain list so this batch delivers it too (the kick
 	 * above may have refilled the freed slot in between, which the claim
 	 * protocol allows because the ring has room for that slot's result) */
-	lkpi_usb_done_list_add(ep);
+    lkpi_usb_done_list_add(ep);
 #endif
 }
 
@@ -1236,7 +1171,7 @@ static void lkpi_usb_drain_thread_entry(void *arg);
  * fallback costs one poll period when the event really was lost.
  */
 #ifndef LKPI_USB_POLL_MS
-#define LKPI_USB_POLL_MS	20u
+#define LKPI_USB_POLL_MS 20u
 #endif
 
 /*
@@ -1257,41 +1192,36 @@ static volatile unsigned int lkpi_usb_sync_in_flight;
 /* any transfer in flight - an async endpoint's urb or a synchronous control
  * transfer: the only state in which a lost completion is possible, and the
  * only state that needs the bounded wait */
-static bool
-lkpi_usb_any_armed(void)
+static bool lkpi_usb_any_armed(void)
 {
-	unsigned int i;
+    unsigned int i;
 
-	if (lkpi_usb_sync_in_flight != 0u)
-		return true;
-	for (i = 0; i < LKPI_EP_N; i++) {
+    if (lkpi_usb_sync_in_flight != 0u)
+        return true;
+    for (i = 0; i < LKPI_EP_N; i++) {
 #if LKPI_USB_EP_DEPTH == 1
-		if (lkpi_eps[i].cur != NULL)
-			return true;
+        if (lkpi_eps[i].cur != NULL)
+            return true;
 #else
-		if (lkpi_eps[i].inflight != 0u)
-			return true;
+        if (lkpi_eps[i].inflight != 0u)
+            return true;
 #endif
-	}
-	return false;
+    }
+    return false;
 }
 
-void
-lkpi_usb_poll_now(void)
+void lkpi_usb_poll_now(void)
 {
-
-	if (lkpi_usb_be_ops == NULL || lkpi_usb_be_ops->poll == NULL)
-		return;
-	lkpi_usb_poll_runs++;
-	lkpi_usb_poll_fresh = 1;
-	lkpi_usb_be_ops->poll(lkpi_usb_be_ctx);
+    if (lkpi_usb_be_ops == NULL || lkpi_usb_be_ops->poll == NULL)
+        return;
+    lkpi_usb_poll_runs++;
+    lkpi_usb_poll_fresh = 1;
+    lkpi_usb_be_ops->poll(lkpi_usb_be_ctx);
 }
 
-static void
-lkpi_usb_poll_backend(void)
+static void lkpi_usb_poll_backend(void)
 {
-
-	lkpi_usb_poll_now();
+    lkpi_usb_poll_now();
 }
 
 /*
@@ -1303,60 +1233,57 @@ lkpi_usb_poll_backend(void)
  * 2026-11-04 (RX endpoint `d=1 l=1 q=3`, engine idle, receive stopped).  The
  * list is the truth, so every pass - woken or timed out - empties it.
  */
-static void
-lkpi_usb_deliver_batch(void)
+static void lkpi_usb_deliver_batch(void)
 {
-	for (;;) {
-		struct lkpi_usb_ep *ep;
-		unsigned long long flags;
+    for (;;) {
+        struct lkpi_usb_ep *ep;
+        unsigned long long flags;
 
-		flags = lkpi_spin_lock_irqsave(&lkpi_usb_done_lock);
-		ep = lkpi_usb_done_head;
-		if (ep != NULL) {
-			lkpi_usb_done_head = ep->_done_next;
-			if (lkpi_usb_done_head == NULL)
-				lkpi_usb_done_tail = NULL;
-			ep->_done_next = NULL;
-			ep->done_listed = false;
-		}
-		lkpi_spin_unlock_irqrestore(&lkpi_usb_done_lock, flags);
-		if (ep == NULL) {
-			/* the delivery batch released every resource the
+        flags = lkpi_spin_lock_irqsave(&lkpi_usb_done_lock);
+        ep = lkpi_usb_done_head;
+        if (ep != NULL) {
+            lkpi_usb_done_head = ep->_done_next;
+            if (lkpi_usb_done_head == NULL)
+                lkpi_usb_done_tail = NULL;
+            ep->_done_next = NULL;
+            ep->done_listed = false;
+        }
+        lkpi_spin_unlock_irqrestore(&lkpi_usb_done_lock, flags);
+        if (ep == NULL) {
+            /* the delivery batch released every resource the
 			 * completed transfers held: parked endpoints may
 			 * resume now (they have nothing in flight, so no
 			 * completion would arrive on them) */
-			lkpi_usb_retry_parked();
-			return;
-		}
-		lkpi_usb_drain_one(ep);
-	}
+            lkpi_usb_retry_parked();
+            return;
+        }
+        lkpi_usb_drain_one(ep);
+    }
 }
 
-static void
-lkpi_usb_drain_thread_entry(void *arg)
+static void lkpi_usb_drain_thread_entry(void *arg)
 {
-	(void)arg;
-	for (;;) {
-		lkpi_os_status_t st;
-		u32 wait = LKPI_OS_WAIT_FOREVER;
+    (void)arg;
+    for (;;) {
+        lkpi_os_status_t st;
+        u32 wait = LKPI_OS_WAIT_FOREVER;
 
-		LKPI_USB_OBS_PHASE(1);	/* parked on the done semaphore */
-		if (LKPI_USB_POLL_MS > 0u &&
-		    (lkpi_usb_any_armed() || lkpi_usb_done_head != NULL))
-			wait = LKPI_USB_POLL_MS;
-		st = lkpi_os_sem_acquire(lkpi_usb_done_sem, wait);
-		if (st == LKPI_OS_ERROR_TIMEOUT) {
-			/* no completion for one poll period while a transfer
+        LKPI_USB_OBS_PHASE(1); /* parked on the done semaphore */
+        if (LKPI_USB_POLL_MS > 0u && (lkpi_usb_any_armed() || lkpi_usb_done_head != NULL))
+            wait = LKPI_USB_POLL_MS;
+        st = lkpi_os_sem_acquire(lkpi_usb_done_sem, wait);
+        if (st == LKPI_OS_ERROR_TIMEOUT) {
+            /* no completion for one poll period while a transfer
 			 * is in flight: let the backend look at its own
 			 * controller (a lost event interrupt shows up here) */
-			lkpi_usb_poll_backend();
-			/* a listed endpoint with no armed transfer has no
+            lkpi_usb_poll_backend();
+            /* a listed endpoint with no armed transfer has no
 			 * wake of its own left: deliver it here */
-			lkpi_usb_deliver_batch();
-			continue;
-		}
-		lkpi_usb_deliver_batch();
-	}
+            lkpi_usb_deliver_batch();
+            continue;
+        }
+        lkpi_usb_deliver_batch();
+    }
 }
 
 /* fit the claimed urb onto the HC: grant the DMA stage, copy OUT data
@@ -1365,57 +1292,54 @@ lkpi_usb_drain_thread_entry(void *arg)
  * the endpoint's) backend transfer and `complete_arg` is what its
  * completion callback must name: the endpoint at depth 1, the slot at
  * depth 2 - so a two-slot endpoint's completions stay separable. */
-static int
-lkpi_usb_arm(struct urb *urb, struct lkpi_usb_be_urb *be, void *complete_arg)
+static int lkpi_usb_arm(struct urb *urb, struct lkpi_usb_be_urb *be, void *complete_arg)
 {
-	struct lkpi_usb_be_hubport *hport = lkpi_usb_hport(urb->dev);
-	unsigned int type = usb_pipetype(urb->pipe);
+    struct lkpi_usb_be_hubport *hport = lkpi_usb_hport(urb->dev);
+    unsigned int type = usb_pipetype(urb->pipe);
 
-	if (hport == NULL)
-		return -ENODEV;
-	memset(be, 0, sizeof(*be));
-	be->hport = hport;
+    if (hport == NULL)
+        return -ENODEV;
+    memset(be, 0, sizeof(*be));
+    be->hport = hport;
 
-	if (type == USB_ENDPOINT_XFER_CONTROL) {
-		/* the control ep0 key is the hubport's own ep0; the setup line
+    if (type == USB_ENDPOINT_XFER_CONTROL) {
+        /* the control ep0 key is the hubport's own ep0; the setup line
 		 * stays the caller's 8-byte packet - an adapter that needs it
 		 * staged aligned does that behind the seam */
-		if (urb->setup_packet == NULL)
-			return -EINVAL;
-		be->ep = &hport->ep0;
-		be->setup = urb->setup_packet;
-	} else {
-		be->ep = urb->hep->hcpriv;
-	}
+        if (urb->setup_packet == NULL)
+            return -EINVAL;
+        be->ep = &hport->ep0;
+        be->setup = urb->setup_packet;
+    } else {
+        be->ep = urb->hep->hcpriv;
+    }
 
-	if (urb->transfer_buffer_length != 0) {
-		void *stage = lkpi_usb_stage_get(urb,
-		    urb->transfer_buffer_length);
+    if (urb->transfer_buffer_length != 0) {
+        void *stage = lkpi_usb_stage_get(urb, urb->transfer_buffer_length);
 
-		/* the hook cannot fail in the passthrough build: a NULL here
+        /* the hook cannot fail in the passthrough build: a NULL here
 		 * is a malformed urb (a nonzero length without a buffer) and
 		 * the completion path reports it as -EINVAL */
-		if (stage == NULL)
-			return -EINVAL;
-		be->transfer_buffer = stage;
-	} else {
-		be->transfer_buffer = NULL;
-	}
-	be->transfer_buffer_length = urb->transfer_buffer_length;
-	be->timeout = 0U;	/* async arm */
-	be->complete = lkpi_usb_be_complete;
-	be->arg = complete_arg;	/* the endpoint (depth 1) or the slot (depth 2) */
-	if ((urb->transfer_flags & URB_ZERO_PACKET) != 0)
-		be->transfer_flags |= LKPI_USB_BE_URB_ZERO_PACKET;
-	if (type == USB_ENDPOINT_XFER_INT) {
-		if (urb->dev->speed == USB_SPEED_HIGH ||
-		    urb->dev->speed == USB_SPEED_SUPER ||
-		    urb->dev->speed == USB_SPEED_SUPER_PLUS)
-			be->interval = (u32)urb->interval * 125U;
-		else
-			be->interval = (u32)urb->interval * 1000U;
-	}
-	return 0;
+        if (stage == NULL)
+            return -EINVAL;
+        be->transfer_buffer = stage;
+    } else {
+        be->transfer_buffer = NULL;
+    }
+    be->transfer_buffer_length = urb->transfer_buffer_length;
+    be->timeout = 0U; /* async arm */
+    be->complete = lkpi_usb_be_complete;
+    be->arg = complete_arg; /* the endpoint (depth 1) or the slot (depth 2) */
+    if ((urb->transfer_flags & URB_ZERO_PACKET) != 0)
+        be->transfer_flags |= LKPI_USB_BE_URB_ZERO_PACKET;
+    if (type == USB_ENDPOINT_XFER_INT) {
+        if (urb->dev->speed == USB_SPEED_HIGH || urb->dev->speed == USB_SPEED_SUPER ||
+            urb->dev->speed == USB_SPEED_SUPER_PLUS)
+            be->interval = (u32)urb->interval * 125U;
+        else
+            be->interval = (u32)urb->interval * 1000U;
+    }
+    return 0;
 }
 
 /* the consumer pump (the source's SETUP leg loop): while the endpoint
@@ -1429,134 +1353,124 @@ lkpi_usb_arm(struct urb *urb, struct lkpi_usb_be_urb *be, void *complete_arg)
  * retry pass (lkpi_usb_retry_parked) hands the urb to the backend again.
  */
 #if LKPI_USB_EP_DEPTH == 1
-static void
-lkpi_usb_park_head(struct lkpi_usb_ep *ep, struct urb *urb)
+static void lkpi_usb_park_head(struct lkpi_usb_ep *ep, struct urb *urb)
 {
-	unsigned long flags;
+    unsigned long flags;
 
-	spin_lock_irqsave(&ep->lock, flags);
-	urb->_qnext = ep->q_head;
-	ep->q_head = urb;
-	if (ep->q_tail == NULL)
-		ep->q_tail = urb;
-	ep->qlen++;
-	lkpi_urb_set_qstate(urb, LKPI_Q_QUEUED);
-	ep->cur = NULL;
-	ep->parked = true;
-	ep->parks++;
-	spin_unlock_irqrestore(&ep->lock, flags);
+    spin_lock_irqsave(&ep->lock, flags);
+    urb->_qnext = ep->q_head;
+    ep->q_head = urb;
+    if (ep->q_tail == NULL)
+        ep->q_tail = urb;
+    ep->qlen++;
+    lkpi_urb_set_qstate(urb, LKPI_Q_QUEUED);
+    ep->cur = NULL;
+    ep->parked = true;
+    ep->parks++;
+    spin_unlock_irqrestore(&ep->lock, flags);
 }
 #else
-static void
-lkpi_usb_park_head(struct lkpi_usb_ep *ep, struct lkpi_usb_slot *slot,
-    struct urb *urb)
+static void lkpi_usb_park_head(struct lkpi_usb_ep *ep, struct lkpi_usb_slot *slot, struct urb *urb)
 {
-	unsigned long flags;
+    unsigned long flags;
 
-	spin_lock_irqsave(&ep->lock, flags);
-	urb->_qnext = ep->q_head;
-	ep->q_head = urb;
-	if (ep->q_tail == NULL)
-		ep->q_tail = urb;
-	ep->qlen++;
-	lkpi_urb_set_qstate(urb, LKPI_Q_QUEUED);
-	if (slot->cur == urb) {
-		slot->cur = NULL;
-		if (ep->inflight != 0u)
-			ep->inflight--;
-	}
-	ep->parked = true;
-	ep->parks++;
-	spin_unlock_irqrestore(&ep->lock, flags);
+    spin_lock_irqsave(&ep->lock, flags);
+    urb->_qnext = ep->q_head;
+    ep->q_head = urb;
+    if (ep->q_tail == NULL)
+        ep->q_tail = urb;
+    ep->qlen++;
+    lkpi_urb_set_qstate(urb, LKPI_Q_QUEUED);
+    if (slot->cur == urb) {
+        slot->cur = NULL;
+        if (ep->inflight != 0u)
+            ep->inflight--;
+    }
+    ep->parked = true;
+    ep->parks++;
+    spin_unlock_irqrestore(&ep->lock, flags);
 }
 #endif
 
 /* the endpoint handed a transfer over again: the park is over */
-static void
-lkpi_usb_park_clear(struct lkpi_usb_ep *ep)
+static void lkpi_usb_park_clear(struct lkpi_usb_ep *ep)
 {
-	unsigned long flags;
+    unsigned long flags;
 
-	spin_lock_irqsave(&ep->lock, flags);
-	if (ep->parked) {
-		ep->parked = false;
-		ep->resumes++;
-	}
-	spin_unlock_irqrestore(&ep->lock, flags);
+    spin_lock_irqsave(&ep->lock, flags);
+    if (ep->parked) {
+        ep->parked = false;
+        ep->resumes++;
+    }
+    spin_unlock_irqrestore(&ep->lock, flags);
 }
 
 #if LKPI_USB_EP_DEPTH == 1
-static void
-lkpi_usb_kick(struct lkpi_usb_ep *ep)
+static void lkpi_usb_kick(struct lkpi_usb_ep *ep)
 {
+    for (;;) {
+        struct urb *urb;
+        unsigned long flags;
+        int ret;
 
-	for (;;) {
-		struct urb *urb;
-		unsigned long flags;
-		int ret;
-
-		spin_lock_irqsave(&ep->lock, flags);
-		/* done_urb pending = a completion is riding the done list:
+        spin_lock_irqsave(&ep->lock, flags);
+        /* done_urb pending = a completion is riding the done list:
 		 * do not claim another urb until the drain delivered it -
 		 * the done handoff is single-slot per endpoint, so a claim
 		 * here could overwrite an undelivered result (the HC-refuse
 		 * delivery below and a real completion would race for the
 		 * slot) */
-		if (ep->cur != NULL || ep->qlen == 0 || ep->done_urb != NULL) {
-			spin_unlock_irqrestore(&ep->lock, flags);
-			return;
-		}
-		urb = ep->q_head;
-		ep->q_head = urb->_qnext;
-		if (ep->q_head == NULL)
-			ep->q_tail = NULL;
-		ep->qlen--;
-		urb->_qnext = NULL;
-		lkpi_urb_set_qstate(urb, LKPI_Q_INFLIGHT);
-		ep->cur = urb;
-		ep->kicks++;
-		spin_unlock_irqrestore(&ep->lock, flags);
+        if (ep->cur != NULL || ep->qlen == 0 || ep->done_urb != NULL) {
+            spin_unlock_irqrestore(&ep->lock, flags);
+            return;
+        }
+        urb = ep->q_head;
+        ep->q_head = urb->_qnext;
+        if (ep->q_head == NULL)
+            ep->q_tail = NULL;
+        ep->qlen--;
+        urb->_qnext = NULL;
+        lkpi_urb_set_qstate(urb, LKPI_Q_INFLIGHT);
+        ep->cur = urb;
+        ep->kicks++;
+        spin_unlock_irqrestore(&ep->lock, flags);
 
-		{
-			static unsigned bc;
+        {
+            static unsigned bc;
 
-			if (bc < 6) {
-				bc++;
-				lkpi_printf(ULOG_DEBUG_LEVEL,
-				    "BC: kick claim addr=0x%02x pipe=0x%08x len=%u\n",
-				    ep->ep_addr, (unsigned)urb->pipe,
-				    (unsigned)urb->transfer_buffer_length);
-			}
-		}
-		ret = lkpi_usb_arm(urb, &ep->be, ep);
-		if (ret == -ENOMEM) {
-			/* the DMA stage pool IS this pipeline's flow
+            if (bc < 6) {
+                bc++;
+                lkpi_printf(ULOG_DEBUG_LEVEL, "BC: kick claim addr=0x%02x pipe=0x%08x len=%u\n", ep->ep_addr,
+                            (unsigned)urb->pipe, (unsigned)urb->transfer_buffer_length);
+            }
+        }
+        ret = lkpi_usb_arm(urb, &ep->be, ep);
+        if (ret == -ENOMEM) {
+            /* the DMA stage pool IS this pipeline's flow
 			 * control: park and wait for a retry pass.  The
 			 * driver never sees the shortage. */
-			lkpi_usb_park_head(ep, urb);
-			return;
-		}
-		if (ret == 0)
-			ret = lkpi_usb_be_submit_urb(&ep->be);
-		{
-			static unsigned bc;
+            lkpi_usb_park_head(ep, urb);
+            return;
+        }
+        if (ret == 0)
+            ret = lkpi_usb_be_submit_urb(&ep->be);
+        {
+            static unsigned bc;
 
-			if (bc < 6) {
-				bc++;
-				lkpi_printf(ULOG_DEBUG_LEVEL,
-				    "BC: kick submit addr=0x%02x ret=%d\n",
-				    ep->ep_addr, ret);
-			}
-		}
-		if (ret == 0) {
+            if (bc < 6) {
+                bc++;
+                lkpi_printf(ULOG_DEBUG_LEVEL, "BC: kick submit addr=0x%02x ret=%d\n", ep->ep_addr, ret);
+            }
+        }
+        if (ret == 0) {
 #ifdef CONFIG_LKPI_CENSUS
-			lkpi_usb_census_armed(ep);
+            lkpi_usb_census_armed(ep);
 #endif
-			lkpi_usb_park_clear(ep);
-			return;		/* in flight; the completion claim ends it */
-		}
-		if (ret == -LKPI_USB_BE_ERR_NOMEM) {
-			/* a transient backend shortage: the controller's own
+            lkpi_usb_park_clear(ep);
+            return; /* in flight; the completion claim ends it */
+        }
+        if (ret == -LKPI_USB_BE_ERR_NOMEM) {
+            /* a transient backend shortage: the controller's own
 			 * transfer-descriptor / stage pool is momentarily
 			 * exhausted (the board adapter reports exactly this
 			 * code).  It is flow control, not an outcome - park
@@ -1565,36 +1479,34 @@ lkpi_usb_kick(struct lkpi_usb_ep *ep)
 			 * synchronous submit has released a resource.  The
 			 * driver never sees it; a real device error still
 			 * travels as the single completion below. */
-			lkpi_usb_park_head(ep, urb);
-			return;
-		}
+            lkpi_usb_park_head(ep, urb);
+            return;
+        }
 
-		/* the backend refused a claim we own (device gone / port
+        /* the backend refused a claim we own (device gone / port
 		 * shutdown): the submission was accepted, so exactly one
 		 * completion is still owed - route it through the done
 		 * list and try the next head.  cur is released HERE (no
 		 * completion will ever claim it); the driver callback
 		 * never runs inline. */
-		{
-			if (ret == -LKPI_USB_BE_ERR_BUSY)
-				lkpi_vio_latch(&lkpi_vio_busy_reject,
-				    "backend busy on own claim", urb->_alloc_id, 0);
-			lkpi_usb_stage_put(urb);
-			spin_lock_irqsave(&ep->lock, flags);
-			ep->cur = NULL;
-			lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
-			ep->done_urb = urb;
-			ep->done_status = lkpi_usb_errno(ret);
-			ep->done_len = 0;
+        {
+            if (ret == -LKPI_USB_BE_ERR_BUSY)
+                lkpi_vio_latch(&lkpi_vio_busy_reject, "backend busy on own claim", urb->_alloc_id, 0);
+            lkpi_usb_stage_put(urb);
+            spin_lock_irqsave(&ep->lock, flags);
+            ep->cur = NULL;
+            lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
+            ep->done_urb = urb;
+            ep->done_status = lkpi_usb_errno(ret);
+            ep->done_len = 0;
 #ifdef CONFIG_LKPI_CENSUS
-			lkpi_usb_census_completed(ep, 0u, ep->done_status,
-			    urb->transfer_buffer_length);
+            lkpi_usb_census_completed(ep, 0u, ep->done_status, urb->transfer_buffer_length);
 #endif
-			spin_unlock_irqrestore(&ep->lock, flags);
-			lkpi_usb_done_list_add(ep);
-			continue;
-		}
-	}
+            spin_unlock_irqrestore(&ep->lock, flags);
+            lkpi_usb_done_list_add(ep);
+            continue;
+        }
+    }
 }
 #else /* LKPI_USB_EP_DEPTH > 1 */
 /*
@@ -1609,98 +1521,92 @@ lkpi_usb_kick(struct lkpi_usb_ep *ep)
  * equals the depth the endpoint stops claiming - the completion ring is the
  * backpressure, and a claim refused by it is counted in done_full.
  */
-static void
-lkpi_usb_kick(struct lkpi_usb_ep *ep)
+static void lkpi_usb_kick(struct lkpi_usb_ep *ep)
 {
+    for (;;) {
+        struct urb *urb;
+        struct lkpi_usb_slot *slot = NULL;
+        unsigned long flags;
+        unsigned int i;
+        int ret;
 
-	for (;;) {
-		struct urb *urb;
-		struct lkpi_usb_slot *slot = NULL;
-		unsigned long flags;
-		unsigned int i;
-		int ret;
-
-		spin_lock_irqsave(&ep->lock, flags);
-		if (ep->qlen == 0) {
-			spin_unlock_irqrestore(&ep->lock, flags);
-			return;
-		}
-		if (ep->inflight + ep->done_count >= LKPI_USB_EP_DEPTH) {
-			/* no free slot, or the ring has no room for another
+        spin_lock_irqsave(&ep->lock, flags);
+        if (ep->qlen == 0) {
+            spin_unlock_irqrestore(&ep->lock, flags);
+            return;
+        }
+        if (ep->inflight + ep->done_count >= LKPI_USB_EP_DEPTH) {
+            /* no free slot, or the ring has no room for another
 			 * result: natural backpressure, leave the FIFO to the
 			 * drain's next pass and count it */
-			if (ep->done_count >= LKPI_USB_EP_DEPTH)
-				ep->done_full++;
-			spin_unlock_irqrestore(&ep->lock, flags);
-			return;
-		}
-		for (i = 0; i < LKPI_USB_EP_DEPTH; i++) {
-			if (ep->slot[i].cur == NULL) {
-				slot = &ep->slot[i];
-				break;
-			}
-		}
-		if (slot == NULL) {
-			/* unreachable while the sum check above holds */
-			spin_unlock_irqrestore(&ep->lock, flags);
-			return;
-		}
-		urb = ep->q_head;
-		ep->q_head = urb->_qnext;
-		if (ep->q_head == NULL)
-			ep->q_tail = NULL;
-		ep->qlen--;
-		urb->_qnext = NULL;
-		lkpi_urb_set_qstate(urb, LKPI_Q_INFLIGHT);
-		slot->cur = urb;
-		ep->inflight++;
-		ep->kicks++;
-		spin_unlock_irqrestore(&ep->lock, flags);
+            if (ep->done_count >= LKPI_USB_EP_DEPTH)
+                ep->done_full++;
+            spin_unlock_irqrestore(&ep->lock, flags);
+            return;
+        }
+        for (i = 0; i < LKPI_USB_EP_DEPTH; i++) {
+            if (ep->slot[i].cur == NULL) {
+                slot = &ep->slot[i];
+                break;
+            }
+        }
+        if (slot == NULL) {
+            /* unreachable while the sum check above holds */
+            spin_unlock_irqrestore(&ep->lock, flags);
+            return;
+        }
+        urb = ep->q_head;
+        ep->q_head = urb->_qnext;
+        if (ep->q_head == NULL)
+            ep->q_tail = NULL;
+        ep->qlen--;
+        urb->_qnext = NULL;
+        lkpi_urb_set_qstate(urb, LKPI_Q_INFLIGHT);
+        slot->cur = urb;
+        ep->inflight++;
+        ep->kicks++;
+        spin_unlock_irqrestore(&ep->lock, flags);
 
-		{
-			static unsigned bc;
+        {
+            static unsigned bc;
 
-			if (bc < 6) {
-				bc++;
-				lkpi_printf(ULOG_DEBUG_LEVEL,
-				    "BC: kick claim addr=0x%02x pipe=0x%08x len=%u\n",
-				    ep->ep_addr, (unsigned)urb->pipe,
-				    (unsigned)urb->transfer_buffer_length);
-			}
-		}
-		ret = lkpi_usb_arm(urb, &slot->be, slot);
-		if (ret == -ENOMEM) {
-			/* the DMA stage pool IS this pipeline's flow
+            if (bc < 6) {
+                bc++;
+                lkpi_printf(ULOG_DEBUG_LEVEL, "BC: kick claim addr=0x%02x pipe=0x%08x len=%u\n", ep->ep_addr,
+                            (unsigned)urb->pipe, (unsigned)urb->transfer_buffer_length);
+            }
+        }
+        ret = lkpi_usb_arm(urb, &slot->be, slot);
+        if (ret == -ENOMEM) {
+            /* the DMA stage pool IS this pipeline's flow
 			 * control: park and wait for a retry pass.  The
 			 * driver never sees the shortage. */
-			lkpi_usb_park_head(ep, slot, urb);
-			return;
-		}
-		if (ret == 0)
-			ret = lkpi_usb_be_submit_urb(&slot->be);
-		{
-			static unsigned bc;
+            lkpi_usb_park_head(ep, slot, urb);
+            return;
+        }
+        if (ret == 0)
+            ret = lkpi_usb_be_submit_urb(&slot->be);
+        {
+            static unsigned bc;
 
-			if (bc < 6) {
-				bc++;
-				lkpi_printf(ULOG_DEBUG_LEVEL,
-				    "BC: kick submit addr=0x%02x ret=%d\n",
-				    ep->ep_addr, ret);
-			}
-		}
-		if (ret == 0) {
+            if (bc < 6) {
+                bc++;
+                lkpi_printf(ULOG_DEBUG_LEVEL, "BC: kick submit addr=0x%02x ret=%d\n", ep->ep_addr, ret);
+            }
+        }
+        if (ret == 0) {
 #ifdef CONFIG_LKPI_CENSUS
-			lkpi_usb_census_armed(ep);
+            lkpi_usb_census_armed(ep);
 #endif
-			lkpi_usb_park_clear(ep);
-			continue;	/* the other slot may be free too */
-		}
-		if (ret == -LKPI_USB_BE_ERR_NOMEM) {
-			lkpi_usb_park_head(ep, slot, urb);
-			return;
-		}
-		if (ret == -LKPI_USB_BE_ERR_BUSY) {
-			/* A backend that still allows only one transfer per
+            lkpi_usb_park_clear(ep);
+            continue; /* the other slot may be free too */
+        }
+        if (ret == -LKPI_USB_BE_ERR_NOMEM) {
+            lkpi_usb_park_head(ep, slot, urb);
+            return;
+        }
+        if (ret == -LKPI_USB_BE_ERR_BUSY) {
+            /* A backend that still allows only one transfer per
 			 * endpoint answers BUSY for the second claim.  At this
 			 * depth that is flow control, not an outcome: park the
 			 * urb (the driver never sees it) and let the sibling
@@ -1711,36 +1617,34 @@ lkpi_usb_kick(struct lkpi_usb_ep *ep)
 			 * latched so an A/B on a backend that cannot take the
 			 * second slot says so once instead of silently
 			 * running at depth 1. */
-			lkpi_vio_latch(&lkpi_vio_busy_reject,
-			    "backend busy on extra claim", urb->_alloc_id, 0);
-			lkpi_usb_park_head(ep, slot, urb);
-			return;
-		}
+            lkpi_vio_latch(&lkpi_vio_busy_reject, "backend busy on extra claim", urb->_alloc_id, 0);
+            lkpi_usb_park_head(ep, slot, urb);
+            return;
+        }
 
-		/* the backend refused a claim we own (device gone / port
+        /* the backend refused a claim we own (device gone / port
 		 * shutdown): the submission was accepted, so exactly one
 		 * completion is still owed - route it through the ring, and
 		 * try the next head.  The slot is released HERE (no
 		 * completion will ever claim it); the driver callback never
 		 * runs inline. */
-		lkpi_usb_stage_put(urb);
-		spin_lock_irqsave(&ep->lock, flags);
-		if (slot->cur == urb) {
-			slot->cur = NULL;
-			if (ep->inflight != 0u)
-				ep->inflight--;
-		}
-		lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
-		if (lkpi_usb_done_push_locked(ep, urb, lkpi_usb_errno(ret), 0)) {
+        lkpi_usb_stage_put(urb);
+        spin_lock_irqsave(&ep->lock, flags);
+        if (slot->cur == urb) {
+            slot->cur = NULL;
+            if (ep->inflight != 0u)
+                ep->inflight--;
+        }
+        lkpi_urb_set_qstate(urb, LKPI_Q_DONE);
+        if (lkpi_usb_done_push_locked(ep, urb, lkpi_usb_errno(ret), 0)) {
 #ifdef CONFIG_LKPI_CENSUS
-			lkpi_usb_census_completed(ep, 0u, lkpi_usb_errno(ret),
-			    urb->transfer_buffer_length);
+            lkpi_usb_census_completed(ep, 0u, lkpi_usb_errno(ret), urb->transfer_buffer_length);
 #endif
-		}
-		spin_unlock_irqrestore(&ep->lock, flags);
-		lkpi_usb_done_list_add(ep);
-		continue;
-	}
+        }
+        spin_unlock_irqrestore(&ep->lock, flags);
+        lkpi_usb_done_list_add(ep);
+        continue;
+    }
 }
 #endif /* LKPI_USB_EP_DEPTH */
 
@@ -1755,28 +1659,25 @@ lkpi_usb_kick(struct lkpi_usb_ep *ep)
  * is waiting - the sibling slot's completion kick is the other path that
  * resumes it - and the pass covers the whole table either way.
  */
-static void
-lkpi_usb_retry_parked(void)
+static void lkpi_usb_retry_parked(void)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < LKPI_EP_N; i++) {
-		struct lkpi_usb_ep *ep = &lkpi_eps[i];
-		unsigned long flags;
-		bool retry;
+    for (i = 0; i < LKPI_EP_N; i++) {
+        struct lkpi_usb_ep *ep = &lkpi_eps[i];
+        unsigned long flags;
+        bool retry;
 
-		spin_lock_irqsave(&ep->lock, flags);
+        spin_lock_irqsave(&ep->lock, flags);
 #if LKPI_USB_EP_DEPTH == 1
-		retry = ep->parked && ep->qlen != 0 && ep->cur == NULL &&
-		    ep->done_urb == NULL;
+        retry = ep->parked && ep->qlen != 0 && ep->cur == NULL && ep->done_urb == NULL;
 #else
-		retry = ep->parked && ep->qlen != 0 &&
-		    ep->inflight + ep->done_count < LKPI_USB_EP_DEPTH;
+        retry = ep->parked && ep->qlen != 0 && ep->inflight + ep->done_count < LKPI_USB_EP_DEPTH;
 #endif
-		spin_unlock_irqrestore(&ep->lock, flags);
-		if (retry)
-			lkpi_usb_kick(ep);
-	}
+        spin_unlock_irqrestore(&ep->lock, flags);
+        if (retry)
+            lkpi_usb_kick(ep);
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1789,122 +1690,115 @@ lkpi_usb_retry_parked(void)
  * The host suites' flow-return cell reads these to prove a shortage was
  * absorbed rather than absent; the board line's diagnostics may print them.
  */
-unsigned int
-lkpi_usb_park_count(void)
+unsigned int lkpi_usb_park_count(void)
 {
-	unsigned int i, n = 0;
+    unsigned int i, n = 0;
 
-	for (i = 0; i < LKPI_EP_N; i++)
-		n += lkpi_eps[i].parks;
-	return n;
+    for (i = 0; i < LKPI_EP_N; i++)
+        n += lkpi_eps[i].parks;
+    return n;
 }
 
-unsigned int
-lkpi_usb_resume_count(void)
+unsigned int lkpi_usb_resume_count(void)
 {
-	unsigned int i, n = 0;
+    unsigned int i, n = 0;
 
-	for (i = 0; i < LKPI_EP_N; i++)
-		n += lkpi_eps[i].resumes;
-	return n;
+    for (i = 0; i < LKPI_EP_N; i++)
+        n += lkpi_eps[i].resumes;
+    return n;
 }
 
-unsigned int
-lkpi_usb_parked_now(void)
+unsigned int lkpi_usb_parked_now(void)
 {
-	unsigned int i, n = 0;
+    unsigned int i, n = 0;
 
-	for (i = 0; i < LKPI_EP_N; i++) {
-		if (lkpi_eps[i].parked)
-			n++;
-	}
-	return n;
+    for (i = 0; i < LKPI_EP_N; i++) {
+        if (lkpi_eps[i].parked)
+            n++;
+    }
+    return n;
 }
 
-unsigned int
-lkpi_usb_ep_count(void)
+unsigned int lkpi_usb_ep_count(void)
 {
-
-	return LKPI_EP_N;
+    return LKPI_EP_N;
 }
 
-unsigned int
-lkpi_usb_tx_backlog(void)
+unsigned int lkpi_usb_tx_backlog(void)
 {
-	unsigned int i;
-	unsigned int n = 0;
+    unsigned int i;
+    unsigned int n = 0;
 
-	for (i = 0; i < LKPI_EP_N; i++) {
-		const struct lkpi_usb_ep *ep = &lkpi_eps[i];
-		unsigned long flags;
+    for (i = 0; i < LKPI_EP_N; i++) {
+        const struct lkpi_usb_ep *ep = &lkpi_eps[i];
+        unsigned long flags;
 
-		/* bulk OUT endpoints carry the direction bit clear; the
+        /* bulk OUT endpoints carry the direction bit clear; the
 		 * control endpoint (address 0) is not part of the driver's
 		 * transmit burst */
-		if (ep->ep_addr == 0u || (ep->ep_addr & 0x80u) != 0u)
-			continue;
-		spin_lock_irqsave(&ep->lock, flags);
+        if (ep->ep_addr == 0u || (ep->ep_addr & 0x80u) != 0u)
+            continue;
+        spin_lock_irqsave(&ep->lock, flags);
 #if LKPI_USB_EP_DEPTH == 1
-		n += ep->qlen + (ep->cur != NULL ? 1u : 0u);
+        n += ep->qlen + (ep->cur != NULL ? 1u : 0u);
 #else
-		n += ep->qlen + ep->inflight;
+        n += ep->qlen + ep->inflight;
 #endif
-		spin_unlock_irqrestore(&ep->lock, flags);
-	}
-	return n;
+        spin_unlock_irqrestore(&ep->lock, flags);
+    }
+    return n;
 }
 
-int
-lkpi_usb_ep_stats_get(unsigned int index, struct lkpi_usb_ep_stats *out)
+int lkpi_usb_ep_stats_get(unsigned int index, struct lkpi_usb_ep_stats *out)
 {
-	const struct lkpi_usb_ep *ep;
-	unsigned long flags;
+    const struct lkpi_usb_ep *ep;
+    unsigned long flags;
 
-	if (index >= LKPI_EP_N || out == NULL)
-		return -1;
-	ep = &lkpi_eps[index];
-	spin_lock_irqsave(&ep->lock, flags);
-	out->index = index;
-	out->ep_addr = ep->ep_addr;
-	out->qlen = ep->qlen;
+    if (index >= LKPI_EP_N || out == NULL)
+        return -1;
+    ep = &lkpi_eps[index];
+    spin_lock_irqsave(&ep->lock, flags);
+    out->index = index;
+    out->ep_addr = ep->ep_addr;
+    out->qlen = ep->qlen;
 #if LKPI_USB_EP_DEPTH == 1
-	out->in_flight = ep->cur != NULL ? 1u : 0u;
+    out->in_flight = ep->cur != NULL ? 1u : 0u;
 #else
-	/* the depth arm reports how many slots are busy: 2 means the
+    /* the depth arm reports how many slots are busy: 2 means the
 	 * controller holds one transfer and a second is queued behind it */
-	out->in_flight = ep->inflight;
+    out->in_flight = ep->inflight;
 #endif
-	out->parked = ep->parked ? 1u : 0u;
-	out->enqueued = ep->enqueued;
-	out->kicks = ep->kicks;
-	out->completions = ep->completions;
-	out->kills = ep->kills;
-	out->parks = ep->parks;
-	out->resumes = ep->resumes;
-	out->errors = ep->errors;
-	/* a filled done slot that is not on the drain's list is a completion
+    out->parked = ep->parked ? 1u : 0u;
+    out->enqueued = ep->enqueued;
+    out->kicks = ep->kicks;
+    out->completions = ep->completions;
+    out->kills = ep->kills;
+    out->parks = ep->parks;
+    out->resumes = ep->resumes;
+    out->errors = ep->errors;
+    /* a filled done slot that is not on the drain's list is a completion
 	 * no one will deliver (and the endpoint's next claim stays refused) */
 #if LKPI_USB_EP_DEPTH == 1
-	out->done_pending = ep->done_urb != NULL ? 1u : 0u;
-	out->done_dup = ep->done_dup;
+    out->done_pending = ep->done_urb != NULL ? 1u : 0u;
+    out->done_dup = ep->done_dup;
 #else
-	out->done_pending = ep->done_count != 0u ? 1u : 0u;
-	/* a second completion while the endpoint is still listed is the
+    out->done_pending = ep->done_count != 0u ? 1u : 0u;
+    /* a second completion while the endpoint is still listed is the
 	 * normal depth-2 shape, not a duplicate offer */
-	out->done_dup = 0u;
+    out->done_dup = 0u;
 #endif
-	out->done_listed = ep->done_listed ? 1u : 0u;
-	out->recovered = ep->recovered;
-	out->idle_kicked = ep->idle_kicked;
+    out->done_listed = ep->done_listed ? 1u : 0u;
+    out->recovered = ep->recovered;
+    out->idle_kicked = ep->idle_kicked;
 #if LKPI_USB_EP_DEPTH == 1
-	out->done_full = 0u;
+    out->done_full = 0u;
 #else
-	out->done_full = ep->done_full;
+    out->done_full = ep->done_full;
 #endif
-	memcpy(out->last_in_words, ep->last_in_words, sizeof(out->last_in_words));
-	out->last_in_len = ep->last_in_len;
-	spin_unlock_irqrestore(&ep->lock, flags);
-	return 0;
+    memcpy(out->last_in_words, ep->last_in_words, sizeof(out->last_in_words));
+    out->last_in_len = ep->last_in_len;
+    spin_unlock_irqrestore(&ep->lock, flags);
+    return 0;
 }
 
 /*
@@ -1914,11 +1808,10 @@ lkpi_usb_ep_stats_get(unsigned int index, struct lkpi_usb_ep_stats *out)
  */
 extern void chu_seam_async_report(void) __attribute__((weak));
 
-void
-lkpi_usb_controller_report(void)
+void lkpi_usb_controller_report(void)
 {
-	if (chu_seam_async_report != NULL)
-		chu_seam_async_report();
+    if (chu_seam_async_report != NULL)
+        chu_seam_async_report();
 }
 
 /*
@@ -1930,96 +1823,91 @@ lkpi_usb_controller_report(void)
  */
 extern int chu_seam_async_rearm(void) __attribute__((weak));
 
-int
-lkpi_usb_controller_rearm(void)
+int lkpi_usb_controller_rearm(void)
 {
-	if (chu_seam_async_rearm == NULL)
-		return 0;
-	return chu_seam_async_rearm();
+    if (chu_seam_async_rearm == NULL)
+        return 0;
+    return chu_seam_async_rearm();
 }
 
-void
-lkpi_usb_engine_stats_get(struct lkpi_usb_engine_stats *out)
+void lkpi_usb_engine_stats_get(struct lkpi_usb_engine_stats *out)
 {
-	unsigned int i;
+    unsigned int i;
 
-	if (out == NULL)
-		return;
-	memset(out, 0, sizeof(*out));
-	out->eps = LKPI_EP_N;
-	for (i = 0; i < LKPI_EP_N; i++) {
-		struct lkpi_usb_ep_stats s;
+    if (out == NULL)
+        return;
+    memset(out, 0, sizeof(*out));
+    out->eps = LKPI_EP_N;
+    for (i = 0; i < LKPI_EP_N; i++) {
+        struct lkpi_usb_ep_stats s;
 
-		if (lkpi_usb_ep_stats_get(i, &s) != 0)
-			continue;
-		out->enqueued += s.enqueued;
-		out->kicks += s.kicks;
-		out->completions += s.completions;
-		out->kills += s.kills;
-		out->parks += s.parks;
-		out->resumes += s.resumes;
-		out->errors += s.errors;
-		out->parked_now += s.parked;
-		out->in_flight += s.in_flight;
-		out->qlen += s.qlen;
-		out->done_pending += s.done_pending;
-		out->recovered += s.recovered;
-		out->idle_kicked += s.idle_kicked;
-		out->done_full += s.done_full;
-		/* endpoints with work queued and nothing in flight: their queue
+        if (lkpi_usb_ep_stats_get(i, &s) != 0)
+            continue;
+        out->enqueued += s.enqueued;
+        out->kicks += s.kicks;
+        out->completions += s.completions;
+        out->kills += s.kills;
+        out->parks += s.parks;
+        out->resumes += s.resumes;
+        out->errors += s.errors;
+        out->parked_now += s.parked;
+        out->in_flight += s.in_flight;
+        out->qlen += s.qlen;
+        out->done_pending += s.done_pending;
+        out->recovered += s.recovered;
+        out->idle_kicked += s.idle_kicked;
+        out->done_full += s.done_full;
+        /* endpoints with work queued and nothing in flight: their queue
 		 * can only move on a kick, so a count that stays nonzero across
 		 * two reports is a queue nothing is waking */
-		if (s.qlen != 0 && s.in_flight == 0)
-			out->idle_queued++;
-	}
-	out->polls = lkpi_usb_poll_runs;
-	out->poll_drained = lkpi_usb_poll_drained;
+        if (s.qlen != 0 && s.in_flight == 0)
+            out->idle_queued++;
+    }
+    out->polls = lkpi_usb_poll_runs;
+    out->poll_drained = lkpi_usb_poll_drained;
 }
 
 /* ------------------------------------------------------------------ */
 /* the vendor control-transfer trace (see linuxkpi_usb.h)              */
 /* ------------------------------------------------------------------ */
 
-#define	LKPI_USB_CTRL_TRACE_N	12
+#define LKPI_USB_CTRL_TRACE_N 12
 
 static struct lkpi_usb_ctrl_ev lkpi_ctrl_trace_buf[LKPI_USB_CTRL_TRACE_N];
-static unsigned int lkpi_ctrl_trace_head;	/* next slot to write */
+static unsigned int lkpi_ctrl_trace_head; /* next slot to write */
 static unsigned int lkpi_ctrl_trace_n;
 
-static void
-lkpi_usb_ctrl_trace_add(unsigned int value, unsigned int index, unsigned int len,
-    int is_in, const void *buf)
+static void lkpi_usb_ctrl_trace_add(unsigned int value, unsigned int index, unsigned int len, int is_in,
+                                    const void *buf)
 {
-	struct lkpi_usb_ctrl_ev *ev = &lkpi_ctrl_trace_buf[lkpi_ctrl_trace_head];
-	unsigned int d = 0;
+    struct lkpi_usb_ctrl_ev *ev = &lkpi_ctrl_trace_buf[lkpi_ctrl_trace_head];
+    unsigned int d = 0;
 
-	if (buf != NULL && len != 0)
-		memcpy(&d, buf, len < 4u ? len : 4u);
-	ev->value = value;
-	ev->index = index;
-	ev->len = len;
-	ev->is_in = is_in;
-	ev->data = d;
-	lkpi_ctrl_trace_head = (lkpi_ctrl_trace_head + 1u) % LKPI_USB_CTRL_TRACE_N;
-	if (lkpi_ctrl_trace_n < LKPI_USB_CTRL_TRACE_N)
-		lkpi_ctrl_trace_n++;
+    if (buf != NULL && len != 0)
+        memcpy(&d, buf, len < 4u ? len : 4u);
+    ev->value = value;
+    ev->index = index;
+    ev->len = len;
+    ev->is_in = is_in;
+    ev->data = d;
+    lkpi_ctrl_trace_head = (lkpi_ctrl_trace_head + 1u) % LKPI_USB_CTRL_TRACE_N;
+    if (lkpi_ctrl_trace_n < LKPI_USB_CTRL_TRACE_N)
+        lkpi_ctrl_trace_n++;
 }
 
-unsigned int
-lkpi_usb_ctrl_trace(struct lkpi_usb_ctrl_ev *out, unsigned int max)
+unsigned int lkpi_usb_ctrl_trace(struct lkpi_usb_ctrl_ev *out, unsigned int max)
 {
-	unsigned int i, n;
+    unsigned int i, n;
 
-	if (out == NULL)
-		return 0;
-	n = lkpi_ctrl_trace_n < max ? lkpi_ctrl_trace_n : max;
-	for (i = 0; i < n; i++) {
-		unsigned int idx = (lkpi_ctrl_trace_head + LKPI_USB_CTRL_TRACE_N - 1u - i)
-		    % LKPI_USB_CTRL_TRACE_N;
+    if (out == NULL)
+        return 0;
+    n = lkpi_ctrl_trace_n < max ? lkpi_ctrl_trace_n : max;
+    for (i = 0; i < n; i++) {
+        unsigned int idx = (lkpi_ctrl_trace_head + LKPI_USB_CTRL_TRACE_N - 1u - i) % LKPI_USB_CTRL_TRACE_N;
 
-		out[i] = lkpi_ctrl_trace_buf[idx];
-	}
-	return n;
+        out[i] = lkpi_ctrl_trace_buf[idx];
+    }
+    return n;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2043,8 +1931,8 @@ static void lkpi_usb_kill_quiesce(struct urb *urb);
  * n_urb_alloc == n_urb_free and every named counter zero.
  */
 
-#define	LKPI_URB_LIVE_MAX	64
-#define	LKPI_URB_FREED_RING	32
+#define LKPI_URB_LIVE_MAX     64
+#define LKPI_URB_FREED_RING   32
 
 /*
  * Embedded urbs. A driver is allowed to put `struct urb` inside a container of
@@ -2057,7 +1945,7 @@ static void lkpi_usb_kill_quiesce(struct urb *urb);
  * call Linux's urb_destroy makes - and a pointer in neither registry is still a
  * named stray refusal that never reaches the allocator.
  */
-#define	LKPI_URB_EMBEDDED_MAX	256
+#define LKPI_URB_EMBEDDED_MAX 256
 
 static struct lkpi_usb_mem_stats lkpi_usb_mem;
 static const struct urb *lkpi_usb_live[LKPI_URB_LIVE_MAX];
@@ -2068,104 +1956,89 @@ static const struct urb *lkpi_usb_freed[LKPI_URB_FREED_RING];
 static unsigned int lkpi_usb_freed_head;
 static const void *lkpi_usb_first_witness;
 
-void
-lkpi_usb_mem_stats_get(struct lkpi_usb_mem_stats *out)
+void lkpi_usb_mem_stats_get(struct lkpi_usb_mem_stats *out)
 {
-
-	*out = lkpi_usb_mem;
+    *out = lkpi_usb_mem;
 }
 
-const void *
-lkpi_usb_mem_first_witness(void)
+const void *lkpi_usb_mem_first_witness(void)
 {
-
-	return lkpi_usb_first_witness;
+    return lkpi_usb_first_witness;
 }
 
 /* returns true when the address sits in the released ring: the caller
  * names and refuses the operation instead of touching the block */
-static bool
-lkpi_usb_freed_hit(const void *p)
+static bool lkpi_usb_freed_hit(const void *p)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < LKPI_URB_FREED_RING; i++) {
-		if (lkpi_usb_freed[i] == p) {
-			if (lkpi_usb_first_witness == NULL)
-				lkpi_usb_first_witness = p;
-			return true;
-		}
-	}
-	return false;
+    for (i = 0; i < LKPI_URB_FREED_RING; i++) {
+        if (lkpi_usb_freed[i] == p) {
+            if (lkpi_usb_first_witness == NULL)
+                lkpi_usb_first_witness = p;
+            return true;
+        }
+    }
+    return false;
 }
 
 /* the geometry check the engine performs before touching a freed slot:
  * called by the seam's own negative cases and by the submit/kill guards */
-void
-lkpi_usb_uaf_hit(const void *p)
+void lkpi_usb_uaf_hit(const void *p)
 {
-
-	lkpi_usb_mem.uaf_write++;
-	if (lkpi_usb_first_witness == NULL)
-		lkpi_usb_first_witness = p;
+    lkpi_usb_mem.uaf_write++;
+    if (lkpi_usb_first_witness == NULL)
+        lkpi_usb_first_witness = p;
 }
 
-static void
-lkpi_usb_freed_note(const struct urb *urb)
+static void lkpi_usb_freed_note(const struct urb *urb)
 {
-
-	lkpi_usb_freed[lkpi_usb_freed_head %
-	    LKPI_URB_FREED_RING] = urb;
-	lkpi_usb_freed_head++;
+    lkpi_usb_freed[lkpi_usb_freed_head % LKPI_URB_FREED_RING] = urb;
+    lkpi_usb_freed_head++;
 }
 
 /* the birth/death ledger of embedded urbs (see the note above the storage) */
-static void
-lkpi_usb_embedded_note(const struct urb *urb)
+static void lkpi_usb_embedded_note(const struct urb *urb)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < lkpi_usb_embedded_n; i++) {
-		if (lkpi_usb_embedded[i] == urb)
-			return;		/* re-init of a live one: already known */
-	}
-	if (lkpi_usb_embedded_n >= LKPI_URB_EMBEDDED_MAX) {
-		lkpi_usb_embedded_full++;
-		return;
-	}
-	lkpi_usb_embedded[lkpi_usb_embedded_n++] = urb;
+    for (i = 0; i < lkpi_usb_embedded_n; i++) {
+        if (lkpi_usb_embedded[i] == urb)
+            return; /* re-init of a live one: already known */
+    }
+    if (lkpi_usb_embedded_n >= LKPI_URB_EMBEDDED_MAX) {
+        lkpi_usb_embedded_full++;
+        return;
+    }
+    lkpi_usb_embedded[lkpi_usb_embedded_n++] = urb;
 }
 
-static int
-lkpi_usb_embedded_find(const struct urb *urb)
+static int lkpi_usb_embedded_find(const struct urb *urb)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < lkpi_usb_embedded_n; i++)
-		if (lkpi_usb_embedded[i] == urb)
-			return (int)i;
-	return -1;
+    for (i = 0; i < lkpi_usb_embedded_n; i++)
+        if (lkpi_usb_embedded[i] == urb)
+            return (int)i;
+    return -1;
 }
 
-static void
-lkpi_usb_embedded_del(unsigned int idx)
+static void lkpi_usb_embedded_del(unsigned int idx)
 {
-
-	lkpi_usb_embedded[idx] = lkpi_usb_embedded[lkpi_usb_embedded_n - 1];
-	lkpi_usb_embedded_n--;
+    lkpi_usb_embedded[idx] = lkpi_usb_embedded[lkpi_usb_embedded_n - 1];
+    lkpi_usb_embedded_n--;
 }
 
 /* the address is live again: any stale release record must go (the same rule
  * usb_alloc_urb applies for seam-allocated urbs) */
-static void
-lkpi_usb_freed_clear(const struct urb *urb)
+static void lkpi_usb_freed_clear(const struct urb *urb)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < LKPI_URB_FREED_RING; i++) {
-		if (lkpi_usb_freed[i] == urb)
-			lkpi_usb_freed[i] = NULL;
-	}
+    for (i = 0; i < LKPI_URB_FREED_RING; i++) {
+        if (lkpi_usb_freed[i] == urb)
+            lkpi_usb_freed[i] = NULL;
+    }
 }
 
 /*
@@ -2190,110 +2063,95 @@ lkpi_usb_freed_clear(const struct urb *urb)
 #endif
 
 #if CONFIG_LKPI_USB_COHERENT_POOL > 0
-#define LKPI_COHERENT_GRANULE	64u
-#define LKPI_COHERENT_GRANULES	\
-	(CONFIG_LKPI_USB_COHERENT_POOL / LKPI_COHERENT_GRANULE)
+#define LKPI_COHERENT_GRANULE  64u
+#define LKPI_COHERENT_GRANULES (CONFIG_LKPI_USB_COHERENT_POOL / LKPI_COHERENT_GRANULE)
 
 static unsigned char lkpi_coherent_pool[CONFIG_LKPI_USB_COHERENT_POOL]
-	__attribute__((aligned(LKPI_COHERENT_GRANULE),
-	    section(".noncacheable")));
+    __attribute__((aligned(LKPI_COHERENT_GRANULE), section(".noncacheable")));
 static unsigned char lkpi_coherent_used[(LKPI_COHERENT_GRANULES + 7u) / 8u];
 
-static void *
-lkpi_coherent_alloc(size_t size)
+static void *lkpi_coherent_alloc(size_t size)
 {
-	unsigned int need = (unsigned int)((size + LKPI_COHERENT_GRANULE - 1u) /
-	    LKPI_COHERENT_GRANULE);
-	unsigned int i, run = 0, start = 0;
+    unsigned int need = (unsigned int)((size + LKPI_COHERENT_GRANULE - 1u) / LKPI_COHERENT_GRANULE);
+    unsigned int i, run = 0, start = 0;
 
-	for (i = 0; i < LKPI_COHERENT_GRANULES; i++) {
-		if (lkpi_coherent_used[i / 8u] & (1u << (i % 8u))) {
-			run = 0;
-			continue;
-		}
-		if (run == 0)
-			start = i;
-		if (++run == need) {
-			unsigned int j;
+    for (i = 0; i < LKPI_COHERENT_GRANULES; i++) {
+        if (lkpi_coherent_used[i / 8u] & (1u << (i % 8u))) {
+            run = 0;
+            continue;
+        }
+        if (run == 0)
+            start = i;
+        if (++run == need) {
+            unsigned int j;
 
-			for (j = start; j < start + need; j++)
-				lkpi_coherent_used[j / 8u] |= (unsigned char)
-				    (1u << (j % 8u));
-			return &lkpi_coherent_pool[start * LKPI_COHERENT_GRANULE];
-		}
-	}
-	return NULL;
+            for (j = start; j < start + need; j++)
+                lkpi_coherent_used[j / 8u] |= (unsigned char)(1u << (j % 8u));
+            return &lkpi_coherent_pool[start * LKPI_COHERENT_GRANULE];
+        }
+    }
+    return NULL;
 }
 
-static int
-lkpi_coherent_in_pool(const void *p)
+static int lkpi_coherent_in_pool(const void *p)
 {
-	unsigned long a = (unsigned long)p;
-	unsigned long lo = (unsigned long)lkpi_coherent_pool;
+    unsigned long a = (unsigned long)p;
+    unsigned long lo = (unsigned long)lkpi_coherent_pool;
 
-	return a >= lo && a < lo + sizeof(lkpi_coherent_pool);
+    return a >= lo && a < lo + sizeof(lkpi_coherent_pool);
 }
 
-static void
-lkpi_coherent_free(void *p, size_t size)
+static void lkpi_coherent_free(void *p, size_t size)
 {
-	unsigned int need = (unsigned int)((size + LKPI_COHERENT_GRANULE - 1u) /
-	    LKPI_COHERENT_GRANULE);
-	unsigned int start = (unsigned int)(((unsigned long)p -
-	    (unsigned long)lkpi_coherent_pool) / LKPI_COHERENT_GRANULE);
-	unsigned int i;
+    unsigned int need = (unsigned int)((size + LKPI_COHERENT_GRANULE - 1u) / LKPI_COHERENT_GRANULE);
+    unsigned int start = (unsigned int)(((unsigned long)p - (unsigned long)lkpi_coherent_pool) / LKPI_COHERENT_GRANULE);
+    unsigned int i;
 
-	for (i = start; i < start + need && i < LKPI_COHERENT_GRANULES; i++)
-		lkpi_coherent_used[i / 8u] &= (unsigned char)~(1u << (i % 8u));
+    for (i = start; i < start + need && i < LKPI_COHERENT_GRANULES; i++)
+        lkpi_coherent_used[i / 8u] &= (unsigned char)~(1u << (i % 8u));
 }
 #endif /* CONFIG_LKPI_USB_COHERENT_POOL */
 
-void *
-lkpi_usb_alloc_coherent(size_t size, unsigned int mem_flags)
+void *lkpi_usb_alloc_coherent(size_t size, unsigned int mem_flags)
 {
-	void *p;
+    void *p;
 
 #if CONFIG_LKPI_USB_COHERENT_POOL > 0
-	(void)mem_flags;
-	p = lkpi_coherent_alloc(size);
-	/* the heap path below zeroes (kzalloc) and its consumers rely on that;
+    (void)mem_flags;
+    p = lkpi_coherent_alloc(size);
+    /* the heap path below zeroes (kzalloc) and its consumers rely on that;
 	 * keep the face's behaviour the same either way */
-	if (p != NULL)
-		memset(p, 0, size);
+    if (p != NULL)
+        memset(p, 0, size);
 #else
-	p = kzalloc(size, mem_flags);
+    p = kzalloc(size, mem_flags);
 #endif
-	if (p == NULL)
-		lkpi_usb_mem.alloc_fail++;
-	else
-		lkpi_usb_mem.n_coherent_alloc++;
-	return p;
+    if (p == NULL)
+        lkpi_usb_mem.alloc_fail++;
+    else
+        lkpi_usb_mem.n_coherent_alloc++;
+    return p;
 }
 
-void
-lkpi_usb_free_coherent(void *p, size_t size)
+void lkpi_usb_free_coherent(void *p, size_t size)
 {
-
-	if (p == NULL)
-		return;
+    if (p == NULL)
+        return;
 #if CONFIG_LKPI_USB_COHERENT_POOL > 0
-	if (lkpi_coherent_in_pool(p)) {
-		lkpi_coherent_free(p, size);
-		lkpi_usb_mem.n_coherent_free++;
-		return;
-	}
+    if (lkpi_coherent_in_pool(p)) {
+        lkpi_coherent_free(p, size);
+        lkpi_usb_mem.n_coherent_free++;
+        return;
+    }
 #endif
-	lkpi_usb_mem.n_coherent_free++;
-	kfree(p);
+    lkpi_usb_mem.n_coherent_free++;
+    kfree(p);
 }
 
 /* address to index for the freed-pointer ring / 0 when not freed */
-int
-lkpi_usb_urb_is_freed(const struct urb *urb)
+int lkpi_usb_urb_is_freed(const struct urb *urb)
 {
-
-	return lkpi_usb_freed_hit(urb) || urb->_alloc_id == LKPI_URB_ID_POISON ?
-	    1 : 0;
+    return lkpi_usb_freed_hit(urb) || urb->_alloc_id == LKPI_URB_ID_POISON ? 1 : 0;
 }
 
 /*
@@ -2306,92 +2164,85 @@ lkpi_usb_urb_is_freed(const struct urb *urb)
  * being refused as a stray, and a stale release record for a recycled address is
  * cleared (`usb_alloc_urb` does exactly the same for seam-allocated urbs).
  */
-void
-usb_init_urb(struct urb *urb)
+void usb_init_urb(struct urb *urb)
 {
-
-	if (urb == NULL)
-		return;
-	memset(urb, 0, sizeof(*urb));
-	urb->_refs = 1;
-	INIT_LIST_HEAD(&urb->anchor_list);
-	lkpi_usb_freed_clear(urb);
-	lkpi_usb_embedded_note(urb);
+    if (urb == NULL)
+        return;
+    memset(urb, 0, sizeof(*urb));
+    urb->_refs = 1;
+    INIT_LIST_HEAD(&urb->anchor_list);
+    lkpi_usb_freed_clear(urb);
+    lkpi_usb_embedded_note(urb);
 }
 
-struct urb *
-usb_alloc_urb(int iso_packets, gfp_t mem_flags)
+struct urb *usb_alloc_urb(int iso_packets, gfp_t mem_flags)
 {
-	struct urb *urb;
-	size_t size = sizeof(struct urb) +
-	    (iso_packets > 0 ? (size_t)iso_packets * 64 : 0);
-	unsigned int i;
+    struct urb *urb;
+    size_t size = sizeof(struct urb) + (iso_packets > 0 ? (size_t)iso_packets * 64 : 0);
+    unsigned int i;
 
-	(void)mem_flags;
-	urb = kzalloc(size, GFP_KERNEL);
-	if (urb == NULL) {
-		lkpi_usb_mem.alloc_fail++;
-		return NULL;
-	}
-	urb->_refs = 1;
-	urb->_alloc_id = ++lkpi_alloc_seq;
-	/* a handed-out address leaves the released ring */
-	for (i = 0; i < LKPI_URB_FREED_RING; i++) {
-		if (lkpi_usb_freed[i] == urb)
-			lkpi_usb_freed[i] = NULL;
-	}
-	for (i = 0; i < LKPI_URB_LIVE_MAX; i++) {
-		if (lkpi_usb_live[i] == NULL) {
-			lkpi_usb_live[i] = urb;
-			break;
-		}
-	}
-	lkpi_usb_mem.n_urb_alloc++;
-	return urb;
+    (void)mem_flags;
+    urb = kzalloc(size, GFP_KERNEL);
+    if (urb == NULL) {
+        lkpi_usb_mem.alloc_fail++;
+        return NULL;
+    }
+    urb->_refs = 1;
+    urb->_alloc_id = ++lkpi_alloc_seq;
+    /* a handed-out address leaves the released ring */
+    for (i = 0; i < LKPI_URB_FREED_RING; i++) {
+        if (lkpi_usb_freed[i] == urb)
+            lkpi_usb_freed[i] = NULL;
+    }
+    for (i = 0; i < LKPI_URB_LIVE_MAX; i++) {
+        if (lkpi_usb_live[i] == NULL) {
+            lkpi_usb_live[i] = urb;
+            break;
+        }
+    }
+    lkpi_usb_mem.n_urb_alloc++;
+    return urb;
 }
 
-void
-usb_free_urb(struct urb *urb)
+void usb_free_urb(struct urb *urb)
 {
-	bool live_entry_found = false;
-	unsigned int i;
-	int embedded;
+    bool live_entry_found = false;
+    unsigned int i;
+    int embedded;
 
-	if (urb == NULL)
-		return;
-	/* trace-gated: once a receive path flows this fires per completed
+    if (urb == NULL)
+        return;
+    /* trace-gated: once a receive path flows this fires per completed
 	 * frame and swamps the console */
-	if (lkpi_usb_trace)
-		lkpi_printf(ULOG_VERBOSE_LEVEL, "usbkpi: free_urb %p id=%u refs %d\n",
-		    (void *)urb, urb->_alloc_id, urb->_refs);
-	/* the seam guard: a released pointer (or one this seam never
+    if (lkpi_usb_trace)
+        lkpi_printf(ULOG_VERBOSE_LEVEL, "usbkpi: free_urb %p id=%u refs %d\n", (void *)urb, urb->_alloc_id, urb->_refs);
+    /* the seam guard: a released pointer (or one this seam never
 	 * handed out) is named and refused before any field is read */
-	if (lkpi_usb_freed_hit(urb)) {
-		lkpi_usb_mem.double_free++;
-		(void)lkpi_usb_uaf_hit(urb);
-		return;
-	}
-	embedded = lkpi_usb_embedded_find(urb);
-	if (urb->_alloc_id == LKPI_URB_ID_POISON && embedded < 0) {
-		lkpi_usb_mem.double_free++;
-		return;
-	}
-	if (__atomic_sub_fetch(&urb->_refs, 1, __ATOMIC_ACQ_REL) > 0)
-		return;		/* plain reference drop, not the release */
-	/* the FreeBSD free-kills-first discipline (source :1214-1228): a
+    if (lkpi_usb_freed_hit(urb)) {
+        lkpi_usb_mem.double_free++;
+        (void)lkpi_usb_uaf_hit(urb);
+        return;
+    }
+    embedded = lkpi_usb_embedded_find(urb);
+    if (urb->_alloc_id == LKPI_URB_ID_POISON && embedded < 0) {
+        lkpi_usb_mem.double_free++;
+        return;
+    }
+    if (__atomic_sub_fetch(&urb->_refs, 1, __ATOMIC_ACQ_REL) > 0)
+        return; /* plain reference drop, not the release */
+    /* the FreeBSD free-kills-first discipline (source :1214-1228): a
 	 * releasing free while the engine still owns the urb drains the
 	 * submission FIRST - the completion paths hold nothing after this
 	 * point, so the freed urb has no writer left.  This is the
 	 * structural collection of the freed-urb zero-write family. */
-	if (lkpi_urb_qstate(urb) != LKPI_Q_IDLE) {
-		lkpi_vio_latch(&lkpi_vio_free_live, "free of live urb",
-		    urb->_alloc_id, lkpi_urb_qstate(urb));
-		lkpi_usb_kill_quiesce(urb);
-	}
-	/* the per-urb DMA stage this seam may have granted */
-	lkpi_usb_stage_put(urb);
-	if (embedded >= 0) {
-		/*
+    if (lkpi_urb_qstate(urb) != LKPI_Q_IDLE) {
+        lkpi_vio_latch(&lkpi_vio_free_live, "free of live urb", urb->_alloc_id, lkpi_urb_qstate(urb));
+        lkpi_usb_kill_quiesce(urb);
+    }
+    /* the per-urb DMA stage this seam may have granted */
+    lkpi_usb_stage_put(urb);
+    if (embedded >= 0) {
+        /*
 		 * A container the driver allocated and initialised through
 		 * usb_init_urb(): the release is lawful, the container is the
 		 * driver's and goes back through the same kfree() Linux's
@@ -2399,70 +2250,61 @@ usb_free_urb(struct urb *urb)
 		 * birth registry is what makes a second release of it a named
 		 * refusal rather than a heap double free.
 		 */
-		lkpi_usb_embedded_del((unsigned int)embedded);
-		lkpi_usb_mem.n_urb_free++;
-		lkpi_usb_freed_note(urb);
-		kfree(urb);
-		return;
-	}
-	for (i = 0; i < LKPI_URB_LIVE_MAX; i++) {
-		if (lkpi_usb_live[i] == urb) {
-			lkpi_usb_live[i] = NULL;
-			live_entry_found = true;
-			break;
-		}
-	}
-	if (!live_entry_found)
-		lkpi_usb_mem.stray_free++;	/* never handed out by this seam */
-	lkpi_usb_mem.n_urb_free++;
-	lkpi_usb_freed_note(urb);
-	urb->_alloc_id = LKPI_URB_ID_POISON;
-	kfree(urb);
+        lkpi_usb_embedded_del((unsigned int)embedded);
+        lkpi_usb_mem.n_urb_free++;
+        lkpi_usb_freed_note(urb);
+        kfree(urb);
+        return;
+    }
+    for (i = 0; i < LKPI_URB_LIVE_MAX; i++) {
+        if (lkpi_usb_live[i] == urb) {
+            lkpi_usb_live[i] = NULL;
+            live_entry_found = true;
+            break;
+        }
+    }
+    if (!live_entry_found)
+        lkpi_usb_mem.stray_free++; /* never handed out by this seam */
+    lkpi_usb_mem.n_urb_free++;
+    lkpi_usb_freed_note(urb);
+    urb->_alloc_id = LKPI_URB_ID_POISON;
+    kfree(urb);
 }
 
-static struct lkpi_usb_be_hubport *
-lkpi_usb_hport(struct usb_device *dev)
+static struct lkpi_usb_be_hubport *lkpi_usb_hport(struct usb_device *dev)
 {
-
-	return dev != NULL ? (struct lkpi_usb_be_hubport *)dev->_hport : NULL;
+    return dev != NULL ? (struct lkpi_usb_be_hubport *)dev->_hport : NULL;
 }
 
-static struct usb_host_endpoint *
-lkpi_usb_find_hep(struct usb_device *dev, unsigned int pipe)
+static struct usb_host_endpoint *lkpi_usb_find_hep(struct usb_device *dev, unsigned int pipe)
 {
-	struct usb_interface *intf;
-	unsigned int i;
+    struct usb_interface *intf;
+    unsigned int i;
 
-	if (dev == NULL)
-		return NULL;
-	intf = (struct usb_interface *)dev->_intf;
-	if (intf == NULL || intf->cur_altsetting == NULL)
-		return NULL;
-	for (i = 0; i < (unsigned int)intf->cur_altsetting->num_endpoints;
-	    i++) {
-		struct usb_host_endpoint *hep =
-		    &intf->cur_altsetting->endpoint[i];
+    if (dev == NULL)
+        return NULL;
+    intf = (struct usb_interface *)dev->_intf;
+    if (intf == NULL || intf->cur_altsetting == NULL)
+        return NULL;
+    for (i = 0; i < (unsigned int)intf->cur_altsetting->num_endpoints; i++) {
+        struct usb_host_endpoint *hep = &intf->cur_altsetting->endpoint[i];
 
-		if ((unsigned int)usb_endpoint_num(&hep->desc) ==
-		    usb_pipeendpoint(pipe) &&
-		    usb_endpoint_dir_in(&hep->desc) ==
-		    (usb_pipein(pipe) ? 1 : 0))
-			return hep;
-	}
-	return NULL;
+        if ((unsigned int)usb_endpoint_num(&hep->desc) == usb_pipeendpoint(pipe) &&
+            usb_endpoint_dir_in(&hep->desc) == (usb_pipein(pipe) ? 1 : 0))
+            return hep;
+    }
+    return NULL;
 }
 
-u16
-usb_maxpacket(struct usb_device *udev, int pipe)
+u16 usb_maxpacket(struct usb_device *udev, int pipe)
 {
-	struct usb_host_endpoint *hep = lkpi_usb_find_hep(udev,
-	    (unsigned int)pipe);
+    struct usb_host_endpoint *hep = lkpi_usb_find_hep(udev, (unsigned int)pipe);
 
-	/* shape-identical to the Linux helper (ep0 answers 64 there via
+    /* shape-identical to the Linux helper (ep0 answers 64 there via
 	 * dev->ep0; here the hubport's ep0 descriptor carries it) */
-	if (hep == NULL)
-		return 0;
-	return usb_endpoint_maxp(&hep->desc);
+    if (hep == NULL)
+        return 0;
+    return usb_endpoint_maxp(&hep->desc);
 }
 
 /* the synchronous lane: the submit IS the transfer - the caller blocks
@@ -2470,195 +2312,185 @@ usb_maxpacket(struct usb_device *udev, int pipe)
  * so the done list and the drain thread are entirely out of the picture.
  * No reference is taken: the transfer is over by the time the call
  * returns either way. */
-static int
-lkpi_usb_submit_sync(struct urb *urb, unsigned int type)
+static int lkpi_usb_submit_sync(struct urb *urb, unsigned int type)
 {
-	struct lkpi_usb_be_hubport *hport = lkpi_usb_hport(urb->dev);
-	struct lkpi_usb_be_urb *hurb;
-	int ret;
+    struct lkpi_usb_be_hubport *hport = lkpi_usb_hport(urb->dev);
+    struct lkpi_usb_be_urb *hurb;
+    int ret;
 
-	(void)type;
-	if (hport == NULL)
-		return -ENODEV;
-	hurb = lkpi_sync_be_take();
-	if (hurb == NULL) {
-		urb->status = -ENOMEM;
-		return -ENOMEM;
-	}
-	/* the pool hands a zeroed backend: fill the identity the old
+    (void)type;
+    if (hport == NULL)
+        return -ENODEV;
+    hurb = lkpi_sync_be_take();
+    if (hurb == NULL) {
+        urb->status = -ENOMEM;
+        return -ENOMEM;
+    }
+    /* the pool hands a zeroed backend: fill the identity the old
 	 * embedded-urb shape had lost after the stream-model refactor
 	 * (latent first-submit garbage) */
-	hurb->hport = hport;
-	if (usb_pipetype(urb->pipe) == USB_ENDPOINT_XFER_CONTROL) {
-		if (urb->setup_packet == NULL) {
-			lkpi_sync_be_put(hurb);
-			urb->status = -EINVAL;
-			return -EINVAL;
-		}
-		hurb->ep = &hport->ep0;
-		hurb->setup = urb->setup_packet;
-	} else {
-		urb->hep = lkpi_usb_find_hep(urb->dev, urb->pipe);
-		if (urb->hep == NULL || urb->hep->hcpriv == NULL) {
-			lkpi_sync_be_put(hurb);
-			urb->status = -EINVAL;
-			return -EINVAL;
-		}
-		hurb->ep = urb->hep->hcpriv;
-	}
-	if (urb->transfer_buffer_length != 0) {
-		void *stage = lkpi_usb_stage_get(urb,
-		    urb->transfer_buffer_length);
+    hurb->hport = hport;
+    if (usb_pipetype(urb->pipe) == USB_ENDPOINT_XFER_CONTROL) {
+        if (urb->setup_packet == NULL) {
+            lkpi_sync_be_put(hurb);
+            urb->status = -EINVAL;
+            return -EINVAL;
+        }
+        hurb->ep = &hport->ep0;
+        hurb->setup = urb->setup_packet;
+    } else {
+        urb->hep = lkpi_usb_find_hep(urb->dev, urb->pipe);
+        if (urb->hep == NULL || urb->hep->hcpriv == NULL) {
+            lkpi_sync_be_put(hurb);
+            urb->status = -EINVAL;
+            return -EINVAL;
+        }
+        hurb->ep = urb->hep->hcpriv;
+    }
+    if (urb->transfer_buffer_length != 0) {
+        void *stage = lkpi_usb_stage_get(urb, urb->transfer_buffer_length);
 
-		if (stage == NULL) {
-			lkpi_sync_be_put(hurb);
-			urb->status = -EINVAL;
-			return -EINVAL;
-		}
-		hurb->transfer_buffer = stage;
-	} else {
-		hurb->transfer_buffer = NULL;
-	}
-	hurb->transfer_buffer_length = urb->transfer_buffer_length;
-	hurb->timeout = 5000U;
-	/* the NULL completion keeps the done list out of the picture
+        if (stage == NULL) {
+            lkpi_sync_be_put(hurb);
+            urb->status = -EINVAL;
+            return -EINVAL;
+        }
+        hurb->transfer_buffer = stage;
+    } else {
+        hurb->transfer_buffer = NULL;
+    }
+    hurb->transfer_buffer_length = urb->transfer_buffer_length;
+    hurb->timeout = 5000U;
+    /* the NULL completion keeps the done list out of the picture
 	 * entirely: the blocking submit reports the result itself */
-	hurb->complete = NULL;
-	hurb->arg = NULL;
-	urb->status = 0;
-	urb->actual_length = 0;
-	ret = lkpi_usb_be_submit_urb(hurb);
-	if (ret == 0) {
-		/* the submit returned because the transfer finished: collect
+    hurb->complete = NULL;
+    hurb->arg = NULL;
+    urb->status = 0;
+    urb->actual_length = 0;
+    ret = lkpi_usb_be_submit_urb(hurb);
+    if (ret == 0) {
+        /* the submit returned because the transfer finished: collect
 		 * it right here, on the submitter's own (passive) context */
-		urb->status = lkpi_usb_errno(hurb->errorcode);
-		urb->actual_length = hurb->actual_length;
-		usb_unanchor_urb(urb);
-		lkpi_sync_be_put(hurb);
-		return urb->status;
-	}
-	/* the backend reported a failure and no completion callback exists */
-	urb->status = lkpi_usb_errno(hurb->errorcode != 0 ?
-	    hurb->errorcode : ret);
-	lkpi_sync_be_put(hurb);
-	return urb->status;
+        urb->status = lkpi_usb_errno(hurb->errorcode);
+        urb->actual_length = hurb->actual_length;
+        usb_unanchor_urb(urb);
+        lkpi_sync_be_put(hurb);
+        return urb->status;
+    }
+    /* the backend reported a failure and no completion callback exists */
+    urb->status = lkpi_usb_errno(hurb->errorcode != 0 ? hurb->errorcode : ret);
+    lkpi_sync_be_put(hurb);
+    return urb->status;
 }
 
-int
-usb_submit_urb(struct urb *urb, gfp_t mem_flags)
+int usb_submit_urb(struct urb *urb, gfp_t mem_flags)
 {
-	struct lkpi_usb_be_hubport *hport = lkpi_usb_hport(urb->dev);
-	unsigned int type = usb_pipetype(urb->pipe);
-	/* interrupt pipes always take the async chain (an int completion's
+    struct lkpi_usb_be_hubport *hport = lkpi_usb_hport(urb->dev);
+    unsigned int type = usb_pipetype(urb->pipe);
+    /* interrupt pipes always take the async chain (an int completion's
 	 * moment is the device's; a blocking submit would burn a full
 	 * backend timeout round per poll).  Drivers that ride completion
 	 * callbacks flip the sync flag off: their resubmit loops and TX
 	 * completions key on the callback, and the per-endpoint
 	 * single-in-flight engine below supplies the one-transfer-per-
 	 * endpoint discipline such a controller demands. */
-	bool async = (type == USB_ENDPOINT_XFER_INT) || !lkpi_usb_force_sync;
-	struct lkpi_usb_ep *ep;
-	void *key;
-	unsigned long flags;
+    bool async = (type == USB_ENDPOINT_XFER_INT) || !lkpi_usb_force_sync;
+    struct lkpi_usb_ep *ep;
+    void *key;
+    unsigned long flags;
 
-	(void)mem_flags;
-	if (hport == NULL)
-		return -ENODEV;
-	/* submit-of-dead-urb guard: a released urb carries the id poison;
+    (void)mem_flags;
+    if (hport == NULL)
+        return -ENODEV;
+    /* submit-of-dead-urb guard: a released urb carries the id poison;
 	 * refuse before ANY field of it is touched, and name the caller -
 	 * this is the stale-pointer writer the allocation seam hunts. */
-	if (urb->_alloc_id == LKPI_URB_ID_POISON) {
-		lkpi_probe_urb_submit_dead++;
-		if (lkpi_probe_urb_submit_dead == 1)
-			lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: PROBE submit of DEAD urb %p "
-			    "(ra=%p) refused\n", (void *)urb,
-			    __builtin_return_address(0));
-		return -ENODEV;
-	}
-	if (!async) {
-		/* the sync lane: the backend's blocking shape.  The transfer
+    if (urb->_alloc_id == LKPI_URB_ID_POISON) {
+        lkpi_probe_urb_submit_dead++;
+        if (lkpi_probe_urb_submit_dead == 1)
+            lkpi_printf(ULOG_ERROR_LEVEL,
+                        "usbkpi: PROBE submit of DEAD urb %p "
+                        "(ra=%p) refused\n",
+                        (void *)urb, __builtin_return_address(0));
+        return -ENODEV;
+    }
+    if (!async) {
+        /* the sync lane: the backend's blocking shape.  The transfer
 		 * took and released backend resources (the controller's pools
 		 * are shared with the async endpoints), so parked endpoints get
 		 * their retry pass here too. */
-		int ret = lkpi_usb_submit_sync(urb, type);
+        int ret = lkpi_usb_submit_sync(urb, type);
 
-		lkpi_usb_retry_parked();
-		return ret;
-	}
-	if (urb->_kill_barrier != 0)
-		return -EPERM;	/* rule 4 (kill_count, source :425-428) */
+        lkpi_usb_retry_parked();
+        return ret;
+    }
+    if (urb->_kill_barrier != 0)
+        return -EPERM; /* rule 4 (kill_count, source :425-428) */
 
-	/* the endpoint identity: control class rides the hubport ep0; the
+    /* the endpoint identity: control class rides the hubport ep0; the
 	 * rest resolve the endpoint EVERY submit - a cached endpoint once
 	 * sent one urb refilled with a different pipe down the wrong
 	 * direction, because the same urb is reused per protocol leg */
-	if (type == USB_ENDPOINT_XFER_CONTROL) {
-		key = &hport->ep0;
-	} else {
-		urb->hep = lkpi_usb_find_hep(urb->dev, urb->pipe);
-		if (urb->hep == NULL || urb->hep->hcpriv == NULL)
-			return -EINVAL;
-		key = urb->hep->hcpriv;
-	}
-	ep = lkpi_ep_find(key, true);
-	if (ep == NULL) {
-		lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: ep table full ep%02x\n",
-		    usb_pipeendpoint(urb->pipe) |
-		    (usb_pipein(urb->pipe) ? 0x80 : 0));
-		return -ENOMEM;
-	}
-	ep->ep_addr = usb_pipeendpoint(urb->pipe) |
-	    (usb_pipein(urb->pipe) ? 0x80 : 0);
+    if (type == USB_ENDPOINT_XFER_CONTROL) {
+        key = &hport->ep0;
+    } else {
+        urb->hep = lkpi_usb_find_hep(urb->dev, urb->pipe);
+        if (urb->hep == NULL || urb->hep->hcpriv == NULL)
+            return -EINVAL;
+        key = urb->hep->hcpriv;
+    }
+    ep = lkpi_ep_find(key, true);
+    if (ep == NULL) {
+        lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: ep table full ep%02x\n",
+                    usb_pipeendpoint(urb->pipe) | (usb_pipein(urb->pipe) ? 0x80 : 0));
+        return -ENOMEM;
+    }
+    ep->ep_addr = usb_pipeendpoint(urb->pipe) | (usb_pipein(urb->pipe) ? 0x80 : 0);
 
-	/* the drain thread only exists for async submissions */
-	if (!lkpi_usb_done_ready)
-		lkpi_usb_start();
+    /* the drain thread only exists for async submissions */
+    if (!lkpi_usb_done_ready)
+        lkpi_usb_start();
 
-	if (lkpi_usb_trace)
-		lkpi_printf(ULOG_VERBOSE_LEVEL, "usb: urb#%u ep%02x len%u\n",
-		    ++lkpi_usb_trace_n,
-		    usb_pipeendpoint(urb->pipe) |
-		    (usb_pipein(urb->pipe) ? 0x80 : 0),
-		    urb->transfer_buffer_length);
+    if (lkpi_usb_trace)
+        lkpi_printf(ULOG_VERBOSE_LEVEL, "usb: urb#%u ep%02x len%u\n", ++lkpi_usb_trace_n,
+                    usb_pipeendpoint(urb->pipe) | (usb_pipein(urb->pipe) ? 0x80 : 0), urb->transfer_buffer_length);
 
-	spin_lock_irqsave(&ep->lock, flags);
-	/* a live submission already owns this urb - unless it is the legal
+    spin_lock_irqsave(&ep->lock, flags);
+    /* a live submission already owns this urb - unless it is the legal
 	 * in-callback rearm: the drain set CALLBACK before running the
 	 * driver's completion, and this submission becomes the next queue
 	 * entry (the source's fall-through SETUP discipline) */
-	if (lkpi_urb_qstate(urb) != LKPI_Q_IDLE &&
-	    lkpi_urb_qstate(urb) != LKPI_Q_CALLBACK) {
-		u32 live_id = urb->_alloc_id;
-		u8 live_state = lkpi_urb_qstate(urb);
+    if (lkpi_urb_qstate(urb) != LKPI_Q_IDLE && lkpi_urb_qstate(urb) != LKPI_Q_CALLBACK) {
+        u32 live_id = urb->_alloc_id;
+        u8 live_state = lkpi_urb_qstate(urb);
 
-		spin_unlock_irqrestore(&ep->lock, flags);
-		lkpi_vio_latch(&lkpi_vio_submit_live, "submit of live urb",
-		    live_id, live_state);
-		return -EBUSY;
-	}
-	/* the transport reference: taken while the urb is still invisible to
+        spin_unlock_irqrestore(&ep->lock, flags);
+        lkpi_vio_latch(&lkpi_vio_submit_live, "submit of live urb", live_id, live_state);
+        return -EBUSY;
+    }
+    /* the transport reference: taken while the urb is still invisible to
 	 * every other context, so the publish-before-reference window that
 	 * once produced a use-after-free stays closed by construction */
-	urb->_refs++;
-	lkpi_urb_set_ep(urb, ep);
-	urb->_qnext = NULL;
-	lkpi_urb_set_qstate(urb, LKPI_Q_QUEUED);
-	if (ep->q_tail != NULL)
-		ep->q_tail->_qnext = urb;
-	else
-		ep->q_head = urb;
-	ep->q_tail = urb;
-	ep->qlen++;
-	urb->status = 0;
-	urb->actual_length = 0;
-	ep->enqueued++;
-	spin_unlock_irqrestore(&ep->lock, flags);
+    urb->_refs++;
+    lkpi_urb_set_ep(urb, ep);
+    urb->_qnext = NULL;
+    lkpi_urb_set_qstate(urb, LKPI_Q_QUEUED);
+    if (ep->q_tail != NULL)
+        ep->q_tail->_qnext = urb;
+    else
+        ep->q_head = urb;
+    ep->q_tail = urb;
+    ep->qlen++;
+    urb->status = 0;
+    urb->actual_length = 0;
+    ep->enqueued++;
+    spin_unlock_irqrestore(&ep->lock, flags);
 
-	/* claim + arm when the endpoint is idle; an accepted submission
+    /* claim + arm when the endpoint is idle; an accepted submission
 	 * the HC then refuses is delivered as exactly one completion
 	 * through the done list, never inline here */
-	lkpi_usb_kick(ep);
-	return 0;
+    lkpi_usb_kick(ep);
+    return 0;
 }
 
 /* serializes the shared control setup line and the control-transfer staging
@@ -2668,120 +2500,113 @@ static struct mutex lkpi_usb_ctrl_mtx;
 /* internal quiesce (no pin, no barrier): the caller owns or has pinned
  * the urb, and owns the kill-barrier discipline.  Thread context only -
  * the backend's kill may sleep. */
-static void
-lkpi_usb_kill_quiesce(struct urb *urb)
+static void lkpi_usb_kill_quiesce(struct urb *urb)
 {
+    for (;;) {
+        struct lkpi_usb_ep *ep;
+        u8 qs;
 
-	for (;;) {
-		struct lkpi_usb_ep *ep;
-		u8 qs;
-
-		/* The ep is a persistent BSS object and neither field is
+        /* The ep is a persistent BSS object and neither field is
 		 * dereferenced here; the acquire loads observe a transition
 		 * owned by the endpoint lock, which the path below revalidates
 		 * after taking that lock. */
-		ep = lkpi_urb_ep(urb);
-		qs = lkpi_urb_qstate(urb);
-		if (ep == NULL || qs == LKPI_Q_IDLE)
-			return;		/* nothing left to quiesce */
+        ep = lkpi_urb_ep(urb);
+        qs = lkpi_urb_qstate(urb);
+        if (ep == NULL || qs == LKPI_Q_IDLE)
+            return; /* nothing left to quiesce */
 
-		if (qs == LKPI_Q_QUEUED) {
-			unsigned long flags;
-			bool removed = false;
+        if (qs == LKPI_Q_QUEUED) {
+            unsigned long flags;
+            bool removed = false;
 
-			spin_lock_irqsave(&ep->lock, flags);
-			/* revalidate under the lock: the state may have
+            spin_lock_irqsave(&ep->lock, flags);
+            /* revalidate under the lock: the state may have
 			 * moved between the read above and here (a kick
 			 * claimed it / the drain delivered it) */
-			if (lkpi_urb_ep(urb) == ep &&
-			    lkpi_urb_qstate(urb) == LKPI_Q_QUEUED) {
-				struct urb *it, **pp;
+            if (lkpi_urb_ep(urb) == ep && lkpi_urb_qstate(urb) == LKPI_Q_QUEUED) {
+                struct urb *it, **pp;
 
-				pp = &ep->q_head;
-				while ((it = *pp) != NULL) {
-					if (it == urb) {
-						*pp = it->_qnext;
-						if (ep->q_tail == urb) {
-							/* recompute the
+                pp = &ep->q_head;
+                while ((it = *pp) != NULL) {
+                    if (it == urb) {
+                        *pp = it->_qnext;
+                        if (ep->q_tail == urb) {
+                            /* recompute the
 							 * tail (O(n), only
 							 * on tail kills) */
-							struct urb *w =
-							    ep->q_head;
+                            struct urb *w = ep->q_head;
 
-							ep->q_tail = NULL;
-							while (w != NULL) {
-								ep->q_tail = w;
-								w = w->_qnext;
-							}
-						}
-						removed = true;
-						break;
-					}
-					pp = &it->_qnext;
-				}
-				if (removed) {
-					ep->qlen--;
-					lkpi_urb_set_qstate(urb, LKPI_Q_IDLE);
-					lkpi_urb_set_ep(urb, NULL);
-					ep->kills++;
-				}
-			}
-			spin_unlock_irqrestore(&ep->lock, flags);
-			if (!removed)
-				continue;	/* state moved; re-examine */
+                            ep->q_tail = NULL;
+                            while (w != NULL) {
+                                ep->q_tail = w;
+                                w = w->_qnext;
+                            }
+                        }
+                        removed = true;
+                        break;
+                    }
+                    pp = &it->_qnext;
+                }
+                if (removed) {
+                    ep->qlen--;
+                    lkpi_urb_set_qstate(urb, LKPI_Q_IDLE);
+                    lkpi_urb_set_ep(urb, NULL);
+                    ep->kills++;
+                }
+            }
+            spin_unlock_irqrestore(&ep->lock, flags);
+            if (!removed)
+                continue; /* state moved; re-examine */
 
-			/* -ENOENT inline in the killer's context, Linux
+            /* -ENOENT inline in the killer's context, Linux
 			 * parity for a submission that never reached the
 			 * controller; a resubmit from inside this callback
 			 * hits the kill barrier */
-			urb->status = -ENOENT;
-			lkpi_usb_deliver(urb);
-			usb_free_urb(urb);	/* the transport reference */
-			continue;		/* a rearm may exist */
-		}
+            urb->status = -ENOENT;
+            lkpi_usb_deliver(urb);
+            usb_free_urb(urb); /* the transport reference */
+            continue;          /* a rearm may exist */
+        }
 
-		if (qs == LKPI_Q_INFLIGHT) {
-			unsigned long flags;
+        if (qs == LKPI_Q_INFLIGHT) {
+            unsigned long flags;
 #if LKPI_USB_EP_DEPTH == 1
-			bool claimed;
+            bool claimed;
 #endif
-			int kret;
+            int kret;
 
 #if LKPI_USB_EP_DEPTH == 1
-			spin_lock_irqsave(&ep->lock, flags);
-			claimed = ep->cur == urb &&
-			    lkpi_urb_qstate(urb) == LKPI_Q_INFLIGHT;
-			spin_unlock_irqrestore(&ep->lock, flags);
-			if (claimed) {
-				/* the backend's two-phase kill, OUTSIDE the
+            spin_lock_irqsave(&ep->lock, flags);
+            claimed = ep->cur == urb && lkpi_urb_qstate(urb) == LKPI_Q_INFLIGHT;
+            spin_unlock_irqrestore(&ep->lock, flags);
+            if (claimed) {
+                /* the backend's two-phase kill, OUTSIDE the
 				 * ep lock (it may sleep).  Its completion
 				 * claims through the normal path - no second
 				 * delivery is manufactured here.  A nonzero
 				 * return means claimed but NOT on the
 				 * controller (the arm window): the done path
 				 * delivers it. */
-				kret = lkpi_usb_be_kill_urb(&ep->be);
-				if (kret == 0)
-					continue;	/* now DONE; the
+                kret = lkpi_usb_be_kill_urb(&ep->be);
+                if (kret == 0)
+                    continue; /* now DONE; the
 							   wait below drains */
-			}
+            }
 #else
-			{
-				struct lkpi_usb_slot *slot = NULL;
-				unsigned int i;
+            {
+                struct lkpi_usb_slot *slot = NULL;
+                unsigned int i;
 
-				spin_lock_irqsave(&ep->lock, flags);
-				for (i = 0; i < LKPI_USB_EP_DEPTH; i++) {
-					if (ep->slot[i].cur == urb &&
-					    lkpi_urb_qstate(urb) ==
-					    LKPI_Q_INFLIGHT) {
-						slot = &ep->slot[i];
-						break;
-					}
-				}
-				spin_unlock_irqrestore(&ep->lock, flags);
-				if (slot != NULL) {
-					/* the slot owns this urb: kill THIS
+                spin_lock_irqsave(&ep->lock, flags);
+                for (i = 0; i < LKPI_USB_EP_DEPTH; i++) {
+                    if (ep->slot[i].cur == urb && lkpi_urb_qstate(urb) == LKPI_Q_INFLIGHT) {
+                        slot = &ep->slot[i];
+                        break;
+                    }
+                }
+                spin_unlock_irqrestore(&ep->lock, flags);
+                if (slot != NULL) {
+                    /* the slot owns this urb: kill THIS
 					 * slot's backend transfer, not the
 					 * endpoint's first one.  The backend's
 					 * two-phase kill runs OUTSIDE the ep
@@ -2790,83 +2615,75 @@ lkpi_usb_kill_quiesce(struct urb *urb)
 					 * path, landing on the endpoint's ring
 					 * - no second delivery is manufactured
 					 * here. */
-					kret = lkpi_usb_be_kill_urb(
-					    &slot->be);
-					if (kret == 0)
-						continue;	/* now DONE;
+                    kret = lkpi_usb_be_kill_urb(&slot->be);
+                    if (kret == 0)
+                        continue; /* now DONE;
 								   the wait
 								   below drains */
-				}
-			}
+                }
+            }
 #endif
-			/* fall through to the bounded wait */
-		}
+            /* fall through to the bounded wait */
+        }
 
-		/* DONE / CALLBACK: the drain thread owns the delivery -
+        /* DONE / CALLBACK: the drain thread owns the delivery -
 		 * wait for it instead of duplicating it.  The bounded wait
 		 * gives up on timeout (latched evidence) rather than
 		 * spinning forever. */
-		{
-			unsigned int w = 0;
-			unsigned long flags;
+        {
+            unsigned int w = 0;
+            unsigned long flags;
 
-			for (;;) {
-				u8 q2;
+            for (;;) {
+                u8 q2;
 
-				spin_lock_irqsave(&ep->lock, flags);
-				q2 = lkpi_urb_qstate(urb);
-				spin_unlock_irqrestore(&ep->lock, flags);
-				if (q2 == LKPI_Q_IDLE ||
-				    q2 == LKPI_Q_QUEUED)
-					break;		/* delivered (a rearm
+                spin_lock_irqsave(&ep->lock, flags);
+                q2 = lkpi_urb_qstate(urb);
+                spin_unlock_irqrestore(&ep->lock, flags);
+                if (q2 == LKPI_Q_IDLE || q2 == LKPI_Q_QUEUED)
+                    break; /* delivered (a rearm
 							   re-queued it) */
-				if (++w > 500) {
-					lkpi_vio_latch(
-					    &lkpi_vio_kill_wait_timeout,
-					    "kill wait timeout",
-					    urb->_alloc_id, q2);
-					return;	/* give up, evidenced */
-				}
-				lkpi_msleep(1);
-			}
-			continue;	/* re-examine (a rearm may exist) */
-		}
-	}
+                if (++w > 500) {
+                    lkpi_vio_latch(&lkpi_vio_kill_wait_timeout, "kill wait timeout", urb->_alloc_id, q2);
+                    return; /* give up, evidenced */
+                }
+                lkpi_msleep(1);
+            }
+            continue; /* re-examine (a rearm may exist) */
+        }
+    }
 }
 
 /* protocol rules 4-7: barrier first, cancel by actual ownership,
  * quiesce before returning, never a second delivery. */
-void
-usb_kill_urb(struct urb *urb)
+void usb_kill_urb(struct urb *urb)
 {
-
-	if (urb == NULL)
-		return;
-	/* same content-free guard as submit: killing a dead urb would walk
+    if (urb == NULL)
+        return;
+    /* same content-free guard as submit: killing a dead urb would walk
 	 * (and wait on) fields of a recycled block */
-	if (lkpi_usb_freed_hit(urb) || urb->_alloc_id == LKPI_URB_ID_POISON) {
-		lkpi_probe_urb_submit_dead++;
-		if (lkpi_probe_urb_submit_dead == 1)
-			lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: PROBE kill of DEAD urb %p "
-			    "(ra=%p) refused\n", (void *)urb,
-			    __builtin_return_address(0));
-		return;
-	}
-	/* the killer pins the urb for the whole operation: the delivery
+    if (lkpi_usb_freed_hit(urb) || urb->_alloc_id == LKPI_URB_ID_POISON) {
+        lkpi_probe_urb_submit_dead++;
+        if (lkpi_probe_urb_submit_dead == 1)
+            lkpi_printf(ULOG_ERROR_LEVEL,
+                        "usbkpi: PROBE kill of DEAD urb %p "
+                        "(ra=%p) refused\n",
+                        (void *)urb, __builtin_return_address(0));
+        return;
+    }
+    /* the killer pins the urb for the whole operation: the delivery
 	 * chain (drain's unanchor + transport-reference drop) may free it
 	 * mid-kill, and this loop reads urb state after every stage */
-	usb_get_urb(urb);
-	urb->_kill_barrier = 1;		/* rule 4: barrier before examining */
-	lkpi_usb_kill_quiesce(urb);
-	urb->_kill_barrier = 0;		/* rule 7: quiesced, drop it */
-	usb_put_urb(urb);		/* the killer's pin */
+    usb_get_urb(urb);
+    urb->_kill_barrier = 1; /* rule 4: barrier before examining */
+    lkpi_usb_kill_quiesce(urb);
+    urb->_kill_barrier = 0; /* rule 7: quiesced, drop it */
+    usb_put_urb(urb);       /* the killer's pin */
 }
 
-void
-usb_unlink_urb(struct urb *urb)
+void usb_unlink_urb(struct urb *urb)
 {
-
-	usb_kill_urb(urb);
+    usb_kill_urb(urb);
 }
 
 /* ------------------------------------------------------------------ */
@@ -2874,80 +2691,73 @@ usb_unlink_urb(struct urb *urb)
  * the semantics the Linux urb.c helper provides)                       */
 /* ------------------------------------------------------------------ */
 
-void
-init_usb_anchor(struct usb_anchor *anchor)
+void init_usb_anchor(struct usb_anchor *anchor)
 {
-
-	INIT_LIST_HEAD(&anchor->urb_list);
-	lkpi_waitqueue_init(&anchor->wait);
-	spin_lock_init(&anchor->lock);
-	anchor->killed = 0;
-	anchor->suspended = 0;
+    INIT_LIST_HEAD(&anchor->urb_list);
+    lkpi_waitqueue_init(&anchor->wait);
+    spin_lock_init(&anchor->lock);
+    anchor->killed = 0;
+    anchor->suspended = 0;
 }
 
-void
-usb_anchor_urb(struct urb *urb, struct usb_anchor *anchor)
+void usb_anchor_urb(struct urb *urb, struct usb_anchor *anchor)
 {
-	unsigned long flags;
+    unsigned long flags;
 
-	usb_get_urb(urb);	/* the anchor reference */
-	spin_lock_irqsave(&anchor->lock, flags);
-	list_add_tail(&urb->anchor_list, &anchor->urb_list);
-	urb->anchor = anchor;
-	spin_unlock_irqrestore(&anchor->lock, flags);
+    usb_get_urb(urb); /* the anchor reference */
+    spin_lock_irqsave(&anchor->lock, flags);
+    list_add_tail(&urb->anchor_list, &anchor->urb_list);
+    urb->anchor = anchor;
+    spin_unlock_irqrestore(&anchor->lock, flags);
 }
 
-void
-usb_unanchor_urb(struct urb *urb)
+void usb_unanchor_urb(struct urb *urb)
 {
-	unsigned long flags;
-	struct usb_anchor *anchor = urb->anchor;
+    unsigned long flags;
+    struct usb_anchor *anchor = urb->anchor;
 
-	if (anchor == NULL)
-		return;
-	spin_lock_irqsave(&anchor->lock, flags);
-	/* Re-check under the lock.  The anchor pointer was read outside it, and
+    if (anchor == NULL)
+        return;
+    spin_lock_irqsave(&anchor->lock, flags);
+    /* Re-check under the lock.  The anchor pointer was read outside it, and
 	 * two contexts can both read a non-NULL value before either takes the
 	 * lock; the first one's list_del leaves anchor_list pointing at
 	 * LIST_POISON, and the second list_del then writes through the poison
 	 * (the board-measured FAR=0xb4b4b4bc in the drain thread, ADR-0008).
 	 * The put stays under the lock with the removal so the anchor reference
 	 * cannot be dropped twice either. */
-	if (urb->anchor == anchor) {
-		list_del(&urb->anchor_list);
-		urb->anchor = NULL;
-		usb_put_urb(urb);
-	}
-	spin_unlock_irqrestore(&anchor->lock, flags);
+    if (urb->anchor == anchor) {
+        list_del(&urb->anchor_list);
+        urb->anchor = NULL;
+        usb_put_urb(urb);
+    }
+    spin_unlock_irqrestore(&anchor->lock, flags);
 }
 
-void
-usb_kill_anchored_urbs(struct usb_anchor *anchor)
+void usb_kill_anchored_urbs(struct usb_anchor *anchor)
 {
-	unsigned long flags;
+    unsigned long flags;
 
-	/* head-unlink loop: each urb is removed from the anchor under the
+    /* head-unlink loop: each urb is removed from the anchor under the
 	 * lock and killed OUTSIDE it, so no iterator ever spans the
 	 * unlock+kill window and a concurrently re-anchored urb is picked
 	 * up by the next pass */
-	for (;;) {
-		struct urb *urb;
+    for (;;) {
+        struct urb *urb;
 
-		spin_lock_irqsave(&anchor->lock, flags);
-		anchor->killed = 1;
-		urb = list_empty(&anchor->urb_list) ? NULL :
-		    list_entry(anchor->urb_list.next, struct urb,
-		    anchor_list);
-		if (urb != NULL) {
-			list_del(&urb->anchor_list);
-			urb->anchor = NULL;
-		}
-		spin_unlock_irqrestore(&anchor->lock, flags);
-		if (urb == NULL)
-			return;
-		usb_kill_urb(urb);
-		usb_put_urb(urb);	/* the anchor reference */
-	}
+        spin_lock_irqsave(&anchor->lock, flags);
+        anchor->killed = 1;
+        urb = list_empty(&anchor->urb_list) ? NULL : list_entry(anchor->urb_list.next, struct urb, anchor_list);
+        if (urb != NULL) {
+            list_del(&urb->anchor_list);
+            urb->anchor = NULL;
+        }
+        spin_unlock_irqrestore(&anchor->lock, flags);
+        if (urb == NULL)
+            return;
+        usb_kill_urb(urb);
+        usb_put_urb(urb); /* the anchor reference */
+    }
 }
 
 /*
@@ -2957,292 +2767,250 @@ usb_kill_anchored_urbs(struct usb_anchor *anchor)
  * have freed exactly what a parked endpoint waits for.  One entry, so the
  * pairing cannot be forgotten at a call site.
  */
-static int
-lkpi_usb_control_transfer(struct lkpi_usb_be_hubport *hport,
-    const struct lkpi_usb_setup_packet *setup, void *buffer)
+static int lkpi_usb_control_transfer(struct lkpi_usb_be_hubport *hport, const struct lkpi_usb_setup_packet *setup,
+                                     void *buffer)
 {
-	int ret;
+    int ret;
 
-	/* from here until the backend returns, the completion can only be
+    /* from here until the backend returns, the completion can only be
 	 * delivered by the controller's interrupt: keep the drain thread's
 	 * bounded wait armed so a lost one is recovered by polling */
-	lkpi_usb_sync_in_flight++;
-	ret = lkpi_usb_be_control_transfer(hport, setup, buffer);
-	lkpi_usb_sync_in_flight--;
-	lkpi_usb_retry_parked();
-	return ret;
+    lkpi_usb_sync_in_flight++;
+    ret = lkpi_usb_be_control_transfer(hport, setup, buffer);
+    lkpi_usb_sync_in_flight--;
+    lkpi_usb_retry_parked();
+    return ret;
 }
 
-int
-usb_control_msg(struct usb_device *dev, unsigned int pipe, u8 request,
-    u8 requesttype, u16 value, u16 index, void *data, u16 size, int timeout)
+int usb_control_msg(struct usb_device *dev, unsigned int pipe, u8 request, u8 requesttype, u16 value, u16 index,
+                    void *data, u16 size, int timeout)
 {
-	/* The controller DMAs into the data stage and reads the setup packet.
+    /* The controller DMAs into the data stage and reads the setup packet.
 	 * Both live in the non-cacheable window: a cacheable stage made the
 	 * CPU read whatever cache line the previous transfer left behind (the
 	 * 8821CU's efuse power block read back as 0xFF while its first block
 	 * was valid, 2026-11-14), which is a DMA-coherence bug, not a device
 	 * one.  The window is the same one the coherent pool and the adapter's
 	 * stage buffers use. */
-	static struct lkpi_usb_setup_packet setup
-	    __attribute__((aligned(64), section(".noncacheable")));
-	/* the widest control data stage the seam accepts; a larger request is
+    static struct lkpi_usb_setup_packet setup __attribute__((aligned(64), section(".noncacheable")));
+    /* the widest control data stage the seam accepts; a larger request is
 	 * refused with -ENOMEM rather than truncated */
-	static u8 stage[2048]
-	    __attribute__((aligned(64), section(".noncacheable")));
-	struct lkpi_usb_be_hubport *hport = lkpi_usb_hport(dev);
-	bool is_in = (requesttype & USB_DIR_IN) != 0;
-	int ret;
+    static u8 stage[2048] __attribute__((aligned(64), section(".noncacheable")));
+    struct lkpi_usb_be_hubport *hport = lkpi_usb_hport(dev);
+    bool is_in = (requesttype & USB_DIR_IN) != 0;
+    int ret;
 
-	(void)pipe;
-	(void)timeout;
-	if (hport == NULL)
-		return -ENODEV;
-	if (size != 0 && data == NULL)
-		return -EINVAL;
-	if (size > sizeof(stage)) {
-		lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: control transfer %u bytes exceeds "
-		    "staging\n", (unsigned int)size);
-		return -ENOMEM;
-	}
-	/* one setup line per transfer: serialized because concurrent
+    (void)pipe;
+    (void)timeout;
+    if (hport == NULL)
+        return -ENODEV;
+    if (size != 0 && data == NULL)
+        return -EINVAL;
+    if (size > sizeof(stage)) {
+        lkpi_printf(ULOG_ERROR_LEVEL,
+                    "usbkpi: control transfer %u bytes exceeds "
+                    "staging\n",
+                    (unsigned int)size);
+        return -ENOMEM;
+    }
+    /* one setup line per transfer: serialized because concurrent
 	 * callers would otherwise fill the shared packet while another
 	 * transfer is reading it */
-	lkpi_mutex_lock(&lkpi_usb_ctrl_mtx);
-	setup.bmRequestType = requesttype;
-	setup.bRequest = request;
-	setup.wValue = value;
-	setup.wIndex = index;
-	setup.wLength = size;
-	if (!is_in && size != 0)
-		memcpy(stage, data, size);
-	ret = lkpi_usb_control_transfer(hport, &setup,
-	    size != 0 ? stage : NULL);
-	if (ret == 0 && is_in && size != 0)
-		memcpy(data, stage, size);
-	if (size != 0)
-		lkpi_usb_ctrl_trace_add(value, index, size, is_in,
-		    ret == 0 ? data : NULL);
-	lkpi_mutex_unlock(&lkpi_usb_ctrl_mtx);
-	if (ret < 0)
-		return lkpi_usb_errno(ret);
-	/* Linux semantics: the transferred length on success (the seam
+    lkpi_mutex_lock(&lkpi_usb_ctrl_mtx);
+    setup.bmRequestType = requesttype;
+    setup.bRequest = request;
+    setup.wValue = value;
+    setup.wIndex = index;
+    setup.wLength = size;
+    if (!is_in && size != 0)
+        memcpy(stage, data, size);
+    ret = lkpi_usb_control_transfer(hport, &setup, size != 0 ? stage : NULL);
+    if (ret == 0 && is_in && size != 0)
+        memcpy(data, stage, size);
+    if (size != 0)
+        lkpi_usb_ctrl_trace_add(value, index, size, is_in, ret == 0 ? data : NULL);
+    lkpi_mutex_unlock(&lkpi_usb_ctrl_mtx);
+    if (ret < 0)
+        return lkpi_usb_errno(ret);
+    /* Linux semantics: the transferred length on success (the seam
 	 * reports a short data stage as an error, so a success here moved
 	 * everything the caller asked for) */
-	return (int)size;
+    return (int)size;
 }
 
-int
-usb_clear_halt(struct usb_device *dev, int pipe)
+int usb_clear_halt(struct usb_device *dev, int pipe)
 {
-	static struct lkpi_usb_setup_packet setup
-	    __attribute__((aligned(64)));
-	struct lkpi_usb_be_hubport *hport = lkpi_usb_hport(dev);
-	int ret;
+    static struct lkpi_usb_setup_packet setup __attribute__((aligned(64)));
+    struct lkpi_usb_be_hubport *hport = lkpi_usb_hport(dev);
+    int ret;
 
-	if (hport == NULL)
-		return -ENODEV;
-	setup.bmRequestType = USB_DIR_OUT | USB_TYPE_STANDARD |
-	    USB_RECIP_ENDPOINT;
-	setup.bRequest = 0x01;	/* CLEAR_FEATURE(ENDPOINT_HALT) */
-	setup.wValue = 0;
-	setup.wIndex = (u16)(usb_pipeendpoint(pipe) |
-	    (usb_pipein(pipe) ? 0x80 : 0));
-	setup.wLength = 0;
-	lkpi_mutex_lock(&lkpi_usb_ctrl_mtx);
-	ret = lkpi_usb_control_transfer(hport, &setup, NULL);
-	if (ret == 0) {
-		struct usb_host_endpoint *hep = lkpi_usb_find_hep(dev, pipe);
+    if (hport == NULL)
+        return -ENODEV;
+    setup.bmRequestType = USB_DIR_OUT | USB_TYPE_STANDARD | USB_RECIP_ENDPOINT;
+    setup.bRequest = 0x01; /* CLEAR_FEATURE(ENDPOINT_HALT) */
+    setup.wValue = 0;
+    setup.wIndex = (u16)(usb_pipeendpoint(pipe) | (usb_pipein(pipe) ? 0x80 : 0));
+    setup.wLength = 0;
+    lkpi_mutex_lock(&lkpi_usb_ctrl_mtx);
+    ret = lkpi_usb_control_transfer(hport, &setup, NULL);
+    if (ret == 0) {
+        struct usb_host_endpoint *hep = lkpi_usb_find_hep(dev, pipe);
 
-		/* USB 2.0 9.4.5: clearing halt resets this endpoint to DATA0.
+        /* USB 2.0 9.4.5: clearing halt resets this endpoint to DATA0.
 		 * Linux usb_clear_halt likewise calls usb_reset_endpoint. */
-		if (hep != NULL && hep->hcpriv != NULL)
-			((struct lkpi_usb_be_ep *)hep->hcpriv)->data_toggle = 0;
-	}
-	lkpi_mutex_unlock(&lkpi_usb_ctrl_mtx);
-	return ret == 0 ? 0 : lkpi_usb_errno(ret);
+        if (hep != NULL && hep->hcpriv != NULL)
+            ((struct lkpi_usb_be_ep *)hep->hcpriv)->data_toggle = 0;
+    }
+    lkpi_mutex_unlock(&lkpi_usb_ctrl_mtx);
+    return ret == 0 ? 0 : lkpi_usb_errno(ret);
 }
 
-int
-usb_reset_device(struct usb_device *dev)
+int usb_reset_device(struct usb_device *dev)
 {
-
-	/* no detach/reattach chain exists in this port yet: answer
+    /* no detach/reattach chain exists in this port yet: answer
 	 * honestly instead of a lying 0 - a driver that lands here
 	 * recovers by reconnect, and the console line records it */
-	(void)dev;
-	lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: usb_reset_device -EOPNOTSUPP (no reattach "
-	    "chain)\n");
-	return -EOPNOTSUPP;
+    (void)dev;
+    lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: usb_reset_device -EOPNOTSUPP (no reattach "
+                                 "chain)\n");
+    return -EOPNOTSUPP;
 }
 
-void
-usb_get_dev(struct usb_device *dev)
+void usb_get_dev(struct usb_device *dev)
 {
-
-	(void)dev;
+    (void)dev;
 }
 
-void
-usb_put_dev(struct usb_device *dev)
+void usb_put_dev(struct usb_device *dev)
 {
-
-	(void)dev;
+    (void)dev;
 }
 
 /* ------------------------------------------------------------------ */
 /* claim-time plumbing (used by the class hook)                        */
 /* ------------------------------------------------------------------ */
 
-void
-lkpi_usb_device_bind(struct usb_device *dev, struct usb_interface *intf,
-    void *hport)
+void lkpi_usb_device_bind(struct usb_device *dev, struct usb_interface *intf, void *hport)
 {
-
-	dev->_hport = hport;
-	dev->_intf = intf;
-	intf->udev = dev;
+    dev->_hport = hport;
+    dev->_intf = intf;
+    intf->udev = dev;
 }
 
-int
-lkpi_usb_probe_drivers(struct usb_interface *intf)
+int lkpi_usb_probe_drivers(struct usb_interface *intf)
 {
-	unsigned int i;
-	int probe_err = -ENODEV;
+    unsigned int i;
+    int probe_err = -ENODEV;
 
-	for (i = 0; i < lkpi_usb_driver_count; i++) {
-		struct usb_driver *drv = lkpi_usb_drivers[i];
-		const struct usb_device_id *id;
+    for (i = 0; i < lkpi_usb_driver_count; i++) {
+        struct usb_driver *drv = lkpi_usb_drivers[i];
+        const struct usb_device_id *id;
 
-		if (drv == NULL || drv->probe == NULL || drv->id_table == NULL)
-			continue;
-		for (id = drv->id_table;
-		    id->match_flags != 0 || id->idVendor != 0 ||
-		    id->idProduct != 0; id++) {
-			struct usb_device *udev = intf->udev;
-			struct usb_host_interface *alt = intf->cur_altsetting;
-			bool match = true;
-			int r;
+        if (drv == NULL || drv->probe == NULL || drv->id_table == NULL)
+            continue;
+        for (id = drv->id_table; id->match_flags != 0 || id->idVendor != 0 || id->idProduct != 0; id++) {
+            struct usb_device *udev = intf->udev;
+            struct usb_host_interface *alt = intf->cur_altsetting;
+            bool match = true;
+            int r;
 
-			if ((id->match_flags & USB_DEVICE_ID_MATCH_VENDOR) !=
-			    0 && id->idVendor != udev->_vendor)
-				match = false;
-			if ((id->match_flags & USB_DEVICE_ID_MATCH_PRODUCT) !=
-			    0 && id->idProduct != udev->_product)
-				match = false;
-			if ((id->match_flags &
-			    USB_DEVICE_ID_MATCH_INT_CLASS) != 0 &&
-			    id->bInterfaceClass != alt->desc.bInterfaceClass)
-				match = false;
-			if ((id->match_flags &
-			    USB_DEVICE_ID_MATCH_INT_SUBCLASS) != 0 &&
-			    id->bInterfaceSubClass !=
-			    alt->desc.bInterfaceSubClass)
-				match = false;
-			if ((id->match_flags &
-			    USB_DEVICE_ID_MATCH_INT_PROTOCOL) != 0 &&
-			    id->bInterfaceProtocol !=
-			    alt->desc.bInterfaceProtocol)
-				match = false;
-			if (!match)
-				continue;
-			r = drv->probe(intf, id);
-			if (r == 0) {
-				intf->claimed = true;
-				lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: '%s' claimed %04x:%04x\n",
-				    drv->name, udev->_vendor, udev->_product);
-				return 0;
-			}
-			/* a matched driver ran its probe and failed: report
+            if ((id->match_flags & USB_DEVICE_ID_MATCH_VENDOR) != 0 && id->idVendor != udev->_vendor)
+                match = false;
+            if ((id->match_flags & USB_DEVICE_ID_MATCH_PRODUCT) != 0 && id->idProduct != udev->_product)
+                match = false;
+            if ((id->match_flags & USB_DEVICE_ID_MATCH_INT_CLASS) != 0 &&
+                id->bInterfaceClass != alt->desc.bInterfaceClass)
+                match = false;
+            if ((id->match_flags & USB_DEVICE_ID_MATCH_INT_SUBCLASS) != 0 &&
+                id->bInterfaceSubClass != alt->desc.bInterfaceSubClass)
+                match = false;
+            if ((id->match_flags & USB_DEVICE_ID_MATCH_INT_PROTOCOL) != 0 &&
+                id->bInterfaceProtocol != alt->desc.bInterfaceProtocol)
+                match = false;
+            if (!match)
+                continue;
+            r = drv->probe(intf, id);
+            if (r == 0) {
+                intf->claimed = true;
+                lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: '%s' claimed %04x:%04x\n", drv->name, udev->_vendor,
+                            udev->_product);
+                return 0;
+            }
+            /* a matched driver ran its probe and failed: report
 			 * its errno, not the generic no-driver one */
-			probe_err = r;
-		}
-	}
-	return probe_err;
+            probe_err = r;
+        }
+    }
+    return probe_err;
 }
 
-void
-lkpi_usb_disconnect_drivers(struct usb_interface *intf)
+void lkpi_usb_disconnect_drivers(struct usb_interface *intf)
 {
-	unsigned int i;
+    unsigned int i;
 
-	if (!intf->claimed)
-		return;
-	for (i = 0; i < lkpi_usb_driver_count; i++) {
-		if (lkpi_usb_drivers[i] != NULL &&
-		    lkpi_usb_drivers[i]->disconnect != NULL) {
-			lkpi_usb_drivers[i]->disconnect(intf);
-			break;
-		}
-	}
-	intf->claimed = false;
+    if (!intf->claimed)
+        return;
+    for (i = 0; i < lkpi_usb_driver_count; i++) {
+        if (lkpi_usb_drivers[i] != NULL && lkpi_usb_drivers[i]->disconnect != NULL) {
+            lkpi_usb_drivers[i]->disconnect(intf);
+            break;
+        }
+    }
+    intf->claimed = false;
 }
 
 /* ------------------------------------------------------------------ */
 /* startup                                                             */
 /* ------------------------------------------------------------------ */
 
-void
-lkpi_usb_trace_set(bool on)
+void lkpi_usb_trace_set(bool on)
 {
-
-	lkpi_usb_trace = on;
-	lkpi_usb_trace_n = 0;
-	lkpi_printf(ULOG_DEBUG_LEVEL, "usb: trace %s\n", on ? "on" : "off");
+    lkpi_usb_trace = on;
+    lkpi_usb_trace_n = 0;
+    lkpi_printf(ULOG_DEBUG_LEVEL, "usb: trace %s\n", on ? "on" : "off");
 }
 
 /* ------------------------------------------------------------------ */
 /* the backend seam: registration and the three dispatchers            */
 /* ------------------------------------------------------------------ */
 
-void
-lkpi_usb_be_register(const struct lkpi_usb_be_ops *ops, void *ctx)
+void lkpi_usb_be_register(const struct lkpi_usb_be_ops *ops, void *ctx)
 {
-
-	lkpi_usb_be_ops = ops;
-	lkpi_usb_be_ctx = ctx;
+    lkpi_usb_be_ops = ops;
+    lkpi_usb_be_ctx = ctx;
 }
 
-int
-lkpi_usb_be_submit_urb(struct lkpi_usb_be_urb *urb)
+int lkpi_usb_be_submit_urb(struct lkpi_usb_be_urb *urb)
 {
-
-	if (lkpi_usb_be_ops == NULL || lkpi_usb_be_ops->submit_urb == NULL)
-		return -LKPI_USB_BE_ERR_NODEV;
-	return lkpi_usb_be_ops->submit_urb(lkpi_usb_be_ctx, urb);
+    if (lkpi_usb_be_ops == NULL || lkpi_usb_be_ops->submit_urb == NULL)
+        return -LKPI_USB_BE_ERR_NODEV;
+    return lkpi_usb_be_ops->submit_urb(lkpi_usb_be_ctx, urb);
 }
 
-int
-lkpi_usb_be_kill_urb(struct lkpi_usb_be_urb *urb)
+int lkpi_usb_be_kill_urb(struct lkpi_usb_be_urb *urb)
 {
-
-	if (lkpi_usb_be_ops == NULL || lkpi_usb_be_ops->kill_urb == NULL)
-		return -LKPI_USB_BE_ERR_NODEV;
-	return lkpi_usb_be_ops->kill_urb(lkpi_usb_be_ctx, urb);
+    if (lkpi_usb_be_ops == NULL || lkpi_usb_be_ops->kill_urb == NULL)
+        return -LKPI_USB_BE_ERR_NODEV;
+    return lkpi_usb_be_ops->kill_urb(lkpi_usb_be_ctx, urb);
 }
 
-int
-lkpi_usb_be_control_transfer(struct lkpi_usb_be_hubport *port,
-    const struct lkpi_usb_setup_packet *setup, void *buffer)
+int lkpi_usb_be_control_transfer(struct lkpi_usb_be_hubport *port, const struct lkpi_usb_setup_packet *setup,
+                                 void *buffer)
 {
-
-	if (lkpi_usb_be_ops == NULL ||
-	    lkpi_usb_be_ops->control_transfer == NULL)
-		return -LKPI_USB_BE_ERR_NODEV;
-	return lkpi_usb_be_ops->control_transfer(lkpi_usb_be_ctx, port, setup,
-	    buffer);
+    if (lkpi_usb_be_ops == NULL || lkpi_usb_be_ops->control_transfer == NULL)
+        return -LKPI_USB_BE_ERR_NODEV;
+    return lkpi_usb_be_ops->control_transfer(lkpi_usb_be_ctx, port, setup, buffer);
 }
 
-void
-lkpi_usb_start(void)
+void lkpi_usb_start(void)
 {
-	lkpi_os_thread_attr_t attr = { 0 };
+    lkpi_os_thread_attr_t attr = { 0 };
 
-	if (lkpi_usb_done_ready)
-		return;
-	lkpi_mutex_init(&lkpi_usb_ctrl_mtx);
-	lkpi_usb_done_sem = lkpi_os_sem_new(1u, 0u, NULL);
-	/* the drain thread runs the driver completion callbacks; its
+    if (lkpi_usb_done_ready)
+        return;
+    lkpi_mutex_init(&lkpi_usb_ctrl_mtx);
+    lkpi_usb_done_sem = lkpi_os_sem_new(1u, 0u, NULL);
+    /* the drain thread runs the driver completion callbacks; its
 	 * priority sits below the submitter's so a driver callback cannot
 	 * starve the context that queued the work.
 	 *
@@ -3251,20 +3019,18 @@ lkpi_usb_start(void)
 	 * completion -> net80211 input -> event deep copy -> debug line), 379
 	 * bytes short. 32 KiB is that measurement doubled, which also covers
 	 * the tx-completion and resubmit chains that share this thread. */
-	attr.name = "lkpi_usb_drain";
-	attr.stack_size = 32768u;
-	attr.priority = (lkpi_os_priority_t)(lkpi_usb_drain_band * 8u);
-	lkpi_usb_drain_thread = lkpi_os_thread_new(lkpi_usb_drain_thread_entry, NULL,
-	    &attr);
-	if (lkpi_usb_drain_thread == NULL) {
-		lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: cannot start the drain thread\n");
-		return;
-	}
-	lkpi_usb_done_ready = true;
-	lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: %u usb driver(s) registered\n",
-	    lkpi_usb_driver_count);
-	/* size anchors for the heap-trail arguments: read from the built
+    attr.name = "lkpi_usb_drain";
+    attr.stack_size = 32768u;
+    attr.priority = (lkpi_os_priority_t)(lkpi_usb_drain_band * 8u);
+    lkpi_usb_drain_thread = lkpi_os_thread_new(lkpi_usb_drain_thread_entry, NULL, &attr);
+    if (lkpi_usb_drain_thread == NULL) {
+        lkpi_printf(ULOG_ERROR_LEVEL, "usbkpi: cannot start the drain thread\n");
+        return;
+    }
+    lkpi_usb_done_ready = true;
+    lkpi_printf(ULOG_INFO_LEVEL, "usbkpi: %u usb driver(s) registered\n", lkpi_usb_driver_count);
+    /* size anchors for the heap-trail arguments: read from the built
 	 * image, never derived from another header by hand */
-	lkpi_printf(ULOG_DEBUG_LEVEL, "usbkpi: sizes sk_buff=%u urb=%u\n",
-	    (unsigned)sizeof(struct sk_buff), (unsigned)sizeof(struct urb));
+    lkpi_printf(ULOG_DEBUG_LEVEL, "usbkpi: sizes sk_buff=%u urb=%u\n", (unsigned)sizeof(struct sk_buff),
+                (unsigned)sizeof(struct urb));
 }

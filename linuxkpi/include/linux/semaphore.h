@@ -31,20 +31,19 @@ struct semaphore_waiter;
  * is `raw_spinlock_t` there; the project's spinlock type is the same critical section
  * (see the locking section of the contract header). */
 struct semaphore {
-	spinlock_t		lock;
-	unsigned int		count;
-	struct semaphore_waiter	*first_waiter;
+    spinlock_t lock;
+    unsigned int count;
+    struct semaphore_waiter *first_waiter;
 };
 
 /* [LNX] include/linux/semaphore.h:43-48: sema_init() is a static inline there that
  * stamps the initial count into the object. The names and the count are the whole
  * state a take/release pair will use, so this body is real rather than inert. */
-static __always_inline __unused void
-sema_init(struct semaphore *sem, int val)
+static __always_inline __unused void sema_init(struct semaphore *sem, int val)
 {
-	sem->count = (unsigned int)val;
-	sem->first_waiter = NULL;
-	spin_lock_init(&sem->lock);
+    sem->count = (unsigned int)val;
+    sem->first_waiter = NULL;
+    spin_lock_init(&sem->lock);
 }
 
 /* [LNX] include/linux/semaphore.h:56-61, with the interface's exact signatures. No

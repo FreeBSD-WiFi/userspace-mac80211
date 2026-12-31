@@ -22,22 +22,22 @@
  * are the interface's own bodies. */
 static __always_inline u64 ether_addr_to_u64(const u8 *addr)
 {
-	u64 u = 0;
-	int i;
+    u64 u = 0;
+    int i;
 
-	for (i = 0; i < ETH_ALEN; i++)
-		u = u << 8 | addr[i];
-	return u;
+    for (i = 0; i < ETH_ALEN; i++)
+        u = u << 8 | addr[i];
+    return u;
 }
 
 static __always_inline void u64_to_ether_addr(u64 u, u8 *addr)
 {
-	int i;
+    int i;
 
-	for (i = ETH_ALEN - 1; i >= 0; i--) {
-		addr[i] = u & 0xff;
-		u >>= 8;
-	}
+    for (i = ETH_ALEN - 1; i >= 0; i--) {
+        addr[i] = u & 0xff;
+        u >>= 8;
+    }
 }
 #include <linux/if_ether.h>
 #include <linux/netdevice.h>
@@ -59,38 +59,38 @@ __be16 eth_type_trans(struct sk_buff *skb, struct net_device *dev);
 
 static inline bool is_zero_ether_addr(const u8 *addr)
 {
-	return !(addr[0] | addr[1] | addr[2] | addr[3] | addr[4] | addr[5]);
+    return !(addr[0] | addr[1] | addr[2] | addr[3] | addr[4] | addr[5]);
 }
 
 static inline bool is_multicast_ether_addr(const u8 *addr)
 {
-	return 0x01 & addr[0];
+    return 0x01 & addr[0];
 }
 
 static inline bool is_unicast_ether_addr(const u8 *addr)
 {
-	return !is_multicast_ether_addr(addr);
+    return !is_multicast_ether_addr(addr);
 }
 
 static inline bool is_broadcast_ether_addr(const u8 *addr)
 {
-	return (addr[0] & addr[1] & addr[2] & addr[3] & addr[4] & addr[5]) == 0xff;
+    return (addr[0] & addr[1] & addr[2] & addr[3] & addr[4] & addr[5]) == 0xff;
 }
 
 static inline bool is_valid_ether_addr(const u8 *addr)
 {
-	return !is_multicast_ether_addr(addr) && !is_zero_ether_addr(addr);
+    return !is_multicast_ether_addr(addr) && !is_zero_ether_addr(addr);
 }
 
 static inline bool ether_addr_equal(const u8 *addr1, const u8 *addr2)
 {
-	int i;
+    int i;
 
-	for (i = 0; i < ETH_ALEN; i++) {
-		if (addr1[i] != addr2[i])
-			return false;
-	}
-	return true;
+    for (i = 0; i < ETH_ALEN; i++) {
+        if (addr1[i] != addr2[i])
+            return false;
+    }
+    return true;
 }
 
 /* [LNX] include/linux/etherdevice.h:406-413: the comparison for addresses that may
@@ -101,40 +101,40 @@ static inline bool ether_addr_equal(const u8 *addr1, const u8 *addr2)
  * compare. */
 static inline bool ether_addr_equal_unaligned(const u8 *addr1, const u8 *addr2)
 {
-	return memcmp(addr1, addr2, ETH_ALEN) == 0;
+    return memcmp(addr1, addr2, ETH_ALEN) == 0;
 }
 
 static inline void ether_addr_copy(u8 *dst, const u8 *src)
 {
-	int i;
+    int i;
 
-	for (i = 0; i < ETH_ALEN; i++)
-		dst[i] = src[i];
+    for (i = 0; i < ETH_ALEN; i++)
+        dst[i] = src[i];
 }
 
 static inline void eth_zero_addr(u8 *addr)
 {
-	int i;
+    int i;
 
-	for (i = 0; i < ETH_ALEN; i++)
-		addr[i] = 0x00;
+    for (i = 0; i < ETH_ALEN; i++)
+        addr[i] = 0x00;
 }
 
 /* [LNX] include/linux/etherdevice.h:237: a random unicast address with the
  * locally-administered bit set, the form the 8821CU driver seeds a MAC with. */
 static inline void eth_random_addr(u8 *addr)
 {
-	get_random_bytes(addr, ETH_ALEN);
-	addr[0] &= 0xfe;	/* clear multicast bit */
-	addr[0] |= 0x02;	/* set local assignment bit (IEEE802) */
+    get_random_bytes(addr, ETH_ALEN);
+    addr[0] &= 0xfe; /* clear multicast bit */
+    addr[0] |= 0x02; /* set local assignment bit (IEEE802) */
 }
 
 static inline void eth_broadcast_addr(u8 *addr)
 {
-	int i;
+    int i;
 
-	for (i = 0; i < ETH_ALEN; i++)
-		addr[i] = 0xff;
+    for (i = 0; i < ETH_ALEN; i++)
+        addr[i] = 0xff;
 }
 
 /* [LNX] include/linux/etherdevice.h:324-327: the address setter a driver's MAC-change
@@ -143,20 +143,19 @@ static inline void eth_broadcast_addr(u8 *addr)
  * dev_addr_mod() (include/linux/netdevice.h). */
 static inline void eth_hw_addr_set(struct net_device *dev, const u8 *addr)
 {
-	dev_addr_mod(dev, 0, addr, ETH_ALEN);
+    dev_addr_mod(dev, 0, addr, ETH_ALEN);
 }
-
 
 /* [LNX] include/linux/etherdevice.h:213-230: an Ethertype/length field at or
  * below ETH_P_802_3_MAX is a length (802.3), not an Ethertype.  htons() is the
  * contract header's byte-order helper. */
-#define	ETH_P_802_3_MAX	1536
+#define ETH_P_802_3_MAX 1536
 static inline bool eth_proto_is_802_3(__be16 proto)
 {
 #ifndef __BIG_ENDIAN
-	proto &= htons(0xFF00);
+    proto &= htons(0xFF00);
 #endif
-	return proto <= htons(ETH_P_802_3_MAX);
+    return proto <= htons(ETH_P_802_3_MAX);
 }
 
 #endif /* _LINUXKPI_LINUX_ETHERDEVICE_H_ */

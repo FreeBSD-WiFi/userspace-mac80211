@@ -25,13 +25,12 @@
 /* [LNX] include/linux/kobject.h:22 (the action the compiled set names, at its
  * computed position). */
 enum kobject_action {
-	KOBJ_ADD	= 0,
-	KOBJ_REMOVE	= 1,
-	KOBJ_CHANGE	= 2,
+    KOBJ_ADD = 0,
+    KOBJ_REMOVE = 1,
+    KOBJ_CHANGE = 2,
 };
 
 /* [LNX] include/linux/kobject.h: the uevent emitter. */
-int kobject_uevent_env(struct kobject *kobj, enum kobject_action action,
-		       char *envp[]);
+int kobject_uevent_env(struct kobject *kobj, enum kobject_action action, char *envp[]);
 
 #endif /* _LINUXKPI_LINUX_KOBJECT_H_ */

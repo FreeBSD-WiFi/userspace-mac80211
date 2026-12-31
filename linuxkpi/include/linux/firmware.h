@@ -23,11 +23,11 @@
 struct module;
 
 struct firmware {
-	size_t		size;
-	const u8	*data;
+    size_t size;
+    const u8 *data;
 
-	/* Private field of the loader; drivers must not touch it. */
-	void		*priv;
+    /* Private field of the loader; drivers must not touch it. */
+    void *priv;
 };
 
 /*
@@ -35,8 +35,7 @@ struct firmware {
  * borrowed description on success; on failure a negative errno and no allocation.
  * The blob itself is owned by the registry and is not copied.
  */
-int request_firmware(const struct firmware **firmware_p, const char *name,
-		     struct device *device);
+int request_firmware(const struct firmware **firmware_p, const char *name, struct device *device);
 
 /*
  * The asynchronous spelling of the same lookup. The interface's contract is that the
@@ -45,9 +44,8 @@ int request_firmware(const struct firmware **firmware_p, const char *name,
  * continuation. [LNX] include/linux/firmware.h:109. The declaration is what the 8821CU
  * probe path names; its body arrives with the firmware-registry work.
  */
-int request_firmware_nowait(struct module *module, bool uevent, const char *name,
-			    struct device *device, gfp_t gfp, void *context,
-			    void (*cont)(const struct firmware *fw, void *context));
+int request_firmware_nowait(struct module *module, bool uevent, const char *name, struct device *device, gfp_t gfp,
+                            void *context, void (*cont)(const struct firmware *fw, void *context));
 
 /* Release a description obtained from request_firmware(). */
 void release_firmware(const struct firmware *firmware);

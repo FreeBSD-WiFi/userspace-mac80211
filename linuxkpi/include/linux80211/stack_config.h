@@ -28,10 +28,10 @@
  * their own face header because the inventory measures the whole tree, not
  */
 #if CONFIG_LIBLINUX80211_CFG80211 || CONFIG_LIBLINUX80211_S0
-#define CONFIG_CFG80211				1
+#define CONFIG_CFG80211 1
 #endif
 #if CONFIG_LIBLINUX80211_MAC80211 || CONFIG_LIBLINUX80211_S0
-#define CONFIG_MAC80211				1
+#define CONFIG_MAC80211 1
 #endif
 
 /*
@@ -41,11 +41,11 @@
  * redefinition of rc80211_minstrel_init).
  */
 #if CONFIG_LIBLINUX80211_MAC80211 || CONFIG_LIBLINUX80211_S0
-#define CONFIG_MAC80211_RC_MINSTREL		1
-#define CONFIG_MAC80211_RC_DEFAULT		"minstrel_ht"
+#define CONFIG_MAC80211_RC_MINSTREL       1
+#define CONFIG_MAC80211_RC_DEFAULT        "minstrel_ht"
 
 /* the STA hash bound sta_info.c's rhashtable initialiser reads */
-#define CONFIG_MAC80211_STA_HASH_MAX_SIZE	512
+#define CONFIG_MAC80211_STA_HASH_MAX_SIZE 512
 #endif
 
 #endif /* _LINUX80211_STACK_CONFIG_H_ */

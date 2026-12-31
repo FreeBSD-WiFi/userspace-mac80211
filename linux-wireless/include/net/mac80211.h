@@ -152,11 +152,11 @@ struct device;
  * @IEEE80211_MAX_QUEUE_MAP: bitmap with maximum queues set
  */
 enum ieee80211_max_queues {
-	IEEE80211_MAX_QUEUES =		16,
-	IEEE80211_MAX_QUEUE_MAP =	BIT(IEEE80211_MAX_QUEUES) - 1,
+    IEEE80211_MAX_QUEUES = 16,
+    IEEE80211_MAX_QUEUE_MAP = BIT(IEEE80211_MAX_QUEUES) - 1,
 };
 
-#define IEEE80211_INVAL_HW_QUEUE	0xff
+#define IEEE80211_INVAL_HW_QUEUE 0xff
 
 /**
  * enum ieee80211_ac_numbers - AC numbers as used in mac80211
@@ -166,10 +166,10 @@ enum ieee80211_max_queues {
  * @IEEE80211_AC_BK: background
  */
 enum ieee80211_ac_numbers {
-	IEEE80211_AC_VO		= 0,
-	IEEE80211_AC_VI		= 1,
-	IEEE80211_AC_BE		= 2,
-	IEEE80211_AC_BK		= 3,
+    IEEE80211_AC_VO = 0,
+    IEEE80211_AC_VI = 1,
+    IEEE80211_AC_BE = 2,
+    IEEE80211_AC_BK = 3,
 };
 
 /**
@@ -189,21 +189,21 @@ enum ieee80211_ac_numbers {
  * @mu_edca_param_rec: MU EDCA Parameter Record for HE
  */
 struct ieee80211_tx_queue_params {
-	u16 txop;
-	u16 cw_min;
-	u16 cw_max;
-	u8 aifs;
-	bool acm;
-	bool uapsd;
-	bool mu_edca;
-	struct ieee80211_he_mu_edca_param_ac_rec mu_edca_param_rec;
+    u16 txop;
+    u16 cw_min;
+    u16 cw_max;
+    u8 aifs;
+    bool acm;
+    bool uapsd;
+    bool mu_edca;
+    struct ieee80211_he_mu_edca_param_ac_rec mu_edca_param_rec;
 };
 
 struct ieee80211_low_level_stats {
-	unsigned int dot11ACKFailureCount;
-	unsigned int dot11RTSFailureCount;
-	unsigned int dot11FCSErrorCount;
-	unsigned int dot11RTSSuccessCount;
+    unsigned int dot11ACKFailureCount;
+    unsigned int dot11RTSFailureCount;
+    unsigned int dot11FCSErrorCount;
+    unsigned int dot11RTSSuccessCount;
 };
 
 /**
@@ -222,15 +222,15 @@ struct ieee80211_low_level_stats {
  * @IEEE80211_CHANCTX_CHANGE_NPCA_PUNCT: NPCA puncturing changed
  */
 enum ieee80211_chanctx_change {
-	IEEE80211_CHANCTX_CHANGE_WIDTH		= BIT(0),
-	IEEE80211_CHANCTX_CHANGE_RX_CHAINS	= BIT(1),
-	IEEE80211_CHANCTX_CHANGE_RADAR		= BIT(2),
-	IEEE80211_CHANCTX_CHANGE_CHANNEL	= BIT(3),
-	IEEE80211_CHANCTX_CHANGE_MIN_DEF	= BIT(4),
-	IEEE80211_CHANCTX_CHANGE_AP		= BIT(5),
-	IEEE80211_CHANCTX_CHANGE_PUNCTURING	= BIT(6),
-	IEEE80211_CHANCTX_CHANGE_NPCA		= BIT(7),
-	IEEE80211_CHANCTX_CHANGE_NPCA_PUNCT	= BIT(8),
+    IEEE80211_CHANCTX_CHANGE_WIDTH = BIT(0),
+    IEEE80211_CHANCTX_CHANGE_RX_CHAINS = BIT(1),
+    IEEE80211_CHANCTX_CHANGE_RADAR = BIT(2),
+    IEEE80211_CHANCTX_CHANGE_CHANNEL = BIT(3),
+    IEEE80211_CHANCTX_CHANGE_MIN_DEF = BIT(4),
+    IEEE80211_CHANCTX_CHANGE_AP = BIT(5),
+    IEEE80211_CHANCTX_CHANGE_PUNCTURING = BIT(6),
+    IEEE80211_CHANCTX_CHANGE_NPCA = BIT(7),
+    IEEE80211_CHANCTX_CHANGE_NPCA_PUNCT = BIT(8),
 };
 
 /**
@@ -242,9 +242,9 @@ enum ieee80211_chanctx_change {
  *	remain, this is used by AP interfaces
  */
 struct ieee80211_chan_req {
-	struct cfg80211_chan_def oper;
-	struct cfg80211_chan_def ap;
-	bool require_npca;
+    struct cfg80211_chan_def oper;
+    struct cfg80211_chan_def ap;
+    bool require_npca;
 };
 
 /**
@@ -268,16 +268,16 @@ struct ieee80211_chan_req {
  *	sizeof(void *), size is determined in hw information.
  */
 struct ieee80211_chanctx_conf {
-	struct cfg80211_chan_def def;
-	struct cfg80211_chan_def min_def;
-	struct cfg80211_chan_def ap;
+    struct cfg80211_chan_def def;
+    struct cfg80211_chan_def min_def;
+    struct cfg80211_chan_def ap;
 
-	int radio_idx;
-	u8 rx_chains_static, rx_chains_dynamic;
+    int radio_idx;
+    u8 rx_chains_static, rx_chains_dynamic;
 
-	bool radar_enabled;
+    bool radar_enabled;
 
-	u8 drv_priv[] __aligned(sizeof(void *));
+    u8 drv_priv[] __aligned(sizeof(void *));
 };
 
 /**
@@ -295,8 +295,8 @@ struct ieee80211_chanctx_conf {
  *      for changes/removal.)
  */
 enum ieee80211_chanctx_switch_mode {
-	CHANCTX_SWMODE_REASSIGN_VIF,
-	CHANCTX_SWMODE_SWAP_CONTEXTS,
+    CHANCTX_SWMODE_REASSIGN_VIF,
+    CHANCTX_SWMODE_SWAP_CONTEXTS,
 };
 
 /**
@@ -313,10 +313,10 @@ enum ieee80211_chanctx_switch_mode {
  * @new_ctx: the new context to which the vif must be assigned
  */
 struct ieee80211_vif_chanctx_switch {
-	struct ieee80211_vif *vif;
-	struct ieee80211_bss_conf *link_conf;
-	struct ieee80211_chanctx_conf *old_ctx;
-	struct ieee80211_chanctx_conf *new_ctx;
+    struct ieee80211_vif *vif;
+    struct ieee80211_bss_conf *link_conf;
+    struct ieee80211_chanctx_conf *old_ctx;
+    struct ieee80211_chanctx_conf *new_ctx;
 };
 
 /**
@@ -376,45 +376,45 @@ struct ieee80211_vif_chanctx_switch {
  * @BSS_CHANGED_NPCA: NPCA parameters changed
  */
 enum ieee80211_bss_change {
-	BSS_CHANGED_ASSOC		= 1<<0,
-	BSS_CHANGED_ERP_CTS_PROT	= 1<<1,
-	BSS_CHANGED_ERP_PREAMBLE	= 1<<2,
-	BSS_CHANGED_ERP_SLOT		= 1<<3,
-	BSS_CHANGED_HT			= 1<<4,
-	BSS_CHANGED_BASIC_RATES		= 1<<5,
-	BSS_CHANGED_BEACON_INT		= 1<<6,
-	BSS_CHANGED_BSSID		= 1<<7,
-	BSS_CHANGED_BEACON		= 1<<8,
-	BSS_CHANGED_BEACON_ENABLED	= 1<<9,
-	BSS_CHANGED_CQM			= 1<<10,
-	BSS_CHANGED_IBSS		= 1<<11,
-	BSS_CHANGED_ARP_FILTER		= 1<<12,
-	BSS_CHANGED_QOS			= 1<<13,
-	BSS_CHANGED_IDLE		= 1<<14,
-	BSS_CHANGED_SSID		= 1<<15,
-	BSS_CHANGED_AP_PROBE_RESP	= 1<<16,
-	BSS_CHANGED_PS			= 1<<17,
-	BSS_CHANGED_TXPOWER		= 1<<18,
-	BSS_CHANGED_P2P_PS		= 1<<19,
-	BSS_CHANGED_BEACON_INFO		= 1<<20,
-	BSS_CHANGED_BANDWIDTH		= 1<<21,
-	BSS_CHANGED_OCB                 = 1<<22,
-	BSS_CHANGED_MU_GROUPS		= 1<<23,
-	BSS_CHANGED_KEEP_ALIVE		= 1<<24,
-	BSS_CHANGED_MCAST_RATE		= 1<<25,
-	BSS_CHANGED_FTM_RESPONDER	= 1<<26,
-	BSS_CHANGED_TWT			= 1<<27,
-	BSS_CHANGED_HE_OBSS_PD		= 1<<28,
-	BSS_CHANGED_HE_BSS_COLOR	= 1<<29,
-	BSS_CHANGED_FILS_DISCOVERY      = 1<<30,
-	BSS_CHANGED_UNSOL_BCAST_PROBE_RESP = BIT_ULL(31),
-	BSS_CHANGED_MLD_VALID_LINKS	= BIT_ULL(33),
-	BSS_CHANGED_MLD_TTLM		= BIT_ULL(34),
-	BSS_CHANGED_TPE			= BIT_ULL(35),
-	BSS_CHANGED_NAN_LOCAL_SCHED	= BIT_ULL(36),
-	BSS_CHANGED_NPCA		= BIT_ULL(37),
+    BSS_CHANGED_ASSOC = 1 << 0,
+    BSS_CHANGED_ERP_CTS_PROT = 1 << 1,
+    BSS_CHANGED_ERP_PREAMBLE = 1 << 2,
+    BSS_CHANGED_ERP_SLOT = 1 << 3,
+    BSS_CHANGED_HT = 1 << 4,
+    BSS_CHANGED_BASIC_RATES = 1 << 5,
+    BSS_CHANGED_BEACON_INT = 1 << 6,
+    BSS_CHANGED_BSSID = 1 << 7,
+    BSS_CHANGED_BEACON = 1 << 8,
+    BSS_CHANGED_BEACON_ENABLED = 1 << 9,
+    BSS_CHANGED_CQM = 1 << 10,
+    BSS_CHANGED_IBSS = 1 << 11,
+    BSS_CHANGED_ARP_FILTER = 1 << 12,
+    BSS_CHANGED_QOS = 1 << 13,
+    BSS_CHANGED_IDLE = 1 << 14,
+    BSS_CHANGED_SSID = 1 << 15,
+    BSS_CHANGED_AP_PROBE_RESP = 1 << 16,
+    BSS_CHANGED_PS = 1 << 17,
+    BSS_CHANGED_TXPOWER = 1 << 18,
+    BSS_CHANGED_P2P_PS = 1 << 19,
+    BSS_CHANGED_BEACON_INFO = 1 << 20,
+    BSS_CHANGED_BANDWIDTH = 1 << 21,
+    BSS_CHANGED_OCB = 1 << 22,
+    BSS_CHANGED_MU_GROUPS = 1 << 23,
+    BSS_CHANGED_KEEP_ALIVE = 1 << 24,
+    BSS_CHANGED_MCAST_RATE = 1 << 25,
+    BSS_CHANGED_FTM_RESPONDER = 1 << 26,
+    BSS_CHANGED_TWT = 1 << 27,
+    BSS_CHANGED_HE_OBSS_PD = 1 << 28,
+    BSS_CHANGED_HE_BSS_COLOR = 1 << 29,
+    BSS_CHANGED_FILS_DISCOVERY = 1 << 30,
+    BSS_CHANGED_UNSOL_BCAST_PROBE_RESP = BIT_ULL(31),
+    BSS_CHANGED_MLD_VALID_LINKS = BIT_ULL(33),
+    BSS_CHANGED_MLD_TTLM = BIT_ULL(34),
+    BSS_CHANGED_TPE = BIT_ULL(35),
+    BSS_CHANGED_NAN_LOCAL_SCHED = BIT_ULL(36),
+    BSS_CHANGED_NPCA = BIT_ULL(37),
 
-	/* when adding here, make sure to change ieee80211_reconfig */
+    /* when adding here, make sure to change ieee80211_reconfig */
 };
 
 /*
@@ -434,10 +434,10 @@ enum ieee80211_bss_change {
  *	once each time the timeout triggers.
  */
 enum ieee80211_event_type {
-	RSSI_EVENT,
-	MLME_EVENT,
-	BAR_RX_EVENT,
-	BA_FRAME_TIMEOUT,
+    RSSI_EVENT,
+    MLME_EVENT,
+    BAR_RX_EVENT,
+    BA_FRAME_TIMEOUT,
 };
 
 /**
@@ -446,8 +446,8 @@ enum ieee80211_event_type {
  * @RSSI_EVENT_LOW: AP's rssi went above the threshold set by the driver.
  */
 enum ieee80211_rssi_event_data {
-	RSSI_EVENT_HIGH,
-	RSSI_EVENT_LOW,
+    RSSI_EVENT_HIGH,
+    RSSI_EVENT_LOW,
 };
 
 /**
@@ -455,7 +455,7 @@ enum ieee80211_rssi_event_data {
  * @data: See &enum ieee80211_rssi_event_data
  */
 struct ieee80211_rssi_event {
-	enum ieee80211_rssi_event_data data;
+    enum ieee80211_rssi_event_data data;
 };
 
 /**
@@ -466,10 +466,10 @@ struct ieee80211_rssi_event {
  * @DEAUTH_TX_EVENT: deauth sent.
  */
 enum ieee80211_mlme_event_data {
-	AUTH_EVENT,
-	ASSOC_EVENT,
-	DEAUTH_RX_EVENT,
-	DEAUTH_TX_EVENT,
+    AUTH_EVENT,
+    ASSOC_EVENT,
+    DEAUTH_RX_EVENT,
+    DEAUTH_TX_EVENT,
 };
 
 /**
@@ -479,9 +479,9 @@ enum ieee80211_mlme_event_data {
  * @MLME_TIMEOUT: the MLME operation timed out.
  */
 enum ieee80211_mlme_event_status {
-	MLME_SUCCESS,
-	MLME_DENIED,
-	MLME_TIMEOUT,
+    MLME_SUCCESS,
+    MLME_DENIED,
+    MLME_TIMEOUT,
 };
 
 /**
@@ -491,9 +491,9 @@ enum ieee80211_mlme_event_status {
  * @reason: the reason code if applicable
  */
 struct ieee80211_mlme_event {
-	enum ieee80211_mlme_event_data data;
-	enum ieee80211_mlme_event_status status;
-	u16 reason;
+    enum ieee80211_mlme_event_data data;
+    enum ieee80211_mlme_event_status status;
+    u16 reason;
 };
 
 /**
@@ -503,9 +503,9 @@ struct ieee80211_mlme_event {
  * @ssn: the starting sequence number (for %BAR_RX_EVENT)
  */
 struct ieee80211_ba_event {
-	struct ieee80211_sta *sta;
-	u16 tid;
-	u16 ssn;
+    struct ieee80211_sta *sta;
+    u16 tid;
+    u16 ssn;
 };
 
 /**
@@ -517,12 +517,12 @@ struct ieee80211_ba_event {
  * @u:union holding the fields above
  */
 struct ieee80211_event {
-	enum ieee80211_event_type type;
-	union {
-		struct ieee80211_rssi_event rssi;
-		struct ieee80211_mlme_event mlme;
-		struct ieee80211_ba_event ba;
-	} u;
+    enum ieee80211_event_type type;
+    union {
+        struct ieee80211_rssi_event rssi;
+        struct ieee80211_mlme_event mlme;
+        struct ieee80211_ba_event ba;
+    } u;
 };
 
 /**
@@ -534,8 +534,8 @@ struct ieee80211_event {
  * @position: 2 bits per group id indicating the position in the group
  */
 struct ieee80211_mu_group_data {
-	u8 membership[WLAN_MEMBERSHIP_LEN];
-	u8 position[WLAN_USER_POSITION_LEN];
+    u8 membership[WLAN_MEMBERSHIP_LEN];
+    u8 position[WLAN_USER_POSITION_LEN];
 };
 
 /**
@@ -547,10 +547,10 @@ struct ieee80211_mu_group_data {
  * @civicloc_len: Civic data length
  */
 struct ieee80211_ftm_responder_params {
-	const u8 *lci;
-	const u8 *civicloc;
-	size_t lci_len;
-	size_t civicloc_len;
+    const u8 *lci;
+    const u8 *civicloc;
+    size_t lci_len;
+    size_t civicloc_len;
 };
 
 /**
@@ -561,22 +561,22 @@ struct ieee80211_ftm_responder_params {
  * @max_interval: Maximum packet interval in TUs (0 - 10000)
  */
 struct ieee80211_fils_discovery {
-	u32 min_interval;
-	u32 max_interval;
+    u32 min_interval;
+    u32 max_interval;
 };
 
-#define IEEE80211_TPE_EIRP_ENTRIES_320MHZ	5
+#define IEEE80211_TPE_EIRP_ENTRIES_320MHZ 5
 struct ieee80211_parsed_tpe_eirp {
-	bool valid;
-	s8 power[IEEE80211_TPE_EIRP_ENTRIES_320MHZ];
-	u8 count;
+    bool valid;
+    s8 power[IEEE80211_TPE_EIRP_ENTRIES_320MHZ];
+    u8 count;
 };
 
-#define IEEE80211_TPE_PSD_ENTRIES_320MHZ	16
+#define IEEE80211_TPE_PSD_ENTRIES_320MHZ 16
 struct ieee80211_parsed_tpe_psd {
-	bool valid;
-	s8 power[IEEE80211_TPE_PSD_ENTRIES_320MHZ];
-	u8 count, n;
+    bool valid;
+    s8 power[IEEE80211_TPE_PSD_ENTRIES_320MHZ];
+    u8 count, n;
 };
 
 /**
@@ -594,8 +594,8 @@ struct ieee80211_parsed_tpe_psd {
  *	(indexed by TX power category)
  */
 struct ieee80211_parsed_tpe {
-	struct ieee80211_parsed_tpe_eirp max_local[2], max_reg_client[2];
-	struct ieee80211_parsed_tpe_psd psd_local[2], psd_reg_client[2];
+    struct ieee80211_parsed_tpe_eirp max_local[2], max_reg_client[2];
+    struct ieee80211_parsed_tpe_psd psd_local[2], psd_reg_client[2];
 };
 
 /**
@@ -610,12 +610,7 @@ struct ieee80211_parsed_tpe {
  * Note: the individual values (except @enabled) are in spec representation.
  */
 struct ieee80211_bss_npca_params {
-	u32 min_dur_thresh:4,
-	    switch_delay:6,
-	    switch_back_delay:6,
-	    init_qsrc:2,
-	    moplen:1,
-	    enabled:1;
+    u32 min_dur_thresh : 4, switch_delay : 6, switch_back_delay : 6, init_qsrc : 2, moplen : 1, enabled : 1;
 };
 
 /**
@@ -799,111 +794,111 @@ struct ieee80211_bss_npca_params {
  * @npca: NPCA parameters
  */
 struct ieee80211_bss_conf {
-	struct ieee80211_vif *vif;
-	struct cfg80211_bss *bss;
+    struct ieee80211_vif *vif;
+    struct cfg80211_bss *bss;
 
-	const u8 *bssid;
-	unsigned int link_id;
-	u8 addr[ETH_ALEN] __aligned(2);
-	u8 htc_trig_based_pkt_ext;
-	bool uora_exists;
-	u8 uora_ocw_range;
-	u16 frame_time_rts_th;
-	bool he_support;
-	bool twt_requester;
-	bool twt_responder;
-	bool twt_protected;
-	bool twt_broadcast;
-	/* erp related data */
-	bool use_cts_prot;
-	bool use_short_preamble;
-	bool use_short_slot;
-	bool enable_beacon;
-	u8 dtim_period;
-	u16 beacon_int;
-	u16 assoc_capability;
-	u64 sync_tsf;
-	u32 sync_device_ts;
-	u8 sync_dtim_count;
-	u32 basic_rates;
-	struct ieee80211_rate *beacon_rate;
-	int mcast_rate[NUM_NL80211_BANDS];
-	u16 ht_operation_mode;
-	s32 cqm_rssi_thold;
-	u32 cqm_rssi_hyst;
-	s32 cqm_rssi_low;
-	s32 cqm_rssi_high;
-	struct ieee80211_chan_req chanreq;
-	struct ieee80211_mu_group_data mu_group;
-	bool qos;
-	bool hidden_ssid;
-	int txpower;
-	enum nl80211_tx_power_setting txpower_type;
-	struct ieee80211_p2p_noa_attr p2p_noa_attr;
-	bool allow_p2p_go_ps;
-	u16 max_idle_period;
-	bool protected_keep_alive;
-	bool ftm_responder;
-	struct ieee80211_ftm_responder_params *ftmr_params;
-	/* Multiple BSSID data */
-	bool nontransmitted;
-	struct ieee80211_bss_conf __rcu *tx_bss_conf;
-	u8 transmitter_bssid[ETH_ALEN];
-	u8 bssid_index;
-	u8 bssid_indicator;
-	bool ema_ap;
-	u8 profile_periodicity;
-	struct {
-		u32 params;
-		u16 nss_set;
-	} he_oper;
-	struct ieee80211_he_obss_pd he_obss_pd;
-	struct cfg80211_he_bss_color he_bss_color;
-	struct ieee80211_fils_discovery fils_discovery;
-	u32 unsol_bcast_probe_resp_interval;
-	struct cfg80211_bitrate_mask beacon_tx_rate;
-	enum ieee80211_ap_reg_power power_type;
+    const u8 *bssid;
+    unsigned int link_id;
+    u8 addr[ETH_ALEN] __aligned(2);
+    u8 htc_trig_based_pkt_ext;
+    bool uora_exists;
+    u8 uora_ocw_range;
+    u16 frame_time_rts_th;
+    bool he_support;
+    bool twt_requester;
+    bool twt_responder;
+    bool twt_protected;
+    bool twt_broadcast;
+    /* erp related data */
+    bool use_cts_prot;
+    bool use_short_preamble;
+    bool use_short_slot;
+    bool enable_beacon;
+    u8 dtim_period;
+    u16 beacon_int;
+    u16 assoc_capability;
+    u64 sync_tsf;
+    u32 sync_device_ts;
+    u8 sync_dtim_count;
+    u32 basic_rates;
+    struct ieee80211_rate *beacon_rate;
+    int mcast_rate[NUM_NL80211_BANDS];
+    u16 ht_operation_mode;
+    s32 cqm_rssi_thold;
+    u32 cqm_rssi_hyst;
+    s32 cqm_rssi_low;
+    s32 cqm_rssi_high;
+    struct ieee80211_chan_req chanreq;
+    struct ieee80211_mu_group_data mu_group;
+    bool qos;
+    bool hidden_ssid;
+    int txpower;
+    enum nl80211_tx_power_setting txpower_type;
+    struct ieee80211_p2p_noa_attr p2p_noa_attr;
+    bool allow_p2p_go_ps;
+    u16 max_idle_period;
+    bool protected_keep_alive;
+    bool ftm_responder;
+    struct ieee80211_ftm_responder_params *ftmr_params;
+    /* Multiple BSSID data */
+    bool nontransmitted;
+    struct ieee80211_bss_conf __rcu *tx_bss_conf;
+    u8 transmitter_bssid[ETH_ALEN];
+    u8 bssid_index;
+    u8 bssid_indicator;
+    bool ema_ap;
+    u8 profile_periodicity;
+    struct {
+        u32 params;
+        u16 nss_set;
+    } he_oper;
+    struct ieee80211_he_obss_pd he_obss_pd;
+    struct cfg80211_he_bss_color he_bss_color;
+    struct ieee80211_fils_discovery fils_discovery;
+    u32 unsol_bcast_probe_resp_interval;
+    struct cfg80211_bitrate_mask beacon_tx_rate;
+    enum ieee80211_ap_reg_power power_type;
 
-	struct ieee80211_parsed_tpe tpe;
+    struct ieee80211_parsed_tpe tpe;
 
-	u8 pwr_reduction;
-	bool eht_support;
-	bool epcs_support;
-	bool uhr_support;
+    u8 pwr_reduction;
+    bool eht_support;
+    bool epcs_support;
+    bool uhr_support;
 
-	bool csa_active;
+    bool csa_active;
 
-	bool mu_mimo_owner;
-	struct ieee80211_chanctx_conf __rcu *chanctx_conf;
+    bool mu_mimo_owner;
+    struct ieee80211_chanctx_conf __rcu *chanctx_conf;
 
-	bool color_change_active;
-	u8 color_change_color;
+    bool color_change_active;
+    u8 color_change_color;
 
-	bool ht_ldpc;
-	bool vht_ldpc;
-	bool he_ldpc;
-	bool vht_su_beamformer;
-	bool vht_su_beamformee;
-	bool vht_mu_beamformer;
-	bool vht_mu_beamformee;
-	bool he_su_beamformer;
-	bool he_su_beamformee;
-	bool he_mu_beamformer;
-	bool he_full_ul_mumimo;
-	bool eht_su_beamformer;
-	bool eht_su_beamformee;
-	bool eht_mu_beamformer;
-	bool eht_80mhz_full_bw_ul_mumimo;
-	bool eht_disable_mcs15;
+    bool ht_ldpc;
+    bool vht_ldpc;
+    bool he_ldpc;
+    bool vht_su_beamformer;
+    bool vht_su_beamformee;
+    bool vht_mu_beamformer;
+    bool vht_mu_beamformee;
+    bool he_su_beamformer;
+    bool he_su_beamformee;
+    bool he_mu_beamformer;
+    bool he_full_ul_mumimo;
+    bool eht_su_beamformer;
+    bool eht_su_beamformee;
+    bool eht_mu_beamformer;
+    bool eht_80mhz_full_bw_ul_mumimo;
+    bool eht_disable_mcs15;
 
-	u8 bss_param_ch_cnt;
-	u8 bss_param_ch_cnt_link_id;
-	u8 enh_bss_param_ch_cnt;
-	u8 enh_bss_param_ch_cnt_link_id;
+    u8 bss_param_ch_cnt;
+    u8 bss_param_ch_cnt_link_id;
+    u8 enh_bss_param_ch_cnt;
+    u8 enh_bss_param_ch_cnt_link_id;
 
-	u8 s1g_long_beacon_period;
+    u8 s1g_long_beacon_period;
 
-	struct ieee80211_bss_npca_params npca;
+    struct ieee80211_bss_npca_params npca;
 };
 
 #define IEEE80211_NAN_MAX_CHANNELS 3
@@ -925,10 +920,10 @@ struct ieee80211_bss_conf {
  *	Availability attribute).
  */
 struct ieee80211_nan_channel {
-	struct ieee80211_chan_req chanreq;
-	u8 needed_rx_chains;
-	struct ieee80211_chanctx_conf *chanctx_conf;
-	u8 channel_entry[6];
+    struct ieee80211_chan_req chanreq;
+    u8 needed_rx_chains;
+    struct ieee80211_chanctx_conf *chanctx_conf;
+    u8 channel_entry[6];
 };
 
 /**
@@ -943,8 +938,8 @@ struct ieee80211_nan_channel {
  *	channels array
  */
 struct ieee80211_nan_peer_map {
-	u8 map_id;
-	struct ieee80211_nan_channel *slots[CFG80211_NAN_SCHED_NUM_TIME_SLOTS];
+    u8 map_id;
+    struct ieee80211_nan_channel *slots[CFG80211_NAN_SCHED_NUM_TIME_SLOTS];
 };
 
 /**
@@ -964,14 +959,14 @@ struct ieee80211_nan_peer_map {
  * @channels: flexible array of negotiated peer channels for this schedule
  */
 struct ieee80211_nan_peer_sched {
-	u8 seq_id;
-	u16 committed_dw;
-	u16 max_chan_switch;
-	const u8 *init_ulw;
-	u16 ulw_size;
-	struct ieee80211_nan_peer_map maps[CFG80211_NAN_MAX_PEER_MAPS];
-	u8 n_channels;
-	struct ieee80211_nan_channel channels[] __counted_by(n_channels);
+    u8 seq_id;
+    u16 committed_dw;
+    u16 max_chan_switch;
+    const u8 *init_ulw;
+    u16 ulw_size;
+    struct ieee80211_nan_peer_map maps[CFG80211_NAN_MAX_PEER_MAPS];
+    u8 n_channels;
+    struct ieee80211_nan_channel channels[] __counted_by(n_channels);
 };
 
 /**
@@ -1074,42 +1069,42 @@ struct ieee80211_nan_peer_sched {
  *	 forget to update %IEEE80211_TX_TEMPORARY_FLAGS when necessary.
  */
 enum mac80211_tx_info_flags {
-	IEEE80211_TX_CTL_REQ_TX_STATUS		= BIT(0),
-	IEEE80211_TX_CTL_ASSIGN_SEQ		= BIT(1),
-	IEEE80211_TX_CTL_NO_ACK			= BIT(2),
-	IEEE80211_TX_CTL_CLEAR_PS_FILT		= BIT(3),
-	IEEE80211_TX_CTL_FIRST_FRAGMENT		= BIT(4),
-	IEEE80211_TX_CTL_SEND_AFTER_DTIM	= BIT(5),
-	IEEE80211_TX_CTL_AMPDU			= BIT(6),
-	IEEE80211_TX_CTL_INJECTED		= BIT(7),
-	IEEE80211_TX_STAT_TX_FILTERED		= BIT(8),
-	IEEE80211_TX_STAT_ACK			= BIT(9),
-	IEEE80211_TX_STAT_AMPDU			= BIT(10),
-	IEEE80211_TX_STAT_AMPDU_NO_BACK		= BIT(11),
-	IEEE80211_TX_CTL_RATE_CTRL_PROBE	= BIT(12),
-	IEEE80211_TX_INTFL_OFFCHAN_TX_OK	= BIT(13),
-	IEEE80211_TX_CTL_HW_80211_ENCAP		= BIT(14),
-	IEEE80211_TX_INTFL_RETRIED		= BIT(15),
-	IEEE80211_TX_INTFL_DONT_ENCRYPT		= BIT(16),
-	IEEE80211_TX_CTL_NO_PS_BUFFER		= BIT(17),
-	IEEE80211_TX_CTL_MORE_FRAMES		= BIT(18),
-	IEEE80211_TX_INTFL_RETRANSMISSION	= BIT(19),
-	IEEE80211_TX_INTFL_MLME_CONN_TX		= BIT(20),
-	IEEE80211_TX_INTFL_NL80211_FRAME_TX	= BIT(21),
-	IEEE80211_TX_CTL_LDPC			= BIT(22),
-	IEEE80211_TX_CTL_STBC			= BIT(23) | BIT(24),
-	IEEE80211_TX_CTL_TX_OFFCHAN		= BIT(25),
-	IEEE80211_TX_INTFL_TKIP_MIC_FAILURE	= BIT(26),
-	IEEE80211_TX_CTL_NO_CCK_RATE		= BIT(27),
-	IEEE80211_TX_STATUS_EOSP		= BIT(28),
-	IEEE80211_TX_CTL_USE_MINRATE		= BIT(29),
-	IEEE80211_TX_CTL_DONTFRAG		= BIT(30),
-	IEEE80211_TX_STAT_NOACK_TRANSMITTED	= BIT(31),
+    IEEE80211_TX_CTL_REQ_TX_STATUS = BIT(0),
+    IEEE80211_TX_CTL_ASSIGN_SEQ = BIT(1),
+    IEEE80211_TX_CTL_NO_ACK = BIT(2),
+    IEEE80211_TX_CTL_CLEAR_PS_FILT = BIT(3),
+    IEEE80211_TX_CTL_FIRST_FRAGMENT = BIT(4),
+    IEEE80211_TX_CTL_SEND_AFTER_DTIM = BIT(5),
+    IEEE80211_TX_CTL_AMPDU = BIT(6),
+    IEEE80211_TX_CTL_INJECTED = BIT(7),
+    IEEE80211_TX_STAT_TX_FILTERED = BIT(8),
+    IEEE80211_TX_STAT_ACK = BIT(9),
+    IEEE80211_TX_STAT_AMPDU = BIT(10),
+    IEEE80211_TX_STAT_AMPDU_NO_BACK = BIT(11),
+    IEEE80211_TX_CTL_RATE_CTRL_PROBE = BIT(12),
+    IEEE80211_TX_INTFL_OFFCHAN_TX_OK = BIT(13),
+    IEEE80211_TX_CTL_HW_80211_ENCAP = BIT(14),
+    IEEE80211_TX_INTFL_RETRIED = BIT(15),
+    IEEE80211_TX_INTFL_DONT_ENCRYPT = BIT(16),
+    IEEE80211_TX_CTL_NO_PS_BUFFER = BIT(17),
+    IEEE80211_TX_CTL_MORE_FRAMES = BIT(18),
+    IEEE80211_TX_INTFL_RETRANSMISSION = BIT(19),
+    IEEE80211_TX_INTFL_MLME_CONN_TX = BIT(20),
+    IEEE80211_TX_INTFL_NL80211_FRAME_TX = BIT(21),
+    IEEE80211_TX_CTL_LDPC = BIT(22),
+    IEEE80211_TX_CTL_STBC = BIT(23) | BIT(24),
+    IEEE80211_TX_CTL_TX_OFFCHAN = BIT(25),
+    IEEE80211_TX_INTFL_TKIP_MIC_FAILURE = BIT(26),
+    IEEE80211_TX_CTL_NO_CCK_RATE = BIT(27),
+    IEEE80211_TX_STATUS_EOSP = BIT(28),
+    IEEE80211_TX_CTL_USE_MINRATE = BIT(29),
+    IEEE80211_TX_CTL_DONTFRAG = BIT(30),
+    IEEE80211_TX_STAT_NOACK_TRANSMITTED = BIT(31),
 };
 
-#define IEEE80211_TX_CTL_STBC_SHIFT		23
+#define IEEE80211_TX_CTL_STBC_SHIFT 23
 
-#define IEEE80211_TX_RC_S1G_MCS IEEE80211_TX_RC_VHT_MCS
+#define IEEE80211_TX_RC_S1G_MCS     IEEE80211_TX_RC_VHT_MCS
 
 /**
  * enum mac80211_tx_control_flags - flags to describe transmit control
@@ -1145,24 +1140,22 @@ enum mac80211_tx_info_flags {
  * These flags are used in tx_info->control.flags.
  */
 enum mac80211_tx_control_flags {
-	IEEE80211_TX_CTRL_PORT_CTRL_PROTO	= BIT(0),
-	IEEE80211_TX_CTRL_PS_RESPONSE		= BIT(1),
-	IEEE80211_TX_CTRL_RATE_INJECT		= BIT(2),
-	IEEE80211_TX_CTRL_AMSDU			= BIT(3),
-	IEEE80211_TX_CTRL_FAST_XMIT		= BIT(4),
-	IEEE80211_TX_CTRL_SKIP_MPATH_LOOKUP	= BIT(5),
-	IEEE80211_TX_INTCFL_NEED_TXPROCESSING	= BIT(6),
-	IEEE80211_TX_CTRL_NO_SEQNO		= BIT(7),
-	IEEE80211_TX_CTRL_DONT_REORDER		= BIT(8),
-	IEEE80211_TX_CTRL_MCAST_MLO_FIRST_TX	= BIT(9),
-	IEEE80211_TX_CTRL_DONT_USE_RATE_MASK	= BIT(10),
-	IEEE80211_TX_CTRL_MLO_LINK		= 0xf0000000,
+    IEEE80211_TX_CTRL_PORT_CTRL_PROTO = BIT(0),
+    IEEE80211_TX_CTRL_PS_RESPONSE = BIT(1),
+    IEEE80211_TX_CTRL_RATE_INJECT = BIT(2),
+    IEEE80211_TX_CTRL_AMSDU = BIT(3),
+    IEEE80211_TX_CTRL_FAST_XMIT = BIT(4),
+    IEEE80211_TX_CTRL_SKIP_MPATH_LOOKUP = BIT(5),
+    IEEE80211_TX_INTCFL_NEED_TXPROCESSING = BIT(6),
+    IEEE80211_TX_CTRL_NO_SEQNO = BIT(7),
+    IEEE80211_TX_CTRL_DONT_REORDER = BIT(8),
+    IEEE80211_TX_CTRL_MCAST_MLO_FIRST_TX = BIT(9),
+    IEEE80211_TX_CTRL_DONT_USE_RATE_MASK = BIT(10),
+    IEEE80211_TX_CTRL_MLO_LINK = 0xf0000000,
 };
 
-#define IEEE80211_LINK_UNSPECIFIED	0xf
-#define IEEE80211_TX_CTRL_MLO_LINK_UNSPEC	\
-	u32_encode_bits(IEEE80211_LINK_UNSPECIFIED, \
-			IEEE80211_TX_CTRL_MLO_LINK)
+#define IEEE80211_LINK_UNSPECIFIED        0xf
+#define IEEE80211_TX_CTRL_MLO_LINK_UNSPEC u32_encode_bits(IEEE80211_LINK_UNSPECIFIED, IEEE80211_TX_CTRL_MLO_LINK)
 
 /**
  * enum mac80211_tx_status_flags - flags to describe transmit status
@@ -1172,21 +1165,19 @@ enum mac80211_tx_control_flags {
  * These flags are used in tx_info->status.flags.
  */
 enum mac80211_tx_status_flags {
-	IEEE80211_TX_STATUS_ACK_SIGNAL_VALID = BIT(0),
+    IEEE80211_TX_STATUS_ACK_SIGNAL_VALID = BIT(0),
 };
 
 /*
  * This definition is used as a mask to clear all temporary flags, which are
  * set by the tx handlers for each transmission attempt by the mac80211 stack.
  */
-#define IEEE80211_TX_TEMPORARY_FLAGS (IEEE80211_TX_CTL_NO_ACK |		      \
-	IEEE80211_TX_CTL_CLEAR_PS_FILT | IEEE80211_TX_CTL_FIRST_FRAGMENT |    \
-	IEEE80211_TX_CTL_SEND_AFTER_DTIM | IEEE80211_TX_CTL_AMPDU |	      \
-	IEEE80211_TX_STAT_TX_FILTERED |	IEEE80211_TX_STAT_ACK |		      \
-	IEEE80211_TX_STAT_AMPDU | IEEE80211_TX_STAT_AMPDU_NO_BACK |	      \
-	IEEE80211_TX_CTL_RATE_CTRL_PROBE | IEEE80211_TX_CTL_NO_PS_BUFFER |    \
-	IEEE80211_TX_CTL_MORE_FRAMES | IEEE80211_TX_CTL_LDPC |		      \
-	IEEE80211_TX_CTL_STBC | IEEE80211_TX_STATUS_EOSP)
+#define IEEE80211_TX_TEMPORARY_FLAGS                                                                   \
+    (IEEE80211_TX_CTL_NO_ACK | IEEE80211_TX_CTL_CLEAR_PS_FILT | IEEE80211_TX_CTL_FIRST_FRAGMENT |      \
+     IEEE80211_TX_CTL_SEND_AFTER_DTIM | IEEE80211_TX_CTL_AMPDU | IEEE80211_TX_STAT_TX_FILTERED |       \
+     IEEE80211_TX_STAT_ACK | IEEE80211_TX_STAT_AMPDU | IEEE80211_TX_STAT_AMPDU_NO_BACK |               \
+     IEEE80211_TX_CTL_RATE_CTRL_PROBE | IEEE80211_TX_CTL_NO_PS_BUFFER | IEEE80211_TX_CTL_MORE_FRAMES | \
+     IEEE80211_TX_CTL_LDPC | IEEE80211_TX_CTL_STBC | IEEE80211_TX_STATUS_EOSP)
 
 /**
  * enum mac80211_rate_control_flags - per-rate flags set by the
@@ -1214,33 +1205,32 @@ enum mac80211_tx_status_flags {
  * @IEEE80211_TX_RC_SHORT_GI: Short Guard interval should be used for this rate.
  */
 enum mac80211_rate_control_flags {
-	IEEE80211_TX_RC_USE_RTS_CTS		= BIT(0),
-	IEEE80211_TX_RC_USE_CTS_PROTECT		= BIT(1),
-	IEEE80211_TX_RC_USE_SHORT_PREAMBLE	= BIT(2),
+    IEEE80211_TX_RC_USE_RTS_CTS = BIT(0),
+    IEEE80211_TX_RC_USE_CTS_PROTECT = BIT(1),
+    IEEE80211_TX_RC_USE_SHORT_PREAMBLE = BIT(2),
 
-	/* rate index is an HT/VHT MCS instead of an index */
-	IEEE80211_TX_RC_MCS			= BIT(3),
-	IEEE80211_TX_RC_GREEN_FIELD		= BIT(4),
-	IEEE80211_TX_RC_40_MHZ_WIDTH		= BIT(5),
-	IEEE80211_TX_RC_DUP_DATA		= BIT(6),
-	IEEE80211_TX_RC_SHORT_GI		= BIT(7),
-	IEEE80211_TX_RC_VHT_MCS			= BIT(8),
-	IEEE80211_TX_RC_80_MHZ_WIDTH		= BIT(9),
-	IEEE80211_TX_RC_160_MHZ_WIDTH		= BIT(10),
+    /* rate index is an HT/VHT MCS instead of an index */
+    IEEE80211_TX_RC_MCS = BIT(3),
+    IEEE80211_TX_RC_GREEN_FIELD = BIT(4),
+    IEEE80211_TX_RC_40_MHZ_WIDTH = BIT(5),
+    IEEE80211_TX_RC_DUP_DATA = BIT(6),
+    IEEE80211_TX_RC_SHORT_GI = BIT(7),
+    IEEE80211_TX_RC_VHT_MCS = BIT(8),
+    IEEE80211_TX_RC_80_MHZ_WIDTH = BIT(9),
+    IEEE80211_TX_RC_160_MHZ_WIDTH = BIT(10),
 };
 
-
 /* there are 40 bytes if you don't need the rateset to be kept */
-#define IEEE80211_TX_INFO_DRIVER_DATA_SIZE 40
+#define IEEE80211_TX_INFO_DRIVER_DATA_SIZE      40
 
 /* if you do need the rateset, then you have less space */
 #define IEEE80211_TX_INFO_RATE_DRIVER_DATA_SIZE 24
 
 /* maximum number of rate stages */
-#define IEEE80211_TX_MAX_RATES	4
+#define IEEE80211_TX_MAX_RATES                  4
 
 /* maximum number of rate table entries */
-#define IEEE80211_TX_RATE_TABLE_SIZE	4
+#define IEEE80211_TX_RATE_TABLE_SIZE            4
 
 /**
  * struct ieee80211_tx_rate - rate selection/status
@@ -1275,36 +1265,32 @@ enum mac80211_rate_control_flags {
  * and once at rate 1 after which we received an acknowledgement.
  */
 struct ieee80211_tx_rate {
-	s8 idx;
-	u16 count:5,
-	    flags:11;
+    s8 idx;
+    u16 count : 5, flags : 11;
 } __packed;
 
-#define IEEE80211_MAX_TX_RETRY		31
+#define IEEE80211_MAX_TX_RETRY 31
 
 static inline bool ieee80211_rate_valid(struct ieee80211_tx_rate *rate)
 {
-	return rate->idx >= 0 && rate->count > 0;
+    return rate->idx >= 0 && rate->count > 0;
 }
 
-static inline void ieee80211_rate_set_vht(struct ieee80211_tx_rate *rate,
-					  u8 mcs, u8 nss)
+static inline void ieee80211_rate_set_vht(struct ieee80211_tx_rate *rate, u8 mcs, u8 nss)
 {
-	WARN_ON(mcs & ~0xF);
-	WARN_ON((nss - 1) & ~0x7);
-	rate->idx = ((nss - 1) << 4) | mcs;
+    WARN_ON(mcs & ~0xF);
+    WARN_ON((nss - 1) & ~0x7);
+    rate->idx = ((nss - 1) << 4) | mcs;
 }
 
-static inline u8
-ieee80211_rate_get_vht_mcs(const struct ieee80211_tx_rate *rate)
+static inline u8 ieee80211_rate_get_vht_mcs(const struct ieee80211_tx_rate *rate)
 {
-	return rate->idx & 0xF;
+    return rate->idx & 0xF;
 }
 
-static inline u8
-ieee80211_rate_get_vht_nss(const struct ieee80211_tx_rate *rate)
+static inline u8 ieee80211_rate_get_vht_nss(const struct ieee80211_tx_rate *rate)
 {
-	return (rate->idx >> 4) + 1;
+    return (rate->idx >> 4) + 1;
 }
 
 /**
@@ -1360,84 +1346,73 @@ ieee80211_rate_get_vht_nss(const struct ieee80211_tx_rate *rate)
  * @driver_data: array of driver_data pointers
  */
 struct ieee80211_tx_info {
-	/* common information */
-	u32 flags;
-	u32 band:3,
-	    status_data_idr:1,
-	    status_data:13,
-	    hw_queue:4,
-	    tx_time_mc:1,
-	    tx_time_est:10;
+    /* common information */
+    u32 flags;
+    u32 band : 3, status_data_idr : 1, status_data : 13, hw_queue : 4, tx_time_mc : 1, tx_time_est : 10;
 
-	union {
-		struct {
-			union {
-				/* rate control */
-				struct {
-					struct ieee80211_tx_rate rates[
-						IEEE80211_TX_MAX_RATES];
-					s8 rts_cts_rate_idx;
-					u8 use_rts:1;
-					u8 use_cts_prot:1;
-					u8 short_preamble:1;
-					u8 skip_table:1;
+    union {
+        struct {
+            union {
+                /* rate control */
+                struct {
+                    struct ieee80211_tx_rate rates[IEEE80211_TX_MAX_RATES];
+                    s8 rts_cts_rate_idx;
+                    u8 use_rts        : 1;
+                    u8 use_cts_prot   : 1;
+                    u8 short_preamble : 1;
+                    u8 skip_table     : 1;
 
-					/* for injection only (bitmap) */
-					u8 antennas:2;
+                    /* for injection only (bitmap) */
+                    u8 antennas : 2;
 
-					/* 14 bits free */
-				};
-				/* only needed before rate control */
-				unsigned long jiffies;
-			};
-			/* NB: vif can be NULL for injected frames */
-			struct ieee80211_vif *vif;
-			struct ieee80211_key_conf *hw_key;
-			u32 flags;
-			codel_time_t enqueue_time;
-		} control;
-		struct {
-			u64 cookie;
-		} ack;
-		struct {
-			struct ieee80211_tx_rate rates[IEEE80211_TX_MAX_RATES];
-			s32 ack_signal;
-			u8 ampdu_ack_len;
-			u8 ampdu_len;
-			u8 antenna;
-			u8 pad;
-			u16 tx_time;
-			u8 flags;
-			u8 link_valid:1, link_id:4;
-			void *status_driver_data[16 / sizeof(void *)];
-		} status;
-		struct {
-			struct ieee80211_tx_rate driver_rates[
-				IEEE80211_TX_MAX_RATES];
-			u8 pad[4];
+                    /* 14 bits free */
+                };
+                /* only needed before rate control */
+                unsigned long jiffies;
+            };
+            /* NB: vif can be NULL for injected frames */
+            struct ieee80211_vif *vif;
+            struct ieee80211_key_conf *hw_key;
+            u32 flags;
+            codel_time_t enqueue_time;
+        } control;
+        struct {
+            u64 cookie;
+        } ack;
+        struct {
+            struct ieee80211_tx_rate rates[IEEE80211_TX_MAX_RATES];
+            s32 ack_signal;
+            u8 ampdu_ack_len;
+            u8 ampdu_len;
+            u8 antenna;
+            u8 pad;
+            u16 tx_time;
+            u8 flags;
+            u8 link_valid : 1, link_id : 4;
+            void *status_driver_data[16 / sizeof(void *)];
+        } status;
+        struct {
+            struct ieee80211_tx_rate driver_rates[IEEE80211_TX_MAX_RATES];
+            u8 pad[4];
 
-			void *rate_driver_data[
-				IEEE80211_TX_INFO_RATE_DRIVER_DATA_SIZE / sizeof(void *)];
-		};
-		void *driver_data[
-			IEEE80211_TX_INFO_DRIVER_DATA_SIZE / sizeof(void *)];
-	};
+            void *rate_driver_data[IEEE80211_TX_INFO_RATE_DRIVER_DATA_SIZE / sizeof(void *)];
+        };
+        void *driver_data[IEEE80211_TX_INFO_DRIVER_DATA_SIZE / sizeof(void *)];
+    };
 };
 
-static inline u16
-ieee80211_info_set_tx_time_est(struct ieee80211_tx_info *info, u16 tx_time_est)
+static inline u16 ieee80211_info_set_tx_time_est(struct ieee80211_tx_info *info, u16 tx_time_est)
 {
-	/* We only have 10 bits in tx_time_est, so store airtime
+    /* We only have 10 bits in tx_time_est, so store airtime
 	 * in increments of 4us and clamp the maximum to 2**12-1
 	 */
-	info->tx_time_est = min_t(u16, tx_time_est, 4095) >> 2;
-	return info->tx_time_est << 2;
+    info->tx_time_est = min_t(u16, tx_time_est, 4095) >> 2;
+    return info->tx_time_est << 2;
 }
 
-static inline u16
-ieee80211_info_get_tx_time_est(struct ieee80211_tx_info *info)
+static inline u16 ieee80211_info_get_tx_time_est(struct ieee80211_tx_info *info)
 {
-	return info->tx_time_est << 2;
+    return info->tx_time_est << 2;
 }
 
 /***
@@ -1453,9 +1428,9 @@ ieee80211_info_get_tx_time_est(struct ieee80211_tx_info *info)
  * 	that was used when sending the packet.
  */
 struct ieee80211_rate_status {
-	struct rate_info rate_idx;
-	u8 try_count;
-	u8 tx_power_idx;
+    struct rate_info rate_idx;
+    u8 try_count;
+    u8 tx_power_idx;
 };
 
 /**
@@ -1472,14 +1447,14 @@ struct ieee80211_rate_status {
  *	frames. Only reported by devices that have timestamping enabled.
  */
 struct ieee80211_tx_status {
-	struct ieee80211_sta *sta;
-	struct ieee80211_tx_info *info;
-	struct sk_buff *skb;
-	struct ieee80211_rate_status *rates;
-	ktime_t ack_hwtstamp;
-	u8 n_rates;
+    struct ieee80211_sta *sta;
+    struct ieee80211_tx_info *info;
+    struct sk_buff *skb;
+    struct ieee80211_rate_status *rates;
+    ktime_t ack_hwtstamp;
+    u8 n_rates;
 
-	struct list_head *free_list;
+    struct list_head *free_list;
 };
 
 /**
@@ -1495,21 +1470,20 @@ struct ieee80211_tx_status {
  * @common_ie_len: length of the common_ies
  */
 struct ieee80211_scan_ies {
-	const u8 *ies[NUM_NL80211_BANDS];
-	size_t len[NUM_NL80211_BANDS];
-	const u8 *common_ies;
-	size_t common_ie_len;
+    const u8 *ies[NUM_NL80211_BANDS];
+    size_t len[NUM_NL80211_BANDS];
+    const u8 *common_ies;
+    size_t common_ie_len;
 };
-
 
 static inline struct ieee80211_tx_info *IEEE80211_SKB_CB(struct sk_buff *skb)
 {
-	return (struct ieee80211_tx_info *)skb->cb;
+    return (struct ieee80211_tx_info *)skb->cb;
 }
 
 static inline struct ieee80211_rx_status *IEEE80211_SKB_RXCB(struct sk_buff *skb)
 {
-	return (struct ieee80211_rx_status *)skb->cb;
+    return (struct ieee80211_rx_status *)skb->cb;
 }
 
 /**
@@ -1526,22 +1500,18 @@ static inline struct ieee80211_rx_status *IEEE80211_SKB_RXCB(struct sk_buff *skb
  *	 driver_data fields in info, so it's up to the driver to restore
  *	 any fields it needs after calling this helper.
  */
-static inline void
-ieee80211_tx_info_clear_status(struct ieee80211_tx_info *info)
+static inline void ieee80211_tx_info_clear_status(struct ieee80211_tx_info *info)
 {
-	int i;
+    int i;
 
-	BUILD_BUG_ON(offsetof(struct ieee80211_tx_info, status.rates) !=
-		     offsetof(struct ieee80211_tx_info, control.rates));
-	BUILD_BUG_ON(offsetof(struct ieee80211_tx_info, status.rates) !=
-		     offsetof(struct ieee80211_tx_info, driver_rates));
-	BUILD_BUG_ON(offsetof(struct ieee80211_tx_info, status.rates) != 8);
-	/* clear the rate counts */
-	for (i = 0; i < IEEE80211_TX_MAX_RATES; i++)
-		info->status.rates[i].count = 0;
-	memset_after(&info->status, 0, rates);
+    BUILD_BUG_ON(offsetof(struct ieee80211_tx_info, status.rates) != offsetof(struct ieee80211_tx_info, control.rates));
+    BUILD_BUG_ON(offsetof(struct ieee80211_tx_info, status.rates) != offsetof(struct ieee80211_tx_info, driver_rates));
+    BUILD_BUG_ON(offsetof(struct ieee80211_tx_info, status.rates) != 8);
+    /* clear the rate counts */
+    for (i = 0; i < IEEE80211_TX_MAX_RATES; i++)
+        info->status.rates[i].count = 0;
+    memset_after(&info->status, 0, rates);
 }
-
 
 /**
  * enum mac80211_rx_flags - receive flags
@@ -1649,40 +1619,40 @@ ieee80211_tx_info_clear_status(struct ieee80211_tx_info *info)
  * @RX_FLAG_RADIOTAP_VHT: VHT radiotap data is present
  */
 enum mac80211_rx_flags {
-	RX_FLAG_MMIC_ERROR		= BIT(0),
-	RX_FLAG_DECRYPTED		= BIT(1),
-	RX_FLAG_ONLY_MONITOR		= BIT(2),
-	RX_FLAG_MMIC_STRIPPED		= BIT(3),
-	RX_FLAG_IV_STRIPPED		= BIT(4),
-	RX_FLAG_FAILED_FCS_CRC		= BIT(5),
-	RX_FLAG_FAILED_PLCP_CRC 	= BIT(6),
-	RX_FLAG_MACTIME_IS_RTAP_TS64	= BIT(7),
-	RX_FLAG_NO_SIGNAL_VAL		= BIT(8),
-	RX_FLAG_AMPDU_DETAILS		= BIT(9),
-	RX_FLAG_PN_VALIDATED		= BIT(10),
-	RX_FLAG_DUP_VALIDATED		= BIT(11),
-	RX_FLAG_AMPDU_LAST_KNOWN	= BIT(12),
-	RX_FLAG_AMPDU_IS_LAST		= BIT(13),
-	RX_FLAG_AMPDU_DELIM_CRC_ERROR	= BIT(14),
-	/* one free bit at 15 */
-	RX_FLAG_MACTIME			= BIT(16) | BIT(17),
-	RX_FLAG_MACTIME_PLCP_START	= 1 << 16,
-	RX_FLAG_MACTIME_START		= 2 << 16,
-	RX_FLAG_MACTIME_END		= 3 << 16,
-	RX_FLAG_SKIP_MONITOR		= BIT(18),
-	RX_FLAG_AMSDU_MORE		= BIT(19),
-	RX_FLAG_RADIOTAP_TLV_AT_END	= BIT(20),
-	RX_FLAG_MIC_STRIPPED		= BIT(21),
-	RX_FLAG_ALLOW_SAME_PN		= BIT(22),
-	RX_FLAG_ICV_STRIPPED		= BIT(23),
-	RX_FLAG_AMPDU_EOF_BIT		= BIT(24),
-	RX_FLAG_AMPDU_EOF_BIT_KNOWN	= BIT(25),
-	RX_FLAG_RADIOTAP_HE		= BIT(26),
-	RX_FLAG_RADIOTAP_HE_MU		= BIT(27),
-	RX_FLAG_RADIOTAP_LSIG		= BIT(28),
-	RX_FLAG_NO_PSDU			= BIT(29),
-	RX_FLAG_8023			= BIT(30),
-	RX_FLAG_RADIOTAP_VHT		= BIT(31),
+    RX_FLAG_MMIC_ERROR = BIT(0),
+    RX_FLAG_DECRYPTED = BIT(1),
+    RX_FLAG_ONLY_MONITOR = BIT(2),
+    RX_FLAG_MMIC_STRIPPED = BIT(3),
+    RX_FLAG_IV_STRIPPED = BIT(4),
+    RX_FLAG_FAILED_FCS_CRC = BIT(5),
+    RX_FLAG_FAILED_PLCP_CRC = BIT(6),
+    RX_FLAG_MACTIME_IS_RTAP_TS64 = BIT(7),
+    RX_FLAG_NO_SIGNAL_VAL = BIT(8),
+    RX_FLAG_AMPDU_DETAILS = BIT(9),
+    RX_FLAG_PN_VALIDATED = BIT(10),
+    RX_FLAG_DUP_VALIDATED = BIT(11),
+    RX_FLAG_AMPDU_LAST_KNOWN = BIT(12),
+    RX_FLAG_AMPDU_IS_LAST = BIT(13),
+    RX_FLAG_AMPDU_DELIM_CRC_ERROR = BIT(14),
+    /* one free bit at 15 */
+    RX_FLAG_MACTIME = BIT(16) | BIT(17),
+    RX_FLAG_MACTIME_PLCP_START = 1 << 16,
+    RX_FLAG_MACTIME_START = 2 << 16,
+    RX_FLAG_MACTIME_END = 3 << 16,
+    RX_FLAG_SKIP_MONITOR = BIT(18),
+    RX_FLAG_AMSDU_MORE = BIT(19),
+    RX_FLAG_RADIOTAP_TLV_AT_END = BIT(20),
+    RX_FLAG_MIC_STRIPPED = BIT(21),
+    RX_FLAG_ALLOW_SAME_PN = BIT(22),
+    RX_FLAG_ICV_STRIPPED = BIT(23),
+    RX_FLAG_AMPDU_EOF_BIT = BIT(24),
+    RX_FLAG_AMPDU_EOF_BIT_KNOWN = BIT(25),
+    RX_FLAG_RADIOTAP_HE = BIT(26),
+    RX_FLAG_RADIOTAP_HE_MU = BIT(27),
+    RX_FLAG_RADIOTAP_LSIG = BIT(28),
+    RX_FLAG_NO_PSDU = BIT(29),
+    RX_FLAG_8023 = BIT(30),
+    RX_FLAG_RADIOTAP_VHT = BIT(31),
 };
 
 /**
@@ -1699,24 +1669,24 @@ enum mac80211_rx_flags {
  * @RX_ENC_FLAG_BF: packet was beamformed
  */
 enum mac80211_rx_encoding_flags {
-	RX_ENC_FLAG_SHORTPRE		= BIT(0),
-	RX_ENC_FLAG_SHORT_GI		= BIT(2),
-	RX_ENC_FLAG_HT_GF		= BIT(3),
-	RX_ENC_FLAG_STBC_MASK		= BIT(4) | BIT(5),
-	RX_ENC_FLAG_LDPC		= BIT(6),
-	RX_ENC_FLAG_BF			= BIT(7),
+    RX_ENC_FLAG_SHORTPRE = BIT(0),
+    RX_ENC_FLAG_SHORT_GI = BIT(2),
+    RX_ENC_FLAG_HT_GF = BIT(3),
+    RX_ENC_FLAG_STBC_MASK = BIT(4) | BIT(5),
+    RX_ENC_FLAG_LDPC = BIT(6),
+    RX_ENC_FLAG_BF = BIT(7),
 };
 
-#define RX_ENC_FLAG_STBC_SHIFT		4
+#define RX_ENC_FLAG_STBC_SHIFT 4
 
 enum mac80211_rx_encoding {
-	RX_ENC_LEGACY = 0,
-	RX_ENC_HT,
-	RX_ENC_VHT,
-	RX_ENC_HE,
-	RX_ENC_EHT,
-	RX_ENC_UHR,
-	RX_ENC_S1G,
+    RX_ENC_LEGACY = 0,
+    RX_ENC_HT,
+    RX_ENC_VHT,
+    RX_ENC_HE,
+    RX_ENC_EHT,
+    RX_ENC_UHR,
+    RX_ENC_S1G,
 };
 
 /**
@@ -1776,53 +1746,51 @@ enum mac80211_rx_encoding {
  *	@link_valid.
  */
 struct ieee80211_rx_status {
-	u64 mactime;
-	union {
-		u64 boottime_ns;
-		ktime_t ack_tx_hwtstamp;
-	};
-	u32 device_timestamp;
-	u32 ampdu_reference;
-	u32 flag;
-	u16 freq: 13, freq_offset: 1;
-	u8 enc_flags;
-	u8 encoding:3, bw:4;
-	union {
-		struct {
-			u8 he_ru:3;
-			u8 he_gi:2;
-			u8 he_dcm:1;
-		} __packed;
-		struct {
-			u8 ru:4;
-			u8 gi:2;
-		} __packed eht;
-		struct {
-			u8 ru:4;
-			u8 gi:2;
-			u8 elr:1;
-			u8 im:1;
-		} __packed uhr;
-	} __packed;
-	u8 rate_idx;
-	u8 nss;
-	u8 rx_flags;
-	u8 band;
-	u8 antenna;
-	s8 signal;
-	u8 chains;
-	s8 chain_signal[IEEE80211_MAX_CHAINS];
-	u8 zero_length_psdu_type;
-	u8 link_valid:1, link_id:4;
+    u64 mactime;
+    union {
+        u64 boottime_ns;
+        ktime_t ack_tx_hwtstamp;
+    };
+    u32 device_timestamp;
+    u32 ampdu_reference;
+    u32 flag;
+    u16 freq : 13, freq_offset : 1;
+    u8 enc_flags;
+    u8 encoding : 3, bw : 4;
+    union {
+        struct {
+            u8 he_ru  : 3;
+            u8 he_gi  : 2;
+            u8 he_dcm : 1;
+        } __packed;
+        struct {
+            u8 ru : 4;
+            u8 gi : 2;
+        } __packed eht;
+        struct {
+            u8 ru  : 4;
+            u8 gi  : 2;
+            u8 elr : 1;
+            u8 im  : 1;
+        } __packed uhr;
+    } __packed;
+    u8 rate_idx;
+    u8 nss;
+    u8 rx_flags;
+    u8 band;
+    u8 antenna;
+    s8 signal;
+    u8 chains;
+    s8 chain_signal[IEEE80211_MAX_CHAINS];
+    u8 zero_length_psdu_type;
+    u8 link_valid : 1, link_id : 4;
 };
 
 static_assert(sizeof(struct ieee80211_rx_status) <= sizeof_field(struct sk_buff, cb));
 
-static inline u32
-ieee80211_rx_status_to_khz(struct ieee80211_rx_status *rx_status)
+static inline u32 ieee80211_rx_status_to_khz(struct ieee80211_rx_status *rx_status)
 {
-	return MHZ_TO_KHZ(rx_status->freq) +
-	       (rx_status->freq_offset ? 500 : 0);
+    return MHZ_TO_KHZ(rx_status->freq) + (rx_status->freq_offset ? 500 : 0);
 }
 
 /**
@@ -1849,12 +1817,11 @@ ieee80211_rx_status_to_khz(struct ieee80211_rx_status *rx_status)
  *	operating channel.
  */
 enum ieee80211_conf_flags {
-	IEEE80211_CONF_MONITOR		= (1<<0),
-	IEEE80211_CONF_PS		= (1<<1),
-	IEEE80211_CONF_IDLE		= (1<<2),
-	IEEE80211_CONF_OFFCHANNEL	= (1<<3),
+    IEEE80211_CONF_MONITOR = (1 << 0),
+    IEEE80211_CONF_PS = (1 << 1),
+    IEEE80211_CONF_IDLE = (1 << 2),
+    IEEE80211_CONF_OFFCHANNEL = (1 << 3),
 };
-
 
 /**
  * enum ieee80211_conf_changed - denotes which configuration changed
@@ -1871,14 +1838,14 @@ enum ieee80211_conf_flags {
  *	otherwise each channel context has the number of chains listed.
  */
 enum ieee80211_conf_changed {
-	IEEE80211_CONF_CHANGE_SMPS		= BIT(1),
-	IEEE80211_CONF_CHANGE_LISTEN_INTERVAL	= BIT(2),
-	IEEE80211_CONF_CHANGE_MONITOR		= BIT(3),
-	IEEE80211_CONF_CHANGE_PS		= BIT(4),
-	IEEE80211_CONF_CHANGE_POWER		= BIT(5),
-	IEEE80211_CONF_CHANGE_CHANNEL		= BIT(6),
-	IEEE80211_CONF_CHANGE_RETRY_LIMITS	= BIT(7),
-	IEEE80211_CONF_CHANGE_IDLE		= BIT(8),
+    IEEE80211_CONF_CHANGE_SMPS = BIT(1),
+    IEEE80211_CONF_CHANGE_LISTEN_INTERVAL = BIT(2),
+    IEEE80211_CONF_CHANGE_MONITOR = BIT(3),
+    IEEE80211_CONF_CHANGE_PS = BIT(4),
+    IEEE80211_CONF_CHANGE_POWER = BIT(5),
+    IEEE80211_CONF_CHANGE_CHANNEL = BIT(6),
+    IEEE80211_CONF_CHANGE_RETRY_LIMITS = BIT(7),
+    IEEE80211_CONF_CHANGE_IDLE = BIT(8),
 };
 
 /**
@@ -1891,13 +1858,13 @@ enum ieee80211_conf_changed {
  * @IEEE80211_SMPS_NUM_MODES: internal, don't use
  */
 enum ieee80211_smps_mode {
-	IEEE80211_SMPS_AUTOMATIC,
-	IEEE80211_SMPS_OFF,
-	IEEE80211_SMPS_STATIC,
-	IEEE80211_SMPS_DYNAMIC,
+    IEEE80211_SMPS_AUTOMATIC,
+    IEEE80211_SMPS_OFF,
+    IEEE80211_SMPS_STATIC,
+    IEEE80211_SMPS_DYNAMIC,
 
-	/* keep last */
-	IEEE80211_SMPS_NUM_MODES,
+    /* keep last */
+    IEEE80211_SMPS_NUM_MODES,
 };
 
 /**
@@ -1935,17 +1902,17 @@ enum ieee80211_smps_mode {
  *	otherwise each channel context has the number of chains listed.
  */
 struct ieee80211_conf {
-	u32 flags;
-	int power_level, dynamic_ps_timeout;
+    u32 flags;
+    int power_level, dynamic_ps_timeout;
 
-	u16 listen_interval;
-	u8 ps_dtim_period;
+    u16 listen_interval;
+    u8 ps_dtim_period;
 
-	u8 long_frame_max_tx_count, short_frame_max_tx_count;
+    u8 long_frame_max_tx_count, short_frame_max_tx_count;
 
-	struct cfg80211_chan_def chandef;
-	bool radar_enabled;
-	enum ieee80211_smps_mode smps_mode;
+    struct cfg80211_chan_def chandef;
+    bool radar_enabled;
+    enum ieee80211_smps_mode smps_mode;
 };
 
 /**
@@ -1970,13 +1937,13 @@ struct ieee80211_conf {
  * @link_id: the link ID of the link doing the channel switch, 0 for non-MLO
  */
 struct ieee80211_channel_switch {
-	u64 timestamp;
-	u32 device_timestamp;
-	bool block_tx;
-	struct cfg80211_chan_def chandef;
-	u8 count;
-	u8 link_id;
-	u32 delay;
+    u64 timestamp;
+    u32 device_timestamp;
+    bool block_tx;
+    struct cfg80211_chan_def chandef;
+    u8 count;
+    u8 link_id;
+    u32 delay;
 };
 
 /**
@@ -2006,15 +1973,14 @@ struct ieee80211_channel_switch {
  *	opposite. Only relevant for STA vifs.
  */
 enum ieee80211_vif_flags {
-	IEEE80211_VIF_BEACON_FILTER		= BIT(0),
-	IEEE80211_VIF_SUPPORTS_CQM_RSSI		= BIT(1),
-	IEEE80211_VIF_SUPPORTS_UAPSD		= BIT(2),
-	IEEE80211_VIF_GET_NOA_UPDATE		= BIT(3),
-	IEEE80211_VIF_EML_ACTIVE	        = BIT(4),
-	IEEE80211_VIF_IGNORE_OFDMA_WIDER_BW	= BIT(5),
-	IEEE80211_VIF_REMOVE_AP_AFTER_DISASSOC	= BIT(6),
+    IEEE80211_VIF_BEACON_FILTER = BIT(0),
+    IEEE80211_VIF_SUPPORTS_CQM_RSSI = BIT(1),
+    IEEE80211_VIF_SUPPORTS_UAPSD = BIT(2),
+    IEEE80211_VIF_GET_NOA_UPDATE = BIT(3),
+    IEEE80211_VIF_EML_ACTIVE = BIT(4),
+    IEEE80211_VIF_IGNORE_OFDMA_WIDER_BW = BIT(5),
+    IEEE80211_VIF_REMOVE_AP_AFTER_DISASSOC = BIT(6),
 };
-
 
 /**
  * enum ieee80211_offload_flags - virtual interface offload flags
@@ -2032,13 +1998,13 @@ enum ieee80211_vif_flags {
  */
 
 enum ieee80211_offload_flags {
-	IEEE80211_OFFLOAD_ENCAP_ENABLED		= BIT(0),
-	IEEE80211_OFFLOAD_ENCAP_4ADDR		= BIT(1),
-	IEEE80211_OFFLOAD_DECAP_ENABLED		= BIT(2),
-	IEEE80211_OFFLOAD_ENCAP_MCAST		= BIT(3),
+    IEEE80211_OFFLOAD_ENCAP_ENABLED = BIT(0),
+    IEEE80211_OFFLOAD_ENCAP_4ADDR = BIT(1),
+    IEEE80211_OFFLOAD_DECAP_ENABLED = BIT(2),
+    IEEE80211_OFFLOAD_ENCAP_MCAST = BIT(3),
 };
 
-#define IEEE80211_NAN_AVAIL_BLOB_MAX_LEN	54
+#define IEEE80211_NAN_AVAIL_BLOB_MAX_LEN 54
 
 /**
  * struct ieee80211_eml_params - EHT Operating mode notification parameters
@@ -2058,11 +2024,11 @@ enum ieee80211_offload_flags {
  *	P802.11be section 9.4.1.76 (valid if eMLMR mode control bit is set).
  */
 struct ieee80211_eml_params {
-	u8 link_id;
-	u8 control;
-	u16 link_bitmap;
-	u8 emlmr_mcs_map_count;
-	u8 emlmr_mcs_map_bw[9];
+    u8 link_id;
+    u8 control;
+    u16 link_bitmap;
+    u8 emlmr_mcs_map_count;
+    u8 emlmr_mcs_map_bw[9];
 };
 
 /**
@@ -2084,11 +2050,11 @@ struct ieee80211_eml_params {
  *	to notify that the schedule has been applied).
  */
 struct ieee80211_nan_sched_cfg {
-	struct ieee80211_nan_channel channels[IEEE80211_NAN_MAX_CHANNELS];
-	struct ieee80211_nan_channel *schedule[CFG80211_NAN_SCHED_NUM_TIME_SLOTS];
-	u8 avail_blob[IEEE80211_NAN_AVAIL_BLOB_MAX_LEN];
-	u16 avail_blob_len;
-	bool deferred;
+    struct ieee80211_nan_channel channels[IEEE80211_NAN_MAX_CHANNELS];
+    struct ieee80211_nan_channel *schedule[CFG80211_NAN_SCHED_NUM_TIME_SLOTS];
+    u8 avail_blob[IEEE80211_NAN_AVAIL_BLOB_MAX_LEN];
+    u16 avail_blob_len;
+    bool deferred;
 };
 
 /**
@@ -2122,24 +2088,24 @@ struct ieee80211_nan_sched_cfg {
  * @nan_sched: NAN schedule parameters. &struct ieee80211_nan_sched_cfg
  */
 struct ieee80211_vif_cfg {
-	/* association related data */
-	bool assoc, ibss_joined;
-	bool ibss_creator;
-	bool ps;
-	u16 aid;
-	u16 eml_cap;
-	u16 eml_med_sync_delay;
-	u16 mld_capa_op;
+    /* association related data */
+    bool assoc, ibss_joined;
+    bool ibss_creator;
+    bool ps;
+    u16 aid;
+    u16 eml_cap;
+    u16 eml_med_sync_delay;
+    u16 mld_capa_op;
 
-	__be32 arp_addr_list[IEEE80211_BSS_ARP_ADDR_LIST_LEN];
-	int arp_addr_cnt;
-	u8 ssid[IEEE80211_MAX_SSID_LEN];
-	size_t ssid_len;
-	bool s1g;
-	bool idle;
-	u8 ap_addr[ETH_ALEN] __aligned(2);
-	/* Protected by the wiphy mutex */
-	struct ieee80211_nan_sched_cfg nan_sched;
+    __be32 arp_addr_list[IEEE80211_BSS_ARP_ADDR_LIST_LEN];
+    int arp_addr_cnt;
+    u8 ssid[IEEE80211_MAX_SSID_LEN];
+    size_t ssid_len;
+    bool s1g;
+    bool idle;
+    u8 ap_addr[ETH_ALEN] __aligned(2);
+    /* Protected by the wiphy mutex */
+    struct ieee80211_nan_sched_cfg nan_sched;
 };
 
 #define IEEE80211_TTLM_NUM_TIDS 8
@@ -2154,9 +2120,9 @@ struct ieee80211_vif_cfg {
  * @valid: info is valid or not.
  */
 struct ieee80211_neg_ttlm {
-	u16 downlink[IEEE80211_TTLM_NUM_TIDS];
-	u16 uplink[IEEE80211_TTLM_NUM_TIDS];
-	bool valid;
+    u16 downlink[IEEE80211_TTLM_NUM_TIDS];
+    u16 uplink[IEEE80211_TTLM_NUM_TIDS];
+    bool valid;
 };
 
 /**
@@ -2165,11 +2131,7 @@ struct ieee80211_neg_ttlm {
  * @NEG_TTLM_RES_REJECT: reject the request
  * @NEG_TTLM_RES_SUGGEST_PREFERRED: reject and suggest a new mapping
  */
-enum ieee80211_neg_ttlm_res {
-	NEG_TTLM_RES_ACCEPT,
-	NEG_TTLM_RES_REJECT,
-	NEG_TTLM_RES_SUGGEST_PREFERRED
-};
+enum ieee80211_neg_ttlm_res { NEG_TTLM_RES_ACCEPT, NEG_TTLM_RES_REJECT, NEG_TTLM_RES_SUGGEST_PREFERRED };
 
 /**
  * struct ieee80211_vif - per-interface data
@@ -2231,35 +2193,35 @@ enum ieee80211_neg_ttlm_res {
  *	&enum ieee80211_offload_flags.
  */
 struct ieee80211_vif {
-	enum nl80211_iftype type;
-	struct ieee80211_vif_cfg cfg;
-	struct ieee80211_bss_conf bss_conf;
-	struct ieee80211_bss_conf __rcu *link_conf[IEEE80211_MLD_MAX_NUM_LINKS];
-	u16 valid_links, active_links, dormant_links, suspended_links;
-	struct ieee80211_neg_ttlm neg_ttlm;
-	u8 addr[ETH_ALEN] __aligned(2);
-	bool addr_valid;
-	bool p2p;
+    enum nl80211_iftype type;
+    struct ieee80211_vif_cfg cfg;
+    struct ieee80211_bss_conf bss_conf;
+    struct ieee80211_bss_conf __rcu *link_conf[IEEE80211_MLD_MAX_NUM_LINKS];
+    u16 valid_links, active_links, dormant_links, suspended_links;
+    struct ieee80211_neg_ttlm neg_ttlm;
+    u8 addr[ETH_ALEN] __aligned(2);
+    bool addr_valid;
+    bool p2p;
 
-	u8 cab_queue;
-	u8 hw_queue[IEEE80211_NUM_ACS];
+    u8 cab_queue;
+    u8 hw_queue[IEEE80211_NUM_ACS];
 
-	struct ieee80211_txq *txq;
-	struct ieee80211_txq *txq_mgmt;
+    struct ieee80211_txq *txq;
+    struct ieee80211_txq *txq_mgmt;
 
-	netdev_features_t netdev_features;
-	u32 driver_flags;
-	u32 offload_flags;
+    netdev_features_t netdev_features;
+    u32 driver_flags;
+    u32 offload_flags;
 
 #ifdef CONFIG_MAC80211_DEBUGFS
-	struct dentry *debugfs_dir;
+    struct dentry *debugfs_dir;
 #endif
 
-	bool probe_req_reg;
-	bool rx_mcast_action_reg;
+    bool probe_req_reg;
+    bool rx_mcast_action_reg;
 
-	/* must be last */
-	u8 drv_priv[] __aligned(sizeof(void *));
+    /* must be last */
+    u8 drv_priv[] __aligned(sizeof(void *));
 };
 
 /**
@@ -2269,7 +2231,7 @@ struct ieee80211_vif {
  */
 static inline u16 ieee80211_vif_usable_links(const struct ieee80211_vif *vif)
 {
-	return vif->valid_links & ~vif->dormant_links;
+    return vif->valid_links & ~vif->dormant_links;
 }
 
 /**
@@ -2279,8 +2241,8 @@ static inline u16 ieee80211_vif_usable_links(const struct ieee80211_vif *vif)
  */
 static inline bool ieee80211_vif_is_mld(const struct ieee80211_vif *vif)
 {
-	/* valid_links != 0 indicates this vif is an MLD */
-	return vif->valid_links != 0;
+    /* valid_links != 0 indicates this vif is an MLD */
+    return vif->valid_links != 0;
 }
 
 /**
@@ -2290,26 +2252,24 @@ static inline bool ieee80211_vif_is_mld(const struct ieee80211_vif *vif)
  * Return: %true if the vif is an MLD and the link is active, or if
  *	the vif is not an MLD and the link ID is 0; %false otherwise.
  */
-static inline bool ieee80211_vif_link_active(const struct ieee80211_vif *vif,
-					     unsigned int link_id)
+static inline bool ieee80211_vif_link_active(const struct ieee80211_vif *vif, unsigned int link_id)
 {
-	if (!ieee80211_vif_is_mld(vif))
-		return link_id == 0;
-	return vif->active_links & BIT(link_id);
+    if (!ieee80211_vif_is_mld(vif))
+        return link_id == 0;
+    return vif->active_links & BIT(link_id);
 }
 
-#define for_each_vif_active_link(vif, link, link_id)				\
-	for (link_id = 0; link_id < ARRAY_SIZE((vif)->link_conf); link_id++)	\
-		if ((!(vif)->active_links ||					\
-		     (vif)->active_links & BIT(link_id)) &&			\
-		    (link = link_conf_dereference_check(vif, link_id)))
+#define for_each_vif_active_link(vif, link, link_id)                        \
+    for (link_id = 0; link_id < ARRAY_SIZE((vif)->link_conf); link_id++)    \
+        if ((!(vif)->active_links || (vif)->active_links & BIT(link_id)) && \
+            (link = link_conf_dereference_check(vif, link_id)))
 
 static inline bool ieee80211_vif_is_mesh(struct ieee80211_vif *vif)
 {
 #ifdef CONFIG_MAC80211_MESH
-	return vif->type == NL80211_IFTYPE_MESH_POINT;
+    return vif->type == NL80211_IFTYPE_MESH_POINT;
 #endif
-	return false;
+    return false;
 }
 
 /**
@@ -2339,16 +2299,14 @@ struct wireless_dev *ieee80211_vif_to_wdev(struct ieee80211_vif *vif);
 
 static inline bool lockdep_vif_wiphy_mutex_held(struct ieee80211_vif *vif)
 {
-	return lockdep_is_held(&ieee80211_vif_to_wdev(vif)->wiphy->mtx);
+    return lockdep_is_held(&ieee80211_vif_to_wdev(vif)->wiphy->mtx);
 }
 
-#define link_conf_dereference_protected(vif, link_id)		\
-	rcu_dereference_protected((vif)->link_conf[link_id],	\
-				  lockdep_vif_wiphy_mutex_held(vif))
+#define link_conf_dereference_protected(vif, link_id) \
+    rcu_dereference_protected((vif)->link_conf[link_id], lockdep_vif_wiphy_mutex_held(vif))
 
-#define link_conf_dereference_check(vif, link_id)		\
-	rcu_dereference_check((vif)->link_conf[link_id],	\
-			      lockdep_vif_wiphy_mutex_held(vif))
+#define link_conf_dereference_check(vif, link_id) \
+    rcu_dereference_check((vif)->link_conf[link_id], lockdep_vif_wiphy_mutex_held(vif))
 
 /**
  * enum ieee80211_key_flags - key flags
@@ -2398,18 +2356,18 @@ static inline bool lockdep_vif_wiphy_mutex_held(struct ieee80211_vif *vif)
  *	(set by mac80211 from the sta->spp_amsdu flag)
  */
 enum ieee80211_key_flags {
-	IEEE80211_KEY_FLAG_GENERATE_IV_MGMT	= BIT(0),
-	IEEE80211_KEY_FLAG_GENERATE_IV		= BIT(1),
-	IEEE80211_KEY_FLAG_GENERATE_MMIC	= BIT(2),
-	IEEE80211_KEY_FLAG_PAIRWISE		= BIT(3),
-	IEEE80211_KEY_FLAG_SW_MGMT_TX		= BIT(4),
-	IEEE80211_KEY_FLAG_PUT_IV_SPACE		= BIT(5),
-	IEEE80211_KEY_FLAG_RX_MGMT		= BIT(6),
-	IEEE80211_KEY_FLAG_RESERVE_TAILROOM	= BIT(7),
-	IEEE80211_KEY_FLAG_PUT_MIC_SPACE	= BIT(8),
-	IEEE80211_KEY_FLAG_NO_AUTO_TX		= BIT(9),
-	IEEE80211_KEY_FLAG_GENERATE_MMIE	= BIT(10),
-	IEEE80211_KEY_FLAG_SPP_AMSDU		= BIT(11),
+    IEEE80211_KEY_FLAG_GENERATE_IV_MGMT = BIT(0),
+    IEEE80211_KEY_FLAG_GENERATE_IV = BIT(1),
+    IEEE80211_KEY_FLAG_GENERATE_MMIC = BIT(2),
+    IEEE80211_KEY_FLAG_PAIRWISE = BIT(3),
+    IEEE80211_KEY_FLAG_SW_MGMT_TX = BIT(4),
+    IEEE80211_KEY_FLAG_PUT_IV_SPACE = BIT(5),
+    IEEE80211_KEY_FLAG_RX_MGMT = BIT(6),
+    IEEE80211_KEY_FLAG_RESERVE_TAILROOM = BIT(7),
+    IEEE80211_KEY_FLAG_PUT_MIC_SPACE = BIT(8),
+    IEEE80211_KEY_FLAG_NO_AUTO_TX = BIT(9),
+    IEEE80211_KEY_FLAG_GENERATE_MMIE = BIT(10),
+    IEEE80211_KEY_FLAG_SPP_AMSDU = BIT(11),
 };
 
 /**
@@ -2437,22 +2395,22 @@ enum ieee80211_key_flags {
  * @link_id: the link ID, 0 for non-MLO, or -1 for pairwise keys
  */
 struct ieee80211_key_conf {
-	atomic64_t tx_pn;
-	u32 cipher;
-	u8 icv_len;
-	u8 iv_len;
-	u8 hw_key_idx;
-	s8 keyidx;
-	u16 flags;
-	s8 link_id;
-	u8 keylen;
-	u8 key[];
+    atomic64_t tx_pn;
+    u32 cipher;
+    u8 icv_len;
+    u8 iv_len;
+    u8 hw_key_idx;
+    s8 keyidx;
+    u16 flags;
+    s8 link_id;
+    u8 keylen;
+    u8 key[];
 };
 
-#define IEEE80211_MAX_PN_LEN	16
+#define IEEE80211_MAX_PN_LEN 16
 
-#define TKIP_PN_TO_IV16(pn) ((u16)(pn & 0xffff))
-#define TKIP_PN_TO_IV32(pn) ((u32)((pn >> 16) & 0xffffffff))
+#define TKIP_PN_TO_IV16(pn)  ((u16)(pn & 0xffff))
+#define TKIP_PN_TO_IV32(pn)  ((u32)((pn >> 16) & 0xffffffff))
 
 /**
  * struct ieee80211_key_seq - key sequence counter
@@ -2469,28 +2427,28 @@ struct ieee80211_key_conf {
  * @hw: data for HW-only (e.g. cipher scheme) keys
  */
 struct ieee80211_key_seq {
-	union {
-		struct {
-			u32 iv32;
-			u16 iv16;
-		} tkip;
-		struct {
-			u8 pn[6];
-		} ccmp;
-		struct {
-			u8 pn[6];
-		} aes_cmac;
-		struct {
-			u8 pn[6];
-		} aes_gmac;
-		struct {
-			u8 pn[6];
-		} gcmp;
-		struct {
-			u8 seq[IEEE80211_MAX_PN_LEN];
-			u8 seq_len;
-		} hw;
-	};
+    union {
+        struct {
+            u32 iv32;
+            u16 iv16;
+        } tkip;
+        struct {
+            u8 pn[6];
+        } ccmp;
+        struct {
+            u8 pn[6];
+        } aes_cmac;
+        struct {
+            u8 pn[6];
+        } aes_gmac;
+        struct {
+            u8 pn[6];
+        } gcmp;
+        struct {
+            u8 seq[IEEE80211_MAX_PN_LEN];
+            u8 seq_len;
+        } hw;
+    };
 };
 
 /**
@@ -2503,7 +2461,8 @@ struct ieee80211_key_seq {
  * @DISABLE_KEY: a key must be disabled
  */
 enum set_key_cmd {
-	SET_KEY, DISABLE_KEY,
+    SET_KEY,
+    DISABLE_KEY,
 };
 
 /**
@@ -2517,12 +2476,12 @@ enum set_key_cmd {
  * @IEEE80211_STA_AUTHORIZED: station is authorized (802.1X)
  */
 enum ieee80211_sta_state {
-	/* NOTE: These need to be ordered correctly! */
-	IEEE80211_STA_NOTEXIST,
-	IEEE80211_STA_NONE,
-	IEEE80211_STA_AUTH,
-	IEEE80211_STA_ASSOC,
-	IEEE80211_STA_AUTHORIZED,
+    /* NOTE: These need to be ordered correctly! */
+    IEEE80211_STA_NOTEXIST,
+    IEEE80211_STA_NONE,
+    IEEE80211_STA_AUTH,
+    IEEE80211_STA_ASSOC,
+    IEEE80211_STA_AUTHORIZED,
 };
 
 /**
@@ -2538,14 +2497,14 @@ enum ieee80211_sta_state {
  *	correctly, the values must be sorted.
  */
 enum ieee80211_sta_rx_bandwidth {
-	IEEE80211_STA_RX_BW_20 = 0,
-	IEEE80211_STA_RX_BW_40,
-	IEEE80211_STA_RX_BW_80,
-	IEEE80211_STA_RX_BW_160,
-	IEEE80211_STA_RX_BW_320,
+    IEEE80211_STA_RX_BW_20 = 0,
+    IEEE80211_STA_RX_BW_40,
+    IEEE80211_STA_RX_BW_80,
+    IEEE80211_STA_RX_BW_160,
+    IEEE80211_STA_RX_BW_320,
 };
 
-#define IEEE80211_STA_RX_BW_MAX	IEEE80211_STA_RX_BW_320
+#define IEEE80211_STA_RX_BW_MAX IEEE80211_STA_RX_BW_320
 
 /**
  * struct ieee80211_sta_rates - station rate selection table
@@ -2555,14 +2514,14 @@ enum ieee80211_sta_rx_bandwidth {
  *	Overriding entries per-packet is possible by using cb tx control.
  */
 struct ieee80211_sta_rates {
-	struct rcu_head rcu_head;
-	struct {
-		s8 idx;
-		u8 count;
-		u8 count_cts;
-		u8 count_rts;
-		u16 flags;
-	} rate[IEEE80211_TX_RATE_TABLE_SIZE];
+    struct rcu_head rcu_head;
+    struct {
+        s8 idx;
+        u8 count;
+        u8 count_cts;
+        u8 count_rts;
+        u16 flags;
+    } rate[IEEE80211_TX_RATE_TABLE_SIZE];
 };
 
 /**
@@ -2579,8 +2538,8 @@ struct ieee80211_sta_rates {
  *	per peer TPC.
  */
 struct ieee80211_sta_txpwr {
-	s16 power;
-	enum nl80211_tx_power_setting type;
+    s16 power;
+    enum nl80211_tx_power_setting type;
 };
 
 /**
@@ -2605,10 +2564,10 @@ struct ieee80211_sta_txpwr {
  * @max_tid_amsdu_len: Maximum A-MSDU size in bytes for this TID
  */
 struct ieee80211_sta_aggregates {
-	u16 max_amsdu_len;
+    u16 max_amsdu_len;
 
-	u16 max_rc_amsdu_len;
-	u16 max_tid_amsdu_len[IEEE80211_NUM_TIDS];
+    u16 max_rc_amsdu_len;
+    u16 max_tid_amsdu_len[IEEE80211_NUM_TIDS];
 };
 
 /**
@@ -2644,26 +2603,26 @@ struct ieee80211_sta_aggregates {
  *
  */
 struct ieee80211_link_sta {
-	struct ieee80211_sta *sta;
+    struct ieee80211_sta *sta;
 
-	u8 addr[ETH_ALEN];
-	u8 link_id;
-	enum ieee80211_smps_mode smps_mode;
+    u8 addr[ETH_ALEN];
+    u8 link_id;
+    enum ieee80211_smps_mode smps_mode;
 
-	u32 supp_rates[NUM_NL80211_BANDS];
-	struct ieee80211_sta_ht_cap ht_cap;
-	struct ieee80211_sta_vht_cap vht_cap;
-	struct ieee80211_sta_he_cap he_cap;
-	struct ieee80211_he_6ghz_capa he_6ghz_capa;
-	struct ieee80211_sta_eht_cap eht_cap;
-	struct ieee80211_sta_uhr_cap uhr_cap;
-	struct ieee80211_sta_s1g_cap s1g_cap;
+    u32 supp_rates[NUM_NL80211_BANDS];
+    struct ieee80211_sta_ht_cap ht_cap;
+    struct ieee80211_sta_vht_cap vht_cap;
+    struct ieee80211_sta_he_cap he_cap;
+    struct ieee80211_he_6ghz_capa he_6ghz_capa;
+    struct ieee80211_sta_eht_cap eht_cap;
+    struct ieee80211_sta_uhr_cap uhr_cap;
+    struct ieee80211_sta_s1g_cap s1g_cap;
 
-	struct ieee80211_sta_aggregates agg;
+    struct ieee80211_sta_aggregates agg;
 
-	u8 rx_nss;
-	enum ieee80211_sta_rx_bandwidth bandwidth;
-	struct ieee80211_sta_txpwr txpwr;
+    u8 rx_nss;
+    enum ieee80211_sta_rx_bandwidth bandwidth;
+    struct ieee80211_sta_txpwr txpwr;
 };
 
 /**
@@ -2727,40 +2686,40 @@ struct ieee80211_link_sta {
  *	NOTE: currently only tracked for AP STAs
  */
 struct ieee80211_sta {
-	u8 addr[ETH_ALEN] __aligned(2);
-	u16 aid;
-	u16 max_rx_aggregation_subframes;
-	bool wme;
-	u8 uapsd_queues;
-	u8 max_sp;
-	struct ieee80211_sta_rates __rcu *rates;
-	bool tdls;
-	bool tdls_initiator;
-	bool mfp;
-	bool mlo;
-	bool spp_amsdu;
-	u8 max_amsdu_subframes;
-	u16 eml_cap;
+    u8 addr[ETH_ALEN] __aligned(2);
+    u16 aid;
+    u16 max_rx_aggregation_subframes;
+    bool wme;
+    u8 uapsd_queues;
+    u8 max_sp;
+    struct ieee80211_sta_rates __rcu *rates;
+    bool tdls;
+    bool tdls_initiator;
+    bool mfp;
+    bool mlo;
+    bool spp_amsdu;
+    u8 max_amsdu_subframes;
+    u16 eml_cap;
 
-	struct ieee80211_sta_aggregates *cur;
+    struct ieee80211_sta_aggregates *cur;
 
-	bool support_p2p_ps;
+    bool support_p2p_ps;
 
-	struct ieee80211_txq *txq[IEEE80211_NUM_TIDS + 1];
+    struct ieee80211_txq *txq[IEEE80211_NUM_TIDS + 1];
 
-	u16 valid_links;
-	u16 ext_mld_capa_ops;
-	bool epp_peer;
-	struct ieee80211_link_sta deflink;
-	struct ieee80211_link_sta __rcu *link[IEEE80211_MLD_MAX_NUM_LINKS];
+    u16 valid_links;
+    u16 ext_mld_capa_ops;
+    bool epp_peer;
+    struct ieee80211_link_sta deflink;
+    struct ieee80211_link_sta __rcu *link[IEEE80211_MLD_MAX_NUM_LINKS];
 
-	struct ieee80211_sta __rcu *nmi;
+    struct ieee80211_sta __rcu *nmi;
 
-	/* should only be accessed with the wiphy mutex held */
-	struct ieee80211_nan_peer_sched *nan_sched;
+    /* should only be accessed with the wiphy mutex held */
+    struct ieee80211_nan_peer_sched *nan_sched;
 
-	/* must be last */
-	u8 drv_priv[] __aligned(sizeof(void *));
+    /* must be last */
+    u8 drv_priv[] __aligned(sizeof(void *));
 };
 
 #ifdef CONFIG_LOCKDEP
@@ -2768,23 +2727,20 @@ bool lockdep_sta_mutex_held(struct ieee80211_sta *pubsta);
 #else
 static inline bool lockdep_sta_mutex_held(struct ieee80211_sta *pubsta)
 {
-	return true;
+    return true;
 }
 #endif
 
-#define link_sta_dereference_protected(sta, link_id)		\
-	rcu_dereference_protected((sta)->link[link_id],		\
-				  lockdep_sta_mutex_held(sta))
+#define link_sta_dereference_protected(sta, link_id) \
+    rcu_dereference_protected((sta)->link[link_id], lockdep_sta_mutex_held(sta))
 
-#define link_sta_dereference_check(sta, link_id)		\
-	rcu_dereference_check((sta)->link[link_id],		\
-			      lockdep_sta_mutex_held(sta))
+#define link_sta_dereference_check(sta, link_id) \
+    rcu_dereference_check((sta)->link[link_id], lockdep_sta_mutex_held(sta))
 
-#define for_each_sta_active_link(vif, sta, link_sta, link_id)			\
-	for (link_id = 0; link_id < ARRAY_SIZE((sta)->link); link_id++)		\
-		if ((!(vif)->active_links ||					\
-		     (vif)->active_links & BIT(link_id)) &&			\
-		    ((link_sta) = link_sta_dereference_check(sta, link_id)))
+#define for_each_sta_active_link(vif, sta, link_sta, link_id)               \
+    for (link_id = 0; link_id < ARRAY_SIZE((sta)->link); link_id++)         \
+        if ((!(vif)->active_links || (vif)->active_links & BIT(link_id)) && \
+            ((link_sta) = link_sta_dereference_check(sta, link_id)))
 
 /**
  * enum sta_notify_cmd - sta notify command
@@ -2796,7 +2752,8 @@ static inline bool lockdep_sta_mutex_held(struct ieee80211_sta *pubsta)
  * @STA_NOTIFY_AWAKE: a sleeping station woke up
  */
 enum sta_notify_cmd {
-	STA_NOTIFY_SLEEP, STA_NOTIFY_AWAKE,
+    STA_NOTIFY_SLEEP,
+    STA_NOTIFY_AWAKE,
 };
 
 /**
@@ -2806,7 +2763,7 @@ enum sta_notify_cmd {
  * 	it is not allowed to copy the pointer, due to RCU.
  */
 struct ieee80211_tx_control {
-	struct ieee80211_sta *sta;
+    struct ieee80211_sta *sta;
 };
 
 /**
@@ -2823,13 +2780,13 @@ struct ieee80211_tx_control {
  * ieee80211_tx_dequeue().
  */
 struct ieee80211_txq {
-	struct ieee80211_vif *vif;
-	struct ieee80211_sta *sta;
-	u8 tid;
-	u8 ac;
+    struct ieee80211_vif *vif;
+    struct ieee80211_sta *sta;
+    u8 tid;
+    u8 ac;
 
-	/* must be last */
-	u8 drv_priv[] __aligned(sizeof(void *));
+    /* must be last */
+    u8 drv_priv[] __aligned(sizeof(void *));
 };
 
 /**
@@ -3089,67 +3046,67 @@ struct ieee80211_txq {
  * @NUM_IEEE80211_HW_FLAGS: number of hardware flags, used for sizing arrays
  */
 enum ieee80211_hw_flags {
-	IEEE80211_HW_HAS_RATE_CONTROL,
-	IEEE80211_HW_RX_INCLUDES_FCS,
-	IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING,
-	IEEE80211_HW_SIGNAL_UNSPEC,
-	IEEE80211_HW_SIGNAL_DBM,
-	IEEE80211_HW_NEED_DTIM_BEFORE_ASSOC,
-	IEEE80211_HW_SPECTRUM_MGMT,
-	IEEE80211_HW_AMPDU_AGGREGATION,
-	IEEE80211_HW_SUPPORTS_PS,
-	IEEE80211_HW_PS_NULLFUNC_STACK,
-	IEEE80211_HW_SUPPORTS_DYNAMIC_PS,
-	IEEE80211_HW_MFP_CAPABLE,
-	IEEE80211_HW_WANT_MONITOR_VIF,
-	IEEE80211_HW_NO_VIRTUAL_MONITOR,
-	IEEE80211_HW_NO_AUTO_VIF,
-	IEEE80211_HW_SW_CRYPTO_CONTROL,
-	IEEE80211_HW_SUPPORT_FAST_XMIT,
-	IEEE80211_HW_REPORTS_TX_ACK_STATUS,
-	IEEE80211_HW_CONNECTION_MONITOR,
-	IEEE80211_HW_QUEUE_CONTROL,
-	IEEE80211_HW_SUPPORTS_PER_STA_GTK,
-	IEEE80211_HW_AP_LINK_PS,
-	IEEE80211_HW_TX_AMPDU_SETUP_IN_HW,
-	IEEE80211_HW_SUPPORTS_RC_TABLE,
-	IEEE80211_HW_P2P_DEV_ADDR_FOR_INTF,
-	IEEE80211_HW_TIMING_BEACON_ONLY,
-	IEEE80211_HW_SUPPORTS_HT_CCK_RATES,
-	IEEE80211_HW_CHANCTX_STA_CSA,
-	IEEE80211_HW_SUPPORTS_CLONED_SKBS,
-	IEEE80211_HW_SINGLE_SCAN_ON_ALL_BANDS,
-	IEEE80211_HW_TDLS_WIDER_BW,
-	IEEE80211_HW_SUPPORTS_AMSDU_IN_AMPDU,
-	IEEE80211_HW_BEACON_TX_STATUS,
-	IEEE80211_HW_NEEDS_UNIQUE_STA_ADDR,
-	IEEE80211_HW_SUPPORTS_REORDERING_BUFFER,
-	IEEE80211_HW_USES_RSS,
-	IEEE80211_HW_TX_AMSDU,
-	IEEE80211_HW_TX_FRAG_LIST,
-	IEEE80211_HW_REPORTS_LOW_ACK,
-	IEEE80211_HW_SUPPORTS_TX_FRAG,
-	IEEE80211_HW_SUPPORTS_TDLS_BUFFER_STA,
-	IEEE80211_HW_DOESNT_SUPPORT_QOS_NDP,
-	IEEE80211_HW_BUFF_MMPDU_TXQ,
-	IEEE80211_HW_SUPPORTS_VHT_EXT_NSS_BW,
-	IEEE80211_HW_STA_MMPDU_TXQ,
-	IEEE80211_HW_TX_STATUS_NO_AMPDU_LEN,
-	IEEE80211_HW_SUPPORTS_MULTI_BSSID,
-	IEEE80211_HW_SUPPORTS_ONLY_HE_MULTI_BSSID,
-	IEEE80211_HW_AMPDU_KEYBORDER_SUPPORT,
-	IEEE80211_HW_SUPPORTS_TX_ENCAP_OFFLOAD,
-	IEEE80211_HW_SUPPORTS_RX_DECAP_OFFLOAD,
-	IEEE80211_HW_SUPPORTS_CONC_MON_RX_DECAP,
-	IEEE80211_HW_DETECTS_COLOR_COLLISION,
-	IEEE80211_HW_MLO_MCAST_MULTI_LINK_TX,
-	IEEE80211_HW_DISALLOW_PUNCTURING,
-	IEEE80211_HW_HANDLES_QUIET_CSA,
-	IEEE80211_HW_STRICT,
-	IEEE80211_HW_SUPPORTS_NDP_BLOCKACK,
+    IEEE80211_HW_HAS_RATE_CONTROL,
+    IEEE80211_HW_RX_INCLUDES_FCS,
+    IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING,
+    IEEE80211_HW_SIGNAL_UNSPEC,
+    IEEE80211_HW_SIGNAL_DBM,
+    IEEE80211_HW_NEED_DTIM_BEFORE_ASSOC,
+    IEEE80211_HW_SPECTRUM_MGMT,
+    IEEE80211_HW_AMPDU_AGGREGATION,
+    IEEE80211_HW_SUPPORTS_PS,
+    IEEE80211_HW_PS_NULLFUNC_STACK,
+    IEEE80211_HW_SUPPORTS_DYNAMIC_PS,
+    IEEE80211_HW_MFP_CAPABLE,
+    IEEE80211_HW_WANT_MONITOR_VIF,
+    IEEE80211_HW_NO_VIRTUAL_MONITOR,
+    IEEE80211_HW_NO_AUTO_VIF,
+    IEEE80211_HW_SW_CRYPTO_CONTROL,
+    IEEE80211_HW_SUPPORT_FAST_XMIT,
+    IEEE80211_HW_REPORTS_TX_ACK_STATUS,
+    IEEE80211_HW_CONNECTION_MONITOR,
+    IEEE80211_HW_QUEUE_CONTROL,
+    IEEE80211_HW_SUPPORTS_PER_STA_GTK,
+    IEEE80211_HW_AP_LINK_PS,
+    IEEE80211_HW_TX_AMPDU_SETUP_IN_HW,
+    IEEE80211_HW_SUPPORTS_RC_TABLE,
+    IEEE80211_HW_P2P_DEV_ADDR_FOR_INTF,
+    IEEE80211_HW_TIMING_BEACON_ONLY,
+    IEEE80211_HW_SUPPORTS_HT_CCK_RATES,
+    IEEE80211_HW_CHANCTX_STA_CSA,
+    IEEE80211_HW_SUPPORTS_CLONED_SKBS,
+    IEEE80211_HW_SINGLE_SCAN_ON_ALL_BANDS,
+    IEEE80211_HW_TDLS_WIDER_BW,
+    IEEE80211_HW_SUPPORTS_AMSDU_IN_AMPDU,
+    IEEE80211_HW_BEACON_TX_STATUS,
+    IEEE80211_HW_NEEDS_UNIQUE_STA_ADDR,
+    IEEE80211_HW_SUPPORTS_REORDERING_BUFFER,
+    IEEE80211_HW_USES_RSS,
+    IEEE80211_HW_TX_AMSDU,
+    IEEE80211_HW_TX_FRAG_LIST,
+    IEEE80211_HW_REPORTS_LOW_ACK,
+    IEEE80211_HW_SUPPORTS_TX_FRAG,
+    IEEE80211_HW_SUPPORTS_TDLS_BUFFER_STA,
+    IEEE80211_HW_DOESNT_SUPPORT_QOS_NDP,
+    IEEE80211_HW_BUFF_MMPDU_TXQ,
+    IEEE80211_HW_SUPPORTS_VHT_EXT_NSS_BW,
+    IEEE80211_HW_STA_MMPDU_TXQ,
+    IEEE80211_HW_TX_STATUS_NO_AMPDU_LEN,
+    IEEE80211_HW_SUPPORTS_MULTI_BSSID,
+    IEEE80211_HW_SUPPORTS_ONLY_HE_MULTI_BSSID,
+    IEEE80211_HW_AMPDU_KEYBORDER_SUPPORT,
+    IEEE80211_HW_SUPPORTS_TX_ENCAP_OFFLOAD,
+    IEEE80211_HW_SUPPORTS_RX_DECAP_OFFLOAD,
+    IEEE80211_HW_SUPPORTS_CONC_MON_RX_DECAP,
+    IEEE80211_HW_DETECTS_COLOR_COLLISION,
+    IEEE80211_HW_MLO_MCAST_MULTI_LINK_TX,
+    IEEE80211_HW_DISALLOW_PUNCTURING,
+    IEEE80211_HW_HANDLES_QUIET_CSA,
+    IEEE80211_HW_STRICT,
+    IEEE80211_HW_SUPPORTS_NDP_BLOCKACK,
 
-	/* keep last, obviously */
-	NUM_IEEE80211_HW_FLAGS
+    /* keep last, obviously */
+    NUM_IEEE80211_HW_FLAGS
 };
 
 /**
@@ -3279,57 +3236,55 @@ enum ieee80211_hw_flags {
  * @max_txpwr_levels_idx: the maximum valid idx of 'tx_power_levels' list.
  */
 struct ieee80211_hw {
-	struct ieee80211_conf conf;
-	struct wiphy *wiphy;
-	const char *rate_control_algorithm;
-	void *priv;
-	unsigned long flags[BITS_TO_LONGS(NUM_IEEE80211_HW_FLAGS)];
-	unsigned int extra_tx_headroom;
-	unsigned int extra_beacon_tailroom;
-	int vif_data_size;
-	int sta_data_size;
-	int chanctx_data_size;
-	int txq_data_size;
-	u16 queues;
-	u16 max_listen_interval;
-	s8 max_signal;
-	u8 max_rates;
-	u8 max_report_rates;
-	u8 max_rate_tries;
-	u16 max_rx_aggregation_subframes;
-	u16 max_tx_aggregation_subframes;
-	u8 max_tx_fragments;
-	u8 offchannel_tx_hw_queue;
-	u8 radiotap_mcs_details;
-	u16 radiotap_vht_details;
-	struct {
-		int units_pos;
-		s16 accuracy;
-	} radiotap_timestamp;
-	netdev_features_t netdev_features;
-	u8 uapsd_queues;
-	u8 uapsd_max_sp_len;
-	u8 max_nan_de_entries;
-	u8 tx_sk_pacing_shift;
-	u8 weight_multiplier;
-	u32 max_mtu;
-	const s8 *tx_power_levels;
-	u8 max_txpwr_levels_idx;
+    struct ieee80211_conf conf;
+    struct wiphy *wiphy;
+    const char *rate_control_algorithm;
+    void *priv;
+    unsigned long flags[BITS_TO_LONGS(NUM_IEEE80211_HW_FLAGS)];
+    unsigned int extra_tx_headroom;
+    unsigned int extra_beacon_tailroom;
+    int vif_data_size;
+    int sta_data_size;
+    int chanctx_data_size;
+    int txq_data_size;
+    u16 queues;
+    u16 max_listen_interval;
+    s8 max_signal;
+    u8 max_rates;
+    u8 max_report_rates;
+    u8 max_rate_tries;
+    u16 max_rx_aggregation_subframes;
+    u16 max_tx_aggregation_subframes;
+    u8 max_tx_fragments;
+    u8 offchannel_tx_hw_queue;
+    u8 radiotap_mcs_details;
+    u16 radiotap_vht_details;
+    struct {
+        int units_pos;
+        s16 accuracy;
+    } radiotap_timestamp;
+    netdev_features_t netdev_features;
+    u8 uapsd_queues;
+    u8 uapsd_max_sp_len;
+    u8 max_nan_de_entries;
+    u8 tx_sk_pacing_shift;
+    u8 weight_multiplier;
+    u32 max_mtu;
+    const s8 *tx_power_levels;
+    u8 max_txpwr_levels_idx;
 };
 
-static inline bool _ieee80211_hw_check(struct ieee80211_hw *hw,
-				       enum ieee80211_hw_flags flg)
+static inline bool _ieee80211_hw_check(struct ieee80211_hw *hw, enum ieee80211_hw_flags flg)
 {
-	return test_bit(flg, hw->flags);
+    return test_bit(flg, hw->flags);
 }
-#define ieee80211_hw_check(hw, flg)	_ieee80211_hw_check(hw, IEEE80211_HW_##flg)
+#define ieee80211_hw_check(hw, flg) _ieee80211_hw_check(hw, IEEE80211_HW_##flg)
 
-static inline void _ieee80211_hw_set(struct ieee80211_hw *hw,
-				     enum ieee80211_hw_flags flg)
+static inline void _ieee80211_hw_set(struct ieee80211_hw *hw, enum ieee80211_hw_flags flg)
 {
-	return __set_bit(flg, hw->flags);
+    return __set_bit(flg, hw->flags);
 }
-#define ieee80211_hw_set(hw, flg)	_ieee80211_hw_set(hw, IEEE80211_HW_##flg)
+#define ieee80211_hw_set(hw, flg) _ieee80211_hw_set(hw, IEEE80211_HW_##flg)
 
 /**
  * struct ieee80211_scan_request - hw scan request
@@ -3338,10 +3293,10 @@ static inline void _ieee80211_hw_set(struct ieee80211_hw *hw,
  * @req: cfg80211 request.
  */
 struct ieee80211_scan_request {
-	struct ieee80211_scan_ies ies;
+    struct ieee80211_scan_ies ies;
 
-	/* Keep last */
-	struct cfg80211_scan_request req;
+    /* Keep last */
+    struct cfg80211_scan_request req;
 };
 
 /**
@@ -3358,15 +3313,15 @@ struct ieee80211_scan_request {
  * @ch_sw_tm_ie: offset of the channel-switch timing IE inside @tmpl_skb
  */
 struct ieee80211_tdls_ch_sw_params {
-	struct ieee80211_sta *sta;
-	struct cfg80211_chan_def *chandef;
-	u8 action_code;
-	u32 status;
-	u32 timestamp;
-	u16 switch_time;
-	u16 switch_timeout;
-	struct sk_buff *tmpl_skb;
-	u32 ch_sw_tm_ie;
+    struct ieee80211_sta *sta;
+    struct cfg80211_chan_def *chandef;
+    u8 action_code;
+    u32 status;
+    u32 timestamp;
+    u16 switch_time;
+    u16 switch_timeout;
+    struct sk_buff *tmpl_skb;
+    u32 ch_sw_tm_ie;
 };
 
 /**
@@ -3392,7 +3347,7 @@ struct ieee80211_hw *wiphy_to_ieee80211_hw(struct wiphy *wiphy);
  */
 static inline void SET_IEEE80211_DEV(struct ieee80211_hw *hw, struct device *dev)
 {
-	set_wiphy_dev(hw->wiphy, dev);
+    set_wiphy_dev(hw->wiphy, dev);
 }
 
 /**
@@ -3403,38 +3358,35 @@ static inline void SET_IEEE80211_DEV(struct ieee80211_hw *hw, struct device *dev
  */
 static inline void SET_IEEE80211_PERM_ADDR(struct ieee80211_hw *hw, const u8 *addr)
 {
-	memcpy(hw->wiphy->perm_addr, addr, ETH_ALEN);
+    memcpy(hw->wiphy->perm_addr, addr, ETH_ALEN);
 }
 
-static inline struct ieee80211_rate *
-ieee80211_get_tx_rate(const struct ieee80211_hw *hw,
-		      const struct ieee80211_tx_info *c)
+static inline struct ieee80211_rate *ieee80211_get_tx_rate(const struct ieee80211_hw *hw,
+                                                           const struct ieee80211_tx_info *c)
 {
-	if (WARN_ON_ONCE(c->control.rates[0].idx < 0))
-		return NULL;
+    if (WARN_ON_ONCE(c->control.rates[0].idx < 0))
+        return NULL;
 
-	if (c->band >= NUM_NL80211_BANDS)
-		return NULL;
+    if (c->band >= NUM_NL80211_BANDS)
+        return NULL;
 
-	return &hw->wiphy->bands[c->band]->bitrates[c->control.rates[0].idx];
+    return &hw->wiphy->bands[c->band]->bitrates[c->control.rates[0].idx];
 }
 
-static inline struct ieee80211_rate *
-ieee80211_get_rts_cts_rate(const struct ieee80211_hw *hw,
-			   const struct ieee80211_tx_info *c)
+static inline struct ieee80211_rate *ieee80211_get_rts_cts_rate(const struct ieee80211_hw *hw,
+                                                                const struct ieee80211_tx_info *c)
 {
-	if (c->control.rts_cts_rate_idx < 0)
-		return NULL;
-	return &hw->wiphy->bands[c->band]->bitrates[c->control.rts_cts_rate_idx];
+    if (c->control.rts_cts_rate_idx < 0)
+        return NULL;
+    return &hw->wiphy->bands[c->band]->bitrates[c->control.rts_cts_rate_idx];
 }
 
-static inline struct ieee80211_rate *
-ieee80211_get_alt_retry_rate(const struct ieee80211_hw *hw,
-			     const struct ieee80211_tx_info *c, int idx)
+static inline struct ieee80211_rate *ieee80211_get_alt_retry_rate(const struct ieee80211_hw *hw,
+                                                                  const struct ieee80211_tx_info *c, int idx)
 {
-	if (c->control.rates[idx + 1].idx < 0)
-		return NULL;
-	return &hw->wiphy->bands[c->band]->bitrates[c->control.rates[idx + 1].idx];
+    if (c->control.rates[idx + 1].idx < 0)
+        return NULL;
+    return &hw->wiphy->bands[c->band]->bitrates[c->control.rates[idx + 1].idx];
 }
 
 /**
@@ -3457,8 +3409,7 @@ void ieee80211_free_txskb(struct ieee80211_hw *hw, struct sk_buff *skb);
  * This function does not take the list lock and the caller must hold the
  * relevant locks to use it.
  */
-void ieee80211_purge_tx_queue(struct ieee80211_hw *hw,
-			      struct sk_buff_head *skbs);
+void ieee80211_purge_tx_queue(struct ieee80211_hw *hw, struct sk_buff_head *skbs);
 
 /**
  * DOC: Hardware crypto acceleration
@@ -3903,15 +3854,15 @@ void ieee80211_purge_tx_queue(struct ieee80211_hw *hw,
  * @FIF_MCAST_ACTION: pass multicast Action frames
  */
 enum ieee80211_filter_flags {
-	FIF_ALLMULTI		= 1<<1,
-	FIF_FCSFAIL		= 1<<2,
-	FIF_PLCPFAIL		= 1<<3,
-	FIF_BCN_PRBRESP_PROMISC	= 1<<4,
-	FIF_CONTROL		= 1<<5,
-	FIF_OTHER_BSS		= 1<<6,
-	FIF_PSPOLL		= 1<<7,
-	FIF_PROBE_REQ		= 1<<8,
-	FIF_MCAST_ACTION	= 1<<9,
+    FIF_ALLMULTI = 1 << 1,
+    FIF_FCSFAIL = 1 << 2,
+    FIF_PLCPFAIL = 1 << 3,
+    FIF_BCN_PRBRESP_PROMISC = 1 << 4,
+    FIF_CONTROL = 1 << 5,
+    FIF_OTHER_BSS = 1 << 6,
+    FIF_PSPOLL = 1 << 7,
+    FIF_PROBE_REQ = 1 << 8,
+    FIF_MCAST_ACTION = 1 << 9,
 };
 
 /**
@@ -3947,16 +3898,16 @@ enum ieee80211_filter_flags {
  *	should clean up and drop remaining packets when this is called.
  */
 enum ieee80211_ampdu_mlme_action {
-	IEEE80211_AMPDU_RX_START,
-	IEEE80211_AMPDU_RX_STOP,
-	IEEE80211_AMPDU_TX_START,
-	IEEE80211_AMPDU_TX_STOP_CONT,
-	IEEE80211_AMPDU_TX_STOP_FLUSH,
-	IEEE80211_AMPDU_TX_STOP_FLUSH_CONT,
-	IEEE80211_AMPDU_TX_OPERATIONAL,
+    IEEE80211_AMPDU_RX_START,
+    IEEE80211_AMPDU_RX_STOP,
+    IEEE80211_AMPDU_TX_START,
+    IEEE80211_AMPDU_TX_STOP_CONT,
+    IEEE80211_AMPDU_TX_STOP_FLUSH,
+    IEEE80211_AMPDU_TX_STOP_FLUSH_CONT,
+    IEEE80211_AMPDU_TX_OPERATIONAL,
 };
 
-#define IEEE80211_AMPDU_TX_START_IMMEDIATE 1
+#define IEEE80211_AMPDU_TX_START_IMMEDIATE   1
 #define IEEE80211_AMPDU_TX_START_DELAY_ADDBA 2
 
 /**
@@ -3977,13 +3928,13 @@ enum ieee80211_ampdu_mlme_action {
  *	%IEEE80211_AMPDU_RX_START
  */
 struct ieee80211_ampdu_params {
-	enum ieee80211_ampdu_mlme_action action;
-	struct ieee80211_sta *sta;
-	u16 tid;
-	u16 ssn;
-	u16 buf_size;
-	bool amsdu;
-	u16 timeout;
+    enum ieee80211_ampdu_mlme_action action;
+    struct ieee80211_sta *sta;
+    u16 tid;
+    u16 ssn;
+    u16 buf_size;
+    bool amsdu;
+    u16 timeout;
 };
 
 /**
@@ -3993,8 +3944,8 @@ struct ieee80211_ampdu_params {
  *	frame received on trigger-enabled AC
  */
 enum ieee80211_frame_release_type {
-	IEEE80211_FRAME_RELEASE_PSPOLL,
-	IEEE80211_FRAME_RELEASE_UAPSD,
+    IEEE80211_FRAME_RELEASE_PSPOLL,
+    IEEE80211_FRAME_RELEASE_UAPSD,
 };
 
 /**
@@ -4012,10 +3963,10 @@ enum ieee80211_frame_release_type {
  *	by the peer
  */
 enum ieee80211_rate_control_changed {
-	IEEE80211_RC_BW_CHANGED		= BIT(0),
-	IEEE80211_RC_SMPS_CHANGED	= BIT(1),
-	IEEE80211_RC_SUPP_RATES_CHANGED	= BIT(2),
-	IEEE80211_RC_NSS_CHANGED	= BIT(3),
+    IEEE80211_RC_BW_CHANGED = BIT(0),
+    IEEE80211_RC_SMPS_CHANGED = BIT(1),
+    IEEE80211_RC_SUPP_RATES_CHANGED = BIT(2),
+    IEEE80211_RC_NSS_CHANGED = BIT(3),
 };
 
 /**
@@ -4032,8 +3983,8 @@ enum ieee80211_rate_control_changed {
  *	for sending management frames offchannel.
  */
 enum ieee80211_roc_type {
-	IEEE80211_ROC_TYPE_NORMAL = 0,
-	IEEE80211_ROC_TYPE_MGMT_TX,
+    IEEE80211_ROC_TYPE_NORMAL = 0,
+    IEEE80211_ROC_TYPE_MGMT_TX,
 };
 
 /**
@@ -4048,8 +3999,8 @@ enum ieee80211_roc_type {
  *	of wowlan configuration)
  */
 enum ieee80211_reconfig_type {
-	IEEE80211_RECONFIG_TYPE_RESTART,
-	IEEE80211_RECONFIG_TYPE_SUSPEND,
+    IEEE80211_RECONFIG_TYPE_RESTART,
+    IEEE80211_RECONFIG_TYPE_SUSPEND,
 };
 
 /**
@@ -4066,10 +4017,10 @@ enum ieee80211_reconfig_type {
  *	0 for a non-MLO connection.
  */
 struct ieee80211_prep_tx_info {
-	u16 duration;
-	u16 subtype;
-	u8 success:1, was_assoc:1;
-	int link_id;
+    u16 duration;
+    u16 subtype;
+    u8 success : 1, was_assoc : 1;
+    int link_id;
 };
 
 /**
@@ -4740,150 +4691,83 @@ struct ieee80211_prep_tx_info {
  *	notification frame.
  */
 struct ieee80211_ops {
-	void (*tx)(struct ieee80211_hw *hw,
-		   struct ieee80211_tx_control *control,
-		   struct sk_buff *skb);
-	int (*start)(struct ieee80211_hw *hw);
-	void (*stop)(struct ieee80211_hw *hw, bool suspend);
+    void (*tx)(struct ieee80211_hw *hw, struct ieee80211_tx_control *control, struct sk_buff *skb);
+    int (*start)(struct ieee80211_hw *hw);
+    void (*stop)(struct ieee80211_hw *hw, bool suspend);
 #ifdef CONFIG_PM
-	int (*suspend)(struct ieee80211_hw *hw, struct cfg80211_wowlan *wowlan);
-	int (*resume)(struct ieee80211_hw *hw);
-	void (*set_wakeup)(struct ieee80211_hw *hw, bool enabled);
+    int (*suspend)(struct ieee80211_hw *hw, struct cfg80211_wowlan *wowlan);
+    int (*resume)(struct ieee80211_hw *hw);
+    void (*set_wakeup)(struct ieee80211_hw *hw, bool enabled);
 #endif
-	int (*add_interface)(struct ieee80211_hw *hw,
-			     struct ieee80211_vif *vif);
-	int (*change_interface)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif,
-				enum nl80211_iftype new_type, bool p2p);
-	void (*remove_interface)(struct ieee80211_hw *hw,
-				 struct ieee80211_vif *vif);
-	int (*config)(struct ieee80211_hw *hw, int radio_idx, u32 changed);
-	void (*bss_info_changed)(struct ieee80211_hw *hw,
-				 struct ieee80211_vif *vif,
-				 struct ieee80211_bss_conf *info,
-				 u64 changed);
-	void (*vif_cfg_changed)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif,
-				u64 changed);
-	void (*link_info_changed)(struct ieee80211_hw *hw,
-				  struct ieee80211_vif *vif,
-				  struct ieee80211_bss_conf *info,
-				  u64 changed);
+    int (*add_interface)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    int (*change_interface)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, enum nl80211_iftype new_type, bool p2p);
+    void (*remove_interface)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    int (*config)(struct ieee80211_hw *hw, int radio_idx, u32 changed);
+    void (*bss_info_changed)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_bss_conf *info,
+                             u64 changed);
+    void (*vif_cfg_changed)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, u64 changed);
+    void (*link_info_changed)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_bss_conf *info,
+                              u64 changed);
 
-	int (*start_ap)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			struct ieee80211_bss_conf *link_conf);
-	void (*stop_ap)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			struct ieee80211_bss_conf *link_conf);
+    int (*start_ap)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_bss_conf *link_conf);
+    void (*stop_ap)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_bss_conf *link_conf);
 
-	u64 (*prepare_multicast)(struct ieee80211_hw *hw,
-				 struct netdev_hw_addr_list *mc_list);
-	void (*configure_filter)(struct ieee80211_hw *hw,
-				 unsigned int changed_flags,
-				 unsigned int *total_flags,
-				 u64 multicast);
-	void (*config_iface_filter)(struct ieee80211_hw *hw,
-				    struct ieee80211_vif *vif,
-				    unsigned int filter_flags,
-				    unsigned int changed_flags);
-	int (*set_tim)(struct ieee80211_hw *hw, struct ieee80211_sta *sta,
-		       bool set);
-	int (*set_key)(struct ieee80211_hw *hw, enum set_key_cmd cmd,
-		       struct ieee80211_vif *vif, struct ieee80211_sta *sta,
-		       struct ieee80211_key_conf *key);
-	void (*update_tkip_key)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif,
-				struct ieee80211_key_conf *conf,
-				struct ieee80211_sta *sta,
-				u32 iv32, u16 *phase1key);
-	void (*set_rekey_data)(struct ieee80211_hw *hw,
-			       struct ieee80211_vif *vif,
-			       struct cfg80211_gtk_rekey_data *data);
-	void (*set_default_unicast_key)(struct ieee80211_hw *hw,
-					struct ieee80211_vif *vif, int idx);
-	int (*hw_scan)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-		       struct ieee80211_scan_request *req);
-	void (*cancel_hw_scan)(struct ieee80211_hw *hw,
-			       struct ieee80211_vif *vif);
-	int (*sched_scan_start)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif,
-				struct cfg80211_sched_scan_request *req,
-				struct ieee80211_scan_ies *ies);
-	int (*sched_scan_stop)(struct ieee80211_hw *hw,
-			       struct ieee80211_vif *vif);
-	void (*sw_scan_start)(struct ieee80211_hw *hw,
-			      struct ieee80211_vif *vif,
-			      const u8 *mac_addr);
-	void (*sw_scan_complete)(struct ieee80211_hw *hw,
-				 struct ieee80211_vif *vif);
-	int (*get_stats)(struct ieee80211_hw *hw,
-			 struct ieee80211_low_level_stats *stats);
-	void (*get_key_seq)(struct ieee80211_hw *hw,
-			    struct ieee80211_key_conf *key,
-			    struct ieee80211_key_seq *seq);
-	int (*set_frag_threshold)(struct ieee80211_hw *hw, int radio_idx,
-				  u32 value);
-	int (*set_rts_threshold)(struct ieee80211_hw *hw, int radio_idx,
-				 u32 value);
-	int (*sta_add)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-		       struct ieee80211_sta *sta);
-	int (*sta_remove)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			  struct ieee80211_sta *sta);
+    u64 (*prepare_multicast)(struct ieee80211_hw *hw, struct netdev_hw_addr_list *mc_list);
+    void (*configure_filter)(struct ieee80211_hw *hw, unsigned int changed_flags, unsigned int *total_flags,
+                             u64 multicast);
+    void (*config_iface_filter)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, unsigned int filter_flags,
+                                unsigned int changed_flags);
+    int (*set_tim)(struct ieee80211_hw *hw, struct ieee80211_sta *sta, bool set);
+    int (*set_key)(struct ieee80211_hw *hw, enum set_key_cmd cmd, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                   struct ieee80211_key_conf *key);
+    void (*update_tkip_key)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_key_conf *conf,
+                            struct ieee80211_sta *sta, u32 iv32, u16 *phase1key);
+    void (*set_rekey_data)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct cfg80211_gtk_rekey_data *data);
+    void (*set_default_unicast_key)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, int idx);
+    int (*hw_scan)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_scan_request *req);
+    void (*cancel_hw_scan)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    int (*sched_scan_start)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct cfg80211_sched_scan_request *req,
+                            struct ieee80211_scan_ies *ies);
+    int (*sched_scan_stop)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    void (*sw_scan_start)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, const u8 *mac_addr);
+    void (*sw_scan_complete)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    int (*get_stats)(struct ieee80211_hw *hw, struct ieee80211_low_level_stats *stats);
+    void (*get_key_seq)(struct ieee80211_hw *hw, struct ieee80211_key_conf *key, struct ieee80211_key_seq *seq);
+    int (*set_frag_threshold)(struct ieee80211_hw *hw, int radio_idx, u32 value);
+    int (*set_rts_threshold)(struct ieee80211_hw *hw, int radio_idx, u32 value);
+    int (*sta_add)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta);
+    int (*sta_remove)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta);
 #ifdef CONFIG_MAC80211_DEBUGFS
-	void (*vif_add_debugfs)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif);
-	void (*link_add_debugfs)(struct ieee80211_hw *hw,
-				 struct ieee80211_vif *vif,
-				 struct ieee80211_bss_conf *link_conf,
-				 struct dentry *dir);
-	void (*sta_add_debugfs)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif,
-				struct ieee80211_sta *sta,
-				struct dentry *dir);
-	void (*link_sta_add_debugfs)(struct ieee80211_hw *hw,
-				     struct ieee80211_vif *vif,
-				     struct ieee80211_link_sta *link_sta,
-				     struct dentry *dir);
+    void (*vif_add_debugfs)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    void (*link_add_debugfs)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_bss_conf *link_conf,
+                             struct dentry *dir);
+    void (*sta_add_debugfs)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                            struct dentry *dir);
+    void (*link_sta_add_debugfs)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                 struct ieee80211_link_sta *link_sta, struct dentry *dir);
 #endif
-	void (*sta_notify)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			enum sta_notify_cmd, struct ieee80211_sta *sta);
-	int (*sta_set_txpwr)(struct ieee80211_hw *hw,
-			     struct ieee80211_vif *vif,
-			     struct ieee80211_sta *sta);
-	int (*sta_state)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			 struct ieee80211_sta *sta,
-			 enum ieee80211_sta_state old_state,
-			 enum ieee80211_sta_state new_state);
-	void (*sta_pre_rcu_remove)(struct ieee80211_hw *hw,
-				   struct ieee80211_vif *vif,
-				   struct ieee80211_sta *sta);
-	void (*link_sta_rc_update)(struct ieee80211_hw *hw,
-				   struct ieee80211_vif *vif,
-				   struct ieee80211_link_sta *link_sta,
-				   u32 changed);
-	void (*sta_rate_tbl_update)(struct ieee80211_hw *hw,
-				    struct ieee80211_vif *vif,
-				    struct ieee80211_sta *sta);
-	void (*sta_statistics)(struct ieee80211_hw *hw,
-			       struct ieee80211_vif *vif,
-			       struct ieee80211_sta *sta,
-			       struct station_info *sinfo);
-	int (*conf_tx)(struct ieee80211_hw *hw,
-		       struct ieee80211_vif *vif,
-		       unsigned int link_id, u16 ac,
-		       const struct ieee80211_tx_queue_params *params);
-	u64 (*get_tsf)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
-	void (*set_tsf)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			u64 tsf);
-	void (*offset_tsf)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			   s64 offset);
-	void (*reset_tsf)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
-	int (*tx_last_beacon)(struct ieee80211_hw *hw);
-	void (*link_sta_statistics)(struct ieee80211_hw *hw,
-				    struct ieee80211_vif *vif,
-				    struct ieee80211_link_sta *link_sta,
-				    struct link_station_info *link_sinfo);
+    void (*sta_notify)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, enum sta_notify_cmd,
+                       struct ieee80211_sta *sta);
+    int (*sta_set_txpwr)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta);
+    int (*sta_state)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                     enum ieee80211_sta_state old_state, enum ieee80211_sta_state new_state);
+    void (*sta_pre_rcu_remove)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta);
+    void (*link_sta_rc_update)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_link_sta *link_sta,
+                               u32 changed);
+    void (*sta_rate_tbl_update)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta);
+    void (*sta_statistics)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                           struct station_info *sinfo);
+    int (*conf_tx)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, unsigned int link_id, u16 ac,
+                   const struct ieee80211_tx_queue_params *params);
+    u64 (*get_tsf)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    void (*set_tsf)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, u64 tsf);
+    void (*offset_tsf)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, s64 offset);
+    void (*reset_tsf)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    int (*tx_last_beacon)(struct ieee80211_hw *hw);
+    void (*link_sta_statistics)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_link_sta *link_sta,
+                                struct link_station_info *link_sinfo);
 
-	/**
+    /**
 	 * @ampdu_action:
 	 * Perform a certain A-MPDU action.
 	 * The RA/TID combination determines the destination and TID we want
@@ -4914,231 +4798,126 @@ struct ieee80211_ops {
 	 *
 	 * The callback can sleep.
 	 */
-	int (*ampdu_action)(struct ieee80211_hw *hw,
-			    struct ieee80211_vif *vif,
-			    struct ieee80211_ampdu_params *params);
-	int (*get_survey)(struct ieee80211_hw *hw, int idx,
-		struct survey_info *survey);
-	void (*rfkill_poll)(struct ieee80211_hw *hw);
-	void (*set_coverage_class)(struct ieee80211_hw *hw, int radio_idx,
-				   s16 coverage_class);
+    int (*ampdu_action)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_ampdu_params *params);
+    int (*get_survey)(struct ieee80211_hw *hw, int idx, struct survey_info *survey);
+    void (*rfkill_poll)(struct ieee80211_hw *hw);
+    void (*set_coverage_class)(struct ieee80211_hw *hw, int radio_idx, s16 coverage_class);
 #ifdef CONFIG_NL80211_TESTMODE
-	int (*testmode_cmd)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			    void *data, int len);
-	int (*testmode_dump)(struct ieee80211_hw *hw, struct sk_buff *skb,
-			     struct netlink_callback *cb,
-			     void *data, int len);
+    int (*testmode_cmd)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, void *data, int len);
+    int (*testmode_dump)(struct ieee80211_hw *hw, struct sk_buff *skb, struct netlink_callback *cb, void *data,
+                         int len);
 #endif
-	void (*flush)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-		      u32 queues, bool drop);
-	void (*flush_sta)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			  struct ieee80211_sta *sta);
-	void (*channel_switch)(struct ieee80211_hw *hw,
-			       struct ieee80211_vif *vif,
-			       struct ieee80211_channel_switch *ch_switch);
-	int (*set_antenna)(struct ieee80211_hw *hw, int radio_idx,
-			   u32 tx_ant, u32 rx_ant);
-	int (*get_antenna)(struct ieee80211_hw *hw, int radio_idx,
-			   u32 *tx_ant, u32 *rx_ant);
+    void (*flush)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, u32 queues, bool drop);
+    void (*flush_sta)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta);
+    void (*channel_switch)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                           struct ieee80211_channel_switch *ch_switch);
+    int (*set_antenna)(struct ieee80211_hw *hw, int radio_idx, u32 tx_ant, u32 rx_ant);
+    int (*get_antenna)(struct ieee80211_hw *hw, int radio_idx, u32 *tx_ant, u32 *rx_ant);
 
-	int (*remain_on_channel)(struct ieee80211_hw *hw,
-				 struct ieee80211_vif *vif,
-				 struct ieee80211_channel *chan,
-				 int duration,
-				 enum ieee80211_roc_type type);
-	int (*cancel_remain_on_channel)(struct ieee80211_hw *hw,
-					struct ieee80211_vif *vif);
-	int (*set_ringparam)(struct ieee80211_hw *hw, u32 tx, u32 rx);
-	void (*get_ringparam)(struct ieee80211_hw *hw,
-			      u32 *tx, u32 *tx_max, u32 *rx, u32 *rx_max);
-	bool (*tx_frames_pending)(struct ieee80211_hw *hw);
-	int (*set_bitrate_mask)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-				const struct cfg80211_bitrate_mask *mask);
-	void (*event_callback)(struct ieee80211_hw *hw,
-			       struct ieee80211_vif *vif,
-			       const struct ieee80211_event *event);
+    int (*remain_on_channel)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_channel *chan,
+                             int duration, enum ieee80211_roc_type type);
+    int (*cancel_remain_on_channel)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    int (*set_ringparam)(struct ieee80211_hw *hw, u32 tx, u32 rx);
+    void (*get_ringparam)(struct ieee80211_hw *hw, u32 *tx, u32 *tx_max, u32 *rx, u32 *rx_max);
+    bool (*tx_frames_pending)(struct ieee80211_hw *hw);
+    int (*set_bitrate_mask)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                            const struct cfg80211_bitrate_mask *mask);
+    void (*event_callback)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, const struct ieee80211_event *event);
 
-	void (*allow_buffered_frames)(struct ieee80211_hw *hw,
-				      struct ieee80211_sta *sta,
-				      u16 tids, int num_frames,
-				      enum ieee80211_frame_release_type reason,
-				      bool more_data);
-	void (*release_buffered_frames)(struct ieee80211_hw *hw,
-					struct ieee80211_sta *sta,
-					u16 tids, int num_frames,
-					enum ieee80211_frame_release_type reason,
-					bool more_data);
+    void (*allow_buffered_frames)(struct ieee80211_hw *hw, struct ieee80211_sta *sta, u16 tids, int num_frames,
+                                  enum ieee80211_frame_release_type reason, bool more_data);
+    void (*release_buffered_frames)(struct ieee80211_hw *hw, struct ieee80211_sta *sta, u16 tids, int num_frames,
+                                    enum ieee80211_frame_release_type reason, bool more_data);
 
-	int	(*get_et_sset_count)(struct ieee80211_hw *hw,
-				     struct ieee80211_vif *vif, int sset);
-	void	(*get_et_stats)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif,
-				struct ethtool_stats *stats, u64 *data);
-	void	(*get_et_strings)(struct ieee80211_hw *hw,
-				  struct ieee80211_vif *vif,
-				  u32 sset, u8 *data);
+    int (*get_et_sset_count)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, int sset);
+    void (*get_et_stats)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ethtool_stats *stats, u64 *data);
+    void (*get_et_strings)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, u32 sset, u8 *data);
 
-	void	(*mgd_prepare_tx)(struct ieee80211_hw *hw,
-				  struct ieee80211_vif *vif,
-				  struct ieee80211_prep_tx_info *info);
-	void	(*mgd_complete_tx)(struct ieee80211_hw *hw,
-				   struct ieee80211_vif *vif,
-				   struct ieee80211_prep_tx_info *info);
+    void (*mgd_prepare_tx)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_prep_tx_info *info);
+    void (*mgd_complete_tx)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_prep_tx_info *info);
 
-	void	(*mgd_protect_tdls_discover)(struct ieee80211_hw *hw,
-					     struct ieee80211_vif *vif,
-					     unsigned int link_id);
+    void (*mgd_protect_tdls_discover)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, unsigned int link_id);
 
-	int (*add_chanctx)(struct ieee80211_hw *hw,
-			   struct ieee80211_chanctx_conf *ctx);
-	void (*remove_chanctx)(struct ieee80211_hw *hw,
-			       struct ieee80211_chanctx_conf *ctx);
-	void (*change_chanctx)(struct ieee80211_hw *hw,
-			       struct ieee80211_chanctx_conf *ctx,
-			       u32 changed);
-	int (*assign_vif_chanctx)(struct ieee80211_hw *hw,
-				  struct ieee80211_vif *vif,
-				  struct ieee80211_bss_conf *link_conf,
-				  struct ieee80211_chanctx_conf *ctx);
-	void (*unassign_vif_chanctx)(struct ieee80211_hw *hw,
-				     struct ieee80211_vif *vif,
-				     struct ieee80211_bss_conf *link_conf,
-				     struct ieee80211_chanctx_conf *ctx);
-	int (*switch_vif_chanctx)(struct ieee80211_hw *hw,
-				  struct ieee80211_vif_chanctx_switch *vifs,
-				  int n_vifs,
-				  enum ieee80211_chanctx_switch_mode mode);
+    int (*add_chanctx)(struct ieee80211_hw *hw, struct ieee80211_chanctx_conf *ctx);
+    void (*remove_chanctx)(struct ieee80211_hw *hw, struct ieee80211_chanctx_conf *ctx);
+    void (*change_chanctx)(struct ieee80211_hw *hw, struct ieee80211_chanctx_conf *ctx, u32 changed);
+    int (*assign_vif_chanctx)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_bss_conf *link_conf,
+                              struct ieee80211_chanctx_conf *ctx);
+    void (*unassign_vif_chanctx)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                 struct ieee80211_bss_conf *link_conf, struct ieee80211_chanctx_conf *ctx);
+    int (*switch_vif_chanctx)(struct ieee80211_hw *hw, struct ieee80211_vif_chanctx_switch *vifs, int n_vifs,
+                              enum ieee80211_chanctx_switch_mode mode);
 
-	void (*reconfig_complete)(struct ieee80211_hw *hw,
-				  enum ieee80211_reconfig_type reconfig_type);
+    void (*reconfig_complete)(struct ieee80211_hw *hw, enum ieee80211_reconfig_type reconfig_type);
 
 #if IS_ENABLED(CONFIG_IPV6)
-	void (*ipv6_addr_change)(struct ieee80211_hw *hw,
-				 struct ieee80211_vif *vif,
-				 struct inet6_dev *idev);
+    void (*ipv6_addr_change)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct inet6_dev *idev);
 #endif
-	void (*channel_switch_beacon)(struct ieee80211_hw *hw,
-				      struct ieee80211_vif *vif,
-				      struct cfg80211_chan_def *chandef);
-	int (*pre_channel_switch)(struct ieee80211_hw *hw,
-				  struct ieee80211_vif *vif,
-				  struct ieee80211_channel_switch *ch_switch);
+    void (*channel_switch_beacon)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                  struct cfg80211_chan_def *chandef);
+    int (*pre_channel_switch)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                              struct ieee80211_channel_switch *ch_switch);
 
-	int (*post_channel_switch)(struct ieee80211_hw *hw,
-				   struct ieee80211_vif *vif,
-				   struct ieee80211_bss_conf *link_conf);
-	void (*abort_channel_switch)(struct ieee80211_hw *hw,
-				     struct ieee80211_vif *vif,
-				     struct ieee80211_bss_conf *link_conf);
-	void (*channel_switch_rx_beacon)(struct ieee80211_hw *hw,
-					 struct ieee80211_vif *vif,
-					 struct ieee80211_channel_switch *ch_switch);
+    int (*post_channel_switch)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                               struct ieee80211_bss_conf *link_conf);
+    void (*abort_channel_switch)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                 struct ieee80211_bss_conf *link_conf);
+    void (*channel_switch_rx_beacon)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                     struct ieee80211_channel_switch *ch_switch);
 
-	int (*join_ibss)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
-	void (*leave_ibss)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
-	u32 (*get_expected_throughput)(struct ieee80211_hw *hw,
-				       struct ieee80211_sta *sta);
-	int (*get_txpower)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			   unsigned int link_id, int *dbm);
+    int (*join_ibss)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    void (*leave_ibss)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    u32 (*get_expected_throughput)(struct ieee80211_hw *hw, struct ieee80211_sta *sta);
+    int (*get_txpower)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, unsigned int link_id, int *dbm);
 
-	int (*tdls_channel_switch)(struct ieee80211_hw *hw,
-				   struct ieee80211_vif *vif,
-				   struct ieee80211_sta *sta, u8 oper_class,
-				   struct cfg80211_chan_def *chandef,
-				   struct sk_buff *tmpl_skb, u32 ch_sw_tm_ie);
-	void (*tdls_cancel_channel_switch)(struct ieee80211_hw *hw,
-					   struct ieee80211_vif *vif,
-					   struct ieee80211_sta *sta);
-	void (*tdls_recv_channel_switch)(struct ieee80211_hw *hw,
-					 struct ieee80211_vif *vif,
-					 struct ieee80211_tdls_ch_sw_params *params);
+    int (*tdls_channel_switch)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                               u8 oper_class, struct cfg80211_chan_def *chandef, struct sk_buff *tmpl_skb,
+                               u32 ch_sw_tm_ie);
+    void (*tdls_cancel_channel_switch)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta);
+    void (*tdls_recv_channel_switch)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                     struct ieee80211_tdls_ch_sw_params *params);
 
-	void (*wake_tx_queue)(struct ieee80211_hw *hw,
-			      struct ieee80211_txq *txq);
-	void (*sync_rx_queues)(struct ieee80211_hw *hw);
+    void (*wake_tx_queue)(struct ieee80211_hw *hw, struct ieee80211_txq *txq);
+    void (*sync_rx_queues)(struct ieee80211_hw *hw);
 
-	int (*start_nan)(struct ieee80211_hw *hw,
-			 struct ieee80211_vif *vif,
-			 struct cfg80211_nan_conf *conf);
-	int (*stop_nan)(struct ieee80211_hw *hw,
-			struct ieee80211_vif *vif);
-	int (*nan_change_conf)(struct ieee80211_hw *hw,
-			       struct ieee80211_vif *vif,
-			       struct cfg80211_nan_conf *conf, u32 changes);
-	int (*add_nan_func)(struct ieee80211_hw *hw,
-			    struct ieee80211_vif *vif,
-			    const struct cfg80211_nan_func *nan_func);
-	void (*del_nan_func)(struct ieee80211_hw *hw,
-			    struct ieee80211_vif *vif,
-			    u8 instance_id);
-	int (*nan_peer_sched_changed)(struct ieee80211_hw *hw,
-				      struct ieee80211_sta *sta);
-	bool (*can_aggregate_in_amsdu)(struct ieee80211_hw *hw,
-				       struct sk_buff *head,
-				       struct sk_buff *skb);
-	int (*get_ftm_responder_stats)(struct ieee80211_hw *hw,
-				       struct ieee80211_vif *vif,
-				       struct cfg80211_ftm_responder_stats *ftm_stats);
-	int (*start_pmsr)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			  struct cfg80211_pmsr_request *request);
-	void (*abort_pmsr)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			   struct cfg80211_pmsr_request *request);
-	int (*set_tid_config)(struct ieee80211_hw *hw,
-			      struct ieee80211_vif *vif,
-			      struct ieee80211_sta *sta,
-			      struct cfg80211_tid_config *tid_conf);
-	int (*reset_tid_config)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif,
-				struct ieee80211_sta *sta, u8 tids);
-	void (*update_vif_offload)(struct ieee80211_hw *hw,
-				   struct ieee80211_vif *vif);
-	void (*sta_set_4addr)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			      struct ieee80211_sta *sta, bool enabled);
-	int (*set_sar_specs)(struct ieee80211_hw *hw,
-			     const struct cfg80211_sar_specs *sar);
-	void (*sta_set_decap_offload)(struct ieee80211_hw *hw,
-				      struct ieee80211_vif *vif,
-				      struct ieee80211_sta *sta, bool enabled);
-	void (*add_twt_setup)(struct ieee80211_hw *hw,
-			      struct ieee80211_sta *sta,
-			      struct ieee80211_twt_setup *twt);
-	void (*twt_teardown_request)(struct ieee80211_hw *hw,
-				     struct ieee80211_sta *sta, u8 flowid);
-	int (*set_radar_background)(struct ieee80211_hw *hw,
-				    struct cfg80211_chan_def *chandef);
-	int (*net_fill_forward_path)(struct ieee80211_hw *hw,
-				     struct ieee80211_vif *vif,
-				     struct ieee80211_sta *sta,
-				     struct net_device_path_ctx *ctx,
-				     struct net_device_path *path);
-	bool (*can_activate_links)(struct ieee80211_hw *hw,
-				   struct ieee80211_vif *vif,
-				   u16 active_links);
-	int (*change_vif_links)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif,
-				u16 old_links, u16 new_links,
-				struct ieee80211_bss_conf *old[IEEE80211_MLD_MAX_NUM_LINKS]);
-	int (*change_sta_links)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif,
-				struct ieee80211_sta *sta,
-				u16 old_links, u16 new_links);
-	int (*set_hw_timestamp)(struct ieee80211_hw *hw,
-				struct ieee80211_vif *vif,
-				struct cfg80211_set_hw_timestamp *hwts);
-	int (*net_setup_tc)(struct ieee80211_hw *hw,
-			    struct ieee80211_vif *vif,
-			    struct net_device *dev,
-			    enum tc_setup_type type,
-			    void *type_data);
-	enum ieee80211_neg_ttlm_res
-	(*can_neg_ttlm)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-			struct ieee80211_neg_ttlm *ttlm);
-	void (*prep_add_interface)(struct ieee80211_hw *hw,
-				   enum nl80211_iftype type);
-	int (*set_eml_op_mode)(struct ieee80211_hw *hw,
-			       struct ieee80211_vif *vif,
-			       struct ieee80211_sta *sta,
-			       struct ieee80211_eml_params *eml_params);
+    int (*start_nan)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct cfg80211_nan_conf *conf);
+    int (*stop_nan)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    int (*nan_change_conf)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct cfg80211_nan_conf *conf,
+                           u32 changes);
+    int (*add_nan_func)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, const struct cfg80211_nan_func *nan_func);
+    void (*del_nan_func)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, u8 instance_id);
+    int (*nan_peer_sched_changed)(struct ieee80211_hw *hw, struct ieee80211_sta *sta);
+    bool (*can_aggregate_in_amsdu)(struct ieee80211_hw *hw, struct sk_buff *head, struct sk_buff *skb);
+    int (*get_ftm_responder_stats)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                   struct cfg80211_ftm_responder_stats *ftm_stats);
+    int (*start_pmsr)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct cfg80211_pmsr_request *request);
+    void (*abort_pmsr)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct cfg80211_pmsr_request *request);
+    int (*set_tid_config)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                          struct cfg80211_tid_config *tid_conf);
+    int (*reset_tid_config)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta, u8 tids);
+    void (*update_vif_offload)(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+    void (*sta_set_4addr)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta, bool enabled);
+    int (*set_sar_specs)(struct ieee80211_hw *hw, const struct cfg80211_sar_specs *sar);
+    void (*sta_set_decap_offload)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                                  bool enabled);
+    void (*add_twt_setup)(struct ieee80211_hw *hw, struct ieee80211_sta *sta, struct ieee80211_twt_setup *twt);
+    void (*twt_teardown_request)(struct ieee80211_hw *hw, struct ieee80211_sta *sta, u8 flowid);
+    int (*set_radar_background)(struct ieee80211_hw *hw, struct cfg80211_chan_def *chandef);
+    int (*net_fill_forward_path)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                                 struct net_device_path_ctx *ctx, struct net_device_path *path);
+    bool (*can_activate_links)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, u16 active_links);
+    int (*change_vif_links)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, u16 old_links, u16 new_links,
+                            struct ieee80211_bss_conf *old[IEEE80211_MLD_MAX_NUM_LINKS]);
+    int (*change_sta_links)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                            u16 old_links, u16 new_links);
+    int (*set_hw_timestamp)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct cfg80211_set_hw_timestamp *hwts);
+    int (*net_setup_tc)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct net_device *dev,
+                        enum tc_setup_type type, void *type_data);
+    enum ieee80211_neg_ttlm_res (*can_neg_ttlm)(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                                struct ieee80211_neg_ttlm *ttlm);
+    void (*prep_add_interface)(struct ieee80211_hw *hw, enum nl80211_iftype type);
+    int (*set_eml_op_mode)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                           struct ieee80211_eml_params *eml_params);
 };
 
 /**
@@ -5157,9 +4936,8 @@ struct ieee80211_ops {
  *
  * Return: A pointer to the new hardware device, or %NULL on error.
  */
-struct ieee80211_hw *ieee80211_alloc_hw_nm(size_t priv_data_len,
-					   const struct ieee80211_ops *ops,
-					   const char *requested_name);
+struct ieee80211_hw *ieee80211_alloc_hw_nm(size_t priv_data_len, const struct ieee80211_ops *ops,
+                                           const char *requested_name);
 
 /**
  * ieee80211_alloc_hw - Allocate a new hardware device
@@ -5175,11 +4953,9 @@ struct ieee80211_hw *ieee80211_alloc_hw_nm(size_t priv_data_len,
  *
  * Return: A pointer to the new hardware device, or %NULL on error.
  */
-static inline
-struct ieee80211_hw *ieee80211_alloc_hw(size_t priv_data_len,
-					const struct ieee80211_ops *ops)
+static inline struct ieee80211_hw *ieee80211_alloc_hw(size_t priv_data_len, const struct ieee80211_ops *ops)
 {
-	return ieee80211_alloc_hw_nm(priv_data_len, ops, NULL);
+    return ieee80211_alloc_hw_nm(priv_data_len, ops, NULL);
 }
 
 /**
@@ -5202,8 +4978,8 @@ int ieee80211_register_hw(struct ieee80211_hw *hw);
  *	(full cycle, ie. one off + one on period)
  */
 struct ieee80211_tpt_blink {
-	int throughput;
-	int blink_time;
+    int throughput;
+    int blink_time;
 };
 
 /**
@@ -5214,9 +4990,9 @@ struct ieee80211_tpt_blink {
  *	interface is connected in some way, including being an AP
  */
 enum ieee80211_tpt_led_trigger_flags {
-	IEEE80211_TPT_LEDTRIG_FL_RADIO		= BIT(0),
-	IEEE80211_TPT_LEDTRIG_FL_WORK		= BIT(1),
-	IEEE80211_TPT_LEDTRIG_FL_CONNECTED	= BIT(2),
+    IEEE80211_TPT_LEDTRIG_FL_RADIO = BIT(0),
+    IEEE80211_TPT_LEDTRIG_FL_WORK = BIT(1),
+    IEEE80211_TPT_LEDTRIG_FL_CONNECTED = BIT(2),
 };
 
 #ifdef CONFIG_MAC80211_LEDS
@@ -5224,11 +5000,9 @@ const char *__ieee80211_get_tx_led_name(struct ieee80211_hw *hw);
 const char *__ieee80211_get_rx_led_name(struct ieee80211_hw *hw);
 const char *__ieee80211_get_assoc_led_name(struct ieee80211_hw *hw);
 const char *__ieee80211_get_radio_led_name(struct ieee80211_hw *hw);
-const char *
-__ieee80211_create_tpt_led_trigger(struct ieee80211_hw *hw,
-				   unsigned int flags,
-				   const struct ieee80211_tpt_blink *blink_table,
-				   unsigned int blink_table_len);
+const char *__ieee80211_create_tpt_led_trigger(struct ieee80211_hw *hw, unsigned int flags,
+                                               const struct ieee80211_tpt_blink *blink_table,
+                                               unsigned int blink_table_len);
 #endif
 /**
  * ieee80211_get_tx_led_name - get name of TX LED
@@ -5245,9 +5019,9 @@ __ieee80211_create_tpt_led_trigger(struct ieee80211_hw *hw,
 static inline const char *ieee80211_get_tx_led_name(struct ieee80211_hw *hw)
 {
 #ifdef CONFIG_MAC80211_LEDS
-	return __ieee80211_get_tx_led_name(hw);
+    return __ieee80211_get_tx_led_name(hw);
 #else
-	return NULL;
+    return NULL;
 #endif
 }
 
@@ -5266,9 +5040,9 @@ static inline const char *ieee80211_get_tx_led_name(struct ieee80211_hw *hw)
 static inline const char *ieee80211_get_rx_led_name(struct ieee80211_hw *hw)
 {
 #ifdef CONFIG_MAC80211_LEDS
-	return __ieee80211_get_rx_led_name(hw);
+    return __ieee80211_get_rx_led_name(hw);
 #else
-	return NULL;
+    return NULL;
 #endif
 }
 
@@ -5287,9 +5061,9 @@ static inline const char *ieee80211_get_rx_led_name(struct ieee80211_hw *hw)
 static inline const char *ieee80211_get_assoc_led_name(struct ieee80211_hw *hw)
 {
 #ifdef CONFIG_MAC80211_LEDS
-	return __ieee80211_get_assoc_led_name(hw);
+    return __ieee80211_get_assoc_led_name(hw);
 #else
-	return NULL;
+    return NULL;
 #endif
 }
 
@@ -5308,9 +5082,9 @@ static inline const char *ieee80211_get_assoc_led_name(struct ieee80211_hw *hw)
 static inline const char *ieee80211_get_radio_led_name(struct ieee80211_hw *hw)
 {
 #ifdef CONFIG_MAC80211_LEDS
-	return __ieee80211_get_radio_led_name(hw);
+    return __ieee80211_get_radio_led_name(hw);
 #else
-	return NULL;
+    return NULL;
 #endif
 }
 
@@ -5326,16 +5100,14 @@ static inline const char *ieee80211_get_radio_led_name(struct ieee80211_hw *hw)
  *
  * Note: This function must be called before ieee80211_register_hw().
  */
-static inline const char *
-ieee80211_create_tpt_led_trigger(struct ieee80211_hw *hw, unsigned int flags,
-				 const struct ieee80211_tpt_blink *blink_table,
-				 unsigned int blink_table_len)
+static inline const char *ieee80211_create_tpt_led_trigger(struct ieee80211_hw *hw, unsigned int flags,
+                                                           const struct ieee80211_tpt_blink *blink_table,
+                                                           unsigned int blink_table_len)
 {
 #ifdef CONFIG_MAC80211_LEDS
-	return __ieee80211_create_tpt_led_trigger(hw, flags, blink_table,
-						  blink_table_len);
+    return __ieee80211_create_tpt_led_trigger(hw, flags, blink_table, blink_table_len);
 #else
-	return NULL;
+    return NULL;
 #endif
 }
 
@@ -5396,8 +5168,7 @@ void ieee80211_restart_hw(struct ieee80211_hw *hw);
  * @skb: the buffer to receive, owned by mac80211 after this call
  * @list: the destination list
  */
-void ieee80211_rx_list(struct ieee80211_hw *hw, struct ieee80211_sta *sta,
-		       struct sk_buff *skb, struct list_head *list);
+void ieee80211_rx_list(struct ieee80211_hw *hw, struct ieee80211_sta *sta, struct sk_buff *skb, struct list_head *list);
 
 /**
  * ieee80211_rx_napi - receive frame from NAPI context
@@ -5421,8 +5192,8 @@ void ieee80211_rx_list(struct ieee80211_hw *hw, struct ieee80211_sta *sta,
  * @skb: the buffer to receive, owned by mac80211 after this call
  * @napi: the NAPI context
  */
-void ieee80211_rx_napi(struct ieee80211_hw *hw, struct ieee80211_sta *sta,
-		       struct sk_buff *skb, struct napi_struct *napi);
+void ieee80211_rx_napi(struct ieee80211_hw *hw, struct ieee80211_sta *sta, struct sk_buff *skb,
+                       struct napi_struct *napi);
 
 /**
  * ieee80211_rx - receive frame
@@ -5446,7 +5217,7 @@ void ieee80211_rx_napi(struct ieee80211_hw *hw, struct ieee80211_sta *sta,
  */
 static inline void ieee80211_rx(struct ieee80211_hw *hw, struct sk_buff *skb)
 {
-	ieee80211_rx_napi(hw, NULL, skb, NULL);
+    ieee80211_rx_napi(hw, NULL, skb, NULL);
 }
 
 /**
@@ -5477,12 +5248,11 @@ void ieee80211_rx_irqsafe(struct ieee80211_hw *hw, struct sk_buff *skb);
  * @hw: the hardware this frame came in on
  * @skb: the buffer to receive, owned by mac80211 after this call
  */
-static inline void ieee80211_rx_ni(struct ieee80211_hw *hw,
-				   struct sk_buff *skb)
+static inline void ieee80211_rx_ni(struct ieee80211_hw *hw, struct sk_buff *skb)
 {
-	local_bh_disable();
-	ieee80211_rx(hw, skb);
-	local_bh_enable();
+    local_bh_disable();
+    ieee80211_rx(hw, skb);
+    local_bh_enable();
 }
 
 /**
@@ -5517,16 +5287,15 @@ int ieee80211_sta_ps_transition(struct ieee80211_sta *sta, bool start);
  *
  * Return: Like ieee80211_sta_ps_transition().
  */
-static inline int ieee80211_sta_ps_transition_ni(struct ieee80211_sta *sta,
-						  bool start)
+static inline int ieee80211_sta_ps_transition_ni(struct ieee80211_sta *sta, bool start)
 {
-	int ret;
+    int ret;
 
-	local_bh_disable();
-	ret = ieee80211_sta_ps_transition(sta, start);
-	local_bh_enable();
+    local_bh_disable();
+    ret = ieee80211_sta_ps_transition(sta, start);
+    local_bh_enable();
 
-	return ret;
+    return ret;
 }
 
 /**
@@ -5564,7 +5333,7 @@ void ieee80211_sta_uapsd_trigger(struct ieee80211_sta *sta, u8 tid);
  * The TX headroom reserved by mac80211 for its own tx_status functions.
  * This is enough for the radiotap header.
  */
-#define IEEE80211_TX_STATUS_HEADROOM	ALIGN(14, 4)
+#define IEEE80211_TX_STATUS_HEADROOM ALIGN(14, 4)
 
 /**
  * ieee80211_sta_set_buffered - inform mac80211 about driver-buffered frames
@@ -5594,8 +5363,7 @@ void ieee80211_sta_uapsd_trigger(struct ieee80211_sta *sta, u8 tid);
  * TID to the AC as required instead of keeping track in all drivers that
  * use this API.
  */
-void ieee80211_sta_set_buffered(struct ieee80211_sta *sta,
-				u8 tid, bool buffered);
+void ieee80211_sta_set_buffered(struct ieee80211_sta *sta, u8 tid, bool buffered);
 
 /**
  * ieee80211_get_tx_rates - get the selected transmit rates for a packet
@@ -5610,11 +5378,8 @@ void ieee80211_sta_set_buffered(struct ieee80211_sta *sta,
  * @dest: buffer for extracted rate/retry information
  * @max_rates: maximum number of rates to fetch
  */
-void ieee80211_get_tx_rates(struct ieee80211_vif *vif,
-			    struct ieee80211_sta *sta,
-			    struct sk_buff *skb,
-			    struct ieee80211_tx_rate *dest,
-			    int max_rates);
+void ieee80211_get_tx_rates(struct ieee80211_vif *vif, struct ieee80211_sta *sta, struct sk_buff *skb,
+                            struct ieee80211_tx_rate *dest, int max_rates);
 
 /**
  * ieee80211_tx_rate_update - transmit rate update callback
@@ -5627,9 +5392,7 @@ void ieee80211_get_tx_rates(struct ieee80211_vif *vif,
  * @pubsta: the station to update the tx rate for.
  * @info: tx status information
  */
-void ieee80211_tx_rate_update(struct ieee80211_hw *hw,
-			      struct ieee80211_sta *pubsta,
-			      struct ieee80211_tx_info *info);
+void ieee80211_tx_rate_update(struct ieee80211_hw *hw, struct ieee80211_sta *pubsta, struct ieee80211_tx_info *info);
 
 /**
  * ieee80211_tx_status_skb - transmit status callback
@@ -5647,8 +5410,7 @@ void ieee80211_tx_rate_update(struct ieee80211_hw *hw,
  * @hw: the hardware the frame was transmitted by
  * @skb: the frame that was transmitted, owned by mac80211 after this call
  */
-void ieee80211_tx_status_skb(struct ieee80211_hw *hw,
-			     struct sk_buff *skb);
+void ieee80211_tx_status_skb(struct ieee80211_hw *hw, struct sk_buff *skb);
 
 /**
  * ieee80211_tx_status_ext - extended transmit status callback
@@ -5664,8 +5426,7 @@ void ieee80211_tx_status_skb(struct ieee80211_hw *hw,
  * @hw: the hardware the frame was transmitted by
  * @status: tx status information
  */
-void ieee80211_tx_status_ext(struct ieee80211_hw *hw,
-			     struct ieee80211_tx_status *status);
+void ieee80211_tx_status_ext(struct ieee80211_hw *hw, struct ieee80211_tx_status *status);
 
 /**
  * ieee80211_tx_status_noskb - transmit status callback without skb
@@ -5683,16 +5444,15 @@ void ieee80211_tx_status_ext(struct ieee80211_hw *hw,
  *	(NULL for multicast packets)
  * @info: tx status information
  */
-static inline void ieee80211_tx_status_noskb(struct ieee80211_hw *hw,
-					     struct ieee80211_sta *sta,
-					     struct ieee80211_tx_info *info)
+static inline void ieee80211_tx_status_noskb(struct ieee80211_hw *hw, struct ieee80211_sta *sta,
+                                             struct ieee80211_tx_info *info)
 {
-	struct ieee80211_tx_status status = {
-		.sta = sta,
-		.info = info,
-	};
+    struct ieee80211_tx_status status = {
+        .sta = sta,
+        .info = info,
+    };
 
-	ieee80211_tx_status_ext(hw, &status);
+    ieee80211_tx_status_ext(hw, &status);
 }
 
 /**
@@ -5707,12 +5467,11 @@ static inline void ieee80211_tx_status_noskb(struct ieee80211_hw *hw,
  * @hw: the hardware the frame was transmitted by
  * @skb: the frame that was transmitted, owned by mac80211 after this call
  */
-static inline void ieee80211_tx_status_ni(struct ieee80211_hw *hw,
-					  struct sk_buff *skb)
+static inline void ieee80211_tx_status_ni(struct ieee80211_hw *hw, struct sk_buff *skb)
 {
-	local_bh_disable();
-	ieee80211_tx_status_skb(hw, skb);
-	local_bh_enable();
+    local_bh_disable();
+    ieee80211_tx_status_skb(hw, skb);
+    local_bh_enable();
 }
 
 /**
@@ -5727,8 +5486,7 @@ static inline void ieee80211_tx_status_ni(struct ieee80211_hw *hw,
  * @hw: the hardware the frame was transmitted by
  * @skb: the frame that was transmitted, owned by mac80211 after this call
  */
-void ieee80211_tx_status_irqsafe(struct ieee80211_hw *hw,
-				 struct sk_buff *skb);
+void ieee80211_tx_status_irqsafe(struct ieee80211_hw *hw, struct sk_buff *skb);
 
 /**
  * ieee80211_report_low_ack - report non-responding station
@@ -5753,11 +5511,11 @@ void ieee80211_report_low_ack(struct ieee80211_sta *sta, u32 num_packets);
  * @mbssid_off: position of the multiple bssid element
  */
 struct ieee80211_mutable_offsets {
-	u16 tim_offset;
-	u16 tim_length;
+    u16 tim_offset;
+    u16 tim_length;
 
-	u16 cntdwn_counter_offs[IEEE80211_MAX_CNTDWN_COUNTERS_NUM];
-	u16 mbssid_off;
+    u16 cntdwn_counter_offs[IEEE80211_MAX_CNTDWN_COUNTERS_NUM];
+    u16 mbssid_off;
 };
 
 /**
@@ -5781,11 +5539,8 @@ struct ieee80211_mutable_offsets {
  *
  * Return: The beacon template. %NULL on error.
  */
-struct sk_buff *
-ieee80211_beacon_get_template(struct ieee80211_hw *hw,
-			      struct ieee80211_vif *vif,
-			      struct ieee80211_mutable_offsets *offs,
-			      unsigned int link_id);
+struct sk_buff *ieee80211_beacon_get_template(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                              struct ieee80211_mutable_offsets *offs, unsigned int link_id);
 
 /**
  * ieee80211_beacon_get_template_ema_index - EMA beacon template generation
@@ -5802,11 +5557,9 @@ ieee80211_beacon_get_template(struct ieee80211_hw *hw,
  *
  * Return: The beacon template. %NULL indicates the end of EMA templates.
  */
-struct sk_buff *
-ieee80211_beacon_get_template_ema_index(struct ieee80211_hw *hw,
-					struct ieee80211_vif *vif,
-					struct ieee80211_mutable_offsets *offs,
-					unsigned int link_id, u8 ema_index);
+struct sk_buff *ieee80211_beacon_get_template_ema_index(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                                        struct ieee80211_mutable_offsets *offs, unsigned int link_id,
+                                                        u8 ema_index);
 
 /**
  * struct ieee80211_ema_beacons - List of EMA beacons
@@ -5818,11 +5571,11 @@ ieee80211_beacon_get_template_ema_index(struct ieee80211_hw *hw,
  *	receive the offsets that may be updated by the driver.
  */
 struct ieee80211_ema_beacons {
-	u8 cnt;
-	struct {
-		struct sk_buff *skb;
-		struct ieee80211_mutable_offsets offs;
-	} bcn[];
+    u8 cnt;
+    struct {
+        struct sk_buff *skb;
+        struct ieee80211_mutable_offsets offs;
+    } bcn[];
 };
 
 /**
@@ -5841,10 +5594,8 @@ struct ieee80211_ema_beacons {
  * Return: EMA beacon templates of type struct ieee80211_ema_beacons *.
  *	%NULL on error.
  */
-struct ieee80211_ema_beacons *
-ieee80211_beacon_get_template_ema_list(struct ieee80211_hw *hw,
-				       struct ieee80211_vif *vif,
-				       unsigned int link_id);
+struct ieee80211_ema_beacons *ieee80211_beacon_get_template_ema_list(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                                                     unsigned int link_id);
 
 /**
  * ieee80211_beacon_free_ema_list - free an EMA beacon template list
@@ -5879,10 +5630,8 @@ void ieee80211_beacon_free_ema_list(struct ieee80211_ema_beacons *ema_beacons);
  *
  * Return: The beacon template. %NULL on error.
  */
-struct sk_buff *ieee80211_beacon_get_tim(struct ieee80211_hw *hw,
-					 struct ieee80211_vif *vif,
-					 u16 *tim_offset, u16 *tim_length,
-					 unsigned int link_id);
+struct sk_buff *ieee80211_beacon_get_tim(struct ieee80211_hw *hw, struct ieee80211_vif *vif, u16 *tim_offset,
+                                         u16 *tim_length, unsigned int link_id);
 
 /**
  * ieee80211_beacon_get - beacon generation function
@@ -5895,11 +5644,10 @@ struct sk_buff *ieee80211_beacon_get_tim(struct ieee80211_hw *hw,
  *
  * Return: See ieee80211_beacon_get_tim().
  */
-static inline struct sk_buff *ieee80211_beacon_get(struct ieee80211_hw *hw,
-						   struct ieee80211_vif *vif,
-						   unsigned int link_id)
+static inline struct sk_buff *ieee80211_beacon_get(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                                   unsigned int link_id)
 {
-	return ieee80211_beacon_get_tim(hw, vif, NULL, NULL, link_id);
+    return ieee80211_beacon_get_tim(hw, vif, NULL, NULL, link_id);
 }
 
 /**
@@ -5915,8 +5663,7 @@ static inline struct sk_buff *ieee80211_beacon_get(struct ieee80211_hw *hw,
  *
  * Return: new countdown value
  */
-u8 ieee80211_beacon_update_cntdwn(struct ieee80211_vif *vif,
-				  unsigned int link_id);
+u8 ieee80211_beacon_update_cntdwn(struct ieee80211_vif *vif, unsigned int link_id);
 
 /**
  * ieee80211_beacon_set_cntdwn - request mac80211 to set beacon countdown
@@ -5949,8 +5696,7 @@ void ieee80211_csa_finish(struct ieee80211_vif *vif, unsigned int link_id);
  *
  * Return: %true if the countdown reached 1, %false otherwise
  */
-bool ieee80211_beacon_cntdwn_is_complete(struct ieee80211_vif *vif,
-					 unsigned int link_id);
+bool ieee80211_beacon_cntdwn_is_complete(struct ieee80211_vif *vif, unsigned int link_id);
 
 /**
  * ieee80211_color_change_finish - notify mac80211 about color change
@@ -5975,8 +5721,7 @@ void ieee80211_color_change_finish(struct ieee80211_vif *vif, u8 link_id);
  *
  * Return: The Probe Response template. %NULL on error.
  */
-struct sk_buff *ieee80211_proberesp_get(struct ieee80211_hw *hw,
-					struct ieee80211_vif *vif);
+struct sk_buff *ieee80211_proberesp_get(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
 
 /**
  * ieee80211_pspoll_get - retrieve a PS Poll template
@@ -5992,8 +5737,7 @@ struct sk_buff *ieee80211_proberesp_get(struct ieee80211_hw *hw,
  *
  * Return: The PS Poll template. %NULL on error.
  */
-struct sk_buff *ieee80211_pspoll_get(struct ieee80211_hw *hw,
-				     struct ieee80211_vif *vif);
+struct sk_buff *ieee80211_pspoll_get(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
 
 /**
  * ieee80211_nullfunc_get - retrieve a nullfunc template
@@ -6017,9 +5761,7 @@ struct sk_buff *ieee80211_pspoll_get(struct ieee80211_hw *hw,
  *
  * Return: The nullfunc template. %NULL on error.
  */
-struct sk_buff *ieee80211_nullfunc_get(struct ieee80211_hw *hw,
-				       struct ieee80211_vif *vif,
-				       int link_id, bool qos_ok);
+struct sk_buff *ieee80211_nullfunc_get(struct ieee80211_hw *hw, struct ieee80211_vif *vif, int link_id, bool qos_ok);
 
 /**
  * ieee80211_probereq_get - retrieve a Probe Request template
@@ -6034,10 +5776,8 @@ struct sk_buff *ieee80211_nullfunc_get(struct ieee80211_hw *hw,
  *
  * Return: The Probe Request template. %NULL on error.
  */
-struct sk_buff *ieee80211_probereq_get(struct ieee80211_hw *hw,
-				       const u8 *src_addr,
-				       const u8 *ssid, size_t ssid_len,
-				       size_t tailroom);
+struct sk_buff *ieee80211_probereq_get(struct ieee80211_hw *hw, const u8 *src_addr, const u8 *ssid, size_t ssid_len,
+                                       size_t tailroom);
 
 /**
  * ieee80211_rts_get - RTS frame generation function
@@ -6053,10 +5793,8 @@ struct sk_buff *ieee80211_probereq_get(struct ieee80211_hw *hw,
  * the next RTS frame from the 802.11 code. The low-level is responsible
  * for calling this function before and RTS frame is needed.
  */
-void ieee80211_rts_get(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
-		       const void *frame, size_t frame_len,
-		       const struct ieee80211_tx_info *frame_txctl,
-		       struct ieee80211_rts *rts);
+void ieee80211_rts_get(struct ieee80211_hw *hw, struct ieee80211_vif *vif, const void *frame, size_t frame_len,
+                       const struct ieee80211_tx_info *frame_txctl, struct ieee80211_rts *rts);
 
 /**
  * ieee80211_rts_duration - Get the duration field for an RTS frame
@@ -6071,9 +5809,8 @@ void ieee80211_rts_get(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
  *
  * Return: The duration.
  */
-__le16 ieee80211_rts_duration(struct ieee80211_hw *hw,
-			      struct ieee80211_vif *vif, size_t frame_len,
-			      const struct ieee80211_tx_info *frame_txctl);
+__le16 ieee80211_rts_duration(struct ieee80211_hw *hw, struct ieee80211_vif *vif, size_t frame_len,
+                              const struct ieee80211_tx_info *frame_txctl);
 
 /**
  * ieee80211_ctstoself_get - CTS-to-self frame generation function
@@ -6089,11 +5826,8 @@ __le16 ieee80211_rts_duration(struct ieee80211_hw *hw,
  * the next CTS-to-self frame from the 802.11 code. The low-level is responsible
  * for calling this function before and CTS-to-self frame is needed.
  */
-void ieee80211_ctstoself_get(struct ieee80211_hw *hw,
-			     struct ieee80211_vif *vif,
-			     const void *frame, size_t frame_len,
-			     const struct ieee80211_tx_info *frame_txctl,
-			     struct ieee80211_cts *cts);
+void ieee80211_ctstoself_get(struct ieee80211_hw *hw, struct ieee80211_vif *vif, const void *frame, size_t frame_len,
+                             const struct ieee80211_tx_info *frame_txctl, struct ieee80211_cts *cts);
 
 /**
  * ieee80211_ctstoself_duration - Get the duration field for a CTS-to-self frame
@@ -6108,10 +5842,8 @@ void ieee80211_ctstoself_get(struct ieee80211_hw *hw,
  *
  * Return: The duration.
  */
-__le16 ieee80211_ctstoself_duration(struct ieee80211_hw *hw,
-				    struct ieee80211_vif *vif,
-				    size_t frame_len,
-				    const struct ieee80211_tx_info *frame_txctl);
+__le16 ieee80211_ctstoself_duration(struct ieee80211_hw *hw, struct ieee80211_vif *vif, size_t frame_len,
+                                    const struct ieee80211_tx_info *frame_txctl);
 
 /**
  * ieee80211_generic_frame_duration - Calculate the duration field for a frame
@@ -6126,11 +5858,8 @@ __le16 ieee80211_ctstoself_duration(struct ieee80211_hw *hw,
  *
  * Return: The duration.
  */
-__le16 ieee80211_generic_frame_duration(struct ieee80211_hw *hw,
-					struct ieee80211_vif *vif,
-					enum nl80211_band band,
-					size_t frame_len,
-					struct ieee80211_rate *rate);
+__le16 ieee80211_generic_frame_duration(struct ieee80211_hw *hw, struct ieee80211_vif *vif, enum nl80211_band band,
+                                        size_t frame_len, struct ieee80211_rate *rate);
 
 /**
  * ieee80211_get_buffered_bc - accessing buffered broadcast and multicast frames
@@ -6153,8 +5882,7 @@ __le16 ieee80211_generic_frame_duration(struct ieee80211_hw *hw,
  * does not need to check for DTIM beacons separately and should be able to
  * use common code for all beacons.
  */
-struct sk_buff *
-ieee80211_get_buffered_bc(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+struct sk_buff *ieee80211_get_buffered_bc(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
 
 /**
  * ieee80211_get_tkip_p1k_iv - get a TKIP phase 1 key for IV32
@@ -6165,8 +5893,7 @@ ieee80211_get_buffered_bc(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
  * @iv32: IV32 to get the P1K for
  * @p1k: a buffer to which the key will be written, as 5 u16 values
  */
-void ieee80211_get_tkip_p1k_iv(struct ieee80211_key_conf *keyconf,
-			       u32 iv32, u16 *p1k);
+void ieee80211_get_tkip_p1k_iv(struct ieee80211_key_conf *keyconf, u32 iv32, u16 *p1k);
 
 /**
  * ieee80211_get_tkip_p1k - get a TKIP phase 1 key
@@ -6179,14 +5906,13 @@ void ieee80211_get_tkip_p1k_iv(struct ieee80211_key_conf *keyconf,
  *	with this P1K
  * @p1k: a buffer to which the key will be written, as 5 u16 values
  */
-static inline void ieee80211_get_tkip_p1k(struct ieee80211_key_conf *keyconf,
-					  struct sk_buff *skb, u16 *p1k)
+static inline void ieee80211_get_tkip_p1k(struct ieee80211_key_conf *keyconf, struct sk_buff *skb, u16 *p1k)
 {
-	struct ieee80211_hdr *hdr = (struct ieee80211_hdr *)skb->data;
-	const u8 *data = (u8 *)hdr + ieee80211_hdrlen(hdr->frame_control);
-	u32 iv32 = get_unaligned_le32(&data[4]);
+    struct ieee80211_hdr *hdr = (struct ieee80211_hdr *)skb->data;
+    const u8 *data = (u8 *)hdr + ieee80211_hdrlen(hdr->frame_control);
+    u32 iv32 = get_unaligned_le32(&data[4]);
 
-	ieee80211_get_tkip_p1k_iv(keyconf, iv32, p1k);
+    ieee80211_get_tkip_p1k_iv(keyconf, iv32, p1k);
 }
 
 /**
@@ -6200,8 +5926,7 @@ static inline void ieee80211_get_tkip_p1k(struct ieee80211_key_conf *keyconf,
  * @iv32: IV32 to get the P1K for
  * @p1k: a buffer to which the key will be written, as 5 u16 values
  */
-void ieee80211_get_tkip_rx_p1k(struct ieee80211_key_conf *keyconf,
-			       const u8 *ta, u32 iv32, u16 *p1k);
+void ieee80211_get_tkip_rx_p1k(struct ieee80211_key_conf *keyconf, const u8 *ta, u32 iv32, u16 *p1k);
 
 /**
  * ieee80211_get_tkip_p2k - get a TKIP phase 2 key
@@ -6214,8 +5939,7 @@ void ieee80211_get_tkip_rx_p1k(struct ieee80211_key_conf *keyconf,
  *	encrypted with this key
  * @p2k: a buffer to which the key will be written, 16 bytes
  */
-void ieee80211_get_tkip_p2k(struct ieee80211_key_conf *keyconf,
-			    struct sk_buff *skb, u8 *p2k);
+void ieee80211_get_tkip_p2k(struct ieee80211_key_conf *keyconf, struct sk_buff *skb, u8 *p2k);
 
 /**
  * ieee80211_tkip_add_iv - write TKIP IV and Ext. IV to pos
@@ -6248,8 +5972,7 @@ u8 *ieee80211_tkip_add_iv(u8 *pos, struct ieee80211_key_conf *keyconf, u64 pn);
  * Note that this function may only be called when no RX processing
  * can be done concurrently.
  */
-void ieee80211_get_key_rx_seq(struct ieee80211_key_conf *keyconf,
-			      int tid, struct ieee80211_key_seq *seq);
+void ieee80211_get_key_rx_seq(struct ieee80211_key_conf *keyconf, int tid, struct ieee80211_key_seq *seq);
 
 /**
  * ieee80211_set_key_rx_seq - set key RX sequence counter
@@ -6268,8 +5991,7 @@ void ieee80211_get_key_rx_seq(struct ieee80211_key_conf *keyconf,
  * Note that this function may only be called when no RX processing
  * can be done concurrently.
  */
-void ieee80211_set_key_rx_seq(struct ieee80211_key_conf *keyconf,
-			      int tid, struct ieee80211_key_seq *seq);
+void ieee80211_set_key_rx_seq(struct ieee80211_key_conf *keyconf, int tid, struct ieee80211_key_seq *seq);
 
 /**
  * ieee80211_gtk_rekey_add - add a GTK key from rekeying during WoWLAN
@@ -6302,10 +6024,8 @@ void ieee80211_set_key_rx_seq(struct ieee80211_key_conf *keyconf,
  * IMPORTANT: If this replaces a key that is present in the hardware,
  * then it will attempt to remove it during this call.
  */
-struct ieee80211_key_conf *
-ieee80211_gtk_rekey_add(struct ieee80211_vif *vif,
-			u8 idx, u8 *key_data, u8 key_len,
-			int link_id);
+struct ieee80211_key_conf *ieee80211_gtk_rekey_add(struct ieee80211_vif *vif, u8 idx, u8 *key_data, u8 key_len,
+                                                   int link_id);
 
 /**
  * ieee80211_gtk_rekey_notify - notify userspace supplicant of rekeying
@@ -6314,8 +6034,7 @@ ieee80211_gtk_rekey_add(struct ieee80211_vif *vif,
  * @replay_ctr: the new replay counter after GTK rekeying
  * @gfp: allocation flags
  */
-void ieee80211_gtk_rekey_notify(struct ieee80211_vif *vif, const u8 *bssid,
-				const u8 *replay_ctr, gfp_t gfp);
+void ieee80211_gtk_rekey_notify(struct ieee80211_vif *vif, const u8 *bssid, const u8 *replay_ctr, gfp_t gfp);
 
 /**
  * ieee80211_key_mic_failure - increment MIC failure counter for the key
@@ -6394,8 +6113,7 @@ void ieee80211_wake_queues(struct ieee80211_hw *hw);
  * @hw: the hardware that finished the scan
  * @info: information about the completed scan
  */
-void ieee80211_scan_completed(struct ieee80211_hw *hw,
-			      struct cfg80211_scan_info *info);
+void ieee80211_scan_completed(struct ieee80211_hw *hw, struct cfg80211_scan_info *info);
 
 /**
  * ieee80211_sched_scan_results - got results from scheduled scan
@@ -6434,10 +6152,10 @@ void ieee80211_sched_scan_stopped(struct ieee80211_hw *hw);
  *	for instance.
  */
 enum ieee80211_interface_iteration_flags {
-	IEEE80211_IFACE_ITER_NORMAL	= 0,
-	IEEE80211_IFACE_ITER_RESUME_ALL	= BIT(0),
-	IEEE80211_IFACE_ITER_ACTIVE	= BIT(1),
-	IEEE80211_IFACE_SKIP_SDATA_NOT_IN_DRIVER	= BIT(2),
+    IEEE80211_IFACE_ITER_NORMAL = 0,
+    IEEE80211_IFACE_ITER_RESUME_ALL = BIT(0),
+    IEEE80211_IFACE_ITER_ACTIVE = BIT(1),
+    IEEE80211_IFACE_SKIP_SDATA_NOT_IN_DRIVER = BIT(2),
 };
 
 /**
@@ -6454,9 +6172,7 @@ enum ieee80211_interface_iteration_flags {
  * @data: first argument of the iterator function
  */
 void ieee80211_iterate_interfaces(struct ieee80211_hw *hw, u32 iter_flags,
-				  void (*iterator)(void *data, u8 *mac,
-						   struct ieee80211_vif *vif),
-				  void *data);
+                                  void (*iterator)(void *data, u8 *mac, struct ieee80211_vif *vif), void *data);
 
 /**
  * ieee80211_iterate_active_interfaces - iterate active interfaces
@@ -6473,15 +6189,11 @@ void ieee80211_iterate_interfaces(struct ieee80211_hw *hw, u32 iter_flags,
  * @iterator: the iterator function to call
  * @data: first argument of the iterator function
  */
-static inline void
-ieee80211_iterate_active_interfaces(struct ieee80211_hw *hw, u32 iter_flags,
-				    void (*iterator)(void *data, u8 *mac,
-						     struct ieee80211_vif *vif),
-				    void *data)
+static inline void ieee80211_iterate_active_interfaces(struct ieee80211_hw *hw, u32 iter_flags,
+                                                       void (*iterator)(void *data, u8 *mac, struct ieee80211_vif *vif),
+                                                       void *data)
 {
-	ieee80211_iterate_interfaces(hw,
-				     iter_flags | IEEE80211_IFACE_ITER_ACTIVE,
-				     iterator, data);
+    ieee80211_iterate_interfaces(hw, iter_flags | IEEE80211_IFACE_ITER_ACTIVE, iterator, data);
 }
 
 /**
@@ -6498,17 +6210,12 @@ ieee80211_iterate_active_interfaces(struct ieee80211_hw *hw, u32 iter_flags,
  * @iterator: the iterator function to call, cannot sleep
  * @data: first argument of the iterator function
  */
-void ieee80211_iterate_active_interfaces_atomic(struct ieee80211_hw *hw,
-						u32 iter_flags,
-						void (*iterator)(void *data,
-						    u8 *mac,
-						    struct ieee80211_vif *vif),
-						void *data);
+void ieee80211_iterate_active_interfaces_atomic(struct ieee80211_hw *hw, u32 iter_flags,
+                                                void (*iterator)(void *data, u8 *mac, struct ieee80211_vif *vif),
+                                                void *data);
 
-struct ieee80211_vif *
-__ieee80211_iterate_interfaces(struct ieee80211_hw *hw,
-			       struct ieee80211_vif *prev,
-			       u32 iter_flags);
+struct ieee80211_vif *__ieee80211_iterate_interfaces(struct ieee80211_hw *hw, struct ieee80211_vif *prev,
+                                                     u32 iter_flags);
 
 /**
  * for_each_interface - iterate interfaces under wiphy mutex
@@ -6516,18 +6223,16 @@ __ieee80211_iterate_interfaces(struct ieee80211_hw *hw,
  * @hw: the HW to iterate for
  * @flags: the iteration flags, see &enum ieee80211_interface_iteration_flags
  */
-#define for_each_interface(vif, hw, flags)				\
-	for (vif = __ieee80211_iterate_interfaces(hw, NULL, flags);	\
-	     vif;							\
-	     vif = __ieee80211_iterate_interfaces(hw, vif, flags))
+#define for_each_interface(vif, hw, flags)                           \
+    for (vif = __ieee80211_iterate_interfaces(hw, NULL, flags); vif; \
+         vif = __ieee80211_iterate_interfaces(hw, vif, flags))
 
 /**
  * for_each_active_interface - iterate active interfaces under wiphy mutex
  * @vif: the iterator variable
  * @hw: the HW to iterate for
  */
-#define for_each_active_interface(vif, hw)				\
-	for_each_interface(vif, hw, IEEE80211_IFACE_ITER_ACTIVE)
+#define for_each_active_interface(vif, hw) for_each_interface(vif, hw, IEEE80211_IFACE_ITER_ACTIVE)
 
 /**
  * ieee80211_iterate_active_interfaces_mtx - iterate active interfaces
@@ -6542,16 +6247,12 @@ __ieee80211_iterate_interfaces(struct ieee80211_hw *hw,
  * @data: first argument of the iterator function
  */
 static inline void
-ieee80211_iterate_active_interfaces_mtx(struct ieee80211_hw *hw,
-					u32 iter_flags,
-					void (*iterator)(void *data, u8 *mac,
-							 struct ieee80211_vif *vif),
-					void *data)
+ieee80211_iterate_active_interfaces_mtx(struct ieee80211_hw *hw, u32 iter_flags,
+                                        void (*iterator)(void *data, u8 *mac, struct ieee80211_vif *vif), void *data)
 {
-	struct ieee80211_vif *vif;
+    struct ieee80211_vif *vif;
 
-	for_each_interface(vif, hw, iter_flags | IEEE80211_IFACE_ITER_ACTIVE)
-		iterator(data, vif->addr, vif);
+    for_each_interface(vif, hw, iter_flags | IEEE80211_IFACE_ITER_ACTIVE) iterator(data, vif->addr, vif);
 }
 
 /**
@@ -6566,24 +6267,18 @@ ieee80211_iterate_active_interfaces_mtx(struct ieee80211_hw *hw,
  * @iterator: the iterator function to call, cannot sleep
  * @data: first argument of the iterator function
  */
-void ieee80211_iterate_stations_atomic(struct ieee80211_hw *hw,
-				       void (*iterator)(void *data,
-						struct ieee80211_sta *sta),
-				       void *data);
+void ieee80211_iterate_stations_atomic(struct ieee80211_hw *hw, void (*iterator)(void *data, struct ieee80211_sta *sta),
+                                       void *data);
 
-struct ieee80211_sta *
-__ieee80211_iterate_stations(struct ieee80211_hw *hw,
-			     struct ieee80211_sta *prev);
+struct ieee80211_sta *__ieee80211_iterate_stations(struct ieee80211_hw *hw, struct ieee80211_sta *prev);
 
 /**
  * for_each_station - iterate stations under wiphy mutex
  * @sta: the iterator variable
  * @hw: the HW to iterate for
  */
-#define for_each_station(sta, hw)					\
-	for (sta = __ieee80211_iterate_stations(hw, NULL);		\
-	     sta;							\
-	     sta = __ieee80211_iterate_stations(hw, sta))
+#define for_each_station(sta, hw) \
+    for (sta = __ieee80211_iterate_stations(hw, NULL); sta; sta = __ieee80211_iterate_stations(hw, sta))
 
 /**
  * ieee80211_iterate_stations_mtx - iterate stations
@@ -6597,16 +6292,12 @@ __ieee80211_iterate_stations(struct ieee80211_hw *hw,
  * @iterator: the iterator function to call
  * @data: first argument of the iterator function
  */
-static inline void
-ieee80211_iterate_stations_mtx(struct ieee80211_hw *hw,
-			       void (*iterator)(void *data,
-						struct ieee80211_sta *sta),
-			       void *data)
+static inline void ieee80211_iterate_stations_mtx(struct ieee80211_hw *hw,
+                                                  void (*iterator)(void *data, struct ieee80211_sta *sta), void *data)
 {
-	struct ieee80211_sta *sta;
+    struct ieee80211_sta *sta;
 
-	for_each_station(sta, hw)
-		iterator(data, sta);
+    for_each_station(sta, hw) iterator(data, sta);
 }
 
 /**
@@ -6630,9 +6321,7 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work);
  * @dwork: delayable work to queue onto the mac80211 workqueue
  * @delay: number of jiffies to wait before queueing
  */
-void ieee80211_queue_delayed_work(struct ieee80211_hw *hw,
-				  struct delayed_work *dwork,
-				  unsigned long delay);
+void ieee80211_queue_delayed_work(struct ieee80211_hw *hw, struct delayed_work *dwork, unsigned long delay);
 
 /**
  * ieee80211_refresh_tx_agg_session_timer - Refresh a tx agg session timer.
@@ -6645,8 +6334,7 @@ void ieee80211_queue_delayed_work(struct ieee80211_hw *hw,
  *
  * Note: must be called in an RCU critical section.
  */
-void ieee80211_refresh_tx_agg_session_timer(struct ieee80211_sta *sta,
-					    u16 tid);
+void ieee80211_refresh_tx_agg_session_timer(struct ieee80211_sta *sta, u16 tid);
 
 /**
  * ieee80211_start_tx_ba_session - Start a tx Block Ack session.
@@ -6660,8 +6348,7 @@ void ieee80211_refresh_tx_agg_session_timer(struct ieee80211_sta *sta,
  * the need to start aggregation on a certain RA/TID, the session level
  * will be managed by the mac80211.
  */
-int ieee80211_start_tx_ba_session(struct ieee80211_sta *sta, u16 tid,
-				  u16 timeout);
+int ieee80211_start_tx_ba_session(struct ieee80211_sta *sta, u16 tid, u16 timeout);
 
 /**
  * ieee80211_start_tx_ba_cb_irqsafe - low level driver ready to aggregate.
@@ -6673,8 +6360,7 @@ int ieee80211_start_tx_ba_session(struct ieee80211_sta *sta, u16 tid,
  * finished with preparations for the BA session. It can be called
  * from any context.
  */
-void ieee80211_start_tx_ba_cb_irqsafe(struct ieee80211_vif *vif, const u8 *ra,
-				      u16 tid);
+void ieee80211_start_tx_ba_cb_irqsafe(struct ieee80211_vif *vif, const u8 *ra, u16 tid);
 
 /**
  * ieee80211_stop_tx_ba_session - Stop a Block Ack session.
@@ -6699,8 +6385,7 @@ int ieee80211_stop_tx_ba_session(struct ieee80211_sta *sta, u16 tid);
  * finished with preparations for the BA session tear down. It
  * can be called from any context.
  */
-void ieee80211_stop_tx_ba_cb_irqsafe(struct ieee80211_vif *vif, const u8 *ra,
-				     u16 tid);
+void ieee80211_stop_tx_ba_cb_irqsafe(struct ieee80211_vif *vif, const u8 *ra, u16 tid);
 
 /**
  * ieee80211_find_sta - find a station
@@ -6713,8 +6398,7 @@ void ieee80211_stop_tx_ba_cb_irqsafe(struct ieee80211_vif *vif, const u8 *ra,
  * Note: This function must be called under RCU lock and the
  * resulting pointer is only valid under RCU lock as well.
  */
-struct ieee80211_sta *ieee80211_find_sta(struct ieee80211_vif *vif,
-					 const u8 *addr);
+struct ieee80211_sta *ieee80211_find_sta(struct ieee80211_vif *vif, const u8 *addr);
 
 /**
  * ieee80211_find_sta_by_ifaddr - find a station on hardware
@@ -6738,9 +6422,7 @@ struct ieee80211_sta *ieee80211_find_sta(struct ieee80211_vif *vif,
  *
  * DO NOT USE THIS FUNCTION with localaddr NULL if at all possible.
  */
-struct ieee80211_sta *ieee80211_find_sta_by_ifaddr(struct ieee80211_hw *hw,
-					       const u8 *addr,
-					       const u8 *localaddr);
+struct ieee80211_sta *ieee80211_find_sta_by_ifaddr(struct ieee80211_hw *hw, const u8 *addr, const u8 *localaddr);
 
 /**
  * ieee80211_find_sta_by_link_addrs - find STA by link addresses
@@ -6754,11 +6436,8 @@ struct ieee80211_sta *ieee80211_find_sta_by_ifaddr(struct ieee80211_hw *hw,
  *
  * Return: pointer to STA if found, otherwise %NULL.
  */
-struct ieee80211_sta *
-ieee80211_find_sta_by_link_addrs(struct ieee80211_hw *hw,
-				 const u8 *addr,
-				 const u8 *localaddr,
-				 unsigned int *link_id);
+struct ieee80211_sta *ieee80211_find_sta_by_link_addrs(struct ieee80211_hw *hw, const u8 *addr, const u8 *localaddr,
+                                                       unsigned int *link_id);
 
 /**
  * ieee80211_sta_block_awake - block station from waking up
@@ -6789,8 +6468,7 @@ ieee80211_find_sta_by_link_addrs(struct ieee80211_hw *hw,
  * it is unblocked, regardless of whether the station actually
  * woke up while blocked or not.
  */
-void ieee80211_sta_block_awake(struct ieee80211_hw *hw,
-			       struct ieee80211_sta *pubsta, bool block);
+void ieee80211_sta_block_awake(struct ieee80211_hw *hw, struct ieee80211_sta *pubsta, bool block);
 
 /**
  * ieee80211_sta_eosp - notify mac80211 about end of SP
@@ -6873,8 +6551,7 @@ void ieee80211_sta_recalc_aggregates(struct ieee80211_sta *pubsta);
  * @tx_airtime: airtime used during TX (in usec)
  * @rx_airtime: airtime used during RX (in usec)
  */
-void ieee80211_sta_register_airtime(struct ieee80211_sta *pubsta, u8 tid,
-				    u32 tx_airtime, u32 rx_airtime);
+void ieee80211_sta_register_airtime(struct ieee80211_sta *pubsta, u8 tid, u32 tx_airtime, u32 rx_airtime);
 
 /**
  * ieee80211_txq_airtime_check - check if a txq can send frame to device
@@ -6885,8 +6562,7 @@ void ieee80211_sta_register_airtime(struct ieee80211_sta *pubsta, u8 tid,
  * Return: %true if the AQL's airtime limit has not been reached and the txq can
  * continue to send more packets to the device. Otherwise return %false.
  */
-bool
-ieee80211_txq_airtime_check(struct ieee80211_hw *hw, struct ieee80211_txq *txq);
+bool ieee80211_txq_airtime_check(struct ieee80211_hw *hw, struct ieee80211_txq *txq);
 
 /**
  * ieee80211_txq_aql_pending - get pending AQL airtime for a txq
@@ -6896,8 +6572,7 @@ ieee80211_txq_airtime_check(struct ieee80211_hw *hw, struct ieee80211_txq *txq);
  *
  * Return: pending airtime (in usec) for the given txq.
  */
-u32 ieee80211_txq_aql_pending(struct ieee80211_hw *hw,
-			      struct ieee80211_txq *txq);
+u32 ieee80211_txq_aql_pending(struct ieee80211_hw *hw, struct ieee80211_txq *txq);
 
 /**
  * ieee80211_iter_keys - iterate keys programmed into the device
@@ -6917,14 +6592,10 @@ u32 ieee80211_txq_aql_pending(struct ieee80211_hw *hw,
  * in which they were originally installed and handed to the
  * set_key callback.
  */
-void ieee80211_iter_keys(struct ieee80211_hw *hw,
-			 struct ieee80211_vif *vif,
-			 void (*iter)(struct ieee80211_hw *hw,
-				      struct ieee80211_vif *vif,
-				      struct ieee80211_sta *sta,
-				      struct ieee80211_key_conf *key,
-				      void *data),
-			 void *iter_data);
+void ieee80211_iter_keys(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                         void (*iter)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                                      struct ieee80211_key_conf *key, void *data),
+                         void *iter_data);
 
 /**
  * ieee80211_iter_keys_rcu - iterate keys programmed into the device
@@ -6941,14 +6612,10 @@ void ieee80211_iter_keys(struct ieee80211_hw *hw,
  * This function requires being called in an RCU critical section,
  * and thus iter must be atomic.
  */
-void ieee80211_iter_keys_rcu(struct ieee80211_hw *hw,
-			     struct ieee80211_vif *vif,
-			     void (*iter)(struct ieee80211_hw *hw,
-					  struct ieee80211_vif *vif,
-					  struct ieee80211_sta *sta,
-					  struct ieee80211_key_conf *key,
-					  void *data),
-			     void *iter_data);
+void ieee80211_iter_keys_rcu(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                             void (*iter)(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct ieee80211_sta *sta,
+                                          struct ieee80211_key_conf *key, void *data),
+                             void *iter_data);
 
 /**
  * ieee80211_iter_chan_contexts_atomic - iterate channel contexts
@@ -6969,12 +6636,10 @@ void ieee80211_iter_keys_rcu(struct ieee80211_hw *hw,
  * found while iterating, whether they've been re-added already
  * or not.
  */
-void ieee80211_iter_chan_contexts_atomic(
-	struct ieee80211_hw *hw,
-	void (*iter)(struct ieee80211_hw *hw,
-		     struct ieee80211_chanctx_conf *chanctx_conf,
-		     void *data),
-	void *iter_data);
+void ieee80211_iter_chan_contexts_atomic(struct ieee80211_hw *hw,
+                                         void (*iter)(struct ieee80211_hw *hw,
+                                                      struct ieee80211_chanctx_conf *chanctx_conf, void *data),
+                                         void *iter_data);
 
 /**
  * ieee80211_iter_chan_contexts_mtx - iterate channel contexts
@@ -6994,12 +6659,10 @@ void ieee80211_iter_chan_contexts_atomic(
  * found while iterating, whether they've been re-added already
  * or not.
  */
-void ieee80211_iter_chan_contexts_mtx(
-	struct ieee80211_hw *hw,
-	void (*iter)(struct ieee80211_hw *hw,
-		     struct ieee80211_chanctx_conf *chanctx_conf,
-		     void *data),
-	void *iter_data);
+void ieee80211_iter_chan_contexts_mtx(struct ieee80211_hw *hw,
+                                      void (*iter)(struct ieee80211_hw *hw, struct ieee80211_chanctx_conf *chanctx_conf,
+                                                   void *data),
+                                      void *iter_data);
 
 /**
  * ieee80211_ap_probereq_get - retrieve a Probe Request template
@@ -7015,8 +6678,7 @@ void ieee80211_iter_chan_contexts_mtx(
  *
  * Return: The Probe Request template. %NULL on error.
  */
-struct sk_buff *ieee80211_ap_probereq_get(struct ieee80211_hw *hw,
-					  struct ieee80211_vif *vif);
+struct sk_buff *ieee80211_ap_probereq_get(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
 
 /**
  * ieee80211_beacon_loss - inform hardware does not receive beacons
@@ -7102,10 +6764,8 @@ void ieee80211_hw_restart_disconnect(struct ieee80211_vif *vif);
  * monitoring is configured with an rssi threshold, the driver will inform
  * whenever the rssi level reaches the threshold.
  */
-void ieee80211_cqm_rssi_notify(struct ieee80211_vif *vif,
-			       enum nl80211_cqm_rssi_threshold_event rssi_event,
-			       s32 rssi_level,
-			       gfp_t gfp);
+void ieee80211_cqm_rssi_notify(struct ieee80211_vif *vif, enum nl80211_cqm_rssi_threshold_event rssi_event,
+                               s32 rssi_level, gfp_t gfp);
 
 /**
  * ieee80211_cqm_beacon_loss_notify - inform CQM of beacon loss
@@ -7122,8 +6782,7 @@ void ieee80211_cqm_beacon_loss_notify(struct ieee80211_vif *vif, gfp_t gfp);
  * @chanctx_conf: Channel context on which radar is detected. Mandatory to
  *	pass a valid pointer during MLO. For non-MLO %NULL can be passed
  */
-void ieee80211_radar_detected(struct ieee80211_hw *hw,
-			      struct ieee80211_chanctx_conf *chanctx_conf);
+void ieee80211_radar_detected(struct ieee80211_hw *hw, struct ieee80211_chanctx_conf *chanctx_conf);
 
 /**
  * ieee80211_chswitch_done - Complete channel switch process
@@ -7135,8 +6794,7 @@ void ieee80211_radar_detected(struct ieee80211_hw *hw,
  * Complete the channel switch post-process: set the new operational channel
  * and wake up the suspended queues.
  */
-void ieee80211_chswitch_done(struct ieee80211_vif *vif, bool success,
-			     unsigned int link_id);
+void ieee80211_chswitch_done(struct ieee80211_vif *vif, bool success, unsigned int link_id);
 
 /**
  * ieee80211_channel_switch_disconnect - disconnect due to channel switch error
@@ -7158,8 +6816,7 @@ void ieee80211_channel_switch_disconnect(struct ieee80211_vif *vif);
  * mode. This is useful when the driver has more information than
  * the stack about possible interference, for example by bluetooth.
  */
-void ieee80211_request_smps(struct ieee80211_vif *vif, unsigned int link_id,
-			    enum ieee80211_smps_mode smps_mode);
+void ieee80211_request_smps(struct ieee80211_vif *vif, unsigned int link_id, enum ieee80211_smps_mode smps_mode);
 
 /**
  * ieee80211_ready_on_channel - notification of remain-on-channel start
@@ -7187,8 +6844,7 @@ void ieee80211_remain_on_channel_expired(struct ieee80211_hw *hw);
  * @ba_rx_bitmap: Bit map of open rx ba per tid
  * @addr: & to bssid mac address
  */
-void ieee80211_stop_rx_ba_session(struct ieee80211_vif *vif, u16 ba_rx_bitmap,
-				  const u8 *addr);
+void ieee80211_stop_rx_ba_session(struct ieee80211_vif *vif, u16 ba_rx_bitmap, const u8 *addr);
 
 /**
  * ieee80211_mark_rx_ba_filtered_frames - move RX BA window and mark filtered
@@ -7205,9 +6861,8 @@ void ieee80211_stop_rx_ba_session(struct ieee80211_vif *vif, u16 ba_rx_bitmap,
  * (in case they were only waiting for frames that were filtered.)
  * (Only work correctly if @max_rx_aggregation_subframes <= 64 frames)
  */
-void ieee80211_mark_rx_ba_filtered_frames(struct ieee80211_sta *pubsta, u8 tid,
-					  u16 ssn, u64 filtered,
-					  u16 received_mpdus);
+void ieee80211_mark_rx_ba_filtered_frames(struct ieee80211_sta *pubsta, u8 tid, u16 ssn, u64 filtered,
+                                          u16 received_mpdus);
 
 /**
  * ieee80211_send_bar - send a BlockAckReq frame
@@ -7228,8 +6883,7 @@ void ieee80211_send_bar(struct ieee80211_vif *vif, u8 *ra, u16 tid, u16 ssn);
  * @addr: station mac address
  * @tid: the rx tid
  */
-void ieee80211_manage_rx_ba_offl(struct ieee80211_vif *vif, const u8 *addr,
-				 unsigned int tid);
+void ieee80211_manage_rx_ba_offl(struct ieee80211_vif *vif, const u8 *addr, unsigned int tid);
 
 /**
  * ieee80211_start_rx_ba_session_offl - start a Rx BA session
@@ -7245,12 +6899,11 @@ void ieee80211_manage_rx_ba_offl(struct ieee80211_vif *vif, const u8 *addr,
  * @addr: station mac address
  * @tid: the rx tid
  */
-static inline void ieee80211_start_rx_ba_session_offl(struct ieee80211_vif *vif,
-						      const u8 *addr, u16 tid)
+static inline void ieee80211_start_rx_ba_session_offl(struct ieee80211_vif *vif, const u8 *addr, u16 tid)
 {
-	if (WARN_ON(tid >= IEEE80211_NUM_TIDS))
-		return;
-	ieee80211_manage_rx_ba_offl(vif, addr, tid);
+    if (WARN_ON(tid >= IEEE80211_NUM_TIDS))
+        return;
+    ieee80211_manage_rx_ba_offl(vif, addr, tid);
 }
 
 /**
@@ -7267,12 +6920,11 @@ static inline void ieee80211_start_rx_ba_session_offl(struct ieee80211_vif *vif,
  * @addr: station mac address
  * @tid: the rx tid
  */
-static inline void ieee80211_stop_rx_ba_session_offl(struct ieee80211_vif *vif,
-						     const u8 *addr, u16 tid)
+static inline void ieee80211_stop_rx_ba_session_offl(struct ieee80211_vif *vif, const u8 *addr, u16 tid)
 {
-	if (WARN_ON(tid >= IEEE80211_NUM_TIDS))
-		return;
-	ieee80211_manage_rx_ba_offl(vif, addr, tid + IEEE80211_NUM_TIDS);
+    if (WARN_ON(tid >= IEEE80211_NUM_TIDS))
+        return;
+    ieee80211_manage_rx_ba_offl(vif, addr, tid + IEEE80211_NUM_TIDS);
 }
 
 /**
@@ -7287,8 +6939,7 @@ static inline void ieee80211_stop_rx_ba_session_offl(struct ieee80211_vif *vif,
  * @addr: station mac address
  * @tid: the rx tid
  */
-void ieee80211_rx_ba_timer_expired(struct ieee80211_vif *vif,
-				   const u8 *addr, unsigned int tid);
+void ieee80211_rx_ba_timer_expired(struct ieee80211_vif *vif, const u8 *addr, unsigned int tid);
 
 /* Rate control API */
 
@@ -7312,104 +6963,89 @@ void ieee80211_rx_ba_timer_expired(struct ieee80211_vif *vif,
  * @bss: whether this frame is sent out in AP or IBSS mode
  */
 struct ieee80211_tx_rate_control {
-	struct ieee80211_hw *hw;
-	struct ieee80211_supported_band *sband;
-	struct ieee80211_bss_conf *bss_conf;
-	struct sk_buff *skb;
-	struct ieee80211_tx_rate reported_rate;
-	bool rts, short_preamble;
-	u32 rate_idx_mask;
-	u8 *rate_idx_mcs_mask;
-	bool bss;
+    struct ieee80211_hw *hw;
+    struct ieee80211_supported_band *sband;
+    struct ieee80211_bss_conf *bss_conf;
+    struct sk_buff *skb;
+    struct ieee80211_tx_rate reported_rate;
+    bool rts, short_preamble;
+    u32 rate_idx_mask;
+    u8 *rate_idx_mcs_mask;
+    bool bss;
 };
 
 /**
  * enum rate_control_capabilities - rate control capabilities
  */
 enum rate_control_capabilities {
-	/**
+    /**
 	 * @RATE_CTRL_CAPA_VHT_EXT_NSS_BW:
 	 * Support for extended NSS BW support (dot11VHTExtendedNSSCapable)
 	 * Note that this is only looked at if the minimum number of chains
 	 * that the AP uses is < the number of TX chains the hardware has,
 	 * otherwise the NSS difference doesn't bother us.
 	 */
-	RATE_CTRL_CAPA_VHT_EXT_NSS_BW = BIT(0),
-	/**
+    RATE_CTRL_CAPA_VHT_EXT_NSS_BW = BIT(0),
+    /**
 	 * @RATE_CTRL_CAPA_AMPDU_TRIGGER:
 	 * mac80211 should start A-MPDU sessions on tx
 	 */
-	RATE_CTRL_CAPA_AMPDU_TRIGGER = BIT(1),
+    RATE_CTRL_CAPA_AMPDU_TRIGGER = BIT(1),
 };
 
 struct rate_control_ops {
-	unsigned long capa;
-	const char *name;
-	void *(*alloc)(struct ieee80211_hw *hw);
-	void (*add_debugfs)(struct ieee80211_hw *hw, void *priv,
-			    struct dentry *debugfsdir);
-	void (*free)(void *priv);
+    unsigned long capa;
+    const char *name;
+    void *(*alloc)(struct ieee80211_hw *hw);
+    void (*add_debugfs)(struct ieee80211_hw *hw, void *priv, struct dentry *debugfsdir);
+    void (*free)(void *priv);
 
-	void *(*alloc_sta)(void *priv, struct ieee80211_sta *sta, gfp_t gfp);
-	void (*rate_init)(void *priv, struct ieee80211_supported_band *sband,
-			  struct cfg80211_chan_def *chandef,
-			  struct ieee80211_sta *sta, void *priv_sta);
-	void (*rate_update)(void *priv, struct ieee80211_supported_band *sband,
-			    struct cfg80211_chan_def *chandef,
-			    struct ieee80211_sta *sta, void *priv_sta,
-			    u32 changed);
-	void (*free_sta)(void *priv, struct ieee80211_sta *sta,
-			 void *priv_sta);
+    void *(*alloc_sta)(void *priv, struct ieee80211_sta *sta, gfp_t gfp);
+    void (*rate_init)(void *priv, struct ieee80211_supported_band *sband, struct cfg80211_chan_def *chandef,
+                      struct ieee80211_sta *sta, void *priv_sta);
+    void (*rate_update)(void *priv, struct ieee80211_supported_band *sband, struct cfg80211_chan_def *chandef,
+                        struct ieee80211_sta *sta, void *priv_sta, u32 changed);
+    void (*free_sta)(void *priv, struct ieee80211_sta *sta, void *priv_sta);
 
-	void (*tx_status_ext)(void *priv,
-			      struct ieee80211_supported_band *sband,
-			      void *priv_sta, struct ieee80211_tx_status *st);
-	void (*tx_status)(void *priv, struct ieee80211_supported_band *sband,
-			  struct ieee80211_sta *sta, void *priv_sta,
-			  struct sk_buff *skb);
-	void (*get_rate)(void *priv, struct ieee80211_sta *sta, void *priv_sta,
-			 struct ieee80211_tx_rate_control *txrc);
+    void (*tx_status_ext)(void *priv, struct ieee80211_supported_band *sband, void *priv_sta,
+                          struct ieee80211_tx_status *st);
+    void (*tx_status)(void *priv, struct ieee80211_supported_band *sband, struct ieee80211_sta *sta, void *priv_sta,
+                      struct sk_buff *skb);
+    void (*get_rate)(void *priv, struct ieee80211_sta *sta, void *priv_sta, struct ieee80211_tx_rate_control *txrc);
 
-	void (*add_sta_debugfs)(void *priv, void *priv_sta,
-				struct dentry *dir);
+    void (*add_sta_debugfs)(void *priv, void *priv_sta, struct dentry *dir);
 
-	u32 (*get_expected_throughput)(void *priv_sta);
+    u32 (*get_expected_throughput)(void *priv_sta);
 };
 
-static inline int rate_supported(struct ieee80211_sta *sta,
-				 enum nl80211_band band,
-				 int index)
+static inline int rate_supported(struct ieee80211_sta *sta, enum nl80211_band band, int index)
 {
-	return (sta == NULL || sta->deflink.supp_rates[band] & BIT(index));
+    return (sta == NULL || sta->deflink.supp_rates[band] & BIT(index));
 }
 
-static inline s8
-rate_lowest_index(struct ieee80211_supported_band *sband,
-		  struct ieee80211_sta *sta)
+static inline s8 rate_lowest_index(struct ieee80211_supported_band *sband, struct ieee80211_sta *sta)
 {
-	int i;
+    int i;
 
-	for (i = 0; i < sband->n_bitrates; i++)
-		if (rate_supported(sta, sband->band, i))
-			return i;
+    for (i = 0; i < sband->n_bitrates; i++)
+        if (rate_supported(sta, sband->band, i))
+            return i;
 
-	/* warn when we cannot find a rate. */
-	WARN_ON_ONCE(1);
+    /* warn when we cannot find a rate. */
+    WARN_ON_ONCE(1);
 
-	/* and return 0 (the lowest index) */
-	return 0;
+    /* and return 0 (the lowest index) */
+    return 0;
 }
 
-static inline
-bool rate_usable_index_exists(struct ieee80211_supported_band *sband,
-			      struct ieee80211_sta *sta)
+static inline bool rate_usable_index_exists(struct ieee80211_supported_band *sband, struct ieee80211_sta *sta)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < sband->n_bitrates; i++)
-		if (rate_supported(sta, sband->band, i))
-			return true;
-	return false;
+    for (i = 0; i < sband->n_bitrates; i++)
+        if (rate_supported(sta, sband->band, i))
+            return true;
+    return false;
 }
 
 /**
@@ -7426,67 +7062,55 @@ bool rate_usable_index_exists(struct ieee80211_supported_band *sband,
  *
  * Return: 0 on success. An error code otherwise.
  */
-int rate_control_set_rates(struct ieee80211_hw *hw,
-			   struct ieee80211_sta *pubsta,
-			   struct ieee80211_sta_rates *rates);
+int rate_control_set_rates(struct ieee80211_hw *hw, struct ieee80211_sta *pubsta, struct ieee80211_sta_rates *rates);
 
 int ieee80211_rate_control_register(const struct rate_control_ops *ops);
 void ieee80211_rate_control_unregister(const struct rate_control_ops *ops);
 
-static inline bool
-conf_is_ht20(struct ieee80211_conf *conf)
+static inline bool conf_is_ht20(struct ieee80211_conf *conf)
 {
-	return conf->chandef.width == NL80211_CHAN_WIDTH_20;
+    return conf->chandef.width == NL80211_CHAN_WIDTH_20;
 }
 
-static inline bool
-conf_is_ht40_minus(struct ieee80211_conf *conf)
+static inline bool conf_is_ht40_minus(struct ieee80211_conf *conf)
 {
-	return conf->chandef.width == NL80211_CHAN_WIDTH_40 &&
-	       conf->chandef.center_freq1 < conf->chandef.chan->center_freq;
+    return conf->chandef.width == NL80211_CHAN_WIDTH_40 && conf->chandef.center_freq1 < conf->chandef.chan->center_freq;
 }
 
-static inline bool
-conf_is_ht40_plus(struct ieee80211_conf *conf)
+static inline bool conf_is_ht40_plus(struct ieee80211_conf *conf)
 {
-	return conf->chandef.width == NL80211_CHAN_WIDTH_40 &&
-	       conf->chandef.center_freq1 > conf->chandef.chan->center_freq;
+    return conf->chandef.width == NL80211_CHAN_WIDTH_40 && conf->chandef.center_freq1 > conf->chandef.chan->center_freq;
 }
 
-static inline bool
-conf_is_ht40(struct ieee80211_conf *conf)
+static inline bool conf_is_ht40(struct ieee80211_conf *conf)
 {
-	return conf->chandef.width == NL80211_CHAN_WIDTH_40;
+    return conf->chandef.width == NL80211_CHAN_WIDTH_40;
 }
 
-static inline bool
-conf_is_ht(struct ieee80211_conf *conf)
+static inline bool conf_is_ht(struct ieee80211_conf *conf)
 {
-	return (conf->chandef.width != NL80211_CHAN_WIDTH_5) &&
-		(conf->chandef.width != NL80211_CHAN_WIDTH_10) &&
-		(conf->chandef.width != NL80211_CHAN_WIDTH_20_NOHT);
+    return (conf->chandef.width != NL80211_CHAN_WIDTH_5) && (conf->chandef.width != NL80211_CHAN_WIDTH_10) &&
+           (conf->chandef.width != NL80211_CHAN_WIDTH_20_NOHT);
 }
 
-static inline enum nl80211_iftype
-ieee80211_iftype_p2p(enum nl80211_iftype type, bool p2p)
+static inline enum nl80211_iftype ieee80211_iftype_p2p(enum nl80211_iftype type, bool p2p)
 {
-	if (p2p) {
-		switch (type) {
-		case NL80211_IFTYPE_STATION:
-			return NL80211_IFTYPE_P2P_CLIENT;
-		case NL80211_IFTYPE_AP:
-			return NL80211_IFTYPE_P2P_GO;
-		default:
-			break;
-		}
-	}
-	return type;
+    if (p2p) {
+        switch (type) {
+            case NL80211_IFTYPE_STATION:
+                return NL80211_IFTYPE_P2P_CLIENT;
+            case NL80211_IFTYPE_AP:
+                return NL80211_IFTYPE_P2P_GO;
+            default:
+                break;
+        }
+    }
+    return type;
 }
 
-static inline enum nl80211_iftype
-ieee80211_vif_type_p2p(struct ieee80211_vif *vif)
+static inline enum nl80211_iftype ieee80211_vif_type_p2p(struct ieee80211_vif *vif)
 {
-	return ieee80211_iftype_p2p(vif->type, vif->p2p);
+    return ieee80211_iftype_p2p(vif->type, vif->p2p);
 }
 
 /**
@@ -7497,10 +7121,9 @@ ieee80211_vif_type_p2p(struct ieee80211_vif *vif)
  * Return: pointer to the struct ieee80211_sta_he_cap, or %NULL is none found
  */
 static inline const struct ieee80211_sta_he_cap *
-ieee80211_get_he_iftype_cap_vif(const struct ieee80211_supported_band *sband,
-				struct ieee80211_vif *vif)
+ieee80211_get_he_iftype_cap_vif(const struct ieee80211_supported_band *sband, struct ieee80211_vif *vif)
 {
-	return ieee80211_get_he_iftype_cap(sband, ieee80211_vif_type_p2p(vif));
+    return ieee80211_get_he_iftype_cap(sband, ieee80211_vif_type_p2p(vif));
 }
 
 /**
@@ -7510,11 +7133,10 @@ ieee80211_get_he_iftype_cap_vif(const struct ieee80211_supported_band *sband,
  *
  * Return: the 6GHz capabilities
  */
-static inline __le16
-ieee80211_get_he_6ghz_capa_vif(const struct ieee80211_supported_band *sband,
-			       struct ieee80211_vif *vif)
+static inline __le16 ieee80211_get_he_6ghz_capa_vif(const struct ieee80211_supported_band *sband,
+                                                    struct ieee80211_vif *vif)
 {
-	return ieee80211_get_he_6ghz_capa(sband, ieee80211_vif_type_p2p(vif));
+    return ieee80211_get_he_6ghz_capa(sband, ieee80211_vif_type_p2p(vif));
 }
 
 /**
@@ -7525,10 +7147,9 @@ ieee80211_get_he_6ghz_capa_vif(const struct ieee80211_supported_band *sband,
  * Return: pointer to the struct ieee80211_sta_eht_cap, or %NULL is none found
  */
 static inline const struct ieee80211_sta_eht_cap *
-ieee80211_get_eht_iftype_cap_vif(const struct ieee80211_supported_band *sband,
-				 struct ieee80211_vif *vif)
+ieee80211_get_eht_iftype_cap_vif(const struct ieee80211_supported_band *sband, struct ieee80211_vif *vif)
 {
-	return ieee80211_get_eht_iftype_cap(sband, ieee80211_vif_type_p2p(vif));
+    return ieee80211_get_eht_iftype_cap(sband, ieee80211_vif_type_p2p(vif));
 }
 
 /**
@@ -7539,10 +7160,9 @@ ieee80211_get_eht_iftype_cap_vif(const struct ieee80211_supported_band *sband,
  * Return: pointer to the struct ieee80211_sta_uhr_cap, or %NULL is none found
  */
 static inline const struct ieee80211_sta_uhr_cap *
-ieee80211_get_uhr_iftype_cap_vif(const struct ieee80211_supported_band *sband,
-				 struct ieee80211_vif *vif)
+ieee80211_get_uhr_iftype_cap_vif(const struct ieee80211_supported_band *sband, struct ieee80211_vif *vif)
 {
-	return ieee80211_get_uhr_iftype_cap(sband, ieee80211_vif_type_p2p(vif));
+    return ieee80211_get_uhr_iftype_cap(sband, ieee80211_vif_type_p2p(vif));
 }
 
 /**
@@ -7558,12 +7178,10 @@ ieee80211_get_uhr_iftype_cap_vif(const struct ieee80211_supported_band *sband,
  * matching GroupId management frame.
  * Calls to this function need to be serialized with RX path.
  */
-void ieee80211_update_mu_groups(struct ieee80211_vif *vif, unsigned int link_id,
-				const u8 *membership, const u8 *position);
+void ieee80211_update_mu_groups(struct ieee80211_vif *vif, unsigned int link_id, const u8 *membership,
+                                const u8 *position);
 
-void ieee80211_enable_rssi_reports(struct ieee80211_vif *vif,
-				   int rssi_min_thold,
-				   int rssi_max_thold);
+void ieee80211_enable_rssi_reports(struct ieee80211_vif *vif, int rssi_min_thold, int rssi_max_thold);
 
 void ieee80211_disable_rssi_reports(struct ieee80211_vif *vif);
 
@@ -7593,10 +7211,8 @@ int ieee80211_ave_rssi(struct ieee80211_vif *vif, int link_id);
  *
  * Returns: the calculated timestamp
  */
-u64 ieee80211_calculate_rx_timestamp(struct ieee80211_hw *hw,
-				     struct ieee80211_rx_status *status,
-				     unsigned int mpdu_len,
-				     unsigned int mpdu_offset);
+u64 ieee80211_calculate_rx_timestamp(struct ieee80211_hw *hw, struct ieee80211_rx_status *status, unsigned int mpdu_len,
+                                     unsigned int mpdu_offset);
 
 /**
  * ieee80211_report_wowlan_wakeup - report WoWLAN wakeup
@@ -7606,9 +7222,7 @@ u64 ieee80211_calculate_rx_timestamp(struct ieee80211_hw *hw,
  *
  * See cfg80211_report_wowlan_wakeup().
  */
-void ieee80211_report_wowlan_wakeup(struct ieee80211_vif *vif,
-				    struct cfg80211_wowlan_wakeup *wakeup,
-				    gfp_t gfp);
+void ieee80211_report_wowlan_wakeup(struct ieee80211_vif *vif, struct cfg80211_wowlan_wakeup *wakeup, gfp_t gfp);
 
 /**
  * ieee80211_tx_prepare_skb - prepare an 802.11 skb for transmission
@@ -7624,9 +7238,8 @@ void ieee80211_report_wowlan_wakeup(struct ieee80211_vif *vif,
  *
  * Note: must be called under RCU lock
  */
-bool ieee80211_tx_prepare_skb(struct ieee80211_hw *hw,
-			      struct ieee80211_vif *vif, struct sk_buff *skb,
-			      int band, struct ieee80211_sta **sta);
+bool ieee80211_tx_prepare_skb(struct ieee80211_hw *hw, struct ieee80211_vif *vif, struct sk_buff *skb, int band,
+                              struct ieee80211_sta **sta);
 
 /**
  * ieee80211_parse_tx_radiotap - Sanity-check and parse the radiotap header
@@ -7641,8 +7254,7 @@ bool ieee80211_tx_prepare_skb(struct ieee80211_hw *hw,
  *
  * Return: %true if the radiotap header was parsed, %false otherwise
  */
-bool ieee80211_parse_tx_radiotap(struct sk_buff *skb,
-				 struct net_device *dev);
+bool ieee80211_parse_tx_radiotap(struct sk_buff *skb, struct net_device *dev);
 
 /**
  * struct ieee80211_noa_data - holds temporary data for tracking P2P NoA state
@@ -7658,17 +7270,17 @@ bool ieee80211_parse_tx_radiotap(struct sk_buff *skb,
  * @desc: adjusted data from the NoA
  */
 struct ieee80211_noa_data {
-	u32 next_tsf;
-	bool has_next_tsf;
+    u32 next_tsf;
+    bool has_next_tsf;
 
-	u8 absent;
+    u8 absent;
 
-	u8 count[IEEE80211_P2P_NOA_DESC_MAX];
-	struct {
-		u32 start;
-		u32 duration;
-		u32 interval;
-	} desc[IEEE80211_P2P_NOA_DESC_MAX];
+    u8 count[IEEE80211_P2P_NOA_DESC_MAX];
+    struct {
+        u32 start;
+        u32 duration;
+        u32 interval;
+    } desc[IEEE80211_P2P_NOA_DESC_MAX];
 };
 
 /**
@@ -7680,8 +7292,7 @@ struct ieee80211_noa_data {
  *
  * Return: number of successfully parsed descriptors
  */
-int ieee80211_parse_p2p_noa(const struct ieee80211_p2p_noa_attr *attr,
-			    struct ieee80211_noa_data *data, u32 tsf);
+int ieee80211_parse_p2p_noa(const struct ieee80211_p2p_noa_attr *attr, struct ieee80211_noa_data *data, u32 tsf);
 
 /**
  * ieee80211_update_p2p_noa - get next pending P2P GO absent state change
@@ -7701,9 +7312,8 @@ void ieee80211_update_p2p_noa(struct ieee80211_noa_data *data, u32 tsf);
  *
  * See cfg80211_tdls_oper_request().
  */
-void ieee80211_tdls_oper_request(struct ieee80211_vif *vif, const u8 *peer,
-				 enum nl80211_tdls_operation oper,
-				 u16 reason_code, gfp_t gfp);
+void ieee80211_tdls_oper_request(struct ieee80211_vif *vif, const u8 *peer, enum nl80211_tdls_operation oper,
+                                 u16 reason_code, gfp_t gfp);
 
 /**
  * ieee80211_reserve_tid - request to reserve a specific TID
@@ -7762,8 +7372,7 @@ void ieee80211_unreserve_tid(struct ieee80211_sta *sta, u8 tid);
  * softirqs must also be disabled when this function is called.
  * In process context, use ieee80211_tx_dequeue_ni() instead.
  */
-struct sk_buff *ieee80211_tx_dequeue(struct ieee80211_hw *hw,
-				     struct ieee80211_txq *txq);
+struct sk_buff *ieee80211_tx_dequeue(struct ieee80211_hw *hw, struct ieee80211_txq *txq);
 
 /**
  * ieee80211_tx_dequeue_ni - dequeue a packet from a software tx queue
@@ -7778,16 +7387,15 @@ struct sk_buff *ieee80211_tx_dequeue(struct ieee80211_hw *hw,
  *
  * Return: the skb if successful, %NULL if no frame was available.
  */
-static inline struct sk_buff *ieee80211_tx_dequeue_ni(struct ieee80211_hw *hw,
-						      struct ieee80211_txq *txq)
+static inline struct sk_buff *ieee80211_tx_dequeue_ni(struct ieee80211_hw *hw, struct ieee80211_txq *txq)
 {
-	struct sk_buff *skb;
+    struct sk_buff *skb;
 
-	local_bh_disable();
-	skb = ieee80211_tx_dequeue(hw, txq);
-	local_bh_enable();
+    local_bh_disable();
+    skb = ieee80211_tx_dequeue(hw, txq);
+    local_bh_enable();
 
-	return skb;
+    return skb;
 }
 
 /**
@@ -7799,8 +7407,7 @@ static inline struct sk_buff *ieee80211_tx_dequeue_ni(struct ieee80211_hw *hw,
  * Drivers can use this function for the mandatory mac80211 wake_tx_queue
  * callback in struct ieee80211_ops. They should not call this function.
  */
-void ieee80211_handle_wake_tx_queue(struct ieee80211_hw *hw,
-				    struct ieee80211_txq *txq);
+void ieee80211_handle_wake_tx_queue(struct ieee80211_hw *hw, struct ieee80211_txq *txq);
 
 /**
  * ieee80211_next_txq - get next tx queue to pull packets from
@@ -7830,8 +7437,7 @@ static inline void ieee80211_txq_schedule_end(struct ieee80211_hw *hw, u8 ac)
 {
 }
 
-void __ieee80211_schedule_txq(struct ieee80211_hw *hw,
-			      struct ieee80211_txq *txq, bool force);
+void __ieee80211_schedule_txq(struct ieee80211_hw *hw, struct ieee80211_txq *txq, bool force);
 
 /**
  * ieee80211_schedule_txq - schedule a TXQ for transmission
@@ -7845,10 +7451,9 @@ void __ieee80211_schedule_txq(struct ieee80211_hw *hw,
  * The driver may call this function if it has buffered packets for
  * this TXQ internally.
  */
-static inline void
-ieee80211_schedule_txq(struct ieee80211_hw *hw, struct ieee80211_txq *txq)
+static inline void ieee80211_schedule_txq(struct ieee80211_hw *hw, struct ieee80211_txq *txq)
 {
-	__ieee80211_schedule_txq(hw, txq, true);
+    __ieee80211_schedule_txq(hw, txq, true);
 }
 
 /**
@@ -7861,11 +7466,9 @@ ieee80211_schedule_txq(struct ieee80211_hw *hw, struct ieee80211_txq *txq)
  * The driver may set force=true if it has buffered packets for this TXQ
  * internally.
  */
-static inline void
-ieee80211_return_txq(struct ieee80211_hw *hw, struct ieee80211_txq *txq,
-		     bool force)
+static inline void ieee80211_return_txq(struct ieee80211_hw *hw, struct ieee80211_txq *txq, bool force)
 {
-	__ieee80211_schedule_txq(hw, txq, force);
+    __ieee80211_schedule_txq(hw, txq, force);
 }
 
 /**
@@ -7894,8 +7497,7 @@ ieee80211_return_txq(struct ieee80211_hw *hw, struct ieee80211_txq *txq,
  *
  * Return: %true if transmission is allowed, %false otherwise
  */
-bool ieee80211_txq_may_transmit(struct ieee80211_hw *hw,
-				struct ieee80211_txq *txq);
+bool ieee80211_txq_may_transmit(struct ieee80211_hw *hw, struct ieee80211_txq *txq);
 
 /**
  * ieee80211_txq_get_depth - get pending frame/byte count of given txq
@@ -7908,9 +7510,7 @@ bool ieee80211_txq_may_transmit(struct ieee80211_hw *hw,
  * @frame_cnt: pointer to store frame count
  * @byte_cnt: pointer to store byte count
  */
-void ieee80211_txq_get_depth(struct ieee80211_txq *txq,
-			     unsigned long *frame_cnt,
-			     unsigned long *byte_cnt);
+void ieee80211_txq_get_depth(struct ieee80211_txq *txq, unsigned long *frame_cnt, unsigned long *byte_cnt);
 
 /**
  * ieee80211_nan_func_terminated - notify about NAN function termination.
@@ -7923,10 +7523,8 @@ void ieee80211_txq_get_depth(struct ieee80211_txq *txq,
  * @reason: termination reason (one of the NL80211_NAN_FUNC_TERM_REASON_*)
  * @gfp: allocation flags
  */
-void ieee80211_nan_func_terminated(struct ieee80211_vif *vif,
-				   u8 inst_id,
-				   enum nl80211_nan_func_term_reason reason,
-				   gfp_t gfp);
+void ieee80211_nan_func_terminated(struct ieee80211_vif *vif, u8 inst_id, enum nl80211_nan_func_term_reason reason,
+                                   gfp_t gfp);
 
 /**
  * ieee80211_nan_func_match - notify about NAN function match event.
@@ -7939,9 +7537,7 @@ void ieee80211_nan_func_terminated(struct ieee80211_vif *vif,
  * @match: match event information
  * @gfp: allocation flags
  */
-void ieee80211_nan_func_match(struct ieee80211_vif *vif,
-			      struct cfg80211_nan_match_params *match,
-			      gfp_t gfp);
+void ieee80211_nan_func_match(struct ieee80211_vif *vif, struct cfg80211_nan_match_params *match, gfp_t gfp);
 
 /**
  * ieee80211_nan_sched_update_done - notify that NAN schedule update is done
@@ -7964,9 +7560,7 @@ void ieee80211_nan_sched_update_done(struct ieee80211_vif *vif);
  * @new_cluster: true if this is a new cluster
  * @gfp: allocation flags
  */
-void ieee80211_nan_cluster_joined(struct ieee80211_vif *vif,
-				  const u8 *cluster_id, bool new_cluster,
-				  gfp_t gfp);
+void ieee80211_nan_cluster_joined(struct ieee80211_vif *vif, const u8 *cluster_id, bool new_cluster, gfp_t gfp);
 
 /**
  * ieee80211_nan_try_evacuate - try to evacuate a NAN channel
@@ -7980,8 +7574,7 @@ void ieee80211_nan_cluster_joined(struct ieee80211_vif *vif,
  *
  * Return: %true if a channel was evacuated, %false otherwise
  */
-bool ieee80211_nan_try_evacuate(struct ieee80211_hw *hw,
-				struct ieee80211_chanctx_conf *conf);
+bool ieee80211_nan_try_evacuate(struct ieee80211_hw *hw, struct ieee80211_chanctx_conf *conf);
 
 /**
  * ieee80211_calc_rx_airtime - calculate estimated transmission airtime for RX.
@@ -7996,9 +7589,7 @@ bool ieee80211_nan_try_evacuate(struct ieee80211_hw *hw,
  *
  * Return: the airtime estimate
  */
-u32 ieee80211_calc_rx_airtime(struct ieee80211_hw *hw,
-			      struct ieee80211_rx_status *status,
-			      int len);
+u32 ieee80211_calc_rx_airtime(struct ieee80211_hw *hw, struct ieee80211_rx_status *status, int len);
 
 /**
  * ieee80211_calc_tx_airtime - calculate estimated transmission airtime for TX.
@@ -8012,9 +7603,7 @@ u32 ieee80211_calc_rx_airtime(struct ieee80211_hw *hw,
  *
  * Return: the airtime estimate
  */
-u32 ieee80211_calc_tx_airtime(struct ieee80211_hw *hw,
-			      struct ieee80211_tx_info *info,
-			      int len);
+u32 ieee80211_calc_tx_airtime(struct ieee80211_hw *hw, struct ieee80211_tx_info *info, int len);
 /**
  * ieee80211_get_fils_discovery_tmpl - Get FILS discovery template.
  * @hw: pointer obtained from ieee80211_alloc_hw().
@@ -8025,9 +7614,8 @@ u32 ieee80211_calc_tx_airtime(struct ieee80211_hw *hw,
  *
  * Return: FILS discovery template. %NULL on error.
  */
-struct sk_buff *ieee80211_get_fils_discovery_tmpl(struct ieee80211_hw *hw,
-						  struct ieee80211_vif *vif,
-						  unsigned int link_id);
+struct sk_buff *ieee80211_get_fils_discovery_tmpl(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                                  unsigned int link_id);
 
 /**
  * ieee80211_get_unsol_bcast_probe_resp_tmpl - Get unsolicited broadcast
@@ -8040,10 +7628,8 @@ struct sk_buff *ieee80211_get_fils_discovery_tmpl(struct ieee80211_hw *hw,
  *
  * Return: Unsolicited broadcast probe response template. %NULL on error.
  */
-struct sk_buff *
-ieee80211_get_unsol_bcast_probe_resp_tmpl(struct ieee80211_hw *hw,
-					  struct ieee80211_vif *vif,
-					  unsigned int link_id);
+struct sk_buff *ieee80211_get_unsol_bcast_probe_resp_tmpl(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+                                                          unsigned int link_id);
 
 /**
  * ieee80211_obss_color_collision_notify - notify userland about a BSS color
@@ -8054,9 +7640,7 @@ ieee80211_get_unsol_bcast_probe_resp_tmpl(struct ieee80211_hw *hw,
  * @color_bitmap: a 64 bit bitmap representing the colors that the local BSS is
  *	aware of.
  */
-void
-ieee80211_obss_color_collision_notify(struct ieee80211_vif *vif,
-				      u64 color_bitmap, u8 link_id);
+void ieee80211_obss_color_collision_notify(struct ieee80211_vif *vif, u64 color_bitmap, u8 link_id);
 
 /**
  * ieee80211_is_tx_data - check if frame is a data frame
@@ -8070,11 +7654,10 @@ ieee80211_obss_color_collision_notify(struct ieee80211_vif *vif,
  */
 static inline bool ieee80211_is_tx_data(struct sk_buff *skb)
 {
-	struct ieee80211_tx_info *info = IEEE80211_SKB_CB(skb);
-	struct ieee80211_hdr *hdr = (void *) skb->data;
+    struct ieee80211_tx_info *info = IEEE80211_SKB_CB(skb);
+    struct ieee80211_hdr *hdr = (void *)skb->data;
 
-	return info->flags & IEEE80211_TX_CTL_HW_80211_ENCAP ||
-	       ieee80211_is_data(hdr->frame_control);
+    return info->flags & IEEE80211_TX_CTL_HW_80211_ENCAP || ieee80211_is_data(hdr->frame_control);
 }
 
 /**
@@ -8117,8 +7700,7 @@ int ieee80211_set_active_links(struct ieee80211_vif *vif, u16 active_links);
  * can be called in any context, but the link switch will only be
  * completed after it returns.
  */
-void ieee80211_set_active_links_async(struct ieee80211_vif *vif,
-				      u16 active_links);
+void ieee80211_set_active_links_async(struct ieee80211_vif *vif, u16 active_links);
 
 /**
  * ieee80211_send_teardown_neg_ttlm - tear down a negotiated TTLM request
@@ -8134,26 +7716,25 @@ void ieee80211_send_teardown_neg_ttlm(struct ieee80211_vif *vif);
  * @width: the channel width value to convert
  * Return: the STA RX bandwidth value for the channel width
  */
-static inline enum ieee80211_sta_rx_bandwidth
-ieee80211_chan_width_to_rx_bw(enum nl80211_chan_width width)
+static inline enum ieee80211_sta_rx_bandwidth ieee80211_chan_width_to_rx_bw(enum nl80211_chan_width width)
 {
-	switch (width) {
-	default:
-		WARN_ON_ONCE(1);
-		fallthrough;
-	case NL80211_CHAN_WIDTH_20_NOHT:
-	case NL80211_CHAN_WIDTH_20:
-		return IEEE80211_STA_RX_BW_20;
-	case NL80211_CHAN_WIDTH_40:
-		return IEEE80211_STA_RX_BW_40;
-	case NL80211_CHAN_WIDTH_80:
-		return IEEE80211_STA_RX_BW_80;
-	case NL80211_CHAN_WIDTH_160:
-	case NL80211_CHAN_WIDTH_80P80:
-		return IEEE80211_STA_RX_BW_160;
-	case NL80211_CHAN_WIDTH_320:
-		return IEEE80211_STA_RX_BW_320;
-	}
+    switch (width) {
+        default:
+            WARN_ON_ONCE(1);
+            fallthrough;
+        case NL80211_CHAN_WIDTH_20_NOHT:
+        case NL80211_CHAN_WIDTH_20:
+            return IEEE80211_STA_RX_BW_20;
+        case NL80211_CHAN_WIDTH_40:
+            return IEEE80211_STA_RX_BW_40;
+        case NL80211_CHAN_WIDTH_80:
+            return IEEE80211_STA_RX_BW_80;
+        case NL80211_CHAN_WIDTH_160:
+        case NL80211_CHAN_WIDTH_80P80:
+            return IEEE80211_STA_RX_BW_160;
+        case NL80211_CHAN_WIDTH_320:
+            return IEEE80211_STA_RX_BW_320;
+    }
 }
 
 /**
@@ -8188,8 +7769,7 @@ ieee80211_chan_width_to_rx_bw(enum nl80211_chan_width width)
  *
  * Return: %true if changes are going to be made, %false otherwise
  */
-bool ieee80211_prepare_rx_omi_bw(struct ieee80211_link_sta *link_sta,
-				 enum ieee80211_sta_rx_bandwidth bw);
+bool ieee80211_prepare_rx_omi_bw(struct ieee80211_link_sta *link_sta, enum ieee80211_sta_rx_bandwidth bw);
 
 /**
  * ieee80211_finalize_rx_omi_bw - finalize BW RX OMI update
@@ -8201,17 +7781,11 @@ bool ieee80211_prepare_rx_omi_bw(struct ieee80211_link_sta *link_sta,
 void ieee80211_finalize_rx_omi_bw(struct ieee80211_link_sta *link_sta);
 
 /* for older drivers - let's not document these ... */
-int ieee80211_emulate_add_chanctx(struct ieee80211_hw *hw,
-				  struct ieee80211_chanctx_conf *ctx);
-void ieee80211_emulate_remove_chanctx(struct ieee80211_hw *hw,
-				      struct ieee80211_chanctx_conf *ctx);
-void ieee80211_emulate_change_chanctx(struct ieee80211_hw *hw,
-				      struct ieee80211_chanctx_conf *ctx,
-				      u32 changed);
-int ieee80211_emulate_switch_vif_chanctx(struct ieee80211_hw *hw,
-					 struct ieee80211_vif_chanctx_switch *vifs,
-					 int n_vifs,
-					 enum ieee80211_chanctx_switch_mode mode);
+int ieee80211_emulate_add_chanctx(struct ieee80211_hw *hw, struct ieee80211_chanctx_conf *ctx);
+void ieee80211_emulate_remove_chanctx(struct ieee80211_hw *hw, struct ieee80211_chanctx_conf *ctx);
+void ieee80211_emulate_change_chanctx(struct ieee80211_hw *hw, struct ieee80211_chanctx_conf *ctx, u32 changed);
+int ieee80211_emulate_switch_vif_chanctx(struct ieee80211_hw *hw, struct ieee80211_vif_chanctx_switch *vifs, int n_vifs,
+                                         enum ieee80211_chanctx_switch_mode mode);
 
 /**
  * ieee80211_vif_nan_started - Return whether a NAN vif is started

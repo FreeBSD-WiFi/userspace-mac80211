@@ -25,12 +25,11 @@
 /* [LNX] include/linux/err.h:125-131: the error code of an error pointer, or zero.
  * Stated over the contract header's IS_ERR()/PTR_ERR() (the interface's own two
  * helpers, kept identical there). */
-static __always_inline __unused int
-PTR_ERR_OR_ZERO(const void *ptr)
+static __always_inline __unused int PTR_ERR_OR_ZERO(const void *ptr)
 {
-	if (IS_ERR(ptr))
-		return (int)PTR_ERR(ptr);
-	return 0;
+    if (IS_ERR(ptr))
+        return (int)PTR_ERR(ptr);
+    return 0;
 }
 
 #endif /* _LINUXKPI_LINUX_ERR_H_ */

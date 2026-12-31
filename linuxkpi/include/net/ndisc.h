@@ -20,10 +20,10 @@
 #include "../../linuxkpi_core.h"
 
 /* [LNX] include/net/ndisc.h:9-13: the ICMPv6 codes for neighbour-discovery messages. */
-#define	NDISC_ROUTER_SOLICITATION	133
-#define	NDISC_ROUTER_ADVERTISEMENT	134
-#define	NDISC_NEIGHBOUR_SOLICITATION	135
-#define	NDISC_NEIGHBOUR_ADVERTISEMENT	136
-#define	NDISC_REDIRECT			137
+#define NDISC_ROUTER_SOLICITATION     133
+#define NDISC_ROUTER_ADVERTISEMENT    134
+#define NDISC_NEIGHBOUR_SOLICITATION  135
+#define NDISC_NEIGHBOUR_ADVERTISEMENT 136
+#define NDISC_REDIRECT                137
 
 #endif /* _LINUXKPI_NET_NDISC_H_ */

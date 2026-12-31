@@ -25,8 +25,8 @@ bool INET_ECN_set_ce(struct sk_buff *skb);
  * default on this port. */
 static inline int skb_get_dsfield(struct sk_buff *skb)
 {
-	(void)skb;
-	return 0;
+    (void)skb;
+    return 0;
 }
 
 #endif /* _NET_INET_ECN_H_ */

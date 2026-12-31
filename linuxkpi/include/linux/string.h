@@ -32,8 +32,7 @@ extern int strncasecmp(const char *s1, const char *s2, size_t n);
 
 /* [LNX] include/linux/string.h:390: the bounded copy that pads the tail, declared as
  * the interface declares it; its body belongs to the port's C library. */
-void memcpy_and_pad(void *dest, size_t dest_len, const void *src, size_t count,
-		    int pad);
+void memcpy_and_pad(void *dest, size_t dest_len, const void *src, size_t count, int pad);
 
 /*
  * [LNX] include/linux/string.h:126-146: strscpy_pad() now lives in the contract

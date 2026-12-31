@@ -30,15 +30,19 @@
 /* [LNX] include/linux/tracepoint.h: the parameter-list spellings, which the empty
  * event-definition path still expands because the generated stub takes the
  * parameter list. */
-#define	TP_PROTO(args...)	args
-#define	TP_ARGS(args...)	args
+#define TP_PROTO(args...) args
+#define TP_ARGS(args...)  args
 
 /* [LNX] include/linux/tracepoint.h: the event-definition spellings at their
  * tracing-off shape (an empty trace_* stub). */
-#define	TRACE_EVENT(name, proto, args...)				\
-	static inline void trace_##name(proto) {}
-#define	DECLARE_EVENT_CLASS(name, proto, args...)
-#define	DEFINE_EVENT(evt_class, name, proto, args...)			\
-	static inline void trace_##name(proto) {}
+#define TRACE_EVENT(name, proto, args...)  \
+    static inline void trace_##name(proto) \
+    {                                      \
+    }
+#define DECLARE_EVENT_CLASS(name, proto, args...)
+#define DEFINE_EVENT(evt_class, name, proto, args...) \
+    static inline void trace_##name(proto)            \
+    {                                                 \
+    }
 
 #endif /* _LINUXKPI_LINUX_TRACEPOINT_H_ */

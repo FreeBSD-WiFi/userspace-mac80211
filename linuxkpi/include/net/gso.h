@@ -27,25 +27,22 @@
 
 /* [LNX] include/linux/skbuff.h:669,679: the two segmentation-type bits the
  * compiled set names, at the interface's positions. */
-#define	SKB_GSO_TCPV4		(1 << 0)
-#define	SKB_GSO_TCPV6		(1 << 4)
+#define SKB_GSO_TCPV4 (1 << 0)
+#define SKB_GSO_TCPV6 (1 << 4)
 
 /* [LNX] include/linux/skbuff.h:5296-5299 */
-static __always_inline __unused bool
-skb_is_gso(const struct sk_buff *skb)
+static __always_inline __unused bool skb_is_gso(const struct sk_buff *skb)
 {
-	return skb_shinfo(skb)->gso_size;
+    return skb_shinfo(skb)->gso_size;
 }
 
 /* [LNX] include/net/gso.h:73-74 */
-struct sk_buff *__skb_gso_segment(struct sk_buff *skb,
-				  netdev_features_t features, bool tx_path);
+struct sk_buff *__skb_gso_segment(struct sk_buff *skb, netdev_features_t features, bool tx_path);
 
 /* [LNX] include/net/gso.h:76-80 */
-static __always_inline __unused struct sk_buff *
-skb_gso_segment(struct sk_buff *skb, netdev_features_t features)
+static __always_inline __unused struct sk_buff *skb_gso_segment(struct sk_buff *skb, netdev_features_t features)
 {
-	return __skb_gso_segment(skb, features, true);
+    return __skb_gso_segment(skb, features, true);
 }
 
 #endif /* _LINUXKPI_NET_GSO_H_ */

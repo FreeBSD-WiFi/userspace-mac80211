@@ -29,9 +29,9 @@
  * and its WARN_ON prints; no caller in the compiled set reads the enum, but a
  * face that names WARN/BUG should carry the interface's vocabulary whole. */
 enum bug_trap_type {
-	BUG_TRAP_TYPE_NONE = 0,
-	BUG_TRAP_TYPE_WARN = 1,
-	BUG_TRAP_TYPE_BUG = 2,
+    BUG_TRAP_TYPE_NONE = 0,
+    BUG_TRAP_TYPE_WARN = 1,
+    BUG_TRAP_TYPE_BUG = 2,
 };
 
 #endif /* _LINUXKPI_LINUX_BUG_H_ */

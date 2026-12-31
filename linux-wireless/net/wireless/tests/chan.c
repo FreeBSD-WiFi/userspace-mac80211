@@ -10,31 +10,31 @@
 MODULE_IMPORT_NS("EXPORTED_FOR_KUNIT_TESTING");
 
 static struct ieee80211_channel chan_2ghz_1 = {
-	.band = NL80211_BAND_2GHZ,
-	.center_freq = 2412,
+    .band = NL80211_BAND_2GHZ,
+    .center_freq = 2412,
 };
 
 static struct ieee80211_channel chan_6ghz_1 = {
-	.band = NL80211_BAND_6GHZ,
-	.center_freq = 5955,
+    .band = NL80211_BAND_6GHZ,
+    .center_freq = 5955,
 };
 
 static struct ieee80211_channel chan_6ghz_5 = {
-	.band = NL80211_BAND_6GHZ,
-	.center_freq = 5975,
+    .band = NL80211_BAND_6GHZ,
+    .center_freq = 5975,
 };
 
 static struct ieee80211_channel chan_6ghz_105 = {
-	.band = NL80211_BAND_6GHZ,
-	.center_freq = 6475,
+    .band = NL80211_BAND_6GHZ,
+    .center_freq = 6475,
 };
 
 static const struct chandef_compat_case {
-	const char *desc;
-	/* leave c1 empty for tests for identical */
-	struct cfg80211_chan_def c1, c2;
-	/* we test both ways around, so c2 should always be the compat one */
-	bool compat;
+    const char *desc;
+    /* leave c1 empty for tests for identical */
+    struct cfg80211_chan_def c1, c2;
+    /* we test both ways around, so c2 should always be the compat one */
+    bool compat;
 } chandef_compat_cases[] = {
 	{
 		.desc = "identical non-HT",
@@ -197,35 +197,35 @@ KUNIT_ARRAY_PARAM_DESC(chandef_compat, chandef_compat_cases, desc)
 
 static void test_chandef_compat(struct kunit *test)
 {
-	const struct chandef_compat_case *params = test->param_value;
-	const struct cfg80211_chan_def *ret, *expect;
-	struct cfg80211_chan_def c1 = params->c1;
+    const struct chandef_compat_case *params = test->param_value;
+    const struct cfg80211_chan_def *ret, *expect;
+    struct cfg80211_chan_def c1 = params->c1;
 
-	/* tests with identical ones */
-	if (!params->c1.chan)
-		c1 = params->c2;
+    /* tests with identical ones */
+    if (!params->c1.chan)
+        c1 = params->c2;
 
-	KUNIT_EXPECT_EQ(test, cfg80211_chandef_valid(&c1), true);
-	KUNIT_EXPECT_EQ(test, cfg80211_chandef_valid(&params->c2), true);
+    KUNIT_EXPECT_EQ(test, cfg80211_chandef_valid(&c1), true);
+    KUNIT_EXPECT_EQ(test, cfg80211_chandef_valid(&params->c2), true);
 
-	expect = params->compat ? &params->c2 : NULL;
+    expect = params->compat ? &params->c2 : NULL;
 
-	ret = cfg80211_chandef_compatible(&c1, &params->c2);
-	KUNIT_EXPECT_PTR_EQ(test, ret, expect);
+    ret = cfg80211_chandef_compatible(&c1, &params->c2);
+    KUNIT_EXPECT_PTR_EQ(test, ret, expect);
 
-	if (!params->c1.chan)
-		expect = &c1;
+    if (!params->c1.chan)
+        expect = &c1;
 
-	ret = cfg80211_chandef_compatible(&params->c2, &c1);
-	KUNIT_EXPECT_PTR_EQ(test, ret, expect);
+    ret = cfg80211_chandef_compatible(&params->c2, &c1);
+    KUNIT_EXPECT_PTR_EQ(test, ret, expect);
 }
 
 static const struct chandef_dbe_case {
-	const char *desc;
-	struct cfg80211_chan_def c;
-	u8 dbe[3];
-	bool fails;
-	u16 cf1;
+    const char *desc;
+    struct cfg80211_chan_def c;
+    u8 dbe[3];
+    bool fails;
+    u16 cf1;
 } chandef_dbe_cases[] = {
 	{
 		.desc = "non-HT failure",
@@ -379,30 +379,28 @@ KUNIT_ARRAY_PARAM_DESC(chandef_dbe, chandef_dbe_cases, desc)
 
 static void test_chandef_dbe(struct kunit *test)
 {
-	const struct chandef_dbe_case *params = test->param_value;
-	struct cfg80211_chan_def c = params->c;
-	int ret;
+    const struct chandef_dbe_case *params = test->param_value;
+    struct cfg80211_chan_def c = params->c;
+    int ret;
 
-	KUNIT_EXPECT_EQ(test, cfg80211_chandef_valid(&params->c), true);
+    KUNIT_EXPECT_EQ(test, cfg80211_chandef_valid(&params->c), true);
 
-	ret = cfg80211_chandef_add_dbe(&c, (void *)params->dbe);
-	KUNIT_EXPECT_EQ(test, ret != 0, params->fails);
+    ret = cfg80211_chandef_add_dbe(&c, (void *)params->dbe);
+    KUNIT_EXPECT_EQ(test, ret != 0, params->fails);
 
-	if (params->fails)
-		return;
+    if (params->fails)
+        return;
 
-	KUNIT_EXPECT_EQ(test, c.center_freq1, params->cf1);
+    KUNIT_EXPECT_EQ(test, c.center_freq1, params->cf1);
 }
 
-static struct kunit_case chandef_test_cases[] = {
-	KUNIT_CASE_PARAM(test_chandef_compat, chandef_compat_gen_params),
-	KUNIT_CASE_PARAM(test_chandef_dbe, chandef_dbe_gen_params),
-	{}
-};
+static struct kunit_case chandef_test_cases[] = { KUNIT_CASE_PARAM(test_chandef_compat, chandef_compat_gen_params),
+                                                  KUNIT_CASE_PARAM(test_chandef_dbe, chandef_dbe_gen_params),
+                                                  {} };
 
 static struct kunit_suite chandef = {
-	.name = "cfg80211-chandef",
-	.test_cases = chandef_test_cases,
+    .name = "cfg80211-chandef",
+    .test_cases = chandef_test_cases,
 };
 
 kunit_test_suite(chandef);

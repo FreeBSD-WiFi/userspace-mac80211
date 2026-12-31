@@ -19,8 +19,8 @@ struct sta_link_event;
 /* Create the three listening sockets.  Existing stale sockets are removed; a
  * live listener on any path is an error.  Returns NULL and fills err on
  * failure. */
-struct sta_link_server *sta_link_server_start(const char *control_path,
-    const char *event_path, const char *eapol_path, char *err, size_t errlen);
+struct sta_link_server *sta_link_server_start(const char *control_path, const char *event_path, const char *eapol_path,
+                                              char *err, size_t errlen);
 
 /* Accept one supplicant client triple.  Returns 1 when all three sockets are
  * connected and the handler threads are running, 0 on timeout, -1 on error. */

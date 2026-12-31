@@ -32,18 +32,16 @@
  * atomic model is the contract header's plain arithmetic, so the body is the addition
  * followed by the read that the contract header's atomic_read performs.
  */
-static __always_inline __unused int
-atomic_add_return(int i, atomic_t *v)
+static __always_inline __unused int atomic_add_return(int i, atomic_t *v)
 {
-	lkpi_atomic_add(i, v);
-	return atomic_read(v);
+    lkpi_atomic_add(i, v);
+    return atomic_read(v);
 }
 
-static __always_inline __unused int
-atomic_sub_return(int i, atomic_t *v)
+static __always_inline __unused int atomic_sub_return(int i, atomic_t *v)
 {
-	lkpi_atomic_sub(i, v);
-	return atomic_read(v);
+    lkpi_atomic_sub(i, v);
+    return atomic_read(v);
 }
 
 /*
@@ -54,18 +52,17 @@ atomic_sub_return(int i, atomic_t *v)
  * lkpi_atomic_cmpxchg loop, which is the same operation the interface's arch fallback
  * performs.
  */
-static __always_inline __unused bool
-atomic_add_unless(atomic_t *v, int a, int u)
+static __always_inline __unused bool atomic_add_unless(atomic_t *v, int a, int u)
 {
-	int old = atomic_read(v);
+    int old = atomic_read(v);
 
-	for (;;) {
-		if (old == u)
-			return false;
-		if (lkpi_atomic_cmpxchg(v, old, old + a) == old)
-			return true;
-		old = atomic_read(v);
-	}
+    for (;;) {
+        if (old == u)
+            return false;
+        if (lkpi_atomic_cmpxchg(v, old, old + a) == old)
+            return true;
+        old = atomic_read(v);
+    }
 }
 
 #endif /* _LINUXKPI_LINUX_ATOMIC_H_ */

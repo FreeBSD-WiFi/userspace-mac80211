@@ -12,9 +12,9 @@ struct usb_interface;
 struct host_chip;
 
 struct radio {
-	struct usb_interface	*intf;
-	struct uwifi_libusb	*usb;
-	struct net_device	*dev;
+    struct usb_interface *intf;
+    struct uwifi_libusb *usb;
+    struct net_device *dev;
 };
 
 extern volatile sig_atomic_t g_stop;
@@ -26,8 +26,7 @@ int host_stack_init(void);
 void host_stack_report(void);
 const struct host_chip *host_find_chip(const char *name);
 const char *host_default_fw_dir(void);
-int host_radio_open(const struct host_chip *want, const char *fw_dir,
-    struct radio *out);
+int host_radio_open(const struct host_chip *want, const char *fw_dir, struct radio *out);
 int host_read_psk_file(const char *path, char *out, size_t outsz);
 int host_parse_bssid(const char *text, unsigned char out[6]);
 

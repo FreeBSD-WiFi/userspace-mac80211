@@ -39,7 +39,6 @@
  * use restrictions.
  */
 
-
 /**
  * DOC: Device registration
  *
@@ -129,41 +128,40 @@ struct wiphy;
  * @IEEE80211_CHAN_NO_UHR: UHR operation is not permitted on this channel.
  */
 enum ieee80211_channel_flags {
-	IEEE80211_CHAN_DISABLED			= BIT(0),
-	IEEE80211_CHAN_NO_IR			= BIT(1),
-	IEEE80211_CHAN_PSD			= BIT(2),
-	IEEE80211_CHAN_RADAR			= BIT(3),
-	IEEE80211_CHAN_NO_HT40PLUS		= BIT(4),
-	IEEE80211_CHAN_NO_HT40MINUS		= BIT(5),
-	IEEE80211_CHAN_NO_OFDM			= BIT(6),
-	IEEE80211_CHAN_NO_80MHZ			= BIT(7),
-	IEEE80211_CHAN_NO_160MHZ		= BIT(8),
-	IEEE80211_CHAN_INDOOR_ONLY		= BIT(9),
-	IEEE80211_CHAN_IR_CONCURRENT		= BIT(10),
-	IEEE80211_CHAN_NO_20MHZ			= BIT(11),
-	IEEE80211_CHAN_NO_10MHZ			= BIT(12),
-	IEEE80211_CHAN_NO_HE			= BIT(13),
-	/* can use free bits here */
-	IEEE80211_CHAN_NO_UHR			= BIT(18),
-	IEEE80211_CHAN_NO_320MHZ		= BIT(19),
-	IEEE80211_CHAN_NO_EHT			= BIT(20),
-	IEEE80211_CHAN_DFS_CONCURRENT		= BIT(21),
-	IEEE80211_CHAN_NO_6GHZ_VLP_CLIENT	= BIT(22),
-	IEEE80211_CHAN_NO_6GHZ_AFC_CLIENT	= BIT(23),
-	IEEE80211_CHAN_CAN_MONITOR		= BIT(24),
-	IEEE80211_CHAN_ALLOW_6GHZ_VLP_AP	= BIT(25),
-	IEEE80211_CHAN_ALLOW_20MHZ_ACTIVITY     = BIT(26),
-	IEEE80211_CHAN_S1G_NO_PRIMARY		= BIT(27),
-	IEEE80211_CHAN_NO_4MHZ			= BIT(28),
-	IEEE80211_CHAN_NO_8MHZ			= BIT(29),
-	IEEE80211_CHAN_NO_16MHZ			= BIT(30),
+    IEEE80211_CHAN_DISABLED = BIT(0),
+    IEEE80211_CHAN_NO_IR = BIT(1),
+    IEEE80211_CHAN_PSD = BIT(2),
+    IEEE80211_CHAN_RADAR = BIT(3),
+    IEEE80211_CHAN_NO_HT40PLUS = BIT(4),
+    IEEE80211_CHAN_NO_HT40MINUS = BIT(5),
+    IEEE80211_CHAN_NO_OFDM = BIT(6),
+    IEEE80211_CHAN_NO_80MHZ = BIT(7),
+    IEEE80211_CHAN_NO_160MHZ = BIT(8),
+    IEEE80211_CHAN_INDOOR_ONLY = BIT(9),
+    IEEE80211_CHAN_IR_CONCURRENT = BIT(10),
+    IEEE80211_CHAN_NO_20MHZ = BIT(11),
+    IEEE80211_CHAN_NO_10MHZ = BIT(12),
+    IEEE80211_CHAN_NO_HE = BIT(13),
+    /* can use free bits here */
+    IEEE80211_CHAN_NO_UHR = BIT(18),
+    IEEE80211_CHAN_NO_320MHZ = BIT(19),
+    IEEE80211_CHAN_NO_EHT = BIT(20),
+    IEEE80211_CHAN_DFS_CONCURRENT = BIT(21),
+    IEEE80211_CHAN_NO_6GHZ_VLP_CLIENT = BIT(22),
+    IEEE80211_CHAN_NO_6GHZ_AFC_CLIENT = BIT(23),
+    IEEE80211_CHAN_CAN_MONITOR = BIT(24),
+    IEEE80211_CHAN_ALLOW_6GHZ_VLP_AP = BIT(25),
+    IEEE80211_CHAN_ALLOW_20MHZ_ACTIVITY = BIT(26),
+    IEEE80211_CHAN_S1G_NO_PRIMARY = BIT(27),
+    IEEE80211_CHAN_NO_4MHZ = BIT(28),
+    IEEE80211_CHAN_NO_8MHZ = BIT(29),
+    IEEE80211_CHAN_NO_16MHZ = BIT(30),
 };
 
-#define IEEE80211_CHAN_NO_HT40 \
-	(IEEE80211_CHAN_NO_HT40PLUS | IEEE80211_CHAN_NO_HT40MINUS)
+#define IEEE80211_CHAN_NO_HT40        (IEEE80211_CHAN_NO_HT40PLUS | IEEE80211_CHAN_NO_HT40MINUS)
 
-#define IEEE80211_DFS_MIN_CAC_TIME_MS		60000
-#define IEEE80211_DFS_MIN_NOP_TIME_MS		(30 * 60 * 1000)
+#define IEEE80211_DFS_MIN_CAC_TIME_MS 60000
+#define IEEE80211_DFS_MIN_NOP_TIME_MS (30 * 60 * 1000)
 
 /**
  * struct ieee80211_channel - channel definition
@@ -195,22 +193,22 @@ enum ieee80211_channel_flags {
  * @psd: power spectral density (in dBm)
  */
 struct ieee80211_channel {
-	enum nl80211_band band;
-	u32 center_freq;
-	u16 freq_offset;
-	u16 hw_value;
-	u32 flags;
-	int max_antenna_gain;
-	int max_power;
-	int max_reg_power;
-	bool beacon_found;
-	u32 orig_flags;
-	int orig_mag, orig_mpwr;
-	enum nl80211_dfs_state dfs_state;
-	unsigned long dfs_state_entered;
-	unsigned int dfs_cac_ms;
-	u64 cac_start_time;
-	s8 psd;
+    enum nl80211_band band;
+    u32 center_freq;
+    u16 freq_offset;
+    u16 hw_value;
+    u32 flags;
+    int max_antenna_gain;
+    int max_power;
+    int max_reg_power;
+    bool beacon_found;
+    u32 orig_flags;
+    int orig_mag, orig_mpwr;
+    enum nl80211_dfs_state dfs_state;
+    unsigned long dfs_state_entered;
+    unsigned int dfs_cac_ms;
+    u64 cac_start_time;
+    s8 psd;
 };
 
 /**
@@ -237,13 +235,13 @@ struct ieee80211_channel {
  * @IEEE80211_RATE_SUPPORTS_10MHZ: Rate can be used in 10 MHz mode
  */
 enum ieee80211_rate_flags {
-	IEEE80211_RATE_SHORT_PREAMBLE	= BIT(0),
-	IEEE80211_RATE_MANDATORY_A	= BIT(1),
-	IEEE80211_RATE_MANDATORY_B	= BIT(2),
-	IEEE80211_RATE_MANDATORY_G	= BIT(3),
-	IEEE80211_RATE_ERP_G		= BIT(4),
-	IEEE80211_RATE_SUPPORTS_5MHZ	= BIT(5),
-	IEEE80211_RATE_SUPPORTS_10MHZ	= BIT(6),
+    IEEE80211_RATE_SHORT_PREAMBLE = BIT(0),
+    IEEE80211_RATE_MANDATORY_A = BIT(1),
+    IEEE80211_RATE_MANDATORY_B = BIT(2),
+    IEEE80211_RATE_MANDATORY_G = BIT(3),
+    IEEE80211_RATE_ERP_G = BIT(4),
+    IEEE80211_RATE_SUPPORTS_5MHZ = BIT(5),
+    IEEE80211_RATE_SUPPORTS_10MHZ = BIT(6),
 };
 
 /**
@@ -256,11 +254,11 @@ enum ieee80211_rate_flags {
  * @IEEE80211_BSS_TYPE_ANY: Wildcard value for matching any BSS type
  */
 enum ieee80211_bss_type {
-	IEEE80211_BSS_TYPE_ESS,
-	IEEE80211_BSS_TYPE_PBSS,
-	IEEE80211_BSS_TYPE_IBSS,
-	IEEE80211_BSS_TYPE_MBSS,
-	IEEE80211_BSS_TYPE_ANY
+    IEEE80211_BSS_TYPE_ESS,
+    IEEE80211_BSS_TYPE_PBSS,
+    IEEE80211_BSS_TYPE_IBSS,
+    IEEE80211_BSS_TYPE_MBSS,
+    IEEE80211_BSS_TYPE_ANY
 };
 
 /**
@@ -270,14 +268,9 @@ enum ieee80211_bss_type {
  * @IEEE80211_PRIVACY_OFF: privacy bit clear
  * @IEEE80211_PRIVACY_ANY: Wildcard value for matching any privacy setting
  */
-enum ieee80211_privacy {
-	IEEE80211_PRIVACY_ON,
-	IEEE80211_PRIVACY_OFF,
-	IEEE80211_PRIVACY_ANY
-};
+enum ieee80211_privacy { IEEE80211_PRIVACY_ON, IEEE80211_PRIVACY_OFF, IEEE80211_PRIVACY_ANY };
 
-#define IEEE80211_PRIVACY(x)	\
-	((x) ? IEEE80211_PRIVACY_ON : IEEE80211_PRIVACY_OFF)
+#define IEEE80211_PRIVACY(x) ((x) ? IEEE80211_PRIVACY_ON : IEEE80211_PRIVACY_OFF)
 
 /**
  * struct ieee80211_rate - bitrate definition
@@ -294,9 +287,9 @@ enum ieee80211_privacy {
  *	short preamble is used
  */
 struct ieee80211_rate {
-	u32 flags;
-	u16 bitrate;
-	u16 hw_value, hw_value_short;
+    u32 flags;
+    u16 bitrate;
+    u16 hw_value, hw_value_short;
 };
 
 /**
@@ -313,13 +306,13 @@ struct ieee80211_rate {
  *	used by members of the SRG
  */
 struct ieee80211_he_obss_pd {
-	bool enable;
-	u8 sr_ctrl;
-	u8 non_srg_max_offset;
-	u8 min_offset;
-	u8 max_offset;
-	u8 bss_color_bitmap[8];
-	u8 partial_bssid_bitmap[8];
+    bool enable;
+    u8 sr_ctrl;
+    u8 non_srg_max_offset;
+    u8 min_offset;
+    u8 max_offset;
+    u8 bss_color_bitmap[8];
+    u8 partial_bssid_bitmap[8];
 };
 
 /**
@@ -330,9 +323,9 @@ struct ieee80211_he_obss_pd {
  * @partial: define the AID equation.
  */
 struct cfg80211_he_bss_color {
-	u8 color;
-	bool enabled;
-	bool partial;
+    u8 color;
+    bool enabled;
+    bool partial;
 };
 
 /**
@@ -348,11 +341,11 @@ struct cfg80211_he_bss_color {
  * @mcs: Supported MCS rates
  */
 struct ieee80211_sta_ht_cap {
-	u16 cap; /* use IEEE80211_HT_CAP_ */
-	bool ht_supported;
-	u8 ampdu_factor;
-	u8 ampdu_density;
-	struct ieee80211_mcs_info mcs;
+    u16 cap; /* use IEEE80211_HT_CAP_ */
+    bool ht_supported;
+    u8 ampdu_factor;
+    u8 ampdu_density;
+    struct ieee80211_mcs_info mcs;
 };
 
 /**
@@ -366,12 +359,12 @@ struct ieee80211_sta_ht_cap {
  * @vht_mcs: Supported VHT MCS rates
  */
 struct ieee80211_sta_vht_cap {
-	bool vht_supported;
-	u32 cap; /* use IEEE80211_VHT_CAP_ */
-	struct ieee80211_vht_mcs_info vht_mcs;
+    bool vht_supported;
+    u32 cap; /* use IEEE80211_VHT_CAP_ */
+    struct ieee80211_vht_mcs_info vht_mcs;
 };
 
-#define IEEE80211_HE_PPE_THRES_MAX_LEN		25
+#define IEEE80211_HE_PPE_THRES_MAX_LEN 25
 
 /**
  * struct ieee80211_sta_he_cap - STA's HE capabilities
@@ -385,10 +378,10 @@ struct ieee80211_sta_vht_cap {
  * @ppe_thres: Holds the PPE Thresholds data.
  */
 struct ieee80211_sta_he_cap {
-	bool has_he;
-	struct ieee80211_he_cap_elem he_cap_elem;
-	struct ieee80211_he_mcs_nss_supp he_mcs_nss_supp;
-	u8 ppe_thres[IEEE80211_HE_PPE_THRES_MAX_LEN];
+    bool has_he;
+    struct ieee80211_he_cap_elem he_cap_elem;
+    struct ieee80211_he_mcs_nss_supp he_mcs_nss_supp;
+    u8 ppe_thres[IEEE80211_HE_PPE_THRES_MAX_LEN];
 };
 
 /**
@@ -404,17 +397,17 @@ struct ieee80211_sta_he_cap {
  * @bw._320: MCS/NSS support for BW = 320 MHz
  */
 struct ieee80211_eht_mcs_nss_supp {
-	union {
-		struct ieee80211_eht_mcs_nss_supp_20mhz_only only_20mhz;
-		struct {
-			struct ieee80211_eht_mcs_nss_supp_bw _80;
-			struct ieee80211_eht_mcs_nss_supp_bw _160;
-			struct ieee80211_eht_mcs_nss_supp_bw _320;
-		} __packed bw;
-	} __packed;
+    union {
+        struct ieee80211_eht_mcs_nss_supp_20mhz_only only_20mhz;
+        struct {
+            struct ieee80211_eht_mcs_nss_supp_bw _80;
+            struct ieee80211_eht_mcs_nss_supp_bw _160;
+            struct ieee80211_eht_mcs_nss_supp_bw _320;
+        } __packed bw;
+    } __packed;
 } __packed;
 
-#define IEEE80211_EHT_PPE_THRES_MAX_LEN		32
+#define IEEE80211_EHT_PPE_THRES_MAX_LEN 32
 
 /**
  * struct ieee80211_sta_eht_cap - STA's EHT capabilities
@@ -428,10 +421,10 @@ struct ieee80211_eht_mcs_nss_supp {
  * @eht_ppe_thres: Holds the PPE Thresholds data.
  */
 struct ieee80211_sta_eht_cap {
-	bool has_eht;
-	struct ieee80211_eht_cap_elem_fixed eht_cap_elem;
-	struct ieee80211_eht_mcs_nss_supp eht_mcs_nss_supp;
-	u8 eht_ppe_thres[IEEE80211_EHT_PPE_THRES_MAX_LEN];
+    bool has_eht;
+    struct ieee80211_eht_cap_elem_fixed eht_cap_elem;
+    struct ieee80211_eht_mcs_nss_supp eht_mcs_nss_supp;
+    u8 eht_ppe_thres[IEEE80211_EHT_PPE_THRES_MAX_LEN];
 };
 
 /**
@@ -441,9 +434,9 @@ struct ieee80211_sta_eht_cap {
  * @phy: fixed PHY capabilities
  */
 struct ieee80211_sta_uhr_cap {
-	bool has_uhr;
-	struct ieee80211_uhr_cap_mac mac;
-	struct ieee80211_uhr_cap_phy phy;
+    bool has_uhr;
+    struct ieee80211_uhr_cap_mac mac;
+    struct ieee80211_uhr_cap_phy phy;
 };
 
 /* sparse defines __CHECKER__; see Documentation/dev-tools/sparse.rst */
@@ -454,9 +447,9 @@ struct ieee80211_sta_uhr_cap {
  * of code got it wrong in the past, so with this marking sparse will be
  * noisy when the pointer is used directly.
  */
-# define __iftd		__attribute__((noderef, address_space(__iftype_data)))
+#define __iftd __attribute__((noderef, address_space(__iftype_data)))
 #else
-# define __iftd
+#define __iftd
 #endif /* __CHECKER__ */
 
 /**
@@ -477,15 +470,15 @@ struct ieee80211_sta_uhr_cap {
  * @vendor_elems.len: vendor element(s) length
  */
 struct ieee80211_sband_iftype_data {
-	u16 types_mask;
-	struct ieee80211_sta_he_cap he_cap;
-	struct ieee80211_he_6ghz_capa he_6ghz_capa;
-	struct ieee80211_sta_eht_cap eht_cap;
-	struct ieee80211_sta_uhr_cap uhr_cap;
-	struct {
-		const u8 *data;
-		unsigned int len;
-	} vendor_elems;
+    u16 types_mask;
+    struct ieee80211_sta_he_cap he_cap;
+    struct ieee80211_he_6ghz_capa he_6ghz_capa;
+    struct ieee80211_sta_eht_cap eht_cap;
+    struct ieee80211_sta_uhr_cap uhr_cap;
+    struct {
+        const u8 *data;
+        unsigned int len;
+    } vendor_elems;
 };
 
 /**
@@ -510,18 +503,18 @@ struct ieee80211_sband_iftype_data {
  *	2.16GHz + 2.16GHz and 4.32GHz + 4.32GHz
  */
 enum ieee80211_edmg_bw_config {
-	IEEE80211_EDMG_BW_CONFIG_4	= 4,
-	IEEE80211_EDMG_BW_CONFIG_5	= 5,
-	IEEE80211_EDMG_BW_CONFIG_6	= 6,
-	IEEE80211_EDMG_BW_CONFIG_7	= 7,
-	IEEE80211_EDMG_BW_CONFIG_8	= 8,
-	IEEE80211_EDMG_BW_CONFIG_9	= 9,
-	IEEE80211_EDMG_BW_CONFIG_10	= 10,
-	IEEE80211_EDMG_BW_CONFIG_11	= 11,
-	IEEE80211_EDMG_BW_CONFIG_12	= 12,
-	IEEE80211_EDMG_BW_CONFIG_13	= 13,
-	IEEE80211_EDMG_BW_CONFIG_14	= 14,
-	IEEE80211_EDMG_BW_CONFIG_15	= 15,
+    IEEE80211_EDMG_BW_CONFIG_4 = 4,
+    IEEE80211_EDMG_BW_CONFIG_5 = 5,
+    IEEE80211_EDMG_BW_CONFIG_6 = 6,
+    IEEE80211_EDMG_BW_CONFIG_7 = 7,
+    IEEE80211_EDMG_BW_CONFIG_8 = 8,
+    IEEE80211_EDMG_BW_CONFIG_9 = 9,
+    IEEE80211_EDMG_BW_CONFIG_10 = 10,
+    IEEE80211_EDMG_BW_CONFIG_11 = 11,
+    IEEE80211_EDMG_BW_CONFIG_12 = 12,
+    IEEE80211_EDMG_BW_CONFIG_13 = 13,
+    IEEE80211_EDMG_BW_CONFIG_14 = 14,
+    IEEE80211_EDMG_BW_CONFIG_15 = 15,
 };
 
 /**
@@ -538,8 +531,8 @@ enum ieee80211_edmg_bw_config {
  *	the allowed channel bandwidth configurations
  */
 struct ieee80211_edmg {
-	u8 channels;
-	enum ieee80211_edmg_bw_config bw_config;
+    u8 channels;
+    enum ieee80211_edmg_bw_config bw_config;
 };
 
 /**
@@ -553,9 +546,9 @@ struct ieee80211_edmg {
  * @nss_mcs: Supported NSS MCS set
  */
 struct ieee80211_sta_s1g_cap {
-	bool s1g;
-	u8 cap[10]; /* use S1G_CAPAB_ */
-	u8 nss_mcs[5];
+    bool s1g;
+    u8 cap[10]; /* use S1G_CAPAB_ */
+    u8 nss_mcs[5];
 };
 
 /**
@@ -584,17 +577,17 @@ struct ieee80211_sta_s1g_cap {
  *	iftype_data).
  */
 struct ieee80211_supported_band {
-	struct ieee80211_channel *channels;
-	struct ieee80211_rate *bitrates;
-	enum nl80211_band band;
-	int n_channels;
-	int n_bitrates;
-	struct ieee80211_sta_ht_cap ht_cap;
-	struct ieee80211_sta_vht_cap vht_cap;
-	struct ieee80211_sta_s1g_cap s1g_cap;
-	struct ieee80211_edmg edmg_cap;
-	u16 n_iftype_data;
-	const struct ieee80211_sband_iftype_data __iftd *iftype_data;
+    struct ieee80211_channel *channels;
+    struct ieee80211_rate *bitrates;
+    enum nl80211_band band;
+    int n_channels;
+    int n_bitrates;
+    struct ieee80211_sta_ht_cap ht_cap;
+    struct ieee80211_sta_vht_cap vht_cap;
+    struct ieee80211_sta_s1g_cap s1g_cap;
+    struct ieee80211_edmg edmg_cap;
+    u16 n_iftype_data;
+    const struct ieee80211_sband_iftype_data __iftd *iftype_data;
 };
 
 /**
@@ -607,13 +600,11 @@ struct ieee80211_supported_band {
  * be derived from the ARRAY_SIZE() of the argument, but prefer
  * ieee80211_set_sband_iftype_data() where it can be used.
  */
-static inline void
-_ieee80211_set_sband_iftype_data(struct ieee80211_supported_band *sband,
-				 const struct ieee80211_sband_iftype_data *iftd,
-				 u16 n_iftd)
+static inline void _ieee80211_set_sband_iftype_data(struct ieee80211_supported_band *sband,
+                                                    const struct ieee80211_sband_iftype_data *iftd, u16 n_iftd)
 {
-	sband->iftype_data = (const void __iftd __force *)iftd;
-	sband->n_iftype_data = n_iftd;
+    sband->iftype_data = (const void __iftd __force *)iftd;
+    sband->n_iftype_data = n_iftd;
 }
 
 /**
@@ -621,8 +612,7 @@ _ieee80211_set_sband_iftype_data(struct ieee80211_supported_band *sband,
  * @sband: the sband to initialize
  * @iftd: the iftype data array
  */
-#define ieee80211_set_sband_iftype_data(sband, iftd)	\
-	_ieee80211_set_sband_iftype_data(sband, iftd, ARRAY_SIZE(iftd))
+#define ieee80211_set_sband_iftype_data(sband, iftd) _ieee80211_set_sband_iftype_data(sband, iftd, ARRAY_SIZE(iftd))
 
 /**
  * for_each_sband_iftype_data - iterate sband iftype data entries
@@ -630,10 +620,9 @@ _ieee80211_set_sband_iftype_data(struct ieee80211_supported_band *sband,
  * @i: iterator counter
  * @iftd: iftype data pointer to set
  */
-#define for_each_sband_iftype_data(sband, i, iftd)				\
-	for (i = 0, iftd = (const void __force *)&(sband)->iftype_data[i];	\
-	     i < (sband)->n_iftype_data;					\
-	     i++, iftd = (const void __force *)&(sband)->iftype_data[i])
+#define for_each_sband_iftype_data(sband, i, iftd)                                                 \
+    for (i = 0, iftd = (const void __force *)&(sband)->iftype_data[i]; i < (sband)->n_iftype_data; \
+         i++, iftd = (const void __force *)&(sband)->iftype_data[i])
 
 /**
  * ieee80211_get_sband_iftype_data - return sband data for a given iftype
@@ -643,24 +632,24 @@ _ieee80211_set_sband_iftype_data(struct ieee80211_supported_band *sband,
  * Return: pointer to struct ieee80211_sband_iftype_data, or NULL is none found
  */
 static inline const struct ieee80211_sband_iftype_data *
-ieee80211_get_sband_iftype_data(const struct ieee80211_supported_band *sband,
-				u8 iftype)
+ieee80211_get_sband_iftype_data(const struct ieee80211_supported_band *sband, u8 iftype)
 {
-	const struct ieee80211_sband_iftype_data *data;
-	int i;
+    const struct ieee80211_sband_iftype_data *data;
+    int i;
 
-	if (WARN_ON(iftype >= NUM_NL80211_IFTYPES))
-		return NULL;
+    if (WARN_ON(iftype >= NUM_NL80211_IFTYPES))
+        return NULL;
 
-	if (iftype == NL80211_IFTYPE_AP_VLAN)
-		iftype = NL80211_IFTYPE_AP;
+    if (iftype == NL80211_IFTYPE_AP_VLAN)
+        iftype = NL80211_IFTYPE_AP;
 
-	for_each_sband_iftype_data(sband, i, data) {
-		if (data->types_mask & BIT(iftype))
-			return data;
-	}
+    for_each_sband_iftype_data(sband, i, data)
+    {
+        if (data->types_mask & BIT(iftype))
+            return data;
+    }
 
-	return NULL;
+    return NULL;
 }
 
 /**
@@ -671,16 +660,14 @@ ieee80211_get_sband_iftype_data(const struct ieee80211_supported_band *sband,
  * Return: pointer to the struct ieee80211_sta_he_cap, or NULL is none found
  */
 static inline const struct ieee80211_sta_he_cap *
-ieee80211_get_he_iftype_cap(const struct ieee80211_supported_band *sband,
-			    u8 iftype)
+ieee80211_get_he_iftype_cap(const struct ieee80211_supported_band *sband, u8 iftype)
 {
-	const struct ieee80211_sband_iftype_data *data =
-		ieee80211_get_sband_iftype_data(sband, iftype);
+    const struct ieee80211_sband_iftype_data *data = ieee80211_get_sband_iftype_data(sband, iftype);
 
-	if (data && data->he_cap.has_he)
-		return &data->he_cap;
+    if (data && data->he_cap.has_he)
+        return &data->he_cap;
 
-	return NULL;
+    return NULL;
 }
 
 /**
@@ -690,17 +677,15 @@ ieee80211_get_he_iftype_cap(const struct ieee80211_supported_band *sband,
  *
  * Return: the 6GHz capabilities
  */
-static inline __le16
-ieee80211_get_he_6ghz_capa(const struct ieee80211_supported_band *sband,
-			   enum nl80211_iftype iftype)
+static inline __le16 ieee80211_get_he_6ghz_capa(const struct ieee80211_supported_band *sband,
+                                                enum nl80211_iftype iftype)
 {
-	const struct ieee80211_sband_iftype_data *data =
-		ieee80211_get_sband_iftype_data(sband, iftype);
+    const struct ieee80211_sband_iftype_data *data = ieee80211_get_sband_iftype_data(sband, iftype);
 
-	if (WARN_ON(!data || !data->he_cap.has_he))
-		return 0;
+    if (WARN_ON(!data || !data->he_cap.has_he))
+        return 0;
 
-	return data->he_6ghz_capa.capa;
+    return data->he_6ghz_capa.capa;
 }
 
 /**
@@ -711,16 +696,14 @@ ieee80211_get_he_6ghz_capa(const struct ieee80211_supported_band *sband,
  * Return: pointer to the struct ieee80211_sta_eht_cap, or NULL is none found
  */
 static inline const struct ieee80211_sta_eht_cap *
-ieee80211_get_eht_iftype_cap(const struct ieee80211_supported_band *sband,
-			     enum nl80211_iftype iftype)
+ieee80211_get_eht_iftype_cap(const struct ieee80211_supported_band *sband, enum nl80211_iftype iftype)
 {
-	const struct ieee80211_sband_iftype_data *data =
-		ieee80211_get_sband_iftype_data(sband, iftype);
+    const struct ieee80211_sband_iftype_data *data = ieee80211_get_sband_iftype_data(sband, iftype);
 
-	if (data && data->eht_cap.has_eht)
-		return &data->eht_cap;
+    if (data && data->eht_cap.has_eht)
+        return &data->eht_cap;
 
-	return NULL;
+    return NULL;
 }
 
 /**
@@ -731,16 +714,14 @@ ieee80211_get_eht_iftype_cap(const struct ieee80211_supported_band *sband,
  * Return: pointer to the struct ieee80211_sta_uhr_cap, or NULL is none found
  */
 static inline const struct ieee80211_sta_uhr_cap *
-ieee80211_get_uhr_iftype_cap(const struct ieee80211_supported_band *sband,
-			     enum nl80211_iftype iftype)
+ieee80211_get_uhr_iftype_cap(const struct ieee80211_supported_band *sband, enum nl80211_iftype iftype)
 {
-	const struct ieee80211_sband_iftype_data *data =
-		ieee80211_get_sband_iftype_data(sband, iftype);
+    const struct ieee80211_sband_iftype_data *data = ieee80211_get_sband_iftype_data(sband, iftype);
 
-	if (data && data->uhr_cap.has_uhr)
-		return &data->uhr_cap;
+    if (data && data->uhr_cap.has_uhr)
+        return &data->uhr_cap;
 
-	return NULL;
+    return NULL;
 }
 
 /**
@@ -764,12 +745,11 @@ ieee80211_get_uhr_iftype_cap(const struct ieee80211_supported_band *sband,
  */
 #ifdef CONFIG_OF
 void wiphy_read_of_freq_limits(struct wiphy *wiphy);
-#else /* CONFIG_OF */
+#else  /* CONFIG_OF */
 static inline void wiphy_read_of_freq_limits(struct wiphy *wiphy)
 {
 }
 #endif /* !CONFIG_OF */
-
 
 /*
  * Wireless hardware/device configuration structures and methods
@@ -790,8 +770,7 @@ static inline void wiphy_read_of_freq_limits(struct wiphy *wiphy)
  * in a separate chapter.
  */
 
-#define VHT_MUMIMO_GROUPS_DATA_LEN (WLAN_MEMBERSHIP_LEN +\
-				    WLAN_USER_POSITION_LEN)
+#define VHT_MUMIMO_GROUPS_DATA_LEN (WLAN_MEMBERSHIP_LEN + WLAN_USER_POSITION_LEN)
 
 /**
  * struct vif_params - describes virtual interface parameters
@@ -810,11 +789,11 @@ static inline void wiphy_read_of_freq_limits(struct wiphy *wiphy)
  *	MU-MIMO packets going to the specified station; %NULL if not changed
  */
 struct vif_params {
-	u32 flags;
-	int use_4addr;
-	u8 macaddr[ETH_ALEN];
-	const u8 *vht_mumimo_groups;
-	const u8 *vht_mumimo_follow_addr;
+    u32 flags;
+    int use_4addr;
+    u8 macaddr[ETH_ALEN];
+    const u8 *vht_mumimo_groups;
+    const u8 *vht_mumimo_follow_addr;
 };
 
 /**
@@ -834,15 +813,15 @@ struct vif_params {
  * @ltf_keyseed_len: length of LTF key seed material
  */
 struct key_params {
-	const u8 *key;
-	const u8 *seq;
-	int key_len;
-	int seq_len;
-	u16 vlan_id;
-	u32 cipher;
-	enum nl80211_key_mode mode;
-	const u8 *ltf_keyseed;
-	size_t ltf_keyseed_len;
+    const u8 *key;
+    const u8 *seq;
+    int key_len;
+    int seq_len;
+    u16 vlan_id;
+    u32 cipher;
+    enum nl80211_key_mode mode;
+    const u8 *ltf_keyseed;
+    size_t ltf_keyseed_len;
 };
 
 /**
@@ -875,35 +854,34 @@ struct key_params {
  *	S1G 2MHz primary channel.
  */
 struct cfg80211_chan_def {
-	struct ieee80211_channel *chan;
-	struct ieee80211_channel *npca_chan;
-	enum nl80211_chan_width width;
-	u32 center_freq1;
-	u32 center_freq2;
-	struct ieee80211_edmg edmg;
-	u16 freq1_offset;
-	u16 punctured, npca_punctured;
-	bool s1g_primary_2mhz;
+    struct ieee80211_channel *chan;
+    struct ieee80211_channel *npca_chan;
+    enum nl80211_chan_width width;
+    u32 center_freq1;
+    u32 center_freq2;
+    struct ieee80211_edmg edmg;
+    u16 freq1_offset;
+    u16 punctured, npca_punctured;
+    bool s1g_primary_2mhz;
 };
 
 /*
  * cfg80211_bitrate_mask - masks for bitrate control
  */
 struct cfg80211_bitrate_mask {
-	struct {
-		u32 legacy;
-		u8 ht_mcs[IEEE80211_HT_MCS_MASK_LEN];
-		u16 vht_mcs[NL80211_VHT_NSS_MAX];
-		u16 he_mcs[NL80211_HE_NSS_MAX];
-		u16 eht_mcs[NL80211_EHT_NSS_MAX];
-		enum nl80211_txrate_gi gi;
-		enum nl80211_he_gi he_gi;
-		enum nl80211_eht_gi eht_gi;
-		enum nl80211_he_ltf he_ltf;
-		enum nl80211_eht_ltf eht_ltf;
-	} control[NUM_NL80211_BANDS];
+    struct {
+        u32 legacy;
+        u8 ht_mcs[IEEE80211_HT_MCS_MASK_LEN];
+        u16 vht_mcs[NL80211_VHT_NSS_MAX];
+        u16 he_mcs[NL80211_HE_NSS_MAX];
+        u16 eht_mcs[NL80211_EHT_NSS_MAX];
+        enum nl80211_txrate_gi gi;
+        enum nl80211_he_gi he_gi;
+        enum nl80211_eht_gi eht_gi;
+        enum nl80211_he_ltf he_ltf;
+        enum nl80211_eht_ltf eht_ltf;
+    } control[NUM_NL80211_BANDS];
 };
-
 
 /**
  * struct cfg80211_tid_cfg - TID specific configuration
@@ -922,16 +900,16 @@ struct cfg80211_bitrate_mask {
  * @txrate_mask: Tx bitrate to be applied for the TID
  */
 struct cfg80211_tid_cfg {
-	bool config_override;
-	u8 tids;
-	u64 mask;
-	enum nl80211_tid_config noack;
-	u8 retry_long, retry_short;
-	enum nl80211_tid_config ampdu;
-	enum nl80211_tid_config rtscts;
-	enum nl80211_tid_config amsdu;
-	enum nl80211_tx_rate_setting txrate_type;
-	struct cfg80211_bitrate_mask txrate_mask;
+    bool config_override;
+    u8 tids;
+    u64 mask;
+    enum nl80211_tid_config noack;
+    u8 retry_long, retry_short;
+    enum nl80211_tid_config ampdu;
+    enum nl80211_tid_config rtscts;
+    enum nl80211_tid_config amsdu;
+    enum nl80211_tx_rate_setting txrate_type;
+    struct cfg80211_bitrate_mask txrate_mask;
 };
 
 /**
@@ -941,9 +919,9 @@ struct cfg80211_tid_cfg {
  * @tid_conf: Configuration change info
  */
 struct cfg80211_tid_config {
-	const u8 *peer;
-	u32 n_tid_conf;
-	struct cfg80211_tid_cfg tid_conf[] __counted_by(n_tid_conf);
+    const u8 *peer;
+    u32 n_tid_conf;
+    struct cfg80211_tid_cfg tid_conf[] __counted_by(n_tid_conf);
 };
 
 /**
@@ -955,11 +933,11 @@ struct cfg80211_tid_config {
  * @anonce: AP Nonce
  */
 struct cfg80211_fils_aad {
-	const u8 *macaddr;
-	const u8 *kek;
-	u8 kek_len;
-	const u8 *snonce;
-	const u8 *anonce;
+    const u8 *macaddr;
+    const u8 *kek;
+    u8 kek_len;
+    const u8 *snonce;
+    const u8 *anonce;
 };
 
 /**
@@ -970,8 +948,8 @@ struct cfg80211_fils_aad {
  *	Otherwise disable HW timestamping for the specified MAC address.
  */
 struct cfg80211_set_hw_timestamp {
-	const u8 *macaddr;
-	bool enable;
+    const u8 *macaddr;
+    bool enable;
 };
 
 /**
@@ -981,22 +959,21 @@ struct cfg80211_set_hw_timestamp {
  * Return: The old channel type (NOHT, HT20, HT40+/-) from a given
  * chandef, which must have a bandwidth allowing this conversion.
  */
-static inline enum nl80211_channel_type
-cfg80211_get_chandef_type(const struct cfg80211_chan_def *chandef)
+static inline enum nl80211_channel_type cfg80211_get_chandef_type(const struct cfg80211_chan_def *chandef)
 {
-	switch (chandef->width) {
-	case NL80211_CHAN_WIDTH_20_NOHT:
-		return NL80211_CHAN_NO_HT;
-	case NL80211_CHAN_WIDTH_20:
-		return NL80211_CHAN_HT20;
-	case NL80211_CHAN_WIDTH_40:
-		if (chandef->center_freq1 > chandef->chan->center_freq)
-			return NL80211_CHAN_HT40PLUS;
-		return NL80211_CHAN_HT40MINUS;
-	default:
-		WARN_ON(1);
-		return NL80211_CHAN_NO_HT;
-	}
+    switch (chandef->width) {
+        case NL80211_CHAN_WIDTH_20_NOHT:
+            return NL80211_CHAN_NO_HT;
+        case NL80211_CHAN_WIDTH_20:
+            return NL80211_CHAN_HT20;
+        case NL80211_CHAN_WIDTH_40:
+            if (chandef->center_freq1 > chandef->chan->center_freq)
+                return NL80211_CHAN_HT40PLUS;
+            return NL80211_CHAN_HT40MINUS;
+        default:
+            WARN_ON(1);
+            return NL80211_CHAN_NO_HT;
+    }
 }
 
 /**
@@ -1007,9 +984,8 @@ cfg80211_get_chandef_type(const struct cfg80211_chan_def *chandef)
  *
  * Given a channel type, create a channel definition.
  */
-void cfg80211_chandef_create(struct cfg80211_chan_def *chandef,
-			     struct ieee80211_channel *channel,
-			     enum nl80211_channel_type chantype);
+void cfg80211_chandef_create(struct cfg80211_chan_def *chandef, struct ieee80211_channel *channel,
+                             enum nl80211_channel_type chantype);
 
 /**
  * cfg80211_chandef_identical - check if two channel definitions are identical
@@ -1019,19 +995,14 @@ void cfg80211_chandef_create(struct cfg80211_chan_def *chandef,
  * Return: %true if the channels defined by the channel definitions are
  * identical, %false otherwise.
  */
-static inline bool
-cfg80211_chandef_identical(const struct cfg80211_chan_def *chandef1,
-			   const struct cfg80211_chan_def *chandef2)
+static inline bool cfg80211_chandef_identical(const struct cfg80211_chan_def *chandef1,
+                                              const struct cfg80211_chan_def *chandef2)
 {
-	return (chandef1->chan == chandef2->chan &&
-		chandef1->width == chandef2->width &&
-		chandef1->center_freq1 == chandef2->center_freq1 &&
-		chandef1->freq1_offset == chandef2->freq1_offset &&
-		chandef1->center_freq2 == chandef2->center_freq2 &&
-		chandef1->punctured == chandef2->punctured &&
-		chandef1->s1g_primary_2mhz == chandef2->s1g_primary_2mhz &&
-		chandef1->npca_chan == chandef2->npca_chan &&
-		chandef1->npca_punctured == chandef2->npca_punctured);
+    return (chandef1->chan == chandef2->chan && chandef1->width == chandef2->width &&
+            chandef1->center_freq1 == chandef2->center_freq1 && chandef1->freq1_offset == chandef2->freq1_offset &&
+            chandef1->center_freq2 == chandef2->center_freq2 && chandef1->punctured == chandef2->punctured &&
+            chandef1->s1g_primary_2mhz == chandef2->s1g_primary_2mhz && chandef1->npca_chan == chandef2->npca_chan &&
+            chandef1->npca_punctured == chandef2->npca_punctured);
 }
 
 /**
@@ -1041,10 +1012,9 @@ cfg80211_chandef_identical(const struct cfg80211_chan_def *chandef1,
  *
  * Return: %true if EDMG defined, %false otherwise.
  */
-static inline bool
-cfg80211_chandef_is_edmg(const struct cfg80211_chan_def *chandef)
+static inline bool cfg80211_chandef_is_edmg(const struct cfg80211_chan_def *chandef)
 {
-	return chandef->edmg.channels || chandef->edmg.bw_config;
+    return chandef->edmg.channels || chandef->edmg.bw_config;
 }
 
 /**
@@ -1053,10 +1023,9 @@ cfg80211_chandef_is_edmg(const struct cfg80211_chan_def *chandef)
  *
  * Return: %true if S1G.
  */
-static inline bool
-cfg80211_chandef_is_s1g(const struct cfg80211_chan_def *chandef)
+static inline bool cfg80211_chandef_is_s1g(const struct cfg80211_chan_def *chandef)
 {
-	return chandef->chan->band == NL80211_BAND_S1GHZ;
+    return chandef->chan->band == NL80211_BAND_S1GHZ;
 }
 
 /**
@@ -1067,10 +1036,8 @@ cfg80211_chandef_is_s1g(const struct cfg80211_chan_def *chandef)
  * Return: %NULL if the given channel definitions are incompatible,
  * chandef1 or chandef2 otherwise.
  */
-const struct cfg80211_chan_def *
-cfg80211_chandef_compatible(const struct cfg80211_chan_def *chandef1,
-			    const struct cfg80211_chan_def *chandef2);
-
+const struct cfg80211_chan_def *cfg80211_chandef_compatible(const struct cfg80211_chan_def *chandef1,
+                                                            const struct cfg80211_chan_def *chandef2);
 
 /**
  * nl80211_chan_width_to_mhz - get the channel width in MHz
@@ -1089,7 +1056,7 @@ int nl80211_chan_width_to_mhz(enum nl80211_chan_width chan_width);
  */
 static inline int cfg80211_chandef_get_width(const struct cfg80211_chan_def *c)
 {
-	return nl80211_chan_width_to_mhz(c->width);
+    return nl80211_chan_width_to_mhz(c->width);
 }
 
 /**
@@ -1106,9 +1073,7 @@ bool cfg80211_chandef_valid(const struct cfg80211_chan_def *chandef);
  * @prohibited_flags: the regulatory channel flags that must not be set
  * Return: %true if secondary channels are usable. %false otherwise.
  */
-bool cfg80211_chandef_usable(struct wiphy *wiphy,
-			     const struct cfg80211_chan_def *chandef,
-			     u32 prohibited_flags);
+bool cfg80211_chandef_usable(struct wiphy *wiphy, const struct cfg80211_chan_def *chandef, u32 prohibited_flags);
 
 /**
  * cfg80211_chandef_dfs_required - checks if radar detection is required
@@ -1118,9 +1083,8 @@ bool cfg80211_chandef_usable(struct wiphy *wiphy,
  * Returns:
  *	1 if radar detection is required, 0 if it is not, < 0 on error
  */
-int cfg80211_chandef_dfs_required(struct wiphy *wiphy,
-				  const struct cfg80211_chan_def *chandef,
-				  enum nl80211_iftype iftype);
+int cfg80211_chandef_dfs_required(struct wiphy *wiphy, const struct cfg80211_chan_def *chandef,
+                                  enum nl80211_iftype iftype);
 
 /**
  * cfg80211_chandef_dfs_usable - checks if chandef is DFS usable and we
@@ -1131,8 +1095,7 @@ int cfg80211_chandef_dfs_required(struct wiphy *wiphy,
  * Return: true if all channels available and at least
  *	   one channel requires CAC (NL80211_DFS_USABLE)
  */
-bool cfg80211_chandef_dfs_usable(struct wiphy *wiphy,
-				 const struct cfg80211_chan_def *chandef);
+bool cfg80211_chandef_dfs_usable(struct wiphy *wiphy, const struct cfg80211_chan_def *chandef);
 
 /**
  * cfg80211_chandef_dfs_cac_time - get the DFS CAC time (in ms) for given
@@ -1142,9 +1105,7 @@ bool cfg80211_chandef_dfs_usable(struct wiphy *wiphy,
  *
  * Returns: DFS CAC time (in ms) which applies for this channel definition
  */
-unsigned int
-cfg80211_chandef_dfs_cac_time(struct wiphy *wiphy,
-			      const struct cfg80211_chan_def *chandef);
+unsigned int cfg80211_chandef_dfs_cac_time(struct wiphy *wiphy, const struct cfg80211_chan_def *chandef);
 
 /**
  * cfg80211_chandef_primary - calculate primary 40/80/160 MHz freq
@@ -1156,9 +1117,8 @@ cfg80211_chandef_dfs_cac_time(struct wiphy *wiphy,
  * Returns: the primary 40/80/160 MHz channel center frequency, or -1
  *	for errors, updating the punctured bitmap
  */
-int cfg80211_chandef_primary(const struct cfg80211_chan_def *chandef,
-			     enum nl80211_chan_width primary_chan_width,
-			     u16 *punctured);
+int cfg80211_chandef_primary(const struct cfg80211_chan_def *chandef, enum nl80211_chan_width primary_chan_width,
+                             u16 *punctured);
 
 /**
  * cfg80211_chandef_npca_valid - check that NPCA information is valid
@@ -1173,9 +1133,8 @@ int cfg80211_chandef_primary(const struct cfg80211_chan_def *chandef,
  * Returns: %true if the NPCA channel and puncturing bitmap are valid
  *	according to the chandef, %false otherwise
  */
-bool cfg80211_chandef_npca_valid(struct wiphy *wiphy,
-				 const struct cfg80211_chan_def *chandef,
-				 const struct ieee80211_uhr_npca_info *npca);
+bool cfg80211_chandef_npca_valid(struct wiphy *wiphy, const struct cfg80211_chan_def *chandef,
+                                 const struct ieee80211_uhr_npca_info *npca);
 
 /**
  * cfg80211_chandef_add_npca - parse and add NPCA information to chandef
@@ -1186,9 +1145,8 @@ bool cfg80211_chandef_npca_valid(struct wiphy *wiphy,
  * Returns: 0 if the NPCA information was added and the resulting
  *	chandef is valid, a negative error code on errors
  */
-int cfg80211_chandef_add_npca(struct wiphy *wiphy,
-			      struct cfg80211_chan_def *chandef,
-			      const struct ieee80211_uhr_npca_info *npca);
+int cfg80211_chandef_add_npca(struct wiphy *wiphy, struct cfg80211_chan_def *chandef,
+                              const struct ieee80211_uhr_npca_info *npca);
 
 /**
  * cfg80211_chandef_add_dbe - parse and add DBE information to chandef
@@ -1197,8 +1155,7 @@ int cfg80211_chandef_add_npca(struct wiphy *wiphy,
  *
  * Returns: 0 for success, a negative error code otherwise
  */
-int cfg80211_chandef_add_dbe(struct cfg80211_chan_def *chandef,
-			     const struct ieee80211_uhr_dbe_info *dbe);
+int cfg80211_chandef_add_dbe(struct cfg80211_chan_def *chandef, const struct ieee80211_uhr_dbe_info *dbe);
 
 /**
  * nl80211_send_chandef - sends the channel definition.
@@ -1220,20 +1177,17 @@ int nl80211_send_chandef(struct sk_buff *msg, const struct cfg80211_chan_def *ch
  *
  * Returns: maximum allowed transmission power in dBm for the chandef
  */
-static inline int
-ieee80211_chandef_max_power(struct cfg80211_chan_def *chandef)
+static inline int ieee80211_chandef_max_power(struct cfg80211_chan_def *chandef)
 {
-	switch (chandef->width) {
-	case NL80211_CHAN_WIDTH_5:
-		return min(chandef->chan->max_reg_power - 6,
-			   chandef->chan->max_power);
-	case NL80211_CHAN_WIDTH_10:
-		return min(chandef->chan->max_reg_power - 3,
-			   chandef->chan->max_power);
-	default:
-		break;
-	}
-	return chandef->chan->max_power;
+    switch (chandef->width) {
+        case NL80211_CHAN_WIDTH_5:
+            return min(chandef->chan->max_reg_power - 6, chandef->chan->max_power);
+        case NL80211_CHAN_WIDTH_10:
+            return min(chandef->chan->max_reg_power - 3, chandef->chan->max_power);
+        default:
+            break;
+    }
+    return chandef->chan->max_power;
 }
 
 /**
@@ -1250,10 +1204,9 @@ ieee80211_chandef_max_power(struct cfg80211_chan_def *chandef)
  *
  * Returns: width in MHz of the S1G primary channel in use
  */
-static inline int
-cfg80211_chandef_s1g_pri_width(struct cfg80211_chan_def *chandef)
+static inline int cfg80211_chandef_s1g_pri_width(struct cfg80211_chan_def *chandef)
 {
-	return chandef->s1g_primary_2mhz ? 2 : 1;
+    return chandef->s1g_primary_2mhz ? 2 : 1;
 }
 
 /**
@@ -1265,9 +1218,7 @@ cfg80211_chandef_s1g_pri_width(struct cfg80211_chan_def *chandef)
  *
  * Return: %true if usable channels found, %false otherwise
  */
-bool cfg80211_any_usable_channels(struct wiphy *wiphy,
-				  unsigned long band_mask,
-				  u32 prohibited_flags);
+bool cfg80211_any_usable_channels(struct wiphy *wiphy, unsigned long band_mask, u32 prohibited_flags);
 
 /**
  * enum survey_info_flags - survey information flags
@@ -1286,15 +1237,15 @@ bool cfg80211_any_usable_channels(struct wiphy *wiphy,
  * it has filled in during the get_survey().
  */
 enum survey_info_flags {
-	SURVEY_INFO_NOISE_DBM		= BIT(0),
-	SURVEY_INFO_IN_USE		= BIT(1),
-	SURVEY_INFO_TIME		= BIT(2),
-	SURVEY_INFO_TIME_BUSY		= BIT(3),
-	SURVEY_INFO_TIME_EXT_BUSY	= BIT(4),
-	SURVEY_INFO_TIME_RX		= BIT(5),
-	SURVEY_INFO_TIME_TX		= BIT(6),
-	SURVEY_INFO_TIME_SCAN		= BIT(7),
-	SURVEY_INFO_TIME_BSS_RX		= BIT(8),
+    SURVEY_INFO_NOISE_DBM = BIT(0),
+    SURVEY_INFO_IN_USE = BIT(1),
+    SURVEY_INFO_TIME = BIT(2),
+    SURVEY_INFO_TIME_BUSY = BIT(3),
+    SURVEY_INFO_TIME_EXT_BUSY = BIT(4),
+    SURVEY_INFO_TIME_RX = BIT(5),
+    SURVEY_INFO_TIME_TX = BIT(6),
+    SURVEY_INFO_TIME_SCAN = BIT(7),
+    SURVEY_INFO_TIME_BSS_RX = BIT(8),
 };
 
 /**
@@ -1319,19 +1270,19 @@ enum survey_info_flags {
  * channel duty cycle etc.
  */
 struct survey_info {
-	struct ieee80211_channel *channel;
-	u64 time;
-	u64 time_busy;
-	u64 time_ext_busy;
-	u64 time_rx;
-	u64 time_tx;
-	u64 time_scan;
-	u64 time_bss_rx;
-	u32 filled;
-	s8 noise;
+    struct ieee80211_channel *channel;
+    u64 time;
+    u64 time_busy;
+    u64 time_ext_busy;
+    u64 time_rx;
+    u64 time_tx;
+    u64 time_scan;
+    u64 time_bss_rx;
+    u32 filled;
+    s8 noise;
 };
 
-#define CFG80211_MAX_NUM_AKM_SUITES	10
+#define CFG80211_MAX_NUM_AKM_SUITES 10
 
 /**
  * struct cfg80211_crypto_settings - Crypto settings
@@ -1375,21 +1326,21 @@ struct survey_info {
  *	  Allow either hunting-and-pecking loop or hash-to-element
  */
 struct cfg80211_crypto_settings {
-	u32 wpa_versions;
-	u32 cipher_group;
-	int n_ciphers_pairwise;
-	u32 ciphers_pairwise[NL80211_MAX_NR_CIPHER_SUITES];
-	int n_akm_suites;
-	u32 akm_suites[CFG80211_MAX_NUM_AKM_SUITES];
-	bool control_port;
-	__be16 control_port_ethertype;
-	bool control_port_no_encrypt;
-	bool control_port_over_nl80211;
-	bool control_port_no_preauth;
-	const u8 *psk;
-	const u8 *sae_pwd;
-	u8 sae_pwd_len;
-	enum nl80211_sae_pwe_mechanism sae_pwe;
+    u32 wpa_versions;
+    u32 cipher_group;
+    int n_ciphers_pairwise;
+    u32 ciphers_pairwise[NL80211_MAX_NR_CIPHER_SUITES];
+    int n_akm_suites;
+    u32 akm_suites[CFG80211_MAX_NUM_AKM_SUITES];
+    bool control_port;
+    __be16 control_port_ethertype;
+    bool control_port_no_encrypt;
+    bool control_port_over_nl80211;
+    bool control_port_no_preauth;
+    const u8 *psk;
+    const u8 *sae_pwd;
+    u8 sae_pwd_len;
+    enum nl80211_sae_pwe_mechanism sae_pwe;
 };
 
 /**
@@ -1401,10 +1352,10 @@ struct cfg80211_crypto_settings {
  * @ema: set to true if the beacons should be sent out in EMA mode.
  */
 struct cfg80211_mbssid_config {
-	struct wireless_dev *tx_wdev;
-	u8 tx_link_id;
-	u8 index;
-	bool ema;
+    struct wireless_dev *tx_wdev;
+    u8 tx_link_id;
+    u8 index;
+    bool ema;
 };
 
 /**
@@ -1417,11 +1368,11 @@ struct cfg80211_mbssid_config {
  * @elem.len: Length of data.
  */
 struct cfg80211_mbssid_elems {
-	u8 cnt;
-	struct {
-		const u8 *data;
-		size_t len;
-	} elem[] __counted_by(cnt);
+    u8 cnt;
+    struct {
+        const u8 *data;
+        size_t len;
+    } elem[] __counted_by(cnt);
 };
 
 /**
@@ -1434,11 +1385,11 @@ struct cfg80211_mbssid_elems {
  * @elem.len: Length of data.
  */
 struct cfg80211_rnr_elems {
-	u8 cnt;
-	struct {
-		const u8 *data;
-		size_t len;
-	} elem[] __counted_by(cnt);
+    u8 cnt;
+    struct {
+        const u8 *data;
+        size_t len;
+    } elem[] __counted_by(cnt);
 };
 
 /**
@@ -1482,39 +1433,39 @@ struct cfg80211_rnr_elems {
  * @uhr_oper: UHR operation (or %NULL if UHR isn't enabled)
  */
 struct cfg80211_beacon_data {
-	unsigned int link_id;
+    unsigned int link_id;
 
-	const u8 *head, *tail;
-	const u8 *beacon_ies;
-	const u8 *proberesp_ies;
-	const u8 *assocresp_ies;
-	const u8 *probe_resp;
-	const u8 *lci;
-	const u8 *civicloc;
-	struct cfg80211_mbssid_elems *mbssid_ies;
-	struct cfg80211_rnr_elems *rnr_ies;
-	s8 ftm_responder;
+    const u8 *head, *tail;
+    const u8 *beacon_ies;
+    const u8 *proberesp_ies;
+    const u8 *assocresp_ies;
+    const u8 *probe_resp;
+    const u8 *lci;
+    const u8 *civicloc;
+    struct cfg80211_mbssid_elems *mbssid_ies;
+    struct cfg80211_rnr_elems *rnr_ies;
+    s8 ftm_responder;
 
-	size_t head_len, tail_len;
-	size_t beacon_ies_len;
-	size_t proberesp_ies_len;
-	size_t assocresp_ies_len;
-	size_t probe_resp_len;
-	size_t lci_len;
-	size_t civicloc_len;
-	struct cfg80211_he_bss_color he_bss_color;
-	bool he_bss_color_valid;
+    size_t head_len, tail_len;
+    size_t beacon_ies_len;
+    size_t proberesp_ies_len;
+    size_t assocresp_ies_len;
+    size_t probe_resp_len;
+    size_t lci_len;
+    size_t civicloc_len;
+    struct cfg80211_he_bss_color he_bss_color;
+    bool he_bss_color_valid;
 
-	bool ht_required, vht_required;
-	const struct ieee80211_ht_operation *ht_oper;
-	const struct ieee80211_vht_operation *vht_oper;
-	const struct ieee80211_he_operation *he_oper;
-	const struct ieee80211_eht_operation *eht_oper;
-	const struct ieee80211_uhr_operation *uhr_oper;
+    bool ht_required, vht_required;
+    const struct ieee80211_ht_operation *ht_oper;
+    const struct ieee80211_vht_operation *vht_oper;
+    const struct ieee80211_he_operation *he_oper;
+    const struct ieee80211_eht_operation *eht_oper;
+    const struct ieee80211_uhr_operation *uhr_oper;
 };
 
 struct mac_address {
-	u8 addr[ETH_ALEN];
+    u8 addr[ETH_ALEN];
 };
 
 /**
@@ -1526,11 +1477,11 @@ struct mac_address {
  * @mac_addrs: List of MAC addresses of stations to be used for ACL
  */
 struct cfg80211_acl_data {
-	enum nl80211_acl_policy acl_policy;
-	int n_acl_entries;
+    enum nl80211_acl_policy acl_policy;
+    int n_acl_entries;
 
-	/* Keep it last */
-	struct mac_address mac_addrs[] __counted_by(n_acl_entries);
+    /* Keep it last */
+    struct mac_address mac_addrs[] __counted_by(n_acl_entries);
 };
 
 /**
@@ -1545,11 +1496,11 @@ struct cfg80211_acl_data {
  *	frame headers.
  */
 struct cfg80211_fils_discovery {
-	bool update;
-	u32 min_interval;
-	u32 max_interval;
-	size_t tmpl_len;
-	const u8 *tmpl;
+    bool update;
+    u32 min_interval;
+    u32 max_interval;
+    size_t tmpl_len;
+    const u8 *tmpl;
 };
 
 /**
@@ -1564,10 +1515,10 @@ struct cfg80211_fils_discovery {
  * @tmpl: Template data for probe response
  */
 struct cfg80211_unsol_bcast_probe_resp {
-	bool update;
-	u32 interval;
-	size_t tmpl_len;
-	const u8 *tmpl;
+    bool update;
+    u32 interval;
+    size_t tmpl_len;
+    const u8 *tmpl;
 };
 
 /**
@@ -1580,11 +1531,11 @@ struct cfg80211_unsol_bcast_probe_resp {
  * @short_tail_len: Short beacon tail len.
  */
 struct cfg80211_s1g_short_beacon {
-	bool update;
-	const u8 *short_head;
-	const u8 *short_tail;
-	size_t short_head_len;
-	size_t short_tail_len;
+    bool update;
+    const u8 *short_head;
+    const u8 *short_tail;
+    size_t short_head_len;
+    size_t short_tail_len;
 };
 
 /**
@@ -1625,38 +1576,37 @@ struct cfg80211_s1g_short_beacon {
  * @s1g_short_beacon: S1G short beacon data
  */
 struct cfg80211_ap_settings {
-	struct cfg80211_chan_def chandef;
+    struct cfg80211_chan_def chandef;
 
-	struct cfg80211_beacon_data beacon;
+    struct cfg80211_beacon_data beacon;
 
-	int beacon_interval, dtim_period;
-	const u8 *ssid;
-	size_t ssid_len;
-	enum nl80211_hidden_ssid hidden_ssid;
-	struct cfg80211_crypto_settings crypto;
-	bool privacy;
-	enum nl80211_auth_type auth_type;
-	int inactivity_timeout;
-	u8 p2p_ctwindow;
-	bool p2p_opp_ps;
-	const struct cfg80211_acl_data *acl;
-	bool pbss;
-	struct cfg80211_bitrate_mask beacon_rate;
+    int beacon_interval, dtim_period;
+    const u8 *ssid;
+    size_t ssid_len;
+    enum nl80211_hidden_ssid hidden_ssid;
+    struct cfg80211_crypto_settings crypto;
+    bool privacy;
+    enum nl80211_auth_type auth_type;
+    int inactivity_timeout;
+    u8 p2p_ctwindow;
+    bool p2p_opp_ps;
+    const struct cfg80211_acl_data *acl;
+    bool pbss;
+    struct cfg80211_bitrate_mask beacon_rate;
 
-	const struct ieee80211_ht_cap *ht_cap;
-	const struct ieee80211_vht_cap *vht_cap;
-	const struct ieee80211_he_cap_elem *he_cap;
-	const struct ieee80211_eht_cap_elem *eht_cap;
-	bool twt_responder;
-	u32 flags;
-	struct ieee80211_he_obss_pd he_obss_pd;
-	struct cfg80211_fils_discovery fils_discovery;
-	struct cfg80211_unsol_bcast_probe_resp unsol_bcast_probe_resp;
-	struct cfg80211_mbssid_config mbssid_config;
-	u8 s1g_long_beacon_period;
-	struct cfg80211_s1g_short_beacon s1g_short_beacon;
+    const struct ieee80211_ht_cap *ht_cap;
+    const struct ieee80211_vht_cap *vht_cap;
+    const struct ieee80211_he_cap_elem *he_cap;
+    const struct ieee80211_eht_cap_elem *eht_cap;
+    bool twt_responder;
+    u32 flags;
+    struct ieee80211_he_obss_pd he_obss_pd;
+    struct cfg80211_fils_discovery fils_discovery;
+    struct cfg80211_unsol_bcast_probe_resp unsol_bcast_probe_resp;
+    struct cfg80211_mbssid_config mbssid_config;
+    u8 s1g_long_beacon_period;
+    struct cfg80211_s1g_short_beacon s1g_short_beacon;
 };
-
 
 /**
  * struct cfg80211_ap_update - AP configuration update
@@ -1669,10 +1619,10 @@ struct cfg80211_ap_settings {
  * @s1g_short_beacon: S1G short beacon data
  */
 struct cfg80211_ap_update {
-	struct cfg80211_beacon_data beacon;
-	struct cfg80211_fils_discovery fils_discovery;
-	struct cfg80211_unsol_bcast_probe_resp unsol_bcast_probe_resp;
-	struct cfg80211_s1g_short_beacon s1g_short_beacon;
+    struct cfg80211_beacon_data beacon;
+    struct cfg80211_fils_discovery fils_discovery;
+    struct cfg80211_unsol_bcast_probe_resp unsol_bcast_probe_resp;
+    struct cfg80211_s1g_short_beacon s1g_short_beacon;
 };
 
 /**
@@ -1695,18 +1645,18 @@ struct cfg80211_ap_update {
  *	MLO. 0 in case of non-MLO.
  */
 struct cfg80211_csa_settings {
-	struct cfg80211_chan_def chandef;
-	struct cfg80211_beacon_data beacon_csa;
-	const u16 *counter_offsets_beacon;
-	const u16 *counter_offsets_presp;
-	unsigned int n_counter_offsets_beacon;
-	unsigned int n_counter_offsets_presp;
-	struct cfg80211_beacon_data beacon_after;
-	struct cfg80211_unsol_bcast_probe_resp unsol_bcast_probe_resp;
-	bool radar_required;
-	bool block_tx;
-	u8 count;
-	u8 link_id;
+    struct cfg80211_chan_def chandef;
+    struct cfg80211_beacon_data beacon_csa;
+    const u16 *counter_offsets_beacon;
+    const u16 *counter_offsets_presp;
+    unsigned int n_counter_offsets_beacon;
+    unsigned int n_counter_offsets_presp;
+    struct cfg80211_beacon_data beacon_after;
+    struct cfg80211_unsol_bcast_probe_resp unsol_bcast_probe_resp;
+    bool radar_required;
+    bool block_tx;
+    u8 count;
+    u8 link_id;
 };
 
 /**
@@ -1725,14 +1675,14 @@ struct cfg80211_csa_settings {
  *	0 in case of non-MLO.
  */
 struct cfg80211_color_change_settings {
-	struct cfg80211_beacon_data beacon_color_change;
-	u16 counter_offset_beacon;
-	u16 counter_offset_presp;
-	struct cfg80211_beacon_data beacon_next;
-	struct cfg80211_unsol_bcast_probe_resp unsol_bcast_probe_resp;
-	u8 count;
-	u8 color;
-	u8 link_id;
+    struct cfg80211_beacon_data beacon_color_change;
+    u16 counter_offset_beacon;
+    u16 counter_offset_presp;
+    struct cfg80211_beacon_data beacon_next;
+    struct cfg80211_unsol_bcast_probe_resp unsol_bcast_probe_resp;
+    u8 count;
+    u8 color;
+    u8 link_id;
 };
 
 /**
@@ -1754,11 +1704,11 @@ struct cfg80211_color_change_settings {
  *	the verification
  */
 struct iface_combination_params {
-	int radio_idx;
-	int num_different_channels;
-	u8 radar_detect;
-	int iftype_num[NUM_NL80211_IFTYPES];
-	u32 new_beacon_int;
+    int radio_idx;
+    int num_different_channels;
+    u8 radar_detect;
+    int iftype_num[NUM_NL80211_IFTYPES];
+    u32 new_beacon_int;
 };
 
 /**
@@ -1771,9 +1721,9 @@ struct iface_combination_params {
  * for those that don't these flags will are used.
  */
 enum station_parameters_apply_mask {
-	STATION_PARAM_APPLY_UAPSD = BIT(0),
-	STATION_PARAM_APPLY_CAPABILITY = BIT(1),
-	STATION_PARAM_APPLY_PLINK_STATE = BIT(2),
+    STATION_PARAM_APPLY_UAPSD = BIT(0),
+    STATION_PARAM_APPLY_CAPABILITY = BIT(1),
+    STATION_PARAM_APPLY_PLINK_STATE = BIT(2),
 };
 
 /**
@@ -1792,8 +1742,8 @@ enum station_parameters_apply_mask {
  *	per peer TPC.
  */
 struct sta_txpwr {
-	s16 power;
-	enum nl80211_tx_power_setting type;
+    s16 power;
+    enum nl80211_tx_power_setting type;
 };
 
 /**
@@ -1823,25 +1773,25 @@ struct sta_txpwr {
  * @uhr_capa_len: the length of the UHR capabilities
  */
 struct link_station_parameters {
-	const u8 *mld_mac;
-	int link_id;
-	const u8 *link_mac;
-	const u8 *supported_rates;
-	u8 supported_rates_len;
-	const struct ieee80211_ht_cap *ht_capa;
-	const struct ieee80211_vht_cap *vht_capa;
-	u8 opmode_notif;
-	bool opmode_notif_used;
-	const struct ieee80211_he_cap_elem *he_capa;
-	u8 he_capa_len;
-	struct sta_txpwr txpwr;
-	bool txpwr_set;
-	const struct ieee80211_he_6ghz_capa *he_6ghz_capa;
-	const struct ieee80211_eht_cap_elem *eht_capa;
-	u8 eht_capa_len;
-	const struct ieee80211_s1g_cap *s1g_capa;
-	const struct ieee80211_uhr_cap *uhr_capa;
-	u8 uhr_capa_len;
+    const u8 *mld_mac;
+    int link_id;
+    const u8 *link_mac;
+    const u8 *supported_rates;
+    u8 supported_rates_len;
+    const struct ieee80211_ht_cap *ht_capa;
+    const struct ieee80211_vht_cap *vht_capa;
+    u8 opmode_notif;
+    bool opmode_notif_used;
+    const struct ieee80211_he_cap_elem *he_capa;
+    u8 he_capa_len;
+    struct sta_txpwr txpwr;
+    bool txpwr_set;
+    const struct ieee80211_he_6ghz_capa *he_6ghz_capa;
+    const struct ieee80211_eht_cap_elem *eht_capa;
+    u8 eht_capa_len;
+    const struct ieee80211_s1g_cap *s1g_capa;
+    const struct ieee80211_uhr_cap *uhr_capa;
+    u8 uhr_capa_len;
 };
 
 /**
@@ -1853,8 +1803,8 @@ struct link_station_parameters {
  * @link_id: the link id
  */
 struct link_station_del_parameters {
-	const u8 *mld_mac;
-	u32 link_id;
+    const u8 *mld_mac;
+    u32 link_id;
 };
 
 /**
@@ -1868,8 +1818,8 @@ struct link_station_del_parameters {
  *     (TID-To-Link Mapping element) in Draft P802.11be_D4.0.
  */
 struct cfg80211_ttlm_params {
-	u16 dlink[8];
-	u16 ulink[8];
+    u16 dlink[8];
+    u16 ulink[8];
 };
 
 /**
@@ -1914,32 +1864,32 @@ struct cfg80211_ttlm_params {
  * @nmi_mac: MAC address of the NMI station of the NAN peer
  */
 struct station_parameters {
-	struct net_device *vlan;
-	u32 sta_flags_mask, sta_flags_set;
-	u32 sta_modify_mask;
-	int listen_interval;
-	u16 aid;
-	u16 vlan_id;
-	u16 peer_aid;
-	u8 plink_action;
-	u8 plink_state;
-	u8 uapsd_queues;
-	u8 max_sp;
-	enum nl80211_mesh_power_mode local_pm;
-	u16 capability;
-	const u8 *ext_capab;
-	u8 ext_capab_len;
-	const u8 *supported_channels;
-	u8 supported_channels_len;
-	const u8 *supported_oper_classes;
-	u8 supported_oper_classes_len;
-	int support_p2p_ps;
-	u16 airtime_weight;
-	bool eml_cap_present;
-	u16 eml_cap;
-	struct link_station_parameters link_sta_params;
-	bool epp_peer;
-	const u8 *nmi_mac;
+    struct net_device *vlan;
+    u32 sta_flags_mask, sta_flags_set;
+    u32 sta_modify_mask;
+    int listen_interval;
+    u16 aid;
+    u16 vlan_id;
+    u16 peer_aid;
+    u8 plink_action;
+    u8 plink_state;
+    u8 uapsd_queues;
+    u8 max_sp;
+    enum nl80211_mesh_power_mode local_pm;
+    u16 capability;
+    const u8 *ext_capab;
+    u8 ext_capab_len;
+    const u8 *supported_channels;
+    u8 supported_channels_len;
+    const u8 *supported_oper_classes;
+    u8 supported_oper_classes_len;
+    int support_p2p_ps;
+    u16 airtime_weight;
+    bool eml_cap_present;
+    u16 eml_cap;
+    struct link_station_parameters link_sta_params;
+    bool epp_peer;
+    const u8 *nmi_mac;
 };
 
 /**
@@ -1956,10 +1906,10 @@ struct station_parameters {
  *	remove all stations.
  */
 struct station_del_parameters {
-	const u8 *mac;
-	u8 subtype;
-	u16 reason_code;
-	int link_id;
+    const u8 *mac;
+    u8 subtype;
+    u16 reason_code;
+    int link_id;
 };
 
 /**
@@ -1983,17 +1933,17 @@ struct station_del_parameters {
  * @CFG80211_STA_NAN_DATA: NAN data path station
  */
 enum cfg80211_station_type {
-	CFG80211_STA_AP_CLIENT,
-	CFG80211_STA_AP_CLIENT_UNASSOC,
-	CFG80211_STA_AP_MLME_CLIENT,
-	CFG80211_STA_AP_STA,
-	CFG80211_STA_IBSS,
-	CFG80211_STA_TDLS_PEER_SETUP,
-	CFG80211_STA_TDLS_PEER_ACTIVE,
-	CFG80211_STA_MESH_PEER_KERNEL,
-	CFG80211_STA_MESH_PEER_USER,
-	CFG80211_STA_NAN_MGMT,
-	CFG80211_STA_NAN_DATA,
+    CFG80211_STA_AP_CLIENT,
+    CFG80211_STA_AP_CLIENT_UNASSOC,
+    CFG80211_STA_AP_MLME_CLIENT,
+    CFG80211_STA_AP_STA,
+    CFG80211_STA_IBSS,
+    CFG80211_STA_TDLS_PEER_SETUP,
+    CFG80211_STA_TDLS_PEER_ACTIVE,
+    CFG80211_STA_MESH_PEER_KERNEL,
+    CFG80211_STA_MESH_PEER_USER,
+    CFG80211_STA_NAN_MGMT,
+    CFG80211_STA_NAN_DATA,
 };
 
 /**
@@ -2010,9 +1960,8 @@ enum cfg80211_station_type {
  * it may modify the parameters for backward compatibility reasons, so don't
  * use them before calling this.
  */
-int cfg80211_check_station_change(struct wiphy *wiphy,
-				  struct station_parameters *params,
-				  enum cfg80211_station_type statype);
+int cfg80211_check_station_change(struct wiphy *wiphy, struct station_parameters *params,
+                                  enum cfg80211_station_type statype);
 
 /**
  * enum rate_info_flags - bitrate info flags
@@ -2036,18 +1985,18 @@ int cfg80211_check_station_change(struct wiphy *wiphy,
  *	was used
  */
 enum rate_info_flags {
-	RATE_INFO_FLAGS_MCS			= BIT(0),
-	RATE_INFO_FLAGS_VHT_MCS			= BIT(1),
-	RATE_INFO_FLAGS_SHORT_GI		= BIT(2),
-	RATE_INFO_FLAGS_DMG			= BIT(3),
-	RATE_INFO_FLAGS_HE_MCS			= BIT(4),
-	RATE_INFO_FLAGS_EDMG			= BIT(5),
-	RATE_INFO_FLAGS_EXTENDED_SC_DMG		= BIT(6),
-	RATE_INFO_FLAGS_EHT_MCS			= BIT(7),
-	RATE_INFO_FLAGS_S1G_MCS			= BIT(8),
-	RATE_INFO_FLAGS_UHR_MCS			= BIT(9),
-	RATE_INFO_FLAGS_UHR_ELR_MCS		= BIT(10),
-	RATE_INFO_FLAGS_UHR_IM			= BIT(11),
+    RATE_INFO_FLAGS_MCS = BIT(0),
+    RATE_INFO_FLAGS_VHT_MCS = BIT(1),
+    RATE_INFO_FLAGS_SHORT_GI = BIT(2),
+    RATE_INFO_FLAGS_DMG = BIT(3),
+    RATE_INFO_FLAGS_HE_MCS = BIT(4),
+    RATE_INFO_FLAGS_EDMG = BIT(5),
+    RATE_INFO_FLAGS_EXTENDED_SC_DMG = BIT(6),
+    RATE_INFO_FLAGS_EHT_MCS = BIT(7),
+    RATE_INFO_FLAGS_S1G_MCS = BIT(8),
+    RATE_INFO_FLAGS_UHR_MCS = BIT(9),
+    RATE_INFO_FLAGS_UHR_ELR_MCS = BIT(10),
+    RATE_INFO_FLAGS_UHR_IM = BIT(11),
 };
 
 /**
@@ -2071,20 +2020,20 @@ enum rate_info_flags {
  * @RATE_INFO_BW_16: 16 MHz bandwidth
  */
 enum rate_info_bw {
-	RATE_INFO_BW_20 = 0,
-	RATE_INFO_BW_5,
-	RATE_INFO_BW_10,
-	RATE_INFO_BW_40,
-	RATE_INFO_BW_80,
-	RATE_INFO_BW_160,
-	RATE_INFO_BW_HE_RU,
-	RATE_INFO_BW_320,
-	RATE_INFO_BW_EHT_RU,
-	RATE_INFO_BW_1,
-	RATE_INFO_BW_2,
-	RATE_INFO_BW_4,
-	RATE_INFO_BW_8,
-	RATE_INFO_BW_16,
+    RATE_INFO_BW_20 = 0,
+    RATE_INFO_BW_5,
+    RATE_INFO_BW_10,
+    RATE_INFO_BW_40,
+    RATE_INFO_BW_80,
+    RATE_INFO_BW_160,
+    RATE_INFO_BW_HE_RU,
+    RATE_INFO_BW_320,
+    RATE_INFO_BW_EHT_RU,
+    RATE_INFO_BW_1,
+    RATE_INFO_BW_2,
+    RATE_INFO_BW_4,
+    RATE_INFO_BW_8,
+    RATE_INFO_BW_16,
 };
 
 /**
@@ -2107,17 +2056,17 @@ enum rate_info_bw {
  *	only valid if bw is %RATE_INFO_BW_EHT_RU)
  */
 struct rate_info {
-	u16 flags;
-	u16 legacy;
-	u8 mcs;
-	u8 nss;
-	u8 bw;
-	u8 he_gi;
-	u8 he_dcm;
-	u8 he_ru_alloc;
-	u8 n_bonded_ch;
-	u8 eht_gi;
-	u8 eht_ru_alloc;
+    u16 flags;
+    u16 legacy;
+    u8 mcs;
+    u8 nss;
+    u8 bw;
+    u8 he_gi;
+    u8 he_dcm;
+    u8 he_ru_alloc;
+    u8 n_bonded_ch;
+    u8 eht_gi;
+    u8 eht_ru_alloc;
 };
 
 /**
@@ -2131,9 +2080,9 @@ struct rate_info {
  * @BSS_PARAM_FLAGS_SHORT_SLOT_TIME: whether short slot time is enabled
  */
 enum bss_param_flags {
-	BSS_PARAM_FLAGS_CTS_PROT	= BIT(0),
-	BSS_PARAM_FLAGS_SHORT_PREAMBLE	= BIT(1),
-	BSS_PARAM_FLAGS_SHORT_SLOT_TIME	= BIT(2),
+    BSS_PARAM_FLAGS_CTS_PROT = BIT(0),
+    BSS_PARAM_FLAGS_SHORT_PREAMBLE = BIT(1),
+    BSS_PARAM_FLAGS_SHORT_SLOT_TIME = BIT(2),
 };
 
 /**
@@ -2146,9 +2095,9 @@ enum bss_param_flags {
  * @beacon_interval: beacon interval
  */
 struct sta_bss_parameters {
-	u8 flags;
-	u8 dtim_period;
-	u16 beacon_interval;
+    u8 flags;
+    u8 dtim_period;
+    u16 beacon_interval;
 };
 
 /**
@@ -2168,18 +2117,18 @@ struct sta_bss_parameters {
  * @max_flows: maximum number of flows supported
  */
 struct cfg80211_txq_stats {
-	u32 filled;
-	u32 backlog_bytes;
-	u32 backlog_packets;
-	u32 flows;
-	u32 drops;
-	u32 ecn_marks;
-	u32 overlimit;
-	u32 overmemory;
-	u32 collisions;
-	u32 tx_bytes;
-	u32 tx_packets;
-	u32 max_flows;
+    u32 filled;
+    u32 backlog_bytes;
+    u32 backlog_packets;
+    u32 flows;
+    u32 drops;
+    u32 ecn_marks;
+    u32 overlimit;
+    u32 overmemory;
+    u32 collisions;
+    u32 tx_bytes;
+    u32 tx_packets;
+    u32 max_flows;
 };
 
 /**
@@ -2194,15 +2143,15 @@ struct cfg80211_txq_stats {
  * @txq_stats: TXQ statistics
  */
 struct cfg80211_tid_stats {
-	u32 filled;
-	u64 rx_msdu;
-	u64 tx_msdu;
-	u64 tx_msdu_retries;
-	u64 tx_msdu_failed;
-	struct cfg80211_txq_stats txq_stats;
+    u32 filled;
+    u64 rx_msdu;
+    u64 tx_msdu;
+    u64 tx_msdu_retries;
+    u64 tx_msdu_failed;
+    struct cfg80211_txq_stats txq_stats;
 };
 
-#define IEEE80211_MAX_CHAINS	4
+#define IEEE80211_MAX_CHAINS 4
 
 /**
  * struct link_station_info - link station information
@@ -2254,47 +2203,47 @@ struct cfg80211_tid_stats {
  * @addr: For MLO STA connection, filled with address of the link of station.
  */
 struct link_station_info {
-	u64 filled;
-	u32 connected_time;
-	u32 inactive_time;
-	u64 assoc_at;
-	u64 rx_bytes;
-	u64 tx_bytes;
-	s8 signal;
-	s8 signal_avg;
+    u64 filled;
+    u32 connected_time;
+    u32 inactive_time;
+    u64 assoc_at;
+    u64 rx_bytes;
+    u64 tx_bytes;
+    s8 signal;
+    s8 signal_avg;
 
-	u8 chains;
-	s8 chain_signal[IEEE80211_MAX_CHAINS];
-	s8 chain_signal_avg[IEEE80211_MAX_CHAINS];
+    u8 chains;
+    s8 chain_signal[IEEE80211_MAX_CHAINS];
+    s8 chain_signal_avg[IEEE80211_MAX_CHAINS];
 
-	struct rate_info txrate;
-	struct rate_info rxrate;
-	u32 rx_packets;
-	u32 tx_packets;
-	u32 tx_retries;
-	u32 tx_failed;
-	u32 rx_dropped_misc;
-	struct sta_bss_parameters bss_param;
+    struct rate_info txrate;
+    struct rate_info rxrate;
+    u32 rx_packets;
+    u32 tx_packets;
+    u32 tx_retries;
+    u32 tx_failed;
+    u32 rx_dropped_misc;
+    struct sta_bss_parameters bss_param;
 
-	u32 beacon_loss_count;
+    u32 beacon_loss_count;
 
-	u32 expected_throughput;
+    u32 expected_throughput;
 
-	u64 tx_duration;
-	u64 rx_duration;
-	u64 rx_beacon;
-	u8 rx_beacon_signal_avg;
+    u64 tx_duration;
+    u64 rx_duration;
+    u64 rx_beacon;
+    u8 rx_beacon_signal_avg;
 
-	u16 airtime_weight;
+    u16 airtime_weight;
 
-	s8 ack_signal;
-	s8 avg_ack_signal;
-	struct cfg80211_tid_stats *pertid;
+    s8 ack_signal;
+    s8 avg_ack_signal;
+    struct cfg80211_tid_stats *pertid;
 
-	u32 rx_mpdu_count;
-	u32 fcs_err_count;
+    u32 rx_mpdu_count;
+    u32 fcs_err_count;
 
-	u8 addr[ETH_ALEN] __aligned(2);
+    u8 addr[ETH_ALEN] __aligned(2);
 };
 
 /**
@@ -2388,71 +2337,71 @@ struct link_station_info {
  *	information is accessed through links[link_id].
  */
 struct station_info {
-	u64 filled;
-	u32 connected_time;
-	u32 inactive_time;
-	u64 assoc_at;
-	u64 rx_bytes;
-	u64 tx_bytes;
-	s8 signal;
-	s8 signal_avg;
+    u64 filled;
+    u32 connected_time;
+    u32 inactive_time;
+    u64 assoc_at;
+    u64 rx_bytes;
+    u64 tx_bytes;
+    s8 signal;
+    s8 signal_avg;
 
-	u8 chains;
-	s8 chain_signal[IEEE80211_MAX_CHAINS];
-	s8 chain_signal_avg[IEEE80211_MAX_CHAINS];
+    u8 chains;
+    s8 chain_signal[IEEE80211_MAX_CHAINS];
+    s8 chain_signal_avg[IEEE80211_MAX_CHAINS];
 
-	struct rate_info txrate;
-	struct rate_info rxrate;
-	u32 rx_packets;
-	u32 tx_packets;
-	u32 tx_retries;
-	u32 tx_failed;
-	u32 rx_dropped_misc;
-	struct sta_bss_parameters bss_param;
-	struct nl80211_sta_flag_update sta_flags;
+    struct rate_info txrate;
+    struct rate_info rxrate;
+    u32 rx_packets;
+    u32 tx_packets;
+    u32 tx_retries;
+    u32 tx_failed;
+    u32 rx_dropped_misc;
+    struct sta_bss_parameters bss_param;
+    struct nl80211_sta_flag_update sta_flags;
 
-	int generation;
+    int generation;
 
-	u32 beacon_loss_count;
+    u32 beacon_loss_count;
 
-	const u8 *assoc_req_ies;
-	size_t assoc_req_ies_len;
+    const u8 *assoc_req_ies;
+    size_t assoc_req_ies_len;
 
-	s64 t_offset;
-	u16 llid;
-	u16 plid;
-	u8 plink_state;
-	u8 connected_to_gate;
-	u8 connected_to_as;
-	u32 airtime_link_metric;
-	enum nl80211_mesh_power_mode local_pm;
-	enum nl80211_mesh_power_mode peer_pm;
-	enum nl80211_mesh_power_mode nonpeer_pm;
+    s64 t_offset;
+    u16 llid;
+    u16 plid;
+    u8 plink_state;
+    u8 connected_to_gate;
+    u8 connected_to_as;
+    u32 airtime_link_metric;
+    enum nl80211_mesh_power_mode local_pm;
+    enum nl80211_mesh_power_mode peer_pm;
+    enum nl80211_mesh_power_mode nonpeer_pm;
 
-	u32 expected_throughput;
+    u32 expected_throughput;
 
-	u16 airtime_weight;
+    u16 airtime_weight;
 
-	s8 ack_signal;
-	s8 avg_ack_signal;
-	struct cfg80211_tid_stats *pertid;
+    s8 ack_signal;
+    s8 avg_ack_signal;
+    struct cfg80211_tid_stats *pertid;
 
-	u64 tx_duration;
-	u64 rx_duration;
-	u64 rx_beacon;
-	u8 rx_beacon_signal_avg;
+    u64 tx_duration;
+    u64 rx_duration;
+    u64 rx_beacon;
+    u8 rx_beacon_signal_avg;
 
-	u32 rx_mpdu_count;
-	u32 fcs_err_count;
+    u32 rx_mpdu_count;
+    u32 fcs_err_count;
 
-	bool mlo_params_valid;
-	u8 assoc_link_id;
-	u8 mld_addr[ETH_ALEN] __aligned(2);
-	const u8 *assoc_resp_ies;
-	size_t assoc_resp_ies_len;
+    bool mlo_params_valid;
+    u8 assoc_link_id;
+    u8 mld_addr[ETH_ALEN] __aligned(2);
+    const u8 *assoc_resp_ies;
+    size_t assoc_resp_ies_len;
 
-	u16 valid_links;
-	struct link_station_info *links[IEEE80211_MLD_MAX_NUM_LINKS];
+    u16 valid_links;
+    struct link_station_info *links[IEEE80211_MLD_MAX_NUM_LINKS];
 };
 
 /**
@@ -2461,8 +2410,8 @@ struct station_info {
  * @freq_range_index: index the power limitation applies to
  */
 struct cfg80211_sar_sub_specs {
-	s32 power;
-	u32 freq_range_index;
+    s32 power;
+    u32 freq_range_index;
 };
 
 /**
@@ -2472,11 +2421,10 @@ struct cfg80211_sar_sub_specs {
  * @sub_specs: memory to hold the sar sub specs
  */
 struct cfg80211_sar_specs {
-	enum nl80211_sar_type type;
-	u32 num_sub_specs;
-	struct cfg80211_sar_sub_specs sub_specs[] __counted_by(num_sub_specs);
+    enum nl80211_sar_type type;
+    u32 num_sub_specs;
+    struct cfg80211_sar_sub_specs sub_specs[] __counted_by(num_sub_specs);
 };
-
 
 /**
  * struct cfg80211_sar_freq_ranges - sar frequency ranges
@@ -2484,8 +2432,8 @@ struct cfg80211_sar_specs {
  * @end_freq:    end range edge frequency
  */
 struct cfg80211_sar_freq_ranges {
-	u32 start_freq;
-	u32 end_freq;
+    u32 start_freq;
+    u32 end_freq;
 };
 
 /**
@@ -2498,9 +2446,9 @@ struct cfg80211_sar_freq_ranges {
  * range to small ones and then append them.
  */
 struct cfg80211_sar_capa {
-	enum nl80211_sar_type type;
-	u32 num_freq_ranges;
-	const struct cfg80211_sar_freq_ranges *freq_ranges;
+    enum nl80211_sar_type type;
+    u32 num_freq_ranges;
+    const struct cfg80211_sar_freq_ranges *freq_ranges;
 };
 
 #if IS_ENABLED(CONFIG_CFG80211)
@@ -2514,14 +2462,11 @@ struct cfg80211_sar_capa {
  * otherwise returns a negative error code and the content of sinfo has to be
  * considered undefined.
  */
-int cfg80211_get_station(struct net_device *dev, const u8 *mac_addr,
-			 struct station_info *sinfo);
+int cfg80211_get_station(struct net_device *dev, const u8 *mac_addr, struct station_info *sinfo);
 #else
-static inline int cfg80211_get_station(struct net_device *dev,
-				       const u8 *mac_addr,
-				       struct station_info *sinfo)
+static inline int cfg80211_get_station(struct net_device *dev, const u8 *mac_addr, struct station_info *sinfo)
 {
-	return -ENOENT;
+    return -ENOENT;
 }
 #endif
 
@@ -2541,14 +2486,14 @@ static inline int cfg80211_get_station(struct net_device *dev,
  * @MONITOR_FLAG_SKIP_TX: do not pass locally transmitted frames
  */
 enum monitor_flags {
-	MONITOR_FLAG_CHANGED		= BIT(__NL80211_MNTR_FLAG_INVALID),
-	MONITOR_FLAG_FCSFAIL		= BIT(NL80211_MNTR_FLAG_FCSFAIL),
-	MONITOR_FLAG_PLCPFAIL		= BIT(NL80211_MNTR_FLAG_PLCPFAIL),
-	MONITOR_FLAG_CONTROL		= BIT(NL80211_MNTR_FLAG_CONTROL),
-	MONITOR_FLAG_OTHER_BSS		= BIT(NL80211_MNTR_FLAG_OTHER_BSS),
-	MONITOR_FLAG_COOK_FRAMES	= BIT(NL80211_MNTR_FLAG_COOK_FRAMES),
-	MONITOR_FLAG_ACTIVE		= BIT(NL80211_MNTR_FLAG_ACTIVE),
-	MONITOR_FLAG_SKIP_TX		= BIT(NL80211_MNTR_FLAG_SKIP_TX),
+    MONITOR_FLAG_CHANGED = BIT(__NL80211_MNTR_FLAG_INVALID),
+    MONITOR_FLAG_FCSFAIL = BIT(NL80211_MNTR_FLAG_FCSFAIL),
+    MONITOR_FLAG_PLCPFAIL = BIT(NL80211_MNTR_FLAG_PLCPFAIL),
+    MONITOR_FLAG_CONTROL = BIT(NL80211_MNTR_FLAG_CONTROL),
+    MONITOR_FLAG_OTHER_BSS = BIT(NL80211_MNTR_FLAG_OTHER_BSS),
+    MONITOR_FLAG_COOK_FRAMES = BIT(NL80211_MNTR_FLAG_COOK_FRAMES),
+    MONITOR_FLAG_ACTIVE = BIT(NL80211_MNTR_FLAG_ACTIVE),
+    MONITOR_FLAG_SKIP_TX = BIT(NL80211_MNTR_FLAG_SKIP_TX),
 };
 
 /**
@@ -2568,15 +2513,15 @@ enum monitor_flags {
  * @MPATH_INFO_PATH_CHANGE: @path_change_count filled
  */
 enum mpath_info_flags {
-	MPATH_INFO_FRAME_QLEN		= BIT(0),
-	MPATH_INFO_SN			= BIT(1),
-	MPATH_INFO_METRIC		= BIT(2),
-	MPATH_INFO_EXPTIME		= BIT(3),
-	MPATH_INFO_DISCOVERY_TIMEOUT	= BIT(4),
-	MPATH_INFO_DISCOVERY_RETRIES	= BIT(5),
-	MPATH_INFO_FLAGS		= BIT(6),
-	MPATH_INFO_HOP_COUNT		= BIT(7),
-	MPATH_INFO_PATH_CHANGE		= BIT(8),
+    MPATH_INFO_FRAME_QLEN = BIT(0),
+    MPATH_INFO_SN = BIT(1),
+    MPATH_INFO_METRIC = BIT(2),
+    MPATH_INFO_EXPTIME = BIT(3),
+    MPATH_INFO_DISCOVERY_TIMEOUT = BIT(4),
+    MPATH_INFO_DISCOVERY_RETRIES = BIT(5),
+    MPATH_INFO_FLAGS = BIT(6),
+    MPATH_INFO_HOP_COUNT = BIT(7),
+    MPATH_INFO_PATH_CHANGE = BIT(8),
 };
 
 /**
@@ -2600,18 +2545,18 @@ enum mpath_info_flags {
  * @path_change_count: total number of path changes to destination
  */
 struct mpath_info {
-	u32 filled;
-	u32 frame_qlen;
-	u32 sn;
-	u32 metric;
-	u32 exptime;
-	u32 discovery_timeout;
-	u8 discovery_retries;
-	u8 flags;
-	u8 hop_count;
-	u32 path_change_count;
+    u32 filled;
+    u32 frame_qlen;
+    u32 sn;
+    u32 metric;
+    u32 exptime;
+    u32 discovery_timeout;
+    u8 discovery_retries;
+    u8 flags;
+    u8 hop_count;
+    u32 path_change_count;
 
-	int generation;
+    int generation;
 };
 
 /**
@@ -2627,14 +2572,14 @@ struct mpath_info {
  * @WIPHY_BSS_PARAM_P2P_OPPPS: support changing P2P opportunistic power-save.
  */
 enum wiphy_bss_param_flags {
-	WIPHY_BSS_PARAM_CTS_PROT = BIT(0),
-	WIPHY_BSS_PARAM_SHORT_PREAMBLE = BIT(1),
-	WIPHY_BSS_PARAM_SHORT_SLOT_TIME = BIT(2),
-	WIPHY_BSS_PARAM_BASIC_RATES = BIT(3),
-	WIPHY_BSS_PARAM_AP_ISOLATE = BIT(4),
-	WIPHY_BSS_PARAM_HT_OPMODE = BIT(5),
-	WIPHY_BSS_PARAM_P2P_CTWINDOW = BIT(6),
-	WIPHY_BSS_PARAM_P2P_OPPPS = BIT(7),
+    WIPHY_BSS_PARAM_CTS_PROT = BIT(0),
+    WIPHY_BSS_PARAM_SHORT_PREAMBLE = BIT(1),
+    WIPHY_BSS_PARAM_SHORT_SLOT_TIME = BIT(2),
+    WIPHY_BSS_PARAM_BASIC_RATES = BIT(3),
+    WIPHY_BSS_PARAM_AP_ISOLATE = BIT(4),
+    WIPHY_BSS_PARAM_HT_OPMODE = BIT(5),
+    WIPHY_BSS_PARAM_P2P_CTWINDOW = BIT(6),
+    WIPHY_BSS_PARAM_P2P_OPPPS = BIT(7),
 };
 
 /**
@@ -2660,15 +2605,15 @@ enum wiphy_bss_param_flags {
  * @p2p_opp_ps: P2P opportunistic PS (-1 = no change)
  */
 struct bss_parameters {
-	int link_id;
-	int use_cts_prot;
-	int use_short_preamble;
-	int use_short_slot_time;
-	const u8 *basic_rates;
-	u8 basic_rates_len;
-	int ap_isolate;
-	int ht_opmode;
-	s8 p2p_ctwindow, p2p_opp_ps;
+    int link_id;
+    int use_cts_prot;
+    int use_short_preamble;
+    int use_short_slot_time;
+    const u8 *basic_rates;
+    u8 basic_rates_len;
+    int ap_isolate;
+    int ht_opmode;
+    s8 p2p_ctwindow, p2p_opp_ps;
 };
 
 /**
@@ -2754,37 +2699,37 @@ struct bss_parameters {
  *      dot11MeshForwarding and use another mesh routing protocol on top.
  */
 struct mesh_config {
-	u16 dot11MeshRetryTimeout;
-	u16 dot11MeshConfirmTimeout;
-	u16 dot11MeshHoldingTimeout;
-	u16 dot11MeshMaxPeerLinks;
-	u8 dot11MeshMaxRetries;
-	u8 dot11MeshTTL;
-	u8 element_ttl;
-	bool auto_open_plinks;
-	u32 dot11MeshNbrOffsetMaxNeighbor;
-	u8 dot11MeshHWMPmaxPREQretries;
-	u32 path_refresh_time;
-	u16 min_discovery_timeout;
-	u32 dot11MeshHWMPactivePathTimeout;
-	u16 dot11MeshHWMPpreqMinInterval;
-	u16 dot11MeshHWMPperrMinInterval;
-	u16 dot11MeshHWMPnetDiameterTraversalTime;
-	u8 dot11MeshHWMPRootMode;
-	bool dot11MeshConnectedToMeshGate;
-	bool dot11MeshConnectedToAuthServer;
-	u16 dot11MeshHWMPRannInterval;
-	bool dot11MeshGateAnnouncementProtocol;
-	bool dot11MeshForwarding;
-	s32 rssi_threshold;
-	u16 ht_opmode;
-	u32 dot11MeshHWMPactivePathToRootTimeout;
-	u16 dot11MeshHWMProotInterval;
-	u16 dot11MeshHWMPconfirmationInterval;
-	enum nl80211_mesh_power_mode power_mode;
-	u16 dot11MeshAwakeWindowDuration;
-	u32 plink_timeout;
-	bool dot11MeshNolearn;
+    u16 dot11MeshRetryTimeout;
+    u16 dot11MeshConfirmTimeout;
+    u16 dot11MeshHoldingTimeout;
+    u16 dot11MeshMaxPeerLinks;
+    u8 dot11MeshMaxRetries;
+    u8 dot11MeshTTL;
+    u8 element_ttl;
+    bool auto_open_plinks;
+    u32 dot11MeshNbrOffsetMaxNeighbor;
+    u8 dot11MeshHWMPmaxPREQretries;
+    u32 path_refresh_time;
+    u16 min_discovery_timeout;
+    u32 dot11MeshHWMPactivePathTimeout;
+    u16 dot11MeshHWMPpreqMinInterval;
+    u16 dot11MeshHWMPperrMinInterval;
+    u16 dot11MeshHWMPnetDiameterTraversalTime;
+    u8 dot11MeshHWMPRootMode;
+    bool dot11MeshConnectedToMeshGate;
+    bool dot11MeshConnectedToAuthServer;
+    u16 dot11MeshHWMPRannInterval;
+    bool dot11MeshGateAnnouncementProtocol;
+    bool dot11MeshForwarding;
+    s32 rssi_threshold;
+    u16 ht_opmode;
+    u32 dot11MeshHWMPactivePathToRootTimeout;
+    u16 dot11MeshHWMProotInterval;
+    u16 dot11MeshHWMPconfirmationInterval;
+    enum nl80211_mesh_power_mode power_mode;
+    u16 dot11MeshAwakeWindowDuration;
+    u32 plink_timeout;
+    bool dot11MeshNolearn;
 };
 
 /**
@@ -2815,25 +2760,25 @@ struct mesh_config {
  * These parameters are fixed when the mesh is created.
  */
 struct mesh_setup {
-	struct cfg80211_chan_def chandef;
-	const u8 *mesh_id;
-	u8 mesh_id_len;
-	u8 sync_method;
-	u8 path_sel_proto;
-	u8 path_metric;
-	u8 auth_id;
-	const u8 *ie;
-	size_t ie_len;
-	bool is_authenticated;
-	bool is_secure;
-	bool user_mpm;
-	u8 dtim_period;
-	u16 beacon_interval;
-	int mcast_rate[NUM_NL80211_BANDS];
-	u32 basic_rates;
-	struct cfg80211_bitrate_mask beacon_rate;
-	bool userspace_handles_dfs;
-	bool control_port_over_nl80211;
+    struct cfg80211_chan_def chandef;
+    const u8 *mesh_id;
+    u8 mesh_id_len;
+    u8 sync_method;
+    u8 path_sel_proto;
+    u8 path_metric;
+    u8 auth_id;
+    const u8 *ie;
+    size_t ie_len;
+    bool is_authenticated;
+    bool is_secure;
+    bool user_mpm;
+    u8 dtim_period;
+    u16 beacon_interval;
+    int mcast_rate[NUM_NL80211_BANDS];
+    u32 basic_rates;
+    struct cfg80211_bitrate_mask beacon_rate;
+    bool userspace_handles_dfs;
+    bool control_port_over_nl80211;
 };
 
 /**
@@ -2843,7 +2788,7 @@ struct mesh_setup {
  * These parameters are fixed when connecting to the network
  */
 struct ocb_setup {
-	struct cfg80211_chan_def chandef;
+    struct cfg80211_chan_def chandef;
 };
 
 /**
@@ -2858,12 +2803,12 @@ struct ocb_setup {
  * @link_id: link_id or -1 for non-MLD
  */
 struct ieee80211_txq_params {
-	enum nl80211_ac ac;
-	u16 txop;
-	u16 cwmin;
-	u16 cwmax;
-	u8 aifs;
-	int link_id;
+    enum nl80211_ac ac;
+    u16 txop;
+    u16 cwmin;
+    u16 cwmax;
+    u8 aifs;
+    int link_id;
 };
 
 /**
@@ -2895,8 +2840,8 @@ struct ieee80211_txq_params {
  * @ssid_len: length of the ssid
  */
 struct cfg80211_ssid {
-	u8 ssid[IEEE80211_MAX_SSID_LEN];
-	u8 ssid_len;
+    u8 ssid[IEEE80211_MAX_SSID_LEN];
+    u8 ssid_len;
 };
 
 /**
@@ -2909,9 +2854,9 @@ struct cfg80211_ssid {
  *	userspace will be notified of that
  */
 struct cfg80211_scan_info {
-	u64 scan_start_tsf;
-	u8 tsf_bssid[ETH_ALEN] __aligned(2);
-	bool aborted;
+    u64 scan_start_tsf;
+    u8 tsf_bssid[ETH_ALEN] __aligned(2);
+    bool aborted;
 };
 
 /**
@@ -2928,13 +2873,13 @@ struct cfg80211_scan_info {
  * @psd_20: The AP's 20 MHz PSD value.
  */
 struct cfg80211_scan_6ghz_params {
-	u32 short_ssid;
-	u32 channel_idx;
-	u8 bssid[ETH_ALEN];
-	bool unsolicited_probe;
-	bool short_ssid_valid;
-	bool psc_no_listen;
-	s8 psd_20;
+    u32 short_ssid;
+    u32 channel_idx;
+    u8 bssid[ETH_ALEN];
+    bool unsolicited_probe;
+    bool short_ssid_valid;
+    bool psc_no_listen;
+    s8 psd_20;
 };
 
 /**
@@ -2973,44 +2918,44 @@ struct cfg80211_scan_6ghz_params {
  *      used for TSF reporting. Can be set to -1 to indicate no preference.
  */
 struct cfg80211_scan_request {
-	struct cfg80211_ssid *ssids;
-	int n_ssids;
-	u32 n_channels;
-	const u8 *ie;
-	size_t ie_len;
-	u16 duration;
-	bool duration_mandatory;
-	u32 flags;
+    struct cfg80211_ssid *ssids;
+    int n_ssids;
+    u32 n_channels;
+    const u8 *ie;
+    size_t ie_len;
+    u16 duration;
+    bool duration_mandatory;
+    u32 flags;
 
-	u32 rates[NUM_NL80211_BANDS];
+    u32 rates[NUM_NL80211_BANDS];
 
-	struct wireless_dev *wdev;
+    struct wireless_dev *wdev;
 
-	u8 mac_addr[ETH_ALEN] __aligned(2);
-	u8 mac_addr_mask[ETH_ALEN] __aligned(2);
-	u8 bssid[ETH_ALEN] __aligned(2);
-	struct wiphy *wiphy;
-	unsigned long scan_start;
-	bool no_cck;
-	bool scan_6ghz;
-	bool first_part;
-	u32 n_6ghz_params;
-	struct cfg80211_scan_6ghz_params *scan_6ghz_params;
-	s8 tsf_report_link_id;
+    u8 mac_addr[ETH_ALEN] __aligned(2);
+    u8 mac_addr_mask[ETH_ALEN] __aligned(2);
+    u8 bssid[ETH_ALEN] __aligned(2);
+    struct wiphy *wiphy;
+    unsigned long scan_start;
+    bool no_cck;
+    bool scan_6ghz;
+    bool first_part;
+    u32 n_6ghz_params;
+    struct cfg80211_scan_6ghz_params *scan_6ghz_params;
+    s8 tsf_report_link_id;
 
-	/* keep last */
-	struct ieee80211_channel *channels[];
+    /* keep last */
+    struct ieee80211_channel *channels[];
 };
 
 static inline void get_random_mask_addr(u8 *buf, const u8 *addr, const u8 *mask)
 {
-	int i;
+    int i;
 
-	get_random_bytes(buf, ETH_ALEN);
-	for (i = 0; i < ETH_ALEN; i++) {
-		buf[i] &= ~mask[i];
-		buf[i] |= addr[i] & mask[i];
-	}
+    get_random_bytes(buf, ETH_ALEN);
+    for (i = 0; i < ETH_ALEN; i++) {
+        buf[i] &= ~mask[i];
+        buf[i] |= addr[i] & mask[i];
+    }
 }
 
 /**
@@ -3023,9 +2968,9 @@ static inline void get_random_mask_addr(u8 *buf, const u8 *addr, const u8 *mask)
  * @rssi_thold: don't report scan results below this threshold (in s32 dBm)
  */
 struct cfg80211_match_set {
-	struct cfg80211_ssid ssid;
-	u8 bssid[ETH_ALEN];
-	s32 rssi_thold;
+    struct cfg80211_ssid ssid;
+    u8 bssid[ETH_ALEN];
+    s32 rssi_thold;
 };
 
 /**
@@ -3038,8 +2983,8 @@ struct cfg80211_match_set {
  *	all other scan plans will have a finite number of iterations.
  */
 struct cfg80211_sched_scan_plan {
-	u32 interval;
-	u32 iterations;
+    u32 interval;
+    u32 iterations;
 };
 
 /**
@@ -3049,8 +2994,8 @@ struct cfg80211_sched_scan_plan {
  * @delta: value of RSSI level adjustment.
  */
 struct cfg80211_bss_select_adjust {
-	enum nl80211_band band;
-	s8 delta;
+    enum nl80211_band band;
+    s8 delta;
 };
 
 /**
@@ -3103,39 +3048,39 @@ struct cfg80211_bss_select_adjust {
  *	comparisons.
  */
 struct cfg80211_sched_scan_request {
-	u64 reqid;
-	struct cfg80211_ssid *ssids;
-	int n_ssids;
-	u32 n_channels;
-	const u8 *ie;
-	size_t ie_len;
-	u32 flags;
-	struct cfg80211_match_set *match_sets;
-	int n_match_sets;
-	s32 min_rssi_thold;
-	u32 delay;
-	struct cfg80211_sched_scan_plan *scan_plans;
-	int n_scan_plans;
+    u64 reqid;
+    struct cfg80211_ssid *ssids;
+    int n_ssids;
+    u32 n_channels;
+    const u8 *ie;
+    size_t ie_len;
+    u32 flags;
+    struct cfg80211_match_set *match_sets;
+    int n_match_sets;
+    s32 min_rssi_thold;
+    u32 delay;
+    struct cfg80211_sched_scan_plan *scan_plans;
+    int n_scan_plans;
 
-	u8 mac_addr[ETH_ALEN] __aligned(2);
-	u8 mac_addr_mask[ETH_ALEN] __aligned(2);
+    u8 mac_addr[ETH_ALEN] __aligned(2);
+    u8 mac_addr_mask[ETH_ALEN] __aligned(2);
 
-	bool relative_rssi_set;
-	s8 relative_rssi;
-	struct cfg80211_bss_select_adjust rssi_adjust;
+    bool relative_rssi_set;
+    s8 relative_rssi;
+    struct cfg80211_bss_select_adjust rssi_adjust;
 
-	/* internal */
-	struct wiphy *wiphy;
-	struct net_device *dev;
-	unsigned long scan_start;
-	bool report_results;
-	struct rcu_head rcu_head;
-	u32 owner_nlportid;
-	bool nl_owner_dead;
-	struct list_head list;
+    /* internal */
+    struct wiphy *wiphy;
+    struct net_device *dev;
+    unsigned long scan_start;
+    bool report_results;
+    struct rcu_head rcu_head;
+    u32 owner_nlportid;
+    bool nl_owner_dead;
+    struct list_head list;
 
-	/* keep last */
-	struct ieee80211_channel *channels[] __counted_by(n_channels);
+    /* keep last */
+    struct ieee80211_channel *channels[] __counted_by(n_channels);
 };
 
 /**
@@ -3146,9 +3091,9 @@ struct cfg80211_sched_scan_request {
  * @CFG80211_SIGNAL_TYPE_UNSPEC: signal strength, increasing from 0 through 100
  */
 enum cfg80211_signal_type {
-	CFG80211_SIGNAL_TYPE_NONE,
-	CFG80211_SIGNAL_TYPE_MBM,
-	CFG80211_SIGNAL_TYPE_UNSPEC,
+    CFG80211_SIGNAL_TYPE_NONE,
+    CFG80211_SIGNAL_TYPE_MBM,
+    CFG80211_SIGNAL_TYPE_UNSPEC,
 };
 
 /**
@@ -3179,18 +3124,18 @@ enum cfg80211_signal_type {
  * @drv_data: Data to be passed through to @inform_bss
  */
 struct cfg80211_inform_bss {
-	struct ieee80211_channel *chan;
-	s32 signal;
-	u64 boottime_ns;
-	u64 parent_tsf;
-	u8 parent_bssid[ETH_ALEN] __aligned(2);
-	u8 chains;
-	s8 chain_signal[IEEE80211_MAX_CHAINS];
+    struct ieee80211_channel *chan;
+    s32 signal;
+    u64 boottime_ns;
+    u64 parent_tsf;
+    u8 parent_bssid[ETH_ALEN] __aligned(2);
+    u8 chains;
+    s8 chain_signal[IEEE80211_MAX_CHAINS];
 
-	u8 restrict_use:1, use_for:7;
-	u8 cannot_use_reasons;
+    u8 restrict_use : 1, use_for : 7;
+    u8 cannot_use_reasons;
 
-	void *drv_data;
+    void *drv_data;
 };
 
 /**
@@ -3202,11 +3147,11 @@ struct cfg80211_inform_bss {
  * @data: IE data
  */
 struct cfg80211_bss_ies {
-	u64 tsf;
-	struct rcu_head rcu_head;
-	int len;
-	bool from_beacon;
-	u8 data[];
+    u64 tsf;
+    struct rcu_head rcu_head;
+    int len;
+    bool from_beacon;
+    u8 data[];
 };
 
 /**
@@ -3252,36 +3197,36 @@ struct cfg80211_bss_ies {
  * @priv: private area for driver use, has at least wiphy->bss_priv_size bytes
  */
 struct cfg80211_bss {
-	struct ieee80211_channel *channel;
+    struct ieee80211_channel *channel;
 
-	const struct cfg80211_bss_ies __rcu *ies;
-	const struct cfg80211_bss_ies __rcu *beacon_ies;
-	const struct cfg80211_bss_ies __rcu *proberesp_ies;
+    const struct cfg80211_bss_ies __rcu *ies;
+    const struct cfg80211_bss_ies __rcu *beacon_ies;
+    const struct cfg80211_bss_ies __rcu *proberesp_ies;
 
-	struct cfg80211_bss *hidden_beacon_bss;
-	struct cfg80211_bss *transmitted_bss;
-	struct list_head nontrans_list;
+    struct cfg80211_bss *hidden_beacon_bss;
+    struct cfg80211_bss *transmitted_bss;
+    struct list_head nontrans_list;
 
-	s32 signal;
+    s32 signal;
 
-	u64 ts_boottime;
+    u64 ts_boottime;
 
-	u16 beacon_interval;
-	u16 capability;
+    u16 beacon_interval;
+    u16 capability;
 
-	u8 bssid[ETH_ALEN];
-	u8 chains;
-	s8 chain_signal[IEEE80211_MAX_CHAINS];
+    u8 bssid[ETH_ALEN];
+    u8 chains;
+    s8 chain_signal[IEEE80211_MAX_CHAINS];
 
-	u8 proberesp_ecsa_stuck:1;
+    u8 proberesp_ecsa_stuck : 1;
 
-	u8 bssid_index;
-	u8 max_bssid_indicator;
+    u8 bssid_index;
+    u8 max_bssid_indicator;
 
-	u8 use_for;
-	u8 cannot_use_reasons;
+    u8 use_for;
+    u8 cannot_use_reasons;
 
-	u8 priv[] __aligned(sizeof(void *));
+    u8 priv[] __aligned(sizeof(void *));
 };
 
 /**
@@ -3306,9 +3251,8 @@ const struct element *ieee80211_bss_get_elem(struct cfg80211_bss *bss, u8 id);
  */
 static inline const u8 *ieee80211_bss_get_ie(struct cfg80211_bss *bss, u8 id)
 {
-	return (const void *)ieee80211_bss_get_elem(bss, id);
+    return (const void *)ieee80211_bss_get_elem(bss, id);
 }
-
 
 /**
  * struct cfg80211_auth_request - Authentication request data
@@ -3341,19 +3285,19 @@ static inline const u8 *ieee80211_bss_get_ie(struct cfg80211_bss *bss, u8 id)
  *	an AP MLD, valid iff @link_id >= 0
  */
 struct cfg80211_auth_request {
-	struct cfg80211_bss *bss;
-	const u8 *ie;
-	size_t ie_len;
-	const u8 *supported_selectors;
-	u8 supported_selectors_len;
-	enum nl80211_auth_type auth_type;
-	const u8 *key;
-	u8 key_len;
-	s8 key_idx;
-	const u8 *auth_data;
-	size_t auth_data_len;
-	s8 link_id;
-	const u8 *ap_mld_addr;
+    struct cfg80211_bss *bss;
+    const u8 *ie;
+    size_t ie_len;
+    const u8 *supported_selectors;
+    u8 supported_selectors_len;
+    enum nl80211_auth_type auth_type;
+    const u8 *key;
+    u8 key_len;
+    s8 key_idx;
+    const u8 *auth_data;
+    size_t auth_data_len;
+    s8 link_id;
+    const u8 *ap_mld_addr;
 };
 
 /**
@@ -3366,10 +3310,10 @@ struct cfg80211_auth_request {
  *	operation as a whole must fail.
  */
 struct cfg80211_assoc_link {
-	struct cfg80211_bss *bss;
-	const u8 *elems;
-	size_t elems_len;
-	int error;
+    struct cfg80211_bss *bss;
+    const u8 *elems;
+    size_t elems_len;
+    int error;
 };
 
 /**
@@ -3380,9 +3324,9 @@ struct cfg80211_assoc_link {
  *	userspace for the ML reconfiguration action frame
  */
 struct cfg80211_ml_reconf_req {
-	struct cfg80211_assoc_link add_links[IEEE80211_MLD_MAX_NUM_LINKS];
-	u16 rem_links;
-	u16 ext_mld_capa_ops;
+    struct cfg80211_assoc_link add_links[IEEE80211_MLD_MAX_NUM_LINKS];
+    u16 rem_links;
+    u16 ext_mld_capa_ops;
 };
 
 /**
@@ -3404,15 +3348,15 @@ struct cfg80211_ml_reconf_req {
  * @ASSOC_REQ_DISABLE_UHR: Disable UHR
  */
 enum cfg80211_assoc_req_flags {
-	ASSOC_REQ_DISABLE_HT			= BIT(0),
-	ASSOC_REQ_DISABLE_VHT			= BIT(1),
-	ASSOC_REQ_USE_RRM			= BIT(2),
-	CONNECT_REQ_EXTERNAL_AUTH_SUPPORT	= BIT(3),
-	ASSOC_REQ_DISABLE_HE			= BIT(4),
-	ASSOC_REQ_DISABLE_EHT			= BIT(5),
-	CONNECT_REQ_MLO_SUPPORT			= BIT(6),
-	ASSOC_REQ_SPP_AMSDU			= BIT(7),
-	ASSOC_REQ_DISABLE_UHR			= BIT(8),
+    ASSOC_REQ_DISABLE_HT = BIT(0),
+    ASSOC_REQ_DISABLE_VHT = BIT(1),
+    ASSOC_REQ_USE_RRM = BIT(2),
+    CONNECT_REQ_EXTERNAL_AUTH_SUPPORT = BIT(3),
+    ASSOC_REQ_DISABLE_HE = BIT(4),
+    ASSOC_REQ_DISABLE_EHT = BIT(5),
+    CONNECT_REQ_MLO_SUPPORT = BIT(6),
+    ASSOC_REQ_SPP_AMSDU = BIT(7),
+    ASSOC_REQ_DISABLE_UHR = BIT(8),
 };
 
 /**
@@ -3463,25 +3407,25 @@ enum cfg80211_assoc_req_flags {
  *	userspace for the association
  */
 struct cfg80211_assoc_request {
-	struct cfg80211_bss *bss;
-	const u8 *ie, *prev_bssid;
-	size_t ie_len;
-	struct cfg80211_crypto_settings crypto;
-	bool use_mfp;
-	u32 flags;
-	const u8 *supported_selectors;
-	u8 supported_selectors_len;
-	struct ieee80211_ht_cap ht_capa;
-	struct ieee80211_ht_cap ht_capa_mask;
-	struct ieee80211_vht_cap vht_capa, vht_capa_mask;
-	const u8 *fils_kek;
-	size_t fils_kek_len;
-	const u8 *fils_nonces;
-	struct ieee80211_s1g_cap s1g_capa, s1g_capa_mask;
-	struct cfg80211_assoc_link links[IEEE80211_MLD_MAX_NUM_LINKS];
-	const u8 *ap_mld_addr;
-	s8 link_id;
-	u16 ext_mld_capa_ops;
+    struct cfg80211_bss *bss;
+    const u8 *ie, *prev_bssid;
+    size_t ie_len;
+    struct cfg80211_crypto_settings crypto;
+    bool use_mfp;
+    u32 flags;
+    const u8 *supported_selectors;
+    u8 supported_selectors_len;
+    struct ieee80211_ht_cap ht_capa;
+    struct ieee80211_ht_cap ht_capa_mask;
+    struct ieee80211_vht_cap vht_capa, vht_capa_mask;
+    const u8 *fils_kek;
+    size_t fils_kek_len;
+    const u8 *fils_nonces;
+    struct ieee80211_s1g_cap s1g_capa, s1g_capa_mask;
+    struct cfg80211_assoc_link links[IEEE80211_MLD_MAX_NUM_LINKS];
+    const u8 *ap_mld_addr;
+    s8 link_id;
+    u16 ext_mld_capa_ops;
 };
 
 /**
@@ -3498,11 +3442,11 @@ struct cfg80211_assoc_request {
  *	do not set a deauth frame
  */
 struct cfg80211_deauth_request {
-	const u8 *bssid;
-	const u8 *ie;
-	size_t ie_len;
-	u16 reason_code;
-	bool local_state_change;
+    const u8 *bssid;
+    const u8 *ie;
+    size_t ie_len;
+    u16 reason_code;
+    bool local_state_change;
 };
 
 /**
@@ -3519,11 +3463,11 @@ struct cfg80211_deauth_request {
  *	Disassociation frame is to be transmitted.
  */
 struct cfg80211_disassoc_request {
-	const u8 *ap_addr;
-	const u8 *ie;
-	size_t ie_len;
-	u16 reason_code;
-	bool local_state_change;
+    const u8 *ap_addr;
+    const u8 *ie;
+    size_t ie_len;
+    u16 reason_code;
+    bool local_state_change;
 };
 
 /**
@@ -3563,23 +3507,23 @@ struct cfg80211_disassoc_request {
  * @wep_tx_key: key index (0..3) of the default TX static WEP key
  */
 struct cfg80211_ibss_params {
-	const u8 *ssid;
-	const u8 *bssid;
-	struct cfg80211_chan_def chandef;
-	const u8 *ie;
-	u8 ssid_len, ie_len;
-	u16 beacon_interval;
-	u32 basic_rates;
-	bool channel_fixed;
-	bool privacy;
-	bool control_port;
-	bool control_port_over_nl80211;
-	bool userspace_handles_dfs;
-	int mcast_rate[NUM_NL80211_BANDS];
-	struct ieee80211_ht_cap ht_capa;
-	struct ieee80211_ht_cap ht_capa_mask;
-	struct key_params *wep_keys;
-	int wep_tx_key;
+    const u8 *ssid;
+    const u8 *bssid;
+    struct cfg80211_chan_def chandef;
+    const u8 *ie;
+    u8 ssid_len, ie_len;
+    u16 beacon_interval;
+    u32 basic_rates;
+    bool channel_fixed;
+    bool privacy;
+    bool control_port;
+    bool control_port_over_nl80211;
+    bool userspace_handles_dfs;
+    int mcast_rate[NUM_NL80211_BANDS];
+    struct ieee80211_ht_cap ht_capa;
+    struct ieee80211_ht_cap ht_capa_mask;
+    struct key_params *wep_keys;
+    int wep_tx_key;
 };
 
 /**
@@ -3591,11 +3535,11 @@ struct cfg80211_ibss_params {
  * @param.adjust: parameters for %NL80211_BSS_SELECT_ATTR_RSSI_ADJUST.
  */
 struct cfg80211_bss_selection {
-	enum nl80211_bss_select_attr behaviour;
-	union {
-		enum nl80211_band band_pref;
-		struct cfg80211_bss_select_adjust adjust;
-	} param;
+    enum nl80211_bss_select_attr behaviour;
+    union {
+        enum nl80211_band band_pref;
+        struct cfg80211_bss_select_adjust adjust;
+    } param;
 };
 
 /**
@@ -3662,38 +3606,38 @@ struct cfg80211_bss_selection {
  *	to choose from, based on BSS configuration.
  */
 struct cfg80211_connect_params {
-	struct ieee80211_channel *channel;
-	struct ieee80211_channel *channel_hint;
-	const u8 *bssid;
-	const u8 *bssid_hint;
-	const u8 *ssid;
-	size_t ssid_len;
-	enum nl80211_auth_type auth_type;
-	const u8 *ie;
-	size_t ie_len;
-	bool privacy;
-	enum nl80211_mfp mfp;
-	struct cfg80211_crypto_settings crypto;
-	const u8 *key;
-	u8 key_len, key_idx;
-	u32 flags;
-	int bg_scan_period;
-	struct ieee80211_ht_cap ht_capa;
-	struct ieee80211_ht_cap ht_capa_mask;
-	struct ieee80211_vht_cap vht_capa;
-	struct ieee80211_vht_cap vht_capa_mask;
-	bool pbss;
-	struct cfg80211_bss_selection bss_select;
-	const u8 *prev_bssid;
-	const u8 *fils_erp_username;
-	size_t fils_erp_username_len;
-	const u8 *fils_erp_realm;
-	size_t fils_erp_realm_len;
-	u16 fils_erp_next_seq_num;
-	const u8 *fils_erp_rrk;
-	size_t fils_erp_rrk_len;
-	bool want_1x;
-	struct ieee80211_edmg edmg;
+    struct ieee80211_channel *channel;
+    struct ieee80211_channel *channel_hint;
+    const u8 *bssid;
+    const u8 *bssid_hint;
+    const u8 *ssid;
+    size_t ssid_len;
+    enum nl80211_auth_type auth_type;
+    const u8 *ie;
+    size_t ie_len;
+    bool privacy;
+    enum nl80211_mfp mfp;
+    struct cfg80211_crypto_settings crypto;
+    const u8 *key;
+    u8 key_len, key_idx;
+    u32 flags;
+    int bg_scan_period;
+    struct ieee80211_ht_cap ht_capa;
+    struct ieee80211_ht_cap ht_capa_mask;
+    struct ieee80211_vht_cap vht_capa;
+    struct ieee80211_vht_cap vht_capa_mask;
+    bool pbss;
+    struct cfg80211_bss_selection bss_select;
+    const u8 *prev_bssid;
+    const u8 *fils_erp_username;
+    size_t fils_erp_username_len;
+    const u8 *fils_erp_realm;
+    size_t fils_erp_realm_len;
+    u16 fils_erp_next_seq_num;
+    const u8 *fils_erp_rrk;
+    size_t fils_erp_rrk_len;
+    bool want_1x;
+    struct ieee80211_edmg edmg;
 };
 
 /**
@@ -3708,9 +3652,9 @@ struct cfg80211_connect_params {
  * @UPDATE_AUTH_TYPE: Indicates that authentication type is updated
  */
 enum cfg80211_connect_params_changed {
-	UPDATE_ASSOC_IES		= BIT(0),
-	UPDATE_FILS_ERP_INFO		= BIT(1),
-	UPDATE_AUTH_TYPE		= BIT(2),
+    UPDATE_ASSOC_IES = BIT(0),
+    UPDATE_FILS_ERP_INFO = BIT(1),
+    UPDATE_AUTH_TYPE = BIT(2),
 };
 
 /**
@@ -3726,26 +3670,26 @@ enum cfg80211_connect_params_changed {
  * @WIPHY_PARAM_TXQ_QUANTUM: TXQ scheduler quantum
  */
 enum wiphy_params_flags {
-	WIPHY_PARAM_RETRY_SHORT		= BIT(0),
-	WIPHY_PARAM_RETRY_LONG		= BIT(1),
-	WIPHY_PARAM_FRAG_THRESHOLD	= BIT(2),
-	WIPHY_PARAM_RTS_THRESHOLD	= BIT(3),
-	WIPHY_PARAM_COVERAGE_CLASS	= BIT(4),
-	WIPHY_PARAM_DYN_ACK		= BIT(5),
-	WIPHY_PARAM_TXQ_LIMIT		= BIT(6),
-	WIPHY_PARAM_TXQ_MEMORY_LIMIT	= BIT(7),
-	WIPHY_PARAM_TXQ_QUANTUM		= BIT(8),
+    WIPHY_PARAM_RETRY_SHORT = BIT(0),
+    WIPHY_PARAM_RETRY_LONG = BIT(1),
+    WIPHY_PARAM_FRAG_THRESHOLD = BIT(2),
+    WIPHY_PARAM_RTS_THRESHOLD = BIT(3),
+    WIPHY_PARAM_COVERAGE_CLASS = BIT(4),
+    WIPHY_PARAM_DYN_ACK = BIT(5),
+    WIPHY_PARAM_TXQ_LIMIT = BIT(6),
+    WIPHY_PARAM_TXQ_MEMORY_LIMIT = BIT(7),
+    WIPHY_PARAM_TXQ_QUANTUM = BIT(8),
 };
 
-#define IEEE80211_DEFAULT_AIRTIME_WEIGHT	256
+#define IEEE80211_DEFAULT_AIRTIME_WEIGHT   256
 
 /* The per TXQ device queue limit in airtime */
-#define IEEE80211_DEFAULT_AQL_TXQ_LIMIT_L	5000
-#define IEEE80211_DEFAULT_AQL_TXQ_LIMIT_H	12000
-#define IEEE80211_DEFAULT_AQL_TXQ_LIMIT_MC	50000
+#define IEEE80211_DEFAULT_AQL_TXQ_LIMIT_L  5000
+#define IEEE80211_DEFAULT_AQL_TXQ_LIMIT_H  12000
+#define IEEE80211_DEFAULT_AQL_TXQ_LIMIT_MC 50000
 
 /* The per interface airtime threshold to switch to lower queue limit */
-#define IEEE80211_AQL_THRESHOLD			24000
+#define IEEE80211_AQL_THRESHOLD            24000
 
 /**
  * struct cfg80211_pmksa - PMK Security Association
@@ -3778,15 +3722,15 @@ enum wiphy_params_flags {
  *	threshold to generate a new PMK before the current one expires.
  */
 struct cfg80211_pmksa {
-	const u8 *bssid;
-	const u8 *pmkid;
-	const u8 *pmk;
-	size_t pmk_len;
-	const u8 *ssid;
-	size_t ssid_len;
-	const u8 *cache_id;
-	u32 pmk_lifetime;
-	u8 pmk_reauth_threshold;
+    const u8 *bssid;
+    const u8 *pmkid;
+    const u8 *pmk;
+    size_t pmk_len;
+    const u8 *ssid;
+    size_t ssid_len;
+    const u8 *cache_id;
+    u32 pmk_lifetime;
+    u8 pmk_reauth_threshold;
 };
 
 /**
@@ -3801,9 +3745,9 @@ struct cfg80211_pmksa {
  * memory, free @mask only!
  */
 struct cfg80211_pkt_pattern {
-	const u8 *mask, *pattern;
-	int pattern_len;
-	int pkt_offset;
+    const u8 *mask, *pattern;
+    int pattern_len;
+    int pkt_offset;
 };
 
 /**
@@ -3826,19 +3770,19 @@ struct cfg80211_pkt_pattern {
  * @payload_tok: payload token usage configuration
  */
 struct cfg80211_wowlan_tcp {
-	struct socket *sock;
-	__be32 src, dst;
-	u16 src_port, dst_port;
-	u8 dst_mac[ETH_ALEN];
-	int payload_len;
-	const u8 *payload;
-	struct nl80211_wowlan_tcp_data_seq payload_seq;
-	u32 data_interval;
-	u32 wake_len;
-	const u8 *wake_data, *wake_mask;
-	u32 tokens_size;
-	/* must be last, variable member */
-	struct nl80211_wowlan_tcp_data_token payload_tok;
+    struct socket *sock;
+    __be32 src, dst;
+    u16 src_port, dst_port;
+    u8 dst_mac[ETH_ALEN];
+    int payload_len;
+    const u8 *payload;
+    struct nl80211_wowlan_tcp_data_seq payload_seq;
+    u32 data_interval;
+    u32 wake_len;
+    const u8 *wake_data, *wake_mask;
+    u32 tokens_size;
+    /* must be last, variable member */
+    struct nl80211_wowlan_tcp_data_token payload_tok;
 };
 
 /**
@@ -3860,13 +3804,11 @@ struct cfg80211_wowlan_tcp {
  * @nd_config: configuration for the scan to be used for net detect wake.
  */
 struct cfg80211_wowlan {
-	bool any, disconnect, magic_pkt, gtk_rekey_failure,
-	     eap_identity_req, four_way_handshake,
-	     rfkill_release;
-	struct cfg80211_pkt_pattern *patterns;
-	struct cfg80211_wowlan_tcp *tcp;
-	int n_patterns;
-	struct cfg80211_sched_scan_request *nd_config;
+    bool any, disconnect, magic_pkt, gtk_rekey_failure, eap_identity_req, four_way_handshake, rfkill_release;
+    struct cfg80211_pkt_pattern *patterns;
+    struct cfg80211_wowlan_tcp *tcp;
+    int n_patterns;
+    struct cfg80211_sched_scan_request *nd_config;
 };
 
 /**
@@ -3880,10 +3822,10 @@ struct cfg80211_wowlan {
  * @n_patterns: number of patterns
  */
 struct cfg80211_coalesce_rules {
-	int delay;
-	enum nl80211_coalesce_condition condition;
-	struct cfg80211_pkt_pattern *patterns;
-	int n_patterns;
+    int delay;
+    enum nl80211_coalesce_condition condition;
+    struct cfg80211_pkt_pattern *patterns;
+    int n_patterns;
 };
 
 /**
@@ -3894,8 +3836,8 @@ struct cfg80211_coalesce_rules {
  * @n_rules: number of rules
  */
 struct cfg80211_coalesce {
-	int n_rules;
-	struct cfg80211_coalesce_rules rules[] __counted_by(n_rules);
+    int n_rules;
+    struct cfg80211_coalesce_rules rules[] __counted_by(n_rules);
 };
 
 /**
@@ -3908,9 +3850,9 @@ struct cfg80211_coalesce {
  *	occurred (in MHz)
  */
 struct cfg80211_wowlan_nd_match {
-	struct cfg80211_ssid ssid;
-	int n_channels;
-	u32 channels[] __counted_by(n_channels);
+    struct cfg80211_ssid ssid;
+    int n_channels;
+    u32 channels[] __counted_by(n_channels);
 };
 
 /**
@@ -3923,8 +3865,8 @@ struct cfg80211_wowlan_nd_match {
  *	the matches that triggered the wake up.
  */
 struct cfg80211_wowlan_nd_info {
-	int n_matches;
-	struct cfg80211_wowlan_nd_match *matches[] __counted_by(n_matches);
+    int n_matches;
+    struct cfg80211_wowlan_nd_match *matches[] __counted_by(n_matches);
 };
 
 /**
@@ -3951,15 +3893,12 @@ struct cfg80211_wowlan_nd_info {
  *	disassoc frame (in MFP).
  */
 struct cfg80211_wowlan_wakeup {
-	bool disconnect, magic_pkt, gtk_rekey_failure,
-	     eap_identity_req, four_way_handshake,
-	     rfkill_release, packet_80211,
-	     tcp_match, tcp_connlost, tcp_nomoretokens,
-	     unprot_deauth_disassoc;
-	s32 pattern_idx;
-	u32 packet_present_len, packet_len;
-	const void *packet;
-	struct cfg80211_wowlan_nd_info *net_detect;
+    bool disconnect, magic_pkt, gtk_rekey_failure, eap_identity_req, four_way_handshake, rfkill_release, packet_80211,
+        tcp_match, tcp_connlost, tcp_nomoretokens, unprot_deauth_disassoc;
+    s32 pattern_idx;
+    u32 packet_present_len, packet_len;
+    const void *packet;
+    struct cfg80211_wowlan_nd_info *net_detect;
 };
 
 /**
@@ -3972,9 +3911,9 @@ struct cfg80211_wowlan_wakeup {
  * @akm: akm (oui, id)
  */
 struct cfg80211_gtk_rekey_data {
-	const u8 *kek, *kck, *replay_ctr;
-	u32 akm;
-	u8 kek_len, kck_len;
+    const u8 *kek, *kck, *replay_ctr;
+    u32 akm;
+    u8 kek_len, kck_len;
 };
 
 /**
@@ -3987,9 +3926,9 @@ struct cfg80211_gtk_rekey_data {
  * @ie_len: Length of ft_ie in octets
  */
 struct cfg80211_update_ft_ies_params {
-	u16 md;
-	const u8 *ie;
-	size_t ie_len;
+    u16 md;
+    const u8 *ie;
+    size_t ie_len;
 };
 
 /**
@@ -4011,16 +3950,16 @@ struct cfg80211_update_ft_ies_params {
  *	link might not exist (or be used by the receiver STA)
  */
 struct cfg80211_mgmt_tx_params {
-	struct ieee80211_channel *chan;
-	bool offchan;
-	unsigned int wait;
-	const u8 *buf;
-	size_t len;
-	bool no_cck;
-	bool dont_wait_for_ack;
-	int n_csa_offsets;
-	const u16 *csa_offsets;
-	int link_id;
+    struct ieee80211_channel *chan;
+    bool offchan;
+    unsigned int wait;
+    const u8 *buf;
+    size_t len;
+    bool no_cck;
+    bool dont_wait_for_ack;
+    int n_csa_offsets;
+    const u16 *csa_offsets;
+    int link_id;
 };
 
 /**
@@ -4030,8 +3969,8 @@ struct cfg80211_mgmt_tx_params {
  * @up: user priority value to which the corresponding DSCP value belongs
  */
 struct cfg80211_dscp_exception {
-	u8 dscp;
-	u8 up;
+    u8 dscp;
+    u8 up;
 };
 
 /**
@@ -4041,15 +3980,14 @@ struct cfg80211_dscp_exception {
  * @high: highest DSCP value of this user priority range, inclusive
  */
 struct cfg80211_dscp_range {
-	u8 low;
-	u8 high;
+    u8 low;
+    u8 high;
 };
 
 /* QoS Map Set element length defined in IEEE Std 802.11-2012, 8.4.2.97 */
-#define IEEE80211_QOS_MAP_MAX_EX	21
-#define IEEE80211_QOS_MAP_LEN_MIN	16
-#define IEEE80211_QOS_MAP_LEN_MAX \
-	(IEEE80211_QOS_MAP_LEN_MIN + 2 * IEEE80211_QOS_MAP_MAX_EX)
+#define IEEE80211_QOS_MAP_MAX_EX  21
+#define IEEE80211_QOS_MAP_LEN_MIN 16
+#define IEEE80211_QOS_MAP_LEN_MAX (IEEE80211_QOS_MAP_LEN_MIN + 2 * IEEE80211_QOS_MAP_MAX_EX)
 
 /**
  * struct cfg80211_qos_map - QoS Map Information
@@ -4062,9 +4000,9 @@ struct cfg80211_dscp_range {
  * @up: DSCP range definition for a particular user priority
  */
 struct cfg80211_qos_map {
-	u8 num_des;
-	struct cfg80211_dscp_exception dscp_exception[IEEE80211_QOS_MAP_MAX_EX];
-	struct cfg80211_dscp_range up[8];
+    u8 num_des;
+    struct cfg80211_dscp_exception dscp_exception[IEEE80211_QOS_MAP_MAX_EX];
+    struct cfg80211_dscp_range up[8];
 };
 
 /**
@@ -4163,11 +4101,11 @@ struct cfg80211_qos_map {
  *	 merge. Disabling scan on 2.4 GHz band is not allowed.
  */
 struct cfg80211_nan_band_config {
-	struct ieee80211_channel *chan;
-	s8 rssi_close;
-	s8 rssi_middle;
-	u8 awake_dw_interval;
-	bool disable_scan;
+    struct ieee80211_channel *chan;
+    s8 rssi_close;
+    s8 rssi_middle;
+    u8 awake_dw_interval;
+    bool disable_scan;
 };
 
 /**
@@ -4194,18 +4132,18 @@ struct cfg80211_nan_band_config {
  * @vendor_elems_len: length of the vendor-specific elements.
  */
 struct cfg80211_nan_conf {
-	u8 master_pref;
-	u8 bands;
-	u8 cluster_id[ETH_ALEN] __aligned(2);
-	u16 scan_period;
-	u16 scan_dwell_time;
-	u8 discovery_beacon_interval;
-	bool enable_dw_notification;
-	struct cfg80211_nan_band_config band_cfgs[NUM_NL80211_BANDS];
-	const u8 *extra_nan_attrs;
-	u16 extra_nan_attrs_len;
-	const u8 *vendor_elems;
-	u16 vendor_elems_len;
+    u8 master_pref;
+    u8 bands;
+    u8 cluster_id[ETH_ALEN] __aligned(2);
+    u16 scan_period;
+    u16 scan_dwell_time;
+    u8 discovery_beacon_interval;
+    bool enable_dw_notification;
+    struct cfg80211_nan_band_config band_cfgs[NUM_NL80211_BANDS];
+    const u8 *extra_nan_attrs;
+    u16 extra_nan_attrs_len;
+    const u8 *vendor_elems;
+    u16 vendor_elems_len;
 };
 
 #define CFG80211_NAN_SCHED_NUM_TIME_SLOTS 32
@@ -4222,9 +4160,9 @@ struct cfg80211_nan_conf {
  * @rx_nss: number of spatial streams supported on this channel
  */
 struct cfg80211_nan_channel {
-	struct cfg80211_chan_def chandef;
-	const u8 *channel_entry;
-	u8 rx_nss;
+    struct cfg80211_chan_def chandef;
+    const u8 *channel_entry;
+    u8 rx_nss;
 };
 
 /**
@@ -4248,12 +4186,12 @@ struct cfg80211_nan_channel {
  * @nan_channels: array of NAN channel definitions that can be scheduled.
  */
 struct cfg80211_nan_local_sched {
-	u8 schedule[CFG80211_NAN_SCHED_NUM_TIME_SLOTS];
-	u8 n_channels;
-	const u8 *nan_avail_blob;
-	u16 nan_avail_blob_len;
-	bool deferred;
-	struct cfg80211_nan_channel nan_channels[] __counted_by(n_channels);
+    u8 schedule[CFG80211_NAN_SCHED_NUM_TIME_SLOTS];
+    u8 n_channels;
+    const u8 *nan_avail_blob;
+    u16 nan_avail_blob_len;
+    bool deferred;
+    struct cfg80211_nan_channel nan_channels[] __counted_by(n_channels);
 };
 
 /**
@@ -4267,11 +4205,11 @@ struct cfg80211_nan_local_sched {
  *	set to %NL80211_NAN_SCHED_NOT_AVAIL_SLOT.
  */
 struct cfg80211_nan_peer_map {
-	u8 map_id;
-	u8 schedule[CFG80211_NAN_SCHED_NUM_TIME_SLOTS];
+    u8 map_id;
+    u8 schedule[CFG80211_NAN_SCHED_NUM_TIME_SLOTS];
 };
 
-#define CFG80211_NAN_MAX_PEER_MAPS 2
+#define CFG80211_NAN_MAX_PEER_MAPS  2
 #define CFG80211_NAN_INVALID_MAP_ID 0xff
 
 /**
@@ -4293,15 +4231,15 @@ struct cfg80211_nan_peer_map {
  *	map_id = %CFG80211_NAN_INVALID_MAP_ID.
  */
 struct cfg80211_nan_peer_sched {
-	const u8 *peer_addr;
-	u8 seq_id;
-	u16 committed_dw;
-	u16 max_chan_switch;
-	const u8 *init_ulw;
-	u16 ulw_size;
-	u8 n_channels;
-	struct cfg80211_nan_channel *nan_channels;
-	struct cfg80211_nan_peer_map maps[CFG80211_NAN_MAX_PEER_MAPS];
+    const u8 *peer_addr;
+    u8 seq_id;
+    u16 committed_dw;
+    u16 max_chan_switch;
+    const u8 *init_ulw;
+    u16 ulw_size;
+    u8 n_channels;
+    struct cfg80211_nan_channel *nan_channels;
+    struct cfg80211_nan_peer_map maps[CFG80211_NAN_MAX_PEER_MAPS];
 };
 
 /**
@@ -4318,9 +4256,9 @@ struct cfg80211_nan_peer_sched {
  *	previous configuration besides master_pref and bands.
  */
 enum cfg80211_nan_conf_changes {
-	CFG80211_NAN_CONF_CHANGED_PREF = BIT(0),
-	CFG80211_NAN_CONF_CHANGED_BANDS = BIT(1),
-	CFG80211_NAN_CONF_CHANGED_CONFIG = BIT(2),
+    CFG80211_NAN_CONF_CHANGED_PREF = BIT(0),
+    CFG80211_NAN_CONF_CHANGED_BANDS = BIT(1),
+    CFG80211_NAN_CONF_CHANGED_CONFIG = BIT(2),
 };
 
 /**
@@ -4330,8 +4268,8 @@ enum cfg80211_nan_conf_changes {
  * @len: the length of the filter
  */
 struct cfg80211_nan_func_filter {
-	const u8 *filter;
-	u8 len;
+    const u8 *filter;
+    u8 len;
 };
 
 /**
@@ -4364,30 +4302,30 @@ struct cfg80211_nan_func_filter {
  * @cookie: unique NAN function identifier.
  */
 struct cfg80211_nan_func {
-	enum nl80211_nan_function_type type;
-	u8 service_id[NL80211_NAN_FUNC_SERVICE_ID_LEN];
-	u8 publish_type;
-	bool close_range;
-	bool publish_bcast;
-	bool subscribe_active;
-	u8 followup_id;
-	u8 followup_reqid;
-	struct mac_address followup_dest;
-	u32 ttl;
-	const u8 *serv_spec_info;
-	u8 serv_spec_info_len;
-	bool srf_include;
-	const u8 *srf_bf;
-	u8 srf_bf_len;
-	u8 srf_bf_idx;
-	struct mac_address *srf_macs;
-	int srf_num_macs;
-	struct cfg80211_nan_func_filter *rx_filters;
-	struct cfg80211_nan_func_filter *tx_filters;
-	u8 num_tx_filters;
-	u8 num_rx_filters;
-	u8 instance_id;
-	u64 cookie;
+    enum nl80211_nan_function_type type;
+    u8 service_id[NL80211_NAN_FUNC_SERVICE_ID_LEN];
+    u8 publish_type;
+    bool close_range;
+    bool publish_bcast;
+    bool subscribe_active;
+    u8 followup_id;
+    u8 followup_reqid;
+    struct mac_address followup_dest;
+    u32 ttl;
+    const u8 *serv_spec_info;
+    u8 serv_spec_info_len;
+    bool srf_include;
+    const u8 *srf_bf;
+    u8 srf_bf_len;
+    u8 srf_bf_idx;
+    struct mac_address *srf_macs;
+    int srf_num_macs;
+    struct cfg80211_nan_func_filter *rx_filters;
+    struct cfg80211_nan_func_filter *tx_filters;
+    u8 num_tx_filters;
+    u8 num_rx_filters;
+    u8 instance_id;
+    u64 cookie;
 };
 
 /**
@@ -4401,10 +4339,10 @@ struct cfg80211_nan_func {
  *	holds PMK-R0.
  */
 struct cfg80211_pmk_conf {
-	const u8 *aa;
-	u8 pmk_len;
-	const u8 *pmk;
-	const u8 *pmk_r0_name;
+    const u8 *aa;
+    u8 pmk_len;
+    const u8 *pmk;
+    const u8 *pmk_r0_name;
 };
 
 /**
@@ -4439,13 +4377,13 @@ struct cfg80211_pmk_conf {
  *	chosen for the authentication.
  */
 struct cfg80211_external_auth_params {
-	enum nl80211_external_auth_action action;
-	u8 bssid[ETH_ALEN] __aligned(2);
-	struct cfg80211_ssid ssid;
-	unsigned int key_mgmt_suite;
-	u16 status;
-	const u8 *pmkid;
-	u8 mld_addr[ETH_ALEN] __aligned(2);
+    enum nl80211_external_auth_action action;
+    u8 bssid[ETH_ALEN] __aligned(2);
+    struct cfg80211_ssid ssid;
+    unsigned int key_mgmt_suite;
+    u16 status;
+    const u8 *pmkid;
+    u8 mld_addr[ETH_ALEN] __aligned(2);
 };
 
 /**
@@ -4470,16 +4408,16 @@ struct cfg80211_external_auth_params {
  * @out_of_window_triggers_num: total FTM triggers out of scheduled window
  */
 struct cfg80211_ftm_responder_stats {
-	u32 filled;
-	u32 success_num;
-	u32 partial_num;
-	u32 failed_num;
-	u32 asap_num;
-	u32 non_asap_num;
-	u64 total_duration_ms;
-	u32 unknown_triggers_num;
-	u32 reschedule_requests_num;
-	u32 out_of_window_triggers_num;
+    u32 filled;
+    u32 success_num;
+    u32 partial_num;
+    u32 failed_num;
+    u32 asap_num;
+    u32 non_asap_num;
+    u64 total_duration_ms;
+    u32 unknown_triggers_num;
+    u32 reschedule_requests_num;
+    u32 out_of_window_triggers_num;
 };
 
 /**
@@ -4559,61 +4497,45 @@ struct cfg80211_ftm_responder_stats {
  *	previous burst, flag.
  */
 struct cfg80211_pmsr_ftm_result {
-	const u8 *lci;
-	const u8 *civicloc;
-	unsigned int lci_len;
-	unsigned int civicloc_len;
-	enum nl80211_peer_measurement_ftm_failure_reasons failure_reason;
-	u32 num_ftmr_attempts, num_ftmr_successes;
-	s16 burst_index;
-	u8 busy_retry_time;
-	u8 num_bursts_exp;
-	u8 burst_duration;
-	u8 ftms_per_burst;
-	u16 burst_period;
-	s32 rssi_avg;
-	s32 rssi_spread;
-	struct rate_info tx_rate, rx_rate;
-	s64 rtt_avg;
-	s64 rtt_variance;
-	s64 rtt_spread;
-	s64 dist_avg;
-	s64 dist_variance;
-	s64 dist_spread;
-	u32 tx_ltf_repetition_count;
-	u32 rx_ltf_repetition_count;
-	u32 max_time_between_measurements;
-	u32 min_time_between_measurements;
-	u8 num_tx_spatial_streams;
-	u8 num_rx_spatial_streams;
-	u32 nominal_time;
-	u8 availability_window;
-	enum nl80211_chan_width chan_width;
-	enum nl80211_preamble preamble;
+    const u8 *lci;
+    const u8 *civicloc;
+    unsigned int lci_len;
+    unsigned int civicloc_len;
+    enum nl80211_peer_measurement_ftm_failure_reasons failure_reason;
+    u32 num_ftmr_attempts, num_ftmr_successes;
+    s16 burst_index;
+    u8 busy_retry_time;
+    u8 num_bursts_exp;
+    u8 burst_duration;
+    u8 ftms_per_burst;
+    u16 burst_period;
+    s32 rssi_avg;
+    s32 rssi_spread;
+    struct rate_info tx_rate, rx_rate;
+    s64 rtt_avg;
+    s64 rtt_variance;
+    s64 rtt_spread;
+    s64 dist_avg;
+    s64 dist_variance;
+    s64 dist_spread;
+    u32 tx_ltf_repetition_count;
+    u32 rx_ltf_repetition_count;
+    u32 max_time_between_measurements;
+    u32 min_time_between_measurements;
+    u8 num_tx_spatial_streams;
+    u8 num_rx_spatial_streams;
+    u32 nominal_time;
+    u8 availability_window;
+    enum nl80211_chan_width chan_width;
+    enum nl80211_preamble preamble;
 
-	u32 num_ftmr_attempts_valid:1,
-	    num_ftmr_successes_valid:1,
-	    rssi_avg_valid:1,
-	    rssi_spread_valid:1,
-	    tx_rate_valid:1,
-	    rx_rate_valid:1,
-	    rtt_avg_valid:1,
-	    rtt_variance_valid:1,
-	    rtt_spread_valid:1,
-	    dist_avg_valid:1,
-	    dist_variance_valid:1,
-	    dist_spread_valid:1,
-	    tx_ltf_repetition_count_valid:1,
-	    rx_ltf_repetition_count_valid:1,
-	    max_time_between_measurements_valid:1,
-	    min_time_between_measurements_valid:1,
-	    num_tx_spatial_streams_valid:1,
-	    num_rx_spatial_streams_valid:1,
-	    nominal_time_valid:1,
-	    availability_window_valid:1,
-	    chan_width_valid:1,
-	    preamble_valid:1,
-	    is_delayed_lmr:1;
+    u32 num_ftmr_attempts_valid : 1, num_ftmr_successes_valid : 1, rssi_avg_valid : 1, rssi_spread_valid : 1,
+        tx_rate_valid : 1, rx_rate_valid : 1, rtt_avg_valid : 1, rtt_variance_valid : 1, rtt_spread_valid : 1,
+        dist_avg_valid : 1, dist_variance_valid : 1, dist_spread_valid : 1, tx_ltf_repetition_count_valid : 1,
+        rx_ltf_repetition_count_valid : 1, max_time_between_measurements_valid : 1,
+        min_time_between_measurements_valid : 1, num_tx_spatial_streams_valid : 1, num_rx_spatial_streams_valid : 1,
+        nominal_time_valid : 1, availability_window_valid : 1, chan_width_valid : 1, preamble_valid : 1,
+        is_delayed_lmr : 1;
 };
 
 /**
@@ -4632,19 +4554,18 @@ struct cfg80211_pmsr_ftm_result {
  * @ftm: FTM result
  */
 struct cfg80211_pmsr_result {
-	u64 host_time, ap_tsf;
-	enum nl80211_peer_measurement_status status;
+    u64 host_time, ap_tsf;
+    enum nl80211_peer_measurement_status status;
 
-	u8 addr[ETH_ALEN];
+    u8 addr[ETH_ALEN];
 
-	u8 final:1,
-	   ap_tsf_valid:1;
+    u8 final : 1, ap_tsf_valid : 1;
 
-	enum nl80211_peer_measurement_type type;
+    enum nl80211_peer_measurement_type type;
 
-	union {
-		struct cfg80211_pmsr_ftm_result ftm;
-	};
+    union {
+        struct cfg80211_pmsr_ftm_result ftm;
+    };
 };
 
 /**
@@ -4721,31 +4642,25 @@ struct cfg80211_pmsr_result {
  * See also nl80211 for the respective attribute documentation.
  */
 struct cfg80211_pmsr_ftm_request_peer {
-	enum nl80211_preamble preamble;
-	u16 burst_period;
-	u8 requested:1,
-	   asap:1,
-	   request_lci:1,
-	   request_civicloc:1,
-	   trigger_based:1,
-	   non_trigger_based:1,
-	   lmr_feedback:1,
-	   rsta:1;
-	u8 num_bursts_exp;
-	u8 burst_duration;
-	u8 ftms_per_burst;
-	u8 ftmr_retries;
-	u8 bss_color;
+    enum nl80211_preamble preamble;
+    u16 burst_period;
+    u8 requested : 1, asap : 1, request_lci : 1, request_civicloc : 1, trigger_based : 1, non_trigger_based : 1,
+        lmr_feedback : 1, rsta : 1;
+    u8 num_bursts_exp;
+    u8 burst_duration;
+    u8 ftms_per_burst;
+    u8 ftmr_retries;
+    u8 bss_color;
 
-	u32 request_type;
-	u32 min_time_between_measurements;
-	u32 max_time_between_measurements;
-	u8 availability_window;
-	u32 nominal_time;
-	u32 num_measurements;
-	u64 ingress_distance;
-	u64 egress_distance;
-	u8 pd_suppress_range_results:1;
+    u32 request_type;
+    u32 min_time_between_measurements;
+    u32 max_time_between_measurements;
+    u8 availability_window;
+    u32 nominal_time;
+    u32 num_measurements;
+    u64 ingress_distance;
+    u64 egress_distance;
+    u8 pd_suppress_range_results : 1;
 };
 
 /**
@@ -4756,10 +4671,10 @@ struct cfg80211_pmsr_ftm_request_peer {
  * @ftm: FTM data, see &struct cfg80211_pmsr_ftm_request_peer
  */
 struct cfg80211_pmsr_request_peer {
-	u8 addr[ETH_ALEN];
-	struct cfg80211_chan_def chandef;
-	u8 report_ap_tsf:1;
-	struct cfg80211_pmsr_ftm_request_peer ftm;
+    u8 addr[ETH_ALEN];
+    struct cfg80211_chan_def chandef;
+    u8 report_ap_tsf : 1;
+    struct cfg80211_pmsr_ftm_request_peer ftm;
 };
 
 /**
@@ -4779,19 +4694,19 @@ struct cfg80211_pmsr_request_peer {
  * @peers: per-peer measurement request data
  */
 struct cfg80211_pmsr_request {
-	u64 cookie;
-	void *drv_data;
-	u32 n_peers;
-	u32 nl_portid;
+    u64 cookie;
+    void *drv_data;
+    u32 n_peers;
+    u32 nl_portid;
 
-	u32 timeout;
+    u32 timeout;
 
-	u8 mac_addr[ETH_ALEN] __aligned(2);
-	u8 mac_addr_mask[ETH_ALEN] __aligned(2);
+    u8 mac_addr[ETH_ALEN] __aligned(2);
+    u8 mac_addr_mask[ETH_ALEN] __aligned(2);
 
-	struct list_head list;
+    struct list_head list;
 
-	struct cfg80211_pmsr_request_peer peers[] __counted_by(n_peers);
+    struct cfg80211_pmsr_request_peer peers[] __counted_by(n_peers);
 };
 
 /**
@@ -4822,12 +4737,12 @@ struct cfg80211_pmsr_request {
  *	with OWE update event (driver to user space).
  */
 struct cfg80211_update_owe_info {
-	u8 peer[ETH_ALEN] __aligned(2);
-	u16 status;
-	const u8 *ie;
-	size_t ie_len;
-	int assoc_link_id;
-	u8 peer_mld_addr[ETH_ALEN] __aligned(2);
+    u8 peer[ETH_ALEN] __aligned(2);
+    u16 status;
+    const u8 *ie;
+    size_t ie_len;
+    int assoc_link_id;
+    u8 peer_mld_addr[ETH_ALEN] __aligned(2);
 };
 
 /**
@@ -4841,8 +4756,8 @@ struct cfg80211_update_owe_info {
  *	for these subtypes
  */
 struct mgmt_frame_regs {
-	u32 global_stypes, interface_stypes;
-	u32 global_mcast_stypes, interface_mcast_stypes;
+    u32 global_stypes, interface_stypes;
+    u32 global_mcast_stypes, interface_mcast_stypes;
 };
 
 /**
@@ -5278,382 +5193,215 @@ struct mgmt_frame_regs {
  * @stop_pd: Stop the PD interface.
  */
 struct cfg80211_ops {
-	int	(*suspend)(struct wiphy *wiphy, struct cfg80211_wowlan *wow);
-	int	(*resume)(struct wiphy *wiphy);
-	void	(*set_wakeup)(struct wiphy *wiphy, bool enabled);
+    int (*suspend)(struct wiphy *wiphy, struct cfg80211_wowlan *wow);
+    int (*resume)(struct wiphy *wiphy);
+    void (*set_wakeup)(struct wiphy *wiphy, bool enabled);
 
-	struct wireless_dev * (*add_virtual_intf)(struct wiphy *wiphy,
-						  const char *name,
-						  unsigned char name_assign_type,
-						  enum nl80211_iftype type,
-						  struct vif_params *params);
-	int	(*del_virtual_intf)(struct wiphy *wiphy,
-				    struct wireless_dev *wdev);
-	int	(*change_virtual_intf)(struct wiphy *wiphy,
-				       struct net_device *dev,
-				       enum nl80211_iftype type,
-				       struct vif_params *params);
+    struct wireless_dev *(*add_virtual_intf)(struct wiphy *wiphy, const char *name, unsigned char name_assign_type,
+                                             enum nl80211_iftype type, struct vif_params *params);
+    int (*del_virtual_intf)(struct wiphy *wiphy, struct wireless_dev *wdev);
+    int (*change_virtual_intf)(struct wiphy *wiphy, struct net_device *dev, enum nl80211_iftype type,
+                               struct vif_params *params);
 
-	int	(*add_intf_link)(struct wiphy *wiphy,
-				 struct wireless_dev *wdev,
-				 unsigned int link_id);
-	void	(*del_intf_link)(struct wiphy *wiphy,
-				 struct wireless_dev *wdev,
-				 unsigned int link_id);
+    int (*add_intf_link)(struct wiphy *wiphy, struct wireless_dev *wdev, unsigned int link_id);
+    void (*del_intf_link)(struct wiphy *wiphy, struct wireless_dev *wdev, unsigned int link_id);
 
-	int	(*add_key)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			   int link_id, u8 key_index, bool pairwise,
-			   const u8 *mac_addr, struct key_params *params);
-	int	(*get_key)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			   int link_id, u8 key_index, bool pairwise,
-			   const u8 *mac_addr, void *cookie,
-			   void (*callback)(void *cookie, struct key_params*));
-	int	(*del_key)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			   int link_id, u8 key_index, bool pairwise,
-			   const u8 *mac_addr);
-	int	(*set_default_key)(struct wiphy *wiphy,
-				   struct net_device *netdev, int link_id,
-				   u8 key_index, bool unicast, bool multicast);
-	int	(*set_default_mgmt_key)(struct wiphy *wiphy,
-					struct wireless_dev *wdev, int link_id,
-					u8 key_index);
-	int	(*set_default_beacon_key)(struct wiphy *wiphy,
-					  struct wireless_dev *wdev,
-					  int link_id,
-					  u8 key_index);
+    int (*add_key)(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id, u8 key_index, bool pairwise,
+                   const u8 *mac_addr, struct key_params *params);
+    int (*get_key)(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id, u8 key_index, bool pairwise,
+                   const u8 *mac_addr, void *cookie, void (*callback)(void *cookie, struct key_params *));
+    int (*del_key)(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id, u8 key_index, bool pairwise,
+                   const u8 *mac_addr);
+    int (*set_default_key)(struct wiphy *wiphy, struct net_device *netdev, int link_id, u8 key_index, bool unicast,
+                           bool multicast);
+    int (*set_default_mgmt_key)(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id, u8 key_index);
+    int (*set_default_beacon_key)(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id, u8 key_index);
 
-	int	(*start_ap)(struct wiphy *wiphy, struct net_device *dev,
-			    struct cfg80211_ap_settings *settings);
-	int	(*change_beacon)(struct wiphy *wiphy, struct net_device *dev,
-				 struct cfg80211_ap_update *info);
-	int	(*stop_ap)(struct wiphy *wiphy, struct net_device *dev,
-			   unsigned int link_id);
+    int (*start_ap)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_ap_settings *settings);
+    int (*change_beacon)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_ap_update *info);
+    int (*stop_ap)(struct wiphy *wiphy, struct net_device *dev, unsigned int link_id);
 
+    int (*add_station)(struct wiphy *wiphy, struct wireless_dev *wdev, const u8 *mac,
+                       struct station_parameters *params);
+    int (*del_station)(struct wiphy *wiphy, struct wireless_dev *wdev, struct station_del_parameters *params);
+    int (*change_station)(struct wiphy *wiphy, struct wireless_dev *wdev, const u8 *mac,
+                          struct station_parameters *params);
+    int (*get_station)(struct wiphy *wiphy, struct wireless_dev *wdev, const u8 *mac, struct station_info *sinfo);
+    int (*dump_station)(struct wiphy *wiphy, struct wireless_dev *wdev, int idx, u8 *mac, struct station_info *sinfo);
 
-	int	(*add_station)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			       const u8 *mac,
-			       struct station_parameters *params);
-	int	(*del_station)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			       struct station_del_parameters *params);
-	int	(*change_station)(struct wiphy *wiphy, struct wireless_dev *wdev,
-				  const u8 *mac,
-				  struct station_parameters *params);
-	int	(*get_station)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			       const u8 *mac, struct station_info *sinfo);
-	int	(*dump_station)(struct wiphy *wiphy, struct wireless_dev *wdev,
-				int idx, u8 *mac, struct station_info *sinfo);
+    int (*add_mpath)(struct wiphy *wiphy, struct net_device *dev, const u8 *dst, const u8 *next_hop);
+    int (*del_mpath)(struct wiphy *wiphy, struct net_device *dev, const u8 *dst);
+    int (*change_mpath)(struct wiphy *wiphy, struct net_device *dev, const u8 *dst, const u8 *next_hop);
+    int (*get_mpath)(struct wiphy *wiphy, struct net_device *dev, u8 *dst, u8 *next_hop, struct mpath_info *pinfo);
+    int (*dump_mpath)(struct wiphy *wiphy, struct net_device *dev, int idx, u8 *dst, u8 *next_hop,
+                      struct mpath_info *pinfo);
+    int (*get_mpp)(struct wiphy *wiphy, struct net_device *dev, u8 *dst, u8 *mpp, struct mpath_info *pinfo);
+    int (*dump_mpp)(struct wiphy *wiphy, struct net_device *dev, int idx, u8 *dst, u8 *mpp, struct mpath_info *pinfo);
+    int (*get_mesh_config)(struct wiphy *wiphy, struct net_device *dev, struct mesh_config *conf);
+    int (*update_mesh_config)(struct wiphy *wiphy, struct net_device *dev, u32 mask, const struct mesh_config *nconf);
+    int (*join_mesh)(struct wiphy *wiphy, struct net_device *dev, const struct mesh_config *conf,
+                     const struct mesh_setup *setup);
+    int (*leave_mesh)(struct wiphy *wiphy, struct net_device *dev);
 
-	int	(*add_mpath)(struct wiphy *wiphy, struct net_device *dev,
-			       const u8 *dst, const u8 *next_hop);
-	int	(*del_mpath)(struct wiphy *wiphy, struct net_device *dev,
-			       const u8 *dst);
-	int	(*change_mpath)(struct wiphy *wiphy, struct net_device *dev,
-				  const u8 *dst, const u8 *next_hop);
-	int	(*get_mpath)(struct wiphy *wiphy, struct net_device *dev,
-			     u8 *dst, u8 *next_hop, struct mpath_info *pinfo);
-	int	(*dump_mpath)(struct wiphy *wiphy, struct net_device *dev,
-			      int idx, u8 *dst, u8 *next_hop,
-			      struct mpath_info *pinfo);
-	int	(*get_mpp)(struct wiphy *wiphy, struct net_device *dev,
-			   u8 *dst, u8 *mpp, struct mpath_info *pinfo);
-	int	(*dump_mpp)(struct wiphy *wiphy, struct net_device *dev,
-			    int idx, u8 *dst, u8 *mpp,
-			    struct mpath_info *pinfo);
-	int	(*get_mesh_config)(struct wiphy *wiphy,
-				struct net_device *dev,
-				struct mesh_config *conf);
-	int	(*update_mesh_config)(struct wiphy *wiphy,
-				      struct net_device *dev, u32 mask,
-				      const struct mesh_config *nconf);
-	int	(*join_mesh)(struct wiphy *wiphy, struct net_device *dev,
-			     const struct mesh_config *conf,
-			     const struct mesh_setup *setup);
-	int	(*leave_mesh)(struct wiphy *wiphy, struct net_device *dev);
+    int (*join_ocb)(struct wiphy *wiphy, struct net_device *dev, struct ocb_setup *setup);
+    int (*leave_ocb)(struct wiphy *wiphy, struct net_device *dev);
 
-	int	(*join_ocb)(struct wiphy *wiphy, struct net_device *dev,
-			    struct ocb_setup *setup);
-	int	(*leave_ocb)(struct wiphy *wiphy, struct net_device *dev);
+    int (*change_bss)(struct wiphy *wiphy, struct net_device *dev, struct bss_parameters *params);
 
-	int	(*change_bss)(struct wiphy *wiphy, struct net_device *dev,
-			      struct bss_parameters *params);
+    void (*inform_bss)(struct wiphy *wiphy, struct cfg80211_bss *bss, const struct cfg80211_bss_ies *ies, void *data);
 
-	void	(*inform_bss)(struct wiphy *wiphy, struct cfg80211_bss *bss,
-			      const struct cfg80211_bss_ies *ies, void *data);
+    int (*set_txq_params)(struct wiphy *wiphy, struct net_device *dev, struct ieee80211_txq_params *params);
 
-	int	(*set_txq_params)(struct wiphy *wiphy, struct net_device *dev,
-				  struct ieee80211_txq_params *params);
+    int (*libertas_set_mesh_channel)(struct wiphy *wiphy, struct net_device *dev, struct ieee80211_channel *chan);
 
-	int	(*libertas_set_mesh_channel)(struct wiphy *wiphy,
-					     struct net_device *dev,
-					     struct ieee80211_channel *chan);
+    int (*set_monitor_channel)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_chan_def *chandef);
 
-	int	(*set_monitor_channel)(struct wiphy *wiphy,
-				       struct net_device *dev,
-				       struct cfg80211_chan_def *chandef);
+    int (*scan)(struct wiphy *wiphy, struct cfg80211_scan_request *request);
+    void (*abort_scan)(struct wiphy *wiphy, struct wireless_dev *wdev);
 
-	int	(*scan)(struct wiphy *wiphy,
-			struct cfg80211_scan_request *request);
-	void	(*abort_scan)(struct wiphy *wiphy, struct wireless_dev *wdev);
+    int (*auth)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_auth_request *req);
+    int (*assoc)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_assoc_request *req);
+    int (*deauth)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_deauth_request *req);
+    int (*disassoc)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_disassoc_request *req);
 
-	int	(*auth)(struct wiphy *wiphy, struct net_device *dev,
-			struct cfg80211_auth_request *req);
-	int	(*assoc)(struct wiphy *wiphy, struct net_device *dev,
-			 struct cfg80211_assoc_request *req);
-	int	(*deauth)(struct wiphy *wiphy, struct net_device *dev,
-			  struct cfg80211_deauth_request *req);
-	int	(*disassoc)(struct wiphy *wiphy, struct net_device *dev,
-			    struct cfg80211_disassoc_request *req);
+    int (*connect)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_connect_params *sme);
+    int (*update_connect_params)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_connect_params *sme,
+                                 u32 changed);
+    int (*disconnect)(struct wiphy *wiphy, struct net_device *dev, u16 reason_code);
 
-	int	(*connect)(struct wiphy *wiphy, struct net_device *dev,
-			   struct cfg80211_connect_params *sme);
-	int	(*update_connect_params)(struct wiphy *wiphy,
-					 struct net_device *dev,
-					 struct cfg80211_connect_params *sme,
-					 u32 changed);
-	int	(*disconnect)(struct wiphy *wiphy, struct net_device *dev,
-			      u16 reason_code);
+    int (*join_ibss)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_ibss_params *params);
+    int (*leave_ibss)(struct wiphy *wiphy, struct net_device *dev);
 
-	int	(*join_ibss)(struct wiphy *wiphy, struct net_device *dev,
-			     struct cfg80211_ibss_params *params);
-	int	(*leave_ibss)(struct wiphy *wiphy, struct net_device *dev);
+    int (*set_mcast_rate)(struct wiphy *wiphy, struct net_device *dev, int rate[NUM_NL80211_BANDS]);
 
-	int	(*set_mcast_rate)(struct wiphy *wiphy, struct net_device *dev,
-				  int rate[NUM_NL80211_BANDS]);
+    int (*set_wiphy_params)(struct wiphy *wiphy, int radio_idx, u32 changed);
 
-	int	(*set_wiphy_params)(struct wiphy *wiphy, int radio_idx,
-				    u32 changed);
+    int (*set_tx_power)(struct wiphy *wiphy, struct wireless_dev *wdev, int radio_idx,
+                        enum nl80211_tx_power_setting type, int mbm);
+    int (*get_tx_power)(struct wiphy *wiphy, struct wireless_dev *wdev, int radio_idx, unsigned int link_id, int *dbm);
 
-	int	(*set_tx_power)(struct wiphy *wiphy, struct wireless_dev *wdev,
-				int radio_idx,
-				enum nl80211_tx_power_setting type, int mbm);
-	int	(*get_tx_power)(struct wiphy *wiphy, struct wireless_dev *wdev,
-				int radio_idx, unsigned int link_id, int *dbm);
-
-	void	(*rfkill_poll)(struct wiphy *wiphy);
+    void (*rfkill_poll)(struct wiphy *wiphy);
 
 #ifdef CONFIG_NL80211_TESTMODE
-	int	(*testmode_cmd)(struct wiphy *wiphy, struct wireless_dev *wdev,
-				void *data, int len);
-	int	(*testmode_dump)(struct wiphy *wiphy, struct sk_buff *skb,
-				 struct netlink_callback *cb,
-				 void *data, int len);
+    int (*testmode_cmd)(struct wiphy *wiphy, struct wireless_dev *wdev, void *data, int len);
+    int (*testmode_dump)(struct wiphy *wiphy, struct sk_buff *skb, struct netlink_callback *cb, void *data, int len);
 #endif
 
-	int	(*set_bitrate_mask)(struct wiphy *wiphy,
-				    struct net_device *dev,
-				    unsigned int link_id,
-				    const u8 *peer,
-				    const struct cfg80211_bitrate_mask *mask);
+    int (*set_bitrate_mask)(struct wiphy *wiphy, struct net_device *dev, unsigned int link_id, const u8 *peer,
+                            const struct cfg80211_bitrate_mask *mask);
 
-	int	(*dump_survey)(struct wiphy *wiphy, struct net_device *netdev,
-			int idx, struct survey_info *info);
+    int (*dump_survey)(struct wiphy *wiphy, struct net_device *netdev, int idx, struct survey_info *info);
 
-	int	(*set_pmksa)(struct wiphy *wiphy, struct net_device *netdev,
-			     struct cfg80211_pmksa *pmksa);
-	int	(*del_pmksa)(struct wiphy *wiphy, struct net_device *netdev,
-			     struct cfg80211_pmksa *pmksa);
-	int	(*flush_pmksa)(struct wiphy *wiphy, struct net_device *netdev);
+    int (*set_pmksa)(struct wiphy *wiphy, struct net_device *netdev, struct cfg80211_pmksa *pmksa);
+    int (*del_pmksa)(struct wiphy *wiphy, struct net_device *netdev, struct cfg80211_pmksa *pmksa);
+    int (*flush_pmksa)(struct wiphy *wiphy, struct net_device *netdev);
 
-	int	(*remain_on_channel)(struct wiphy *wiphy,
-				     struct wireless_dev *wdev,
-				     struct ieee80211_channel *chan,
-				     unsigned int duration,
-				     u64 cookie, const u8 *rx_addr);
-	int	(*cancel_remain_on_channel)(struct wiphy *wiphy,
-					    struct wireless_dev *wdev,
-					    u64 cookie);
+    int (*remain_on_channel)(struct wiphy *wiphy, struct wireless_dev *wdev, struct ieee80211_channel *chan,
+                             unsigned int duration, u64 cookie, const u8 *rx_addr);
+    int (*cancel_remain_on_channel)(struct wiphy *wiphy, struct wireless_dev *wdev, u64 cookie);
 
-	int	(*mgmt_tx)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			   struct cfg80211_mgmt_tx_params *params,
-			   u64 cookie);
-	int	(*mgmt_tx_cancel_wait)(struct wiphy *wiphy,
-				       struct wireless_dev *wdev,
-				       u64 cookie);
+    int (*mgmt_tx)(struct wiphy *wiphy, struct wireless_dev *wdev, struct cfg80211_mgmt_tx_params *params, u64 cookie);
+    int (*mgmt_tx_cancel_wait)(struct wiphy *wiphy, struct wireless_dev *wdev, u64 cookie);
 
-	int	(*set_power_mgmt)(struct wiphy *wiphy, struct net_device *dev,
-				  bool enabled, int timeout);
+    int (*set_power_mgmt)(struct wiphy *wiphy, struct net_device *dev, bool enabled, int timeout);
 
-	int	(*set_cqm_rssi_config)(struct wiphy *wiphy,
-				       struct net_device *dev,
-				       s32 rssi_thold, u32 rssi_hyst);
+    int (*set_cqm_rssi_config)(struct wiphy *wiphy, struct net_device *dev, s32 rssi_thold, u32 rssi_hyst);
 
-	int	(*set_cqm_rssi_range_config)(struct wiphy *wiphy,
-					     struct net_device *dev,
-					     s32 rssi_low, s32 rssi_high);
+    int (*set_cqm_rssi_range_config)(struct wiphy *wiphy, struct net_device *dev, s32 rssi_low, s32 rssi_high);
 
-	int	(*set_cqm_txe_config)(struct wiphy *wiphy,
-				      struct net_device *dev,
-				      u32 rate, u32 pkts, u32 intvl);
+    int (*set_cqm_txe_config)(struct wiphy *wiphy, struct net_device *dev, u32 rate, u32 pkts, u32 intvl);
 
-	void	(*update_mgmt_frame_registrations)(struct wiphy *wiphy,
-						   struct wireless_dev *wdev,
-						   struct mgmt_frame_regs *upd);
+    void (*update_mgmt_frame_registrations)(struct wiphy *wiphy, struct wireless_dev *wdev,
+                                            struct mgmt_frame_regs *upd);
 
-	int	(*set_antenna)(struct wiphy *wiphy, int radio_idx,
-			       u32 tx_ant, u32 rx_ant);
-	int	(*get_antenna)(struct wiphy *wiphy, int radio_idx,
-			       u32 *tx_ant, u32 *rx_ant);
+    int (*set_antenna)(struct wiphy *wiphy, int radio_idx, u32 tx_ant, u32 rx_ant);
+    int (*get_antenna)(struct wiphy *wiphy, int radio_idx, u32 *tx_ant, u32 *rx_ant);
 
-	int	(*sched_scan_start)(struct wiphy *wiphy,
-				struct net_device *dev,
-				struct cfg80211_sched_scan_request *request);
-	int	(*sched_scan_stop)(struct wiphy *wiphy, struct net_device *dev,
-				   u64 reqid);
+    int (*sched_scan_start)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_sched_scan_request *request);
+    int (*sched_scan_stop)(struct wiphy *wiphy, struct net_device *dev, u64 reqid);
 
-	int	(*set_rekey_data)(struct wiphy *wiphy, struct net_device *dev,
-				  struct cfg80211_gtk_rekey_data *data);
+    int (*set_rekey_data)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_gtk_rekey_data *data);
 
-	int	(*tdls_mgmt)(struct wiphy *wiphy, struct net_device *dev,
-			     const u8 *peer, int link_id,
-			     u8 action_code, u8 dialog_token, u16 status_code,
-			     u32 peer_capability, bool initiator,
-			     const u8 *buf, size_t len);
-	int	(*tdls_oper)(struct wiphy *wiphy, struct net_device *dev,
-			     const u8 *peer, enum nl80211_tdls_operation oper);
+    int (*tdls_mgmt)(struct wiphy *wiphy, struct net_device *dev, const u8 *peer, int link_id, u8 action_code,
+                     u8 dialog_token, u16 status_code, u32 peer_capability, bool initiator, const u8 *buf, size_t len);
+    int (*tdls_oper)(struct wiphy *wiphy, struct net_device *dev, const u8 *peer, enum nl80211_tdls_operation oper);
 
-	int	(*probe_peer)(struct wiphy *wiphy, struct net_device *dev,
-			      const u8 *peer, u64 cookie);
+    int (*probe_peer)(struct wiphy *wiphy, struct net_device *dev, const u8 *peer, u64 cookie);
 
-	int	(*set_noack_map)(struct wiphy *wiphy,
-				  struct net_device *dev,
-				  u16 noack_map);
+    int (*set_noack_map)(struct wiphy *wiphy, struct net_device *dev, u16 noack_map);
 
-	int	(*get_channel)(struct wiphy *wiphy,
-			       struct wireless_dev *wdev,
-			       unsigned int link_id,
-			       struct cfg80211_chan_def *chandef);
+    int (*get_channel)(struct wiphy *wiphy, struct wireless_dev *wdev, unsigned int link_id,
+                       struct cfg80211_chan_def *chandef);
 
-	int	(*start_p2p_device)(struct wiphy *wiphy,
-				    struct wireless_dev *wdev);
-	void	(*stop_p2p_device)(struct wiphy *wiphy,
-				   struct wireless_dev *wdev);
+    int (*start_p2p_device)(struct wiphy *wiphy, struct wireless_dev *wdev);
+    void (*stop_p2p_device)(struct wiphy *wiphy, struct wireless_dev *wdev);
 
-	int	(*set_mac_acl)(struct wiphy *wiphy, struct net_device *dev,
-			       const struct cfg80211_acl_data *params);
+    int (*set_mac_acl)(struct wiphy *wiphy, struct net_device *dev, const struct cfg80211_acl_data *params);
 
-	int	(*start_radar_detection)(struct wiphy *wiphy,
-					 struct net_device *dev,
-					 struct cfg80211_chan_def *chandef,
-					 u32 cac_time_ms, int link_id);
-	void	(*end_cac)(struct wiphy *wiphy,
-			   struct net_device *dev, unsigned int link_id);
-	int	(*update_ft_ies)(struct wiphy *wiphy, struct net_device *dev,
-				 struct cfg80211_update_ft_ies_params *ftie);
-	int	(*crit_proto_start)(struct wiphy *wiphy,
-				    struct wireless_dev *wdev,
-				    enum nl80211_crit_proto_id protocol,
-				    u16 duration);
-	void	(*crit_proto_stop)(struct wiphy *wiphy,
-				   struct wireless_dev *wdev);
-	int	(*set_coalesce)(struct wiphy *wiphy,
-				struct cfg80211_coalesce *coalesce);
+    int (*start_radar_detection)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_chan_def *chandef,
+                                 u32 cac_time_ms, int link_id);
+    void (*end_cac)(struct wiphy *wiphy, struct net_device *dev, unsigned int link_id);
+    int (*update_ft_ies)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_update_ft_ies_params *ftie);
+    int (*crit_proto_start)(struct wiphy *wiphy, struct wireless_dev *wdev, enum nl80211_crit_proto_id protocol,
+                            u16 duration);
+    void (*crit_proto_stop)(struct wiphy *wiphy, struct wireless_dev *wdev);
+    int (*set_coalesce)(struct wiphy *wiphy, struct cfg80211_coalesce *coalesce);
 
-	int	(*channel_switch)(struct wiphy *wiphy,
-				  struct net_device *dev,
-				  struct cfg80211_csa_settings *params);
+    int (*channel_switch)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_csa_settings *params);
 
-	int     (*set_qos_map)(struct wiphy *wiphy,
-			       struct net_device *dev,
-			       struct cfg80211_qos_map *qos_map);
+    int (*set_qos_map)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_qos_map *qos_map);
 
-	int	(*set_ap_chanwidth)(struct wiphy *wiphy, struct net_device *dev,
-				    unsigned int link_id,
-				    struct cfg80211_chan_def *chandef);
+    int (*set_ap_chanwidth)(struct wiphy *wiphy, struct net_device *dev, unsigned int link_id,
+                            struct cfg80211_chan_def *chandef);
 
-	int	(*add_tx_ts)(struct wiphy *wiphy, struct net_device *dev,
-			     u8 tsid, const u8 *peer, u8 user_prio,
-			     u16 admitted_time);
-	int	(*del_tx_ts)(struct wiphy *wiphy, struct net_device *dev,
-			     u8 tsid, const u8 *peer);
+    int (*add_tx_ts)(struct wiphy *wiphy, struct net_device *dev, u8 tsid, const u8 *peer, u8 user_prio,
+                     u16 admitted_time);
+    int (*del_tx_ts)(struct wiphy *wiphy, struct net_device *dev, u8 tsid, const u8 *peer);
 
-	int	(*tdls_channel_switch)(struct wiphy *wiphy,
-				       struct net_device *dev,
-				       const u8 *addr, u8 oper_class,
-				       struct cfg80211_chan_def *chandef);
-	void	(*tdls_cancel_channel_switch)(struct wiphy *wiphy,
-					      struct net_device *dev,
-					      const u8 *addr);
-	int	(*start_nan)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			     struct cfg80211_nan_conf *conf);
-	void	(*stop_nan)(struct wiphy *wiphy, struct wireless_dev *wdev);
-	int	(*add_nan_func)(struct wiphy *wiphy, struct wireless_dev *wdev,
-				struct cfg80211_nan_func *nan_func);
-	void	(*del_nan_func)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			       u64 cookie);
-	int	(*nan_change_conf)(struct wiphy *wiphy,
-				   struct wireless_dev *wdev,
-				   struct cfg80211_nan_conf *conf,
-				   u32 changes);
-	int	(*nan_set_local_sched)(struct wiphy *wiphy,
-				       struct wireless_dev *wdev,
-				       struct cfg80211_nan_local_sched *sched);
-	int	(*nan_set_peer_sched)(struct wiphy *wiphy,
-				      struct wireless_dev *wdev,
-				      struct cfg80211_nan_peer_sched *sched);
-	int	(*set_multicast_to_unicast)(struct wiphy *wiphy,
-					    struct net_device *dev,
-					    const bool enabled);
+    int (*tdls_channel_switch)(struct wiphy *wiphy, struct net_device *dev, const u8 *addr, u8 oper_class,
+                               struct cfg80211_chan_def *chandef);
+    void (*tdls_cancel_channel_switch)(struct wiphy *wiphy, struct net_device *dev, const u8 *addr);
+    int (*start_nan)(struct wiphy *wiphy, struct wireless_dev *wdev, struct cfg80211_nan_conf *conf);
+    void (*stop_nan)(struct wiphy *wiphy, struct wireless_dev *wdev);
+    int (*add_nan_func)(struct wiphy *wiphy, struct wireless_dev *wdev, struct cfg80211_nan_func *nan_func);
+    void (*del_nan_func)(struct wiphy *wiphy, struct wireless_dev *wdev, u64 cookie);
+    int (*nan_change_conf)(struct wiphy *wiphy, struct wireless_dev *wdev, struct cfg80211_nan_conf *conf, u32 changes);
+    int (*nan_set_local_sched)(struct wiphy *wiphy, struct wireless_dev *wdev, struct cfg80211_nan_local_sched *sched);
+    int (*nan_set_peer_sched)(struct wiphy *wiphy, struct wireless_dev *wdev, struct cfg80211_nan_peer_sched *sched);
+    int (*set_multicast_to_unicast)(struct wiphy *wiphy, struct net_device *dev, const bool enabled);
 
-	int	(*get_txq_stats)(struct wiphy *wiphy,
-				 struct wireless_dev *wdev,
-				 struct cfg80211_txq_stats *txqstats);
+    int (*get_txq_stats)(struct wiphy *wiphy, struct wireless_dev *wdev, struct cfg80211_txq_stats *txqstats);
 
-	int	(*set_pmk)(struct wiphy *wiphy, struct net_device *dev,
-			   const struct cfg80211_pmk_conf *conf);
-	int	(*del_pmk)(struct wiphy *wiphy, struct net_device *dev,
-			   const u8 *aa);
-	int     (*external_auth)(struct wiphy *wiphy, struct net_device *dev,
-				 struct cfg80211_external_auth_params *params);
+    int (*set_pmk)(struct wiphy *wiphy, struct net_device *dev, const struct cfg80211_pmk_conf *conf);
+    int (*del_pmk)(struct wiphy *wiphy, struct net_device *dev, const u8 *aa);
+    int (*external_auth)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_external_auth_params *params);
 
-	int	(*tx_control_port)(struct wiphy *wiphy,
-				   struct net_device *dev,
-				   const u8 *buf, size_t len,
-				   const u8 *dest, const __be16 proto,
-				   const bool noencrypt, int link_id,
-				   u64 cookie);
+    int (*tx_control_port)(struct wiphy *wiphy, struct net_device *dev, const u8 *buf, size_t len, const u8 *dest,
+                           const __be16 proto, const bool noencrypt, int link_id, u64 cookie);
 
-	int	(*get_ftm_responder_stats)(struct wiphy *wiphy,
-				struct net_device *dev,
-				struct cfg80211_ftm_responder_stats *ftm_stats);
+    int (*get_ftm_responder_stats)(struct wiphy *wiphy, struct net_device *dev,
+                                   struct cfg80211_ftm_responder_stats *ftm_stats);
 
-	int	(*start_pmsr)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			      struct cfg80211_pmsr_request *request);
-	void	(*abort_pmsr)(struct wiphy *wiphy, struct wireless_dev *wdev,
-			      struct cfg80211_pmsr_request *request);
-	int	(*update_owe_info)(struct wiphy *wiphy, struct net_device *dev,
-				   struct cfg80211_update_owe_info *owe_info);
-	int	(*probe_mesh_link)(struct wiphy *wiphy, struct net_device *dev,
-				   const u8 *buf, size_t len);
-	int     (*set_tid_config)(struct wiphy *wiphy, struct net_device *dev,
-				  struct cfg80211_tid_config *tid_conf);
-	int	(*reset_tid_config)(struct wiphy *wiphy, struct net_device *dev,
-				    const u8 *peer, u8 tids);
-	int	(*set_sar_specs)(struct wiphy *wiphy,
-				 struct cfg80211_sar_specs *sar);
-	int	(*color_change)(struct wiphy *wiphy,
-				struct net_device *dev,
-				struct cfg80211_color_change_settings *params);
-	int     (*set_fils_aad)(struct wiphy *wiphy, struct net_device *dev,
-				struct cfg80211_fils_aad *fils_aad);
-	int	(*set_radar_background)(struct wiphy *wiphy,
-					struct cfg80211_chan_def *chandef);
-	int	(*add_link_station)(struct wiphy *wiphy, struct net_device *dev,
-				    struct link_station_parameters *params);
-	int	(*mod_link_station)(struct wiphy *wiphy, struct net_device *dev,
-				    struct link_station_parameters *params);
-	int	(*del_link_station)(struct wiphy *wiphy, struct net_device *dev,
-				    struct link_station_del_parameters *params);
-	int	(*set_hw_timestamp)(struct wiphy *wiphy, struct net_device *dev,
-				    struct cfg80211_set_hw_timestamp *hwts);
-	int	(*set_ttlm)(struct wiphy *wiphy, struct net_device *dev,
-			    struct cfg80211_ttlm_params *params);
-	u32	(*get_radio_mask)(struct wiphy *wiphy, struct net_device *dev);
-	int     (*assoc_ml_reconf)(struct wiphy *wiphy, struct net_device *dev,
-				   struct cfg80211_ml_reconf_req *req);
-	int	(*set_epcs)(struct wiphy *wiphy, struct net_device *dev,
-			    bool val);
-	int	(*start_pd)(struct wiphy *wiphy, struct wireless_dev *wdev);
-	void	(*stop_pd)(struct wiphy *wiphy, struct wireless_dev *wdev);
+    int (*start_pmsr)(struct wiphy *wiphy, struct wireless_dev *wdev, struct cfg80211_pmsr_request *request);
+    void (*abort_pmsr)(struct wiphy *wiphy, struct wireless_dev *wdev, struct cfg80211_pmsr_request *request);
+    int (*update_owe_info)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_update_owe_info *owe_info);
+    int (*probe_mesh_link)(struct wiphy *wiphy, struct net_device *dev, const u8 *buf, size_t len);
+    int (*set_tid_config)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_tid_config *tid_conf);
+    int (*reset_tid_config)(struct wiphy *wiphy, struct net_device *dev, const u8 *peer, u8 tids);
+    int (*set_sar_specs)(struct wiphy *wiphy, struct cfg80211_sar_specs *sar);
+    int (*color_change)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_color_change_settings *params);
+    int (*set_fils_aad)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_fils_aad *fils_aad);
+    int (*set_radar_background)(struct wiphy *wiphy, struct cfg80211_chan_def *chandef);
+    int (*add_link_station)(struct wiphy *wiphy, struct net_device *dev, struct link_station_parameters *params);
+    int (*mod_link_station)(struct wiphy *wiphy, struct net_device *dev, struct link_station_parameters *params);
+    int (*del_link_station)(struct wiphy *wiphy, struct net_device *dev, struct link_station_del_parameters *params);
+    int (*set_hw_timestamp)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_set_hw_timestamp *hwts);
+    int (*set_ttlm)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_ttlm_params *params);
+    u32 (*get_radio_mask)(struct wiphy *wiphy, struct net_device *dev);
+    int (*assoc_ml_reconf)(struct wiphy *wiphy, struct net_device *dev, struct cfg80211_ml_reconf_req *req);
+    int (*set_epcs)(struct wiphy *wiphy, struct net_device *dev, bool val);
+    int (*start_pd)(struct wiphy *wiphy, struct wireless_dev *wdev);
+    void (*stop_pd)(struct wiphy *wiphy, struct wireless_dev *wdev);
 };
 
 /*
@@ -5715,31 +5463,31 @@ struct cfg80211_ops {
  *	of an NSTR mobile AP MLD.
  */
 enum wiphy_flags {
-	WIPHY_FLAG_SUPPORTS_EXT_KEK_KCK		= BIT(0),
-	WIPHY_FLAG_SUPPORTS_MLO			= BIT(1),
-	WIPHY_FLAG_SPLIT_SCAN_6GHZ		= BIT(2),
-	WIPHY_FLAG_NETNS_OK			= BIT(3),
-	WIPHY_FLAG_PS_ON_BY_DEFAULT		= BIT(4),
-	WIPHY_FLAG_4ADDR_AP			= BIT(5),
-	WIPHY_FLAG_4ADDR_STATION		= BIT(6),
-	WIPHY_FLAG_CONTROL_PORT_PROTOCOL	= BIT(7),
-	WIPHY_FLAG_IBSS_RSN			= BIT(8),
-	/* reuse bit 9 */
-	WIPHY_FLAG_MESH_AUTH			= BIT(10),
-	WIPHY_FLAG_SUPPORTS_EXT_KCK_32          = BIT(11),
-	WIPHY_FLAG_SUPPORTS_NSTR_NONPRIMARY	= BIT(12),
-	WIPHY_FLAG_SUPPORTS_FW_ROAM		= BIT(13),
-	WIPHY_FLAG_AP_UAPSD			= BIT(14),
-	WIPHY_FLAG_SUPPORTS_TDLS		= BIT(15),
-	WIPHY_FLAG_TDLS_EXTERNAL_SETUP		= BIT(16),
-	WIPHY_FLAG_HAVE_AP_SME			= BIT(17),
-	WIPHY_FLAG_REPORTS_OBSS			= BIT(18),
-	WIPHY_FLAG_AP_PROBE_RESP_OFFLOAD	= BIT(19),
-	WIPHY_FLAG_OFFCHAN_TX			= BIT(20),
-	WIPHY_FLAG_HAS_REMAIN_ON_CHANNEL	= BIT(21),
-	WIPHY_FLAG_HAS_CHANNEL_SWITCH		= BIT(23),
-	WIPHY_FLAG_NOTIFY_REGDOM_BY_DRIVER	= BIT(24),
-	WIPHY_FLAG_CHANNEL_CHANGE_ON_BEACON     = BIT(25),
+    WIPHY_FLAG_SUPPORTS_EXT_KEK_KCK = BIT(0),
+    WIPHY_FLAG_SUPPORTS_MLO = BIT(1),
+    WIPHY_FLAG_SPLIT_SCAN_6GHZ = BIT(2),
+    WIPHY_FLAG_NETNS_OK = BIT(3),
+    WIPHY_FLAG_PS_ON_BY_DEFAULT = BIT(4),
+    WIPHY_FLAG_4ADDR_AP = BIT(5),
+    WIPHY_FLAG_4ADDR_STATION = BIT(6),
+    WIPHY_FLAG_CONTROL_PORT_PROTOCOL = BIT(7),
+    WIPHY_FLAG_IBSS_RSN = BIT(8),
+    /* reuse bit 9 */
+    WIPHY_FLAG_MESH_AUTH = BIT(10),
+    WIPHY_FLAG_SUPPORTS_EXT_KCK_32 = BIT(11),
+    WIPHY_FLAG_SUPPORTS_NSTR_NONPRIMARY = BIT(12),
+    WIPHY_FLAG_SUPPORTS_FW_ROAM = BIT(13),
+    WIPHY_FLAG_AP_UAPSD = BIT(14),
+    WIPHY_FLAG_SUPPORTS_TDLS = BIT(15),
+    WIPHY_FLAG_TDLS_EXTERNAL_SETUP = BIT(16),
+    WIPHY_FLAG_HAVE_AP_SME = BIT(17),
+    WIPHY_FLAG_REPORTS_OBSS = BIT(18),
+    WIPHY_FLAG_AP_PROBE_RESP_OFFLOAD = BIT(19),
+    WIPHY_FLAG_OFFCHAN_TX = BIT(20),
+    WIPHY_FLAG_HAS_REMAIN_ON_CHANNEL = BIT(21),
+    WIPHY_FLAG_HAS_CHANNEL_SWITCH = BIT(23),
+    WIPHY_FLAG_NOTIFY_REGDOM_BY_DRIVER = BIT(24),
+    WIPHY_FLAG_CHANNEL_CHANGE_ON_BEACON = BIT(25),
 };
 
 /**
@@ -5748,8 +5496,8 @@ enum wiphy_flags {
  * @types: interface types (bits)
  */
 struct ieee80211_iface_limit {
-	u16 max;
-	u16 types;
+    u16 max;
+    u16 types;
 };
 
 /**
@@ -5814,50 +5562,50 @@ struct ieee80211_iface_limit {
  *
  */
 struct ieee80211_iface_combination {
-	/**
+    /**
 	 * @limits:
 	 * limits for the given interface types
 	 */
-	const struct ieee80211_iface_limit *limits;
+    const struct ieee80211_iface_limit *limits;
 
-	/**
+    /**
 	 * @num_different_channels:
 	 * can use up to this many different channels
 	 */
-	u32 num_different_channels;
+    u32 num_different_channels;
 
-	/**
+    /**
 	 * @max_interfaces:
 	 * maximum number of interfaces in total allowed in this group
 	 */
-	u16 max_interfaces;
+    u16 max_interfaces;
 
-	/**
+    /**
 	 * @n_limits:
 	 * number of limitations
 	 */
-	u8 n_limits;
+    u8 n_limits;
 
-	/**
+    /**
 	 * @beacon_int_infra_match:
 	 * In this combination, the beacon intervals between infrastructure
 	 * and AP types must match. This is required only in special cases.
 	 */
-	bool beacon_int_infra_match;
+    bool beacon_int_infra_match;
 
-	/**
+    /**
 	 * @radar_detect_widths:
 	 * bitmap of channel widths supported for radar detection
 	 */
-	u8 radar_detect_widths;
+    u8 radar_detect_widths;
 
-	/**
+    /**
 	 * @radar_detect_regions:
 	 * bitmap of regions supported for radar detection
 	 */
-	u8 radar_detect_regions;
+    u8 radar_detect_regions;
 
-	/**
+    /**
 	 * @beacon_int_min_gcd:
 	 * This interface combination supports different beacon intervals.
 	 *
@@ -5868,11 +5616,11 @@ struct ieee80211_iface_combination {
 	 *   GCD of all beacon intervals from beaconing interfaces of this
 	 *   combination must be greater or equal to this value.
 	 */
-	u32 beacon_int_min_gcd;
+    u32 beacon_int_min_gcd;
 };
 
 struct ieee80211_txrx_stypes {
-	u16 tx, rx;
+    u16 tx, rx;
 };
 
 /**
@@ -5893,23 +5641,23 @@ struct ieee80211_txrx_stypes {
  * @WIPHY_WOWLAN_NET_DETECT: supports wakeup on network detection
  */
 enum wiphy_wowlan_support_flags {
-	WIPHY_WOWLAN_ANY		= BIT(0),
-	WIPHY_WOWLAN_MAGIC_PKT		= BIT(1),
-	WIPHY_WOWLAN_DISCONNECT		= BIT(2),
-	WIPHY_WOWLAN_SUPPORTS_GTK_REKEY	= BIT(3),
-	WIPHY_WOWLAN_GTK_REKEY_FAILURE	= BIT(4),
-	WIPHY_WOWLAN_EAP_IDENTITY_REQ	= BIT(5),
-	WIPHY_WOWLAN_4WAY_HANDSHAKE	= BIT(6),
-	WIPHY_WOWLAN_RFKILL_RELEASE	= BIT(7),
-	WIPHY_WOWLAN_NET_DETECT		= BIT(8),
+    WIPHY_WOWLAN_ANY = BIT(0),
+    WIPHY_WOWLAN_MAGIC_PKT = BIT(1),
+    WIPHY_WOWLAN_DISCONNECT = BIT(2),
+    WIPHY_WOWLAN_SUPPORTS_GTK_REKEY = BIT(3),
+    WIPHY_WOWLAN_GTK_REKEY_FAILURE = BIT(4),
+    WIPHY_WOWLAN_EAP_IDENTITY_REQ = BIT(5),
+    WIPHY_WOWLAN_4WAY_HANDSHAKE = BIT(6),
+    WIPHY_WOWLAN_RFKILL_RELEASE = BIT(7),
+    WIPHY_WOWLAN_NET_DETECT = BIT(8),
 };
 
 struct wiphy_wowlan_tcp_support {
-	const struct nl80211_wowlan_tcp_data_token_feature *tok;
-	u32 data_payload_max;
-	u32 data_interval_max;
-	u32 wake_payload_max;
-	bool seq;
+    const struct nl80211_wowlan_tcp_data_token_feature *tok;
+    u32 data_payload_max;
+    u32 data_interval_max;
+    u32 wake_payload_max;
+    bool seq;
 };
 
 /**
@@ -5928,13 +5676,13 @@ struct wiphy_wowlan_tcp_support {
  * @tcp: TCP wakeup support information
  */
 struct wiphy_wowlan_support {
-	u32 flags;
-	int n_patterns;
-	int pattern_max_len;
-	int pattern_min_len;
-	int max_pkt_offset;
-	int max_nd_match_sets;
-	const struct wiphy_wowlan_tcp_support *tcp;
+    u32 flags;
+    int n_patterns;
+    int pattern_max_len;
+    int pattern_min_len;
+    int max_pkt_offset;
+    int max_nd_match_sets;
+    const struct wiphy_wowlan_tcp_support *tcp;
 };
 
 /**
@@ -5948,12 +5696,12 @@ struct wiphy_wowlan_support {
  * @max_pkt_offset: maximum Rx packet offset
  */
 struct wiphy_coalesce_support {
-	int n_rules;
-	int max_delay;
-	int n_patterns;
-	int pattern_max_len;
-	int pattern_min_len;
-	int max_pkt_offset;
+    int n_rules;
+    int max_delay;
+    int n_patterns;
+    int pattern_max_len;
+    int pattern_min_len;
+    int max_pkt_offset;
 };
 
 /**
@@ -5964,9 +5712,9 @@ struct wiphy_coalesce_support {
  *	(must be combined with %_WDEV or %_NETDEV)
  */
 enum wiphy_vendor_command_flags {
-	WIPHY_VENDOR_CMD_NEED_WDEV = BIT(0),
-	WIPHY_VENDOR_CMD_NEED_NETDEV = BIT(1),
-	WIPHY_VENDOR_CMD_NEED_RUNNING = BIT(2),
+    WIPHY_VENDOR_CMD_NEED_WDEV = BIT(0),
+    WIPHY_VENDOR_CMD_NEED_NETDEV = BIT(1),
+    WIPHY_VENDOR_CMD_NEED_RUNNING = BIT(2),
 };
 
 /**
@@ -5978,9 +5726,9 @@ enum wiphy_vendor_command_flags {
  *
  */
 enum wiphy_opmode_flag {
-	STA_OPMODE_MAX_BW_CHANGED	= BIT(0),
-	STA_OPMODE_SMPS_MODE_CHANGED	= BIT(1),
-	STA_OPMODE_N_SS_CHANGED		= BIT(2),
+    STA_OPMODE_MAX_BW_CHANGED = BIT(0),
+    STA_OPMODE_SMPS_MODE_CHANGED = BIT(1),
+    STA_OPMODE_N_SS_CHANGED = BIT(2),
 };
 
 /**
@@ -5992,10 +5740,10 @@ enum wiphy_opmode_flag {
  */
 
 struct sta_opmode_info {
-	u32 changed;
-	enum nl80211_smps_mode smps_mode;
-	enum nl80211_chan_width bw;
-	u8 rx_nss;
+    u32 changed;
+    enum nl80211_smps_mode smps_mode;
+    enum nl80211_chan_width bw;
+    u8 rx_nss;
 };
 
 #define VENDOR_CMD_RAW_DATA ((const struct nla_policy *)(long)(-ENODATA))
@@ -6019,15 +5767,13 @@ struct sta_opmode_info {
  * are used with dump requests.
  */
 struct wiphy_vendor_command {
-	struct nl80211_vendor_cmd_info info;
-	u32 flags;
-	int (*doit)(struct wiphy *wiphy, struct wireless_dev *wdev,
-		    const void *data, int data_len);
-	int (*dumpit)(struct wiphy *wiphy, struct wireless_dev *wdev,
-		      struct sk_buff *skb, const void *data, int data_len,
-		      unsigned long *storage);
-	const struct nla_policy *policy;
-	unsigned int maxattr;
+    struct nl80211_vendor_cmd_info info;
+    u32 flags;
+    int (*doit)(struct wiphy *wiphy, struct wireless_dev *wdev, const void *data, int data_len);
+    int (*dumpit)(struct wiphy *wiphy, struct wireless_dev *wdev, struct sk_buff *skb, const void *data, int data_len,
+                  unsigned long *storage);
+    const struct nla_policy *policy;
+    unsigned int maxattr;
 };
 
 /**
@@ -6045,13 +5791,13 @@ struct wiphy_vendor_command {
  * @ext_mld_capa_and_ops: Extended MLD capabilities and operations (for MLO)
  */
 struct wiphy_iftype_ext_capab {
-	enum nl80211_iftype iftype;
-	const u8 *extended_capabilities;
-	const u8 *extended_capabilities_mask;
-	u8 extended_capabilities_len;
-	u16 eml_capabilities;
-	u16 mld_capa_and_ops;
-	u16 ext_mld_capa_and_ops;
+    enum nl80211_iftype iftype;
+    const u8 *extended_capabilities;
+    const u8 *extended_capabilities_mask;
+    u8 extended_capabilities_len;
+    u16 eml_capabilities;
+    u16 mld_capa_and_ops;
+    u16 ext_mld_capa_and_ops;
 };
 
 /**
@@ -6061,8 +5807,7 @@ struct wiphy_iftype_ext_capab {
  *
  * Return: The extended capability for the given interface @type, may be %NULL
  */
-const struct wiphy_iftype_ext_capab *
-cfg80211_get_iftype_ext_capa(struct wiphy *wiphy, enum nl80211_iftype type);
+const struct wiphy_iftype_ext_capab *cfg80211_get_iftype_ext_capa(struct wiphy *wiphy, enum nl80211_iftype type);
 
 /**
  * struct cfg80211_pmsr_capabilities - cfg80211 peer measurement capabilities
@@ -6144,53 +5889,41 @@ cfg80211_get_iftype_ext_capa(struct wiphy *wiphy, enum nl80211_iftype type);
  *	for PD ranging requests. Ignored if @ftm.type.pd_support is not set.
  */
 struct cfg80211_pmsr_capabilities {
-	unsigned int max_peers;
-	u8 report_ap_tsf:1,
-	   randomize_mac_addr:1;
+    unsigned int max_peers;
+    u8 report_ap_tsf : 1, randomize_mac_addr : 1;
 
-	struct {
-		u32 preambles;
-		u32 bandwidths;
-		s8 max_bursts_exponent;
-		u8 max_ftms_per_burst;
-		u8 supported:1,
-		   asap:1,
-		   non_asap:1,
-		   request_lci:1,
-		   request_civicloc:1,
-		   trigger_based:1,
-		   non_trigger_based:1,
-		   support_6ghz:1;
-		u8 max_tx_ltf_rep;
-		u8 max_rx_ltf_rep;
-		u8 max_tx_sts;
-		u8 max_rx_sts;
-		u8 max_total_ltf_tx;
-		u8 max_total_ltf_rx;
-		struct {
-			u8 support_ntb:1,
-			   support_tb:1,
-			   support_edca:1;
-			u32 max_peers;
-		} ista;
-		struct {
-			u8 support_ntb:1,
-			   support_tb:1,
-			   support_edca:1;
-			u32 max_peers;
-		} rsta;
-		u8 max_no_of_tx_antennas;
-		u8 max_no_of_rx_antennas;
-		u32 min_allowed_ranging_interval_edca;
-		u32 min_allowed_ranging_interval_ntb;
-		struct {
-			u8 infra_support:1,
-			   pd_support:1;
-		} type;
-		u8 concurrent_ista_rsta_support:1;
-		u32 pd_preambles;
-		u32 pd_bandwidths;
-	} ftm;
+    struct {
+        u32 preambles;
+        u32 bandwidths;
+        s8 max_bursts_exponent;
+        u8 max_ftms_per_burst;
+        u8 supported : 1, asap : 1, non_asap : 1, request_lci : 1, request_civicloc : 1, trigger_based : 1,
+            non_trigger_based : 1, support_6ghz : 1;
+        u8 max_tx_ltf_rep;
+        u8 max_rx_ltf_rep;
+        u8 max_tx_sts;
+        u8 max_rx_sts;
+        u8 max_total_ltf_tx;
+        u8 max_total_ltf_rx;
+        struct {
+            u8 support_ntb : 1, support_tb : 1, support_edca : 1;
+            u32 max_peers;
+        } ista;
+        struct {
+            u8 support_ntb : 1, support_tb : 1, support_edca : 1;
+            u32 max_peers;
+        } rsta;
+        u8 max_no_of_tx_antennas;
+        u8 max_no_of_rx_antennas;
+        u32 min_allowed_ranging_interval_edca;
+        u32 min_allowed_ranging_interval_ntb;
+        struct {
+            u8 infra_support : 1, pd_support : 1;
+        } type;
+        u8 concurrent_ista_rsta_support : 1;
+        u32 pd_preambles;
+        u32 pd_bandwidths;
+    } ftm;
 };
 
 /**
@@ -6203,9 +5936,9 @@ struct cfg80211_pmsr_capabilities {
  * @n_akm_suites: number of supported AKM suites
  */
 struct wiphy_iftype_akm_suites {
-	u16 iftypes_mask;
-	const u32 *akm_suites;
-	int n_akm_suites;
+    u16 iftypes_mask;
+    const u32 *akm_suites;
+    int n_akm_suites;
 };
 
 /**
@@ -6220,8 +5953,8 @@ struct wiphy_iftype_akm_suites {
  *	NULL (default) = Debugfs directory not created
  */
 struct wiphy_radio_cfg {
-	u32 rts_threshold;
-	struct dentry *radio_debugfsdir;
+    u32 rts_threshold;
+    struct dentry *radio_debugfsdir;
 };
 
 /**
@@ -6230,10 +5963,9 @@ struct wiphy_radio_cfg {
  * @end_freq:    end range edge frequency (kHz)
  */
 struct wiphy_radio_freq_range {
-	u32 start_freq;
-	u32 end_freq;
+    u32 start_freq;
+    u32 end_freq;
 };
-
 
 /**
  * struct wiphy_radio - physical radio of a wiphy
@@ -6251,13 +5983,13 @@ struct wiphy_radio_freq_range {
  * @antenna_mask: bitmask of antennas connected to this radio.
  */
 struct wiphy_radio {
-	const struct wiphy_radio_freq_range *freq_range;
-	int n_freq_range;
+    const struct wiphy_radio_freq_range *freq_range;
+    int n_freq_range;
 
-	const struct ieee80211_iface_combination *iface_combinations;
-	int n_iface_combinations;
+    const struct ieee80211_iface_combination *iface_combinations;
+    int n_iface_combinations;
 
-	u32 antenna_mask;
+    u32 antenna_mask;
 };
 
 /**
@@ -6268,8 +6000,8 @@ struct wiphy_radio {
  * @WIPHY_NAN_FLAGS_USERSPACE_DE: Device doesn't support DE offload.
  */
 enum wiphy_nan_flags {
-	WIPHY_NAN_FLAGS_CONFIGURABLE_SYNC = BIT(0),
-	WIPHY_NAN_FLAGS_USERSPACE_DE   = BIT(1),
+    WIPHY_NAN_FLAGS_CONFIGURABLE_SYNC = BIT(0),
+    WIPHY_NAN_FLAGS_USERSPACE_DE = BIT(1),
 };
 
 /**
@@ -6295,19 +6027,19 @@ enum wiphy_nan_flags {
  * @phy.he: HE capabilities (optional)
  */
 struct wiphy_nan_capa {
-	u32 flags;
-	u8 op_mode;
-	u8 n_antennas;
-	u16 max_channel_switch_time;
-	u8 dev_capabilities;
-	struct {
-		struct ieee80211_sta_ht_cap ht;
-		struct ieee80211_sta_vht_cap vht;
-		struct ieee80211_sta_he_cap he;
-	} phy;
+    u32 flags;
+    u8 op_mode;
+    u8 n_antennas;
+    u16 max_channel_switch_time;
+    u8 dev_capabilities;
+    struct {
+        struct ieee80211_sta_ht_cap ht;
+        struct ieee80211_sta_vht_cap vht;
+        struct ieee80211_sta_he_cap he;
+    } phy;
 };
 
-#define CFG80211_HW_TIMESTAMP_ALL_PEERS	0xffff
+#define CFG80211_HW_TIMESTAMP_ALL_PEERS 0xffff
 
 /**
  * struct wiphy - wireless hardware description
@@ -6540,172 +6272,170 @@ struct wiphy_nan_capa {
  * @n_radio: number of radios
  */
 struct wiphy {
-	struct mutex mtx;
+    struct mutex mtx;
 
-	/* assign these fields before you register the wiphy */
+    /* assign these fields before you register the wiphy */
 
-	u8 perm_addr[ETH_ALEN];
-	u8 addr_mask[ETH_ALEN];
+    u8 perm_addr[ETH_ALEN];
+    u8 addr_mask[ETH_ALEN];
 
-	struct mac_address *addresses;
+    struct mac_address *addresses;
 
-	const struct ieee80211_txrx_stypes *mgmt_stypes;
+    const struct ieee80211_txrx_stypes *mgmt_stypes;
 
-	const struct ieee80211_iface_combination *iface_combinations;
-	int n_iface_combinations;
-	u16 software_iftypes;
+    const struct ieee80211_iface_combination *iface_combinations;
+    int n_iface_combinations;
+    u16 software_iftypes;
 
-	u16 n_addresses;
+    u16 n_addresses;
 
-	/* Supported interface modes, OR together BIT(NL80211_IFTYPE_...) */
-	u16 interface_modes;
+    /* Supported interface modes, OR together BIT(NL80211_IFTYPE_...) */
+    u16 interface_modes;
 
-	u16 max_acl_mac_addrs;
+    u16 max_acl_mac_addrs;
 
-	u32 flags, regulatory_flags, features;
-	u8 ext_features[DIV_ROUND_UP(NUM_NL80211_EXT_FEATURES, 8)];
+    u32 flags, regulatory_flags, features;
+    u8 ext_features[DIV_ROUND_UP(NUM_NL80211_EXT_FEATURES, 8)];
 
-	u32 ap_sme_capa;
+    u32 ap_sme_capa;
 
-	enum cfg80211_signal_type signal_type;
+    enum cfg80211_signal_type signal_type;
 
-	int bss_priv_size;
-	u8 max_scan_ssids;
-	u8 max_sched_scan_reqs;
-	u8 max_sched_scan_ssids;
-	u8 max_match_sets;
-	u16 max_scan_ie_len;
-	u16 max_sched_scan_ie_len;
-	u32 max_sched_scan_plans;
-	u32 max_sched_scan_plan_interval;
-	u32 max_sched_scan_plan_iterations;
+    int bss_priv_size;
+    u8 max_scan_ssids;
+    u8 max_sched_scan_reqs;
+    u8 max_sched_scan_ssids;
+    u8 max_match_sets;
+    u16 max_scan_ie_len;
+    u16 max_sched_scan_ie_len;
+    u32 max_sched_scan_plans;
+    u32 max_sched_scan_plan_interval;
+    u32 max_sched_scan_plan_iterations;
 
-	int n_cipher_suites;
-	const u32 *cipher_suites;
+    int n_cipher_suites;
+    const u32 *cipher_suites;
 
-	int n_akm_suites;
-	const u32 *akm_suites;
+    int n_akm_suites;
+    const u32 *akm_suites;
 
-	const struct wiphy_iftype_akm_suites *iftype_akm_suites;
-	unsigned int num_iftype_akm_suites;
+    const struct wiphy_iftype_akm_suites *iftype_akm_suites;
+    unsigned int num_iftype_akm_suites;
 
-	u8 retry_short;
-	u8 retry_long;
-	u32 frag_threshold;
-	u32 rts_threshold;
-	u8 coverage_class;
+    u8 retry_short;
+    u8 retry_long;
+    u32 frag_threshold;
+    u32 rts_threshold;
+    u8 coverage_class;
 
-	char fw_version[ETHTOOL_FWVERS_LEN];
-	u32 hw_version;
+    char fw_version[ETHTOOL_FWVERS_LEN];
+    u32 hw_version;
 
 #ifdef CONFIG_PM
-	const struct wiphy_wowlan_support *wowlan;
-	struct cfg80211_wowlan *wowlan_config;
+    const struct wiphy_wowlan_support *wowlan;
+    struct cfg80211_wowlan *wowlan_config;
 #endif
 
-	u16 max_remain_on_channel_duration;
+    u16 max_remain_on_channel_duration;
 
-	u8 max_num_pmkids;
+    u8 max_num_pmkids;
 
-	u32 available_antennas_tx;
-	u32 available_antennas_rx;
+    u32 available_antennas_tx;
+    u32 available_antennas_rx;
 
-	u32 probe_resp_offload;
+    u32 probe_resp_offload;
 
-	const u8 *extended_capabilities, *extended_capabilities_mask;
-	u8 extended_capabilities_len;
+    const u8 *extended_capabilities, *extended_capabilities_mask;
+    u8 extended_capabilities_len;
 
-	const struct wiphy_iftype_ext_capab *iftype_ext_capab;
-	unsigned int num_iftype_ext_capab;
+    const struct wiphy_iftype_ext_capab *iftype_ext_capab;
+    unsigned int num_iftype_ext_capab;
 
-	const void *privid;
+    const void *privid;
 
-	struct ieee80211_supported_band *bands[NUM_NL80211_BANDS];
+    struct ieee80211_supported_band *bands[NUM_NL80211_BANDS];
 
-	void (*reg_notifier)(struct wiphy *wiphy,
-			     struct regulatory_request *request);
+    void (*reg_notifier)(struct wiphy *wiphy, struct regulatory_request *request);
 
-	struct wiphy_radio_cfg *radio_cfg;
+    struct wiphy_radio_cfg *radio_cfg;
 
-	/* fields below are read-only, assigned by cfg80211 */
+    /* fields below are read-only, assigned by cfg80211 */
 
-	const struct ieee80211_regdomain __rcu *regd;
+    const struct ieee80211_regdomain __rcu *regd;
 
-	struct device dev;
+    struct device dev;
 
-	bool registered;
+    bool registered;
 
-	struct dentry *debugfsdir;
+    struct dentry *debugfsdir;
 
-	const struct ieee80211_ht_cap *ht_capa_mod_mask;
-	const struct ieee80211_vht_cap *vht_capa_mod_mask;
+    const struct ieee80211_ht_cap *ht_capa_mod_mask;
+    const struct ieee80211_vht_cap *vht_capa_mod_mask;
 
-	struct list_head wdev_list;
+    struct list_head wdev_list;
 
-	possible_net_t _net;
+    possible_net_t _net;
 
 #ifdef CONFIG_CFG80211_WEXT
-	const struct iw_handler_def *wext;
+    const struct iw_handler_def *wext;
 #endif
 
-	const struct wiphy_coalesce_support *coalesce;
+    const struct wiphy_coalesce_support *coalesce;
 
-	const struct wiphy_vendor_command *vendor_commands;
-	const struct nl80211_vendor_cmd_info *vendor_events;
-	int n_vendor_commands, n_vendor_events;
+    const struct wiphy_vendor_command *vendor_commands;
+    const struct nl80211_vendor_cmd_info *vendor_events;
+    int n_vendor_commands, n_vendor_events;
 
-	u16 max_ap_assoc_sta;
+    u16 max_ap_assoc_sta;
 
-	u8 max_num_csa_counters;
+    u8 max_num_csa_counters;
 
-	u32 bss_param_support;
-	u32 bss_select_support;
+    u32 bss_param_support;
+    u32 bss_select_support;
 
-	u8 nan_supported_bands;
-	struct wiphy_nan_capa nan_capa;
+    u8 nan_supported_bands;
+    struct wiphy_nan_capa nan_capa;
 
-	u32 txq_limit;
-	u32 txq_memory_limit;
-	u32 txq_quantum;
+    u32 txq_limit;
+    u32 txq_memory_limit;
+    u32 txq_quantum;
 
-	unsigned long tx_queue_len;
+    unsigned long tx_queue_len;
 
-	u8 support_mbssid:1,
-	   support_only_he_mbssid:1;
+    u8 support_mbssid : 1, support_only_he_mbssid : 1;
 
-	const struct cfg80211_pmsr_capabilities *pmsr_capa;
+    const struct cfg80211_pmsr_capabilities *pmsr_capa;
 
-	struct {
-		u64 peer, vif;
-		u8 max_retry;
-	} tid_config_support;
+    struct {
+        u64 peer, vif;
+        u8 max_retry;
+    } tid_config_support;
 
-	u8 max_data_retry_count;
+    u8 max_data_retry_count;
 
-	const struct cfg80211_sar_capa *sar_capa;
+    const struct cfg80211_sar_capa *sar_capa;
 
-	struct rfkill *rfkill;
+    struct rfkill *rfkill;
 
-	u8 mbssid_max_interfaces;
-	u8 ema_max_profile_periodicity;
-	u16 max_num_akm_suites;
+    u8 mbssid_max_interfaces;
+    u8 ema_max_profile_periodicity;
+    u16 max_num_akm_suites;
 
-	u16 hw_timestamp_max_peers;
+    u16 hw_timestamp_max_peers;
 
-	int n_radio;
-	const struct wiphy_radio *radio;
+    int n_radio;
+    const struct wiphy_radio *radio;
 
-	char priv[] __aligned(NETDEV_ALIGN);
+    char priv[] __aligned(NETDEV_ALIGN);
 };
 
 static inline struct net *wiphy_net(struct wiphy *wiphy)
 {
-	return read_pnet(&wiphy->_net);
+    return read_pnet(&wiphy->_net);
 }
 
 static inline void wiphy_net_set(struct wiphy *wiphy, struct net *net)
 {
-	write_pnet(&wiphy->_net, net);
+    write_pnet(&wiphy->_net, net);
 }
 
 /**
@@ -6716,8 +6446,8 @@ static inline void wiphy_net_set(struct wiphy *wiphy, struct net *net)
  */
 static inline void *wiphy_priv(struct wiphy *wiphy)
 {
-	BUG_ON(!wiphy);
-	return &wiphy->priv;
+    BUG_ON(!wiphy);
+    return &wiphy->priv;
 }
 
 /**
@@ -6728,8 +6458,8 @@ static inline void *wiphy_priv(struct wiphy *wiphy)
  */
 static inline struct wiphy *priv_to_wiphy(void *priv)
 {
-	BUG_ON(!priv);
-	return container_of(priv, struct wiphy, priv);
+    BUG_ON(!priv);
+    return container_of(priv, struct wiphy, priv);
 }
 
 /**
@@ -6740,7 +6470,7 @@ static inline struct wiphy *priv_to_wiphy(void *priv)
  */
 static inline void set_wiphy_dev(struct wiphy *wiphy, struct device *dev)
 {
-	wiphy->dev.parent = dev;
+    wiphy->dev.parent = dev;
 }
 
 /**
@@ -6751,7 +6481,7 @@ static inline void set_wiphy_dev(struct wiphy *wiphy, struct device *dev)
  */
 static inline struct device *wiphy_dev(struct wiphy *wiphy)
 {
-	return wiphy->dev.parent;
+    return wiphy->dev.parent;
 }
 
 /**
@@ -6762,7 +6492,7 @@ static inline struct device *wiphy_dev(struct wiphy *wiphy)
  */
 static inline const char *wiphy_name(const struct wiphy *wiphy)
 {
-	return dev_name(&wiphy->dev);
+    return dev_name(&wiphy->dev);
 }
 
 /**
@@ -6779,8 +6509,7 @@ static inline const char *wiphy_name(const struct wiphy *wiphy)
  * Return: A pointer to the new wiphy. This pointer must be
  * assigned to each netdev's ieee80211_ptr for proper operation.
  */
-struct wiphy *wiphy_new_nm(const struct cfg80211_ops *ops, int sizeof_priv,
-			   const char *requested_name);
+struct wiphy *wiphy_new_nm(const struct cfg80211_ops *ops, int sizeof_priv, const char *requested_name);
 
 /**
  * wiphy_new - create a new wiphy for use with cfg80211
@@ -6794,10 +6523,9 @@ struct wiphy *wiphy_new_nm(const struct cfg80211_ops *ops, int sizeof_priv,
  * Return: A pointer to the new wiphy. This pointer must be
  * assigned to each netdev's ieee80211_ptr for proper operation.
  */
-static inline struct wiphy *wiphy_new(const struct cfg80211_ops *ops,
-				      int sizeof_priv)
+static inline struct wiphy *wiphy_new(const struct cfg80211_ops *ops, int sizeof_priv)
 {
-	return wiphy_new_nm(ops, sizeof_priv, NULL);
+    return wiphy_new_nm(ops, sizeof_priv, NULL);
 }
 
 /**
@@ -6810,7 +6538,7 @@ static inline struct wiphy *wiphy_new(const struct cfg80211_ops *ops,
 int wiphy_register(struct wiphy *wiphy);
 
 /* this is a define for better error reporting (file/line) */
-#define lockdep_assert_wiphy(wiphy) lockdep_assert_held(&(wiphy)->mtx)
+#define lockdep_assert_wiphy(wiphy)     lockdep_assert_held(&(wiphy)->mtx)
 
 /**
  * rcu_dereference_wiphy - rcu_dereference with debug checking
@@ -6820,8 +6548,7 @@ int wiphy_register(struct wiphy *wiphy);
  * Do an rcu_dereference(p), but check caller either holds rcu_read_lock()
  * or RTNL. Note: Please prefer wiphy_dereference() or rcu_dereference().
  */
-#define rcu_dereference_wiphy(wiphy, p)				\
-        rcu_dereference_check(p, lockdep_is_held(&wiphy->mtx))
+#define rcu_dereference_wiphy(wiphy, p) rcu_dereference_check(p, lockdep_is_held(&wiphy->mtx))
 
 /**
  * wiphy_dereference - fetch RCU pointer when updates are prevented by wiphy mtx
@@ -6831,8 +6558,7 @@ int wiphy_register(struct wiphy *wiphy);
  * Return: the value of the specified RCU-protected pointer, but omit the
  * READ_ONCE(), because caller holds the wiphy mutex used for updates.
  */
-#define wiphy_dereference(wiphy, p)				\
-        rcu_dereference_protected(p, lockdep_is_held(&wiphy->mtx))
+#define wiphy_dereference(wiphy, p)     rcu_dereference_protected(p, lockdep_is_held(&wiphy->mtx))
 
 /**
  * get_wiphy_regdom - get custom regdomain for the given wiphy
@@ -6884,41 +6610,36 @@ struct cfg80211_cqm_config;
  * Note that this makes sure that no workers that have been queued
  * with wiphy_queue_work() are running.
  */
-static inline void wiphy_lock(struct wiphy *wiphy)
-	__acquires(&wiphy->mtx)
+static inline void wiphy_lock(struct wiphy *wiphy) __acquires(&wiphy->mtx)
 {
-	mutex_lock(&wiphy->mtx);
-	__acquire(&wiphy->mtx);
+    mutex_lock(&wiphy->mtx);
+    __acquire(&wiphy->mtx);
 }
 
 /**
  * wiphy_unlock - unlock the wiphy again
  * @wiphy: the wiphy to unlock
  */
-static inline void wiphy_unlock(struct wiphy *wiphy)
-	__releases(&wiphy->mtx)
+static inline void wiphy_unlock(struct wiphy *wiphy) __releases(&wiphy->mtx)
 {
-	__release(&wiphy->mtx);
-	mutex_unlock(&wiphy->mtx);
+    __release(&wiphy->mtx);
+    mutex_unlock(&wiphy->mtx);
 }
 
-DEFINE_GUARD(wiphy, struct wiphy *,
-	     mutex_lock(&_T->mtx),
-	     mutex_unlock(&_T->mtx))
+DEFINE_GUARD(wiphy, struct wiphy *, mutex_lock(&_T->mtx), mutex_unlock(&_T->mtx))
 
 struct wiphy_work;
 typedef void (*wiphy_work_func_t)(struct wiphy *, struct wiphy_work *);
 
 struct wiphy_work {
-	struct list_head entry;
-	wiphy_work_func_t func;
+    struct list_head entry;
+    wiphy_work_func_t func;
 };
 
-static inline void wiphy_work_init(struct wiphy_work *work,
-				   wiphy_work_func_t func)
+static inline void wiphy_work_init(struct wiphy_work *work, wiphy_work_func_t func)
 {
-	INIT_LIST_HEAD(&work->entry);
-	work->func = func;
+    INIT_LIST_HEAD(&work->entry);
+    work->func = func;
 }
 
 /**
@@ -6956,18 +6677,17 @@ void wiphy_work_cancel(struct wiphy *wiphy, struct wiphy_work *work);
 void wiphy_work_flush(struct wiphy *wiphy, struct wiphy_work *work);
 
 struct wiphy_delayed_work {
-	struct wiphy_work work;
-	struct wiphy *wiphy;
-	struct timer_list timer;
+    struct wiphy_work work;
+    struct wiphy *wiphy;
+    struct timer_list timer;
 };
 
 void wiphy_delayed_work_timer(struct timer_list *t);
 
-static inline void wiphy_delayed_work_init(struct wiphy_delayed_work *dwork,
-					   wiphy_work_func_t func)
+static inline void wiphy_delayed_work_init(struct wiphy_delayed_work *dwork, wiphy_work_func_t func)
 {
-	timer_setup(&dwork->timer, wiphy_delayed_work_timer, 0);
-	wiphy_work_init(&dwork->work, func);
+    timer_setup(&dwork->timer, wiphy_delayed_work_timer, 0);
+    wiphy_work_init(&dwork->work, func);
 }
 
 /**
@@ -6988,9 +6708,7 @@ static inline void wiphy_delayed_work_init(struct wiphy_delayed_work *dwork,
  * wiphy_hrtimer_work_queue() if the timer must be not be late by more
  * than approximately 10 percent.
  */
-void wiphy_delayed_work_queue(struct wiphy *wiphy,
-			      struct wiphy_delayed_work *dwork,
-			      unsigned long delay);
+void wiphy_delayed_work_queue(struct wiphy *wiphy, struct wiphy_delayed_work *dwork, unsigned long delay);
 
 /**
  * wiphy_delayed_work_cancel - cancel previously queued delayed work
@@ -7000,8 +6718,7 @@ void wiphy_delayed_work_queue(struct wiphy *wiphy,
  * Cancel the work *without* waiting for it, this assumes being
  * called under the wiphy mutex acquired by wiphy_lock().
  */
-void wiphy_delayed_work_cancel(struct wiphy *wiphy,
-			       struct wiphy_delayed_work *dwork);
+void wiphy_delayed_work_cancel(struct wiphy *wiphy, struct wiphy_delayed_work *dwork);
 
 /**
  * wiphy_delayed_work_flush - flush previously queued delayed work
@@ -7011,8 +6728,7 @@ void wiphy_delayed_work_cancel(struct wiphy *wiphy,
  * Flush the work (i.e. run it if pending). This must be called
  * under the wiphy mutex acquired by wiphy_lock().
  */
-void wiphy_delayed_work_flush(struct wiphy *wiphy,
-			      struct wiphy_delayed_work *dwork);
+void wiphy_delayed_work_flush(struct wiphy *wiphy, struct wiphy_delayed_work *dwork);
 
 /**
  * wiphy_delayed_work_pending - Find out whether a wiphy delayable
@@ -7055,23 +6771,20 @@ void wiphy_delayed_work_flush(struct wiphy *wiphy,
  *   wk->func()                                    V
  *
  */
-bool wiphy_delayed_work_pending(struct wiphy *wiphy,
-				struct wiphy_delayed_work *dwork);
+bool wiphy_delayed_work_pending(struct wiphy *wiphy, struct wiphy_delayed_work *dwork);
 
 struct wiphy_hrtimer_work {
-	struct wiphy_work work;
-	struct wiphy *wiphy;
-	struct hrtimer timer;
+    struct wiphy_work work;
+    struct wiphy *wiphy;
+    struct hrtimer timer;
 };
 
 enum hrtimer_restart wiphy_hrtimer_work_timer(struct hrtimer *t);
 
-static inline void wiphy_hrtimer_work_init(struct wiphy_hrtimer_work *hrwork,
-					   wiphy_work_func_t func)
+static inline void wiphy_hrtimer_work_init(struct wiphy_hrtimer_work *hrwork, wiphy_work_func_t func)
 {
-	hrtimer_setup(&hrwork->timer, wiphy_hrtimer_work_timer,
-		      CLOCK_BOOTTIME, HRTIMER_MODE_REL);
-	wiphy_work_init(&hrwork->work, func);
+    hrtimer_setup(&hrwork->timer, wiphy_hrtimer_work_timer, CLOCK_BOOTTIME, HRTIMER_MODE_REL);
+    wiphy_work_init(&hrwork->work, func);
 }
 
 /**
@@ -7089,9 +6802,7 @@ static inline void wiphy_hrtimer_work_init(struct wiphy_hrtimer_work *hrwork,
  * with some slack and some more time may pass between queueing the
  * work and its start.
  */
-void wiphy_hrtimer_work_queue(struct wiphy *wiphy,
-			      struct wiphy_hrtimer_work *hrwork,
-			      ktime_t delay);
+void wiphy_hrtimer_work_queue(struct wiphy *wiphy, struct wiphy_hrtimer_work *hrwork, ktime_t delay);
 
 /**
  * wiphy_hrtimer_work_cancel - cancel previously queued hrtimer work
@@ -7101,8 +6812,7 @@ void wiphy_hrtimer_work_queue(struct wiphy *wiphy,
  * Cancel the work *without* waiting for it, this assumes being
  * called under the wiphy mutex acquired by wiphy_lock().
  */
-void wiphy_hrtimer_work_cancel(struct wiphy *wiphy,
-			       struct wiphy_hrtimer_work *hrtimer);
+void wiphy_hrtimer_work_cancel(struct wiphy *wiphy, struct wiphy_hrtimer_work *hrtimer);
 
 /**
  * wiphy_hrtimer_work_flush - flush previously queued hrtimer work
@@ -7112,8 +6822,7 @@ void wiphy_hrtimer_work_cancel(struct wiphy *wiphy,
  * Flush the work (i.e. run it if pending). This must be called
  * under the wiphy mutex acquired by wiphy_lock().
  */
-void wiphy_hrtimer_work_flush(struct wiphy *wiphy,
-			      struct wiphy_hrtimer_work *hrwork);
+void wiphy_hrtimer_work_flush(struct wiphy *wiphy, struct wiphy_hrtimer_work *hrwork);
 
 /**
  * wiphy_hrtimer_work_pending - Find out whether a wiphy hrtimer
@@ -7128,8 +6837,7 @@ void wiphy_hrtimer_work_flush(struct wiphy *wiphy,
  * this is the equivalent function for hrtimer based delayed work
  * items.
  */
-bool wiphy_hrtimer_work_pending(struct wiphy *wiphy,
-				struct wiphy_hrtimer_work *hrwork);
+bool wiphy_hrtimer_work_pending(struct wiphy *wiphy, struct wiphy_hrtimer_work *hrwork);
 
 /**
  * enum ieee80211_ap_reg_power - regulatory power for an Access Point
@@ -7140,10 +6848,10 @@ bool wiphy_hrtimer_work_pending(struct wiphy *wiphy,
  * @IEEE80211_REG_VLP_AP: Very low power Access Point
  */
 enum ieee80211_ap_reg_power {
-	IEEE80211_REG_UNSET_AP,
-	IEEE80211_REG_LPI_AP,
-	IEEE80211_REG_SP_AP,
-	IEEE80211_REG_VLP_AP,
+    IEEE80211_REG_UNSET_AP,
+    IEEE80211_REG_LPI_AP,
+    IEEE80211_REG_SP_AP,
+    IEEE80211_REG_VLP_AP,
 };
 
 /**
@@ -7228,138 +6936,138 @@ enum ieee80211_ap_reg_power {
  * @radio_mask: Bitmask of radios that this interface is allowed to operate on.
  */
 struct wireless_dev {
-	struct wiphy *wiphy;
-	enum nl80211_iftype iftype;
+    struct wiphy *wiphy;
+    enum nl80211_iftype iftype;
 
-	/* the remainder of this struct should be private to cfg80211 */
-	struct list_head list;
-	struct net_device *netdev;
+    /* the remainder of this struct should be private to cfg80211 */
+    struct list_head list;
+    struct net_device *netdev;
 
-	u32 identifier;
+    u32 identifier;
 
-	struct list_head mgmt_registrations;
-	u8 mgmt_registrations_need_update:1;
+    struct list_head mgmt_registrations;
+    u8 mgmt_registrations_need_update : 1;
 
-	bool use_4addr, is_running, registered, registering;
+    bool use_4addr, is_running, registered, registering;
 
-	u8 address[ETH_ALEN] __aligned(sizeof(u16));
+    u8 address[ETH_ALEN] __aligned(sizeof(u16));
 
-	/* currently used for IBSS and SME - might be rearranged later */
-	struct cfg80211_conn *conn;
-	struct cfg80211_cached_keys *connect_keys;
-	enum ieee80211_bss_type conn_bss_type;
-	u32 conn_owner_nlportid;
+    /* currently used for IBSS and SME - might be rearranged later */
+    struct cfg80211_conn *conn;
+    struct cfg80211_cached_keys *connect_keys;
+    enum ieee80211_bss_type conn_bss_type;
+    u32 conn_owner_nlportid;
 
-	struct wiphy_work disconnect_wk;
-	u8 disconnect_bssid[ETH_ALEN];
+    struct wiphy_work disconnect_wk;
+    u8 disconnect_bssid[ETH_ALEN];
 
-	struct list_head event_list;
-	spinlock_t event_lock;
+    struct list_head event_list;
+    spinlock_t event_lock;
 
-	u8 connected:1;
+    u8 connected : 1;
 
-	bool ps;
-	int ps_timeout;
+    bool ps;
+    int ps_timeout;
 
-	u32 unexpected_nlportid;
+    u32 unexpected_nlportid;
 
-	u32 owner_nlportid;
-	bool nl_owner_dead;
+    u32 owner_nlportid;
+    bool nl_owner_dead;
 
 #ifdef CONFIG_CFG80211_WEXT
-	/* wext data */
-	struct {
-		struct cfg80211_ibss_params ibss;
-		struct cfg80211_connect_params connect;
-		struct cfg80211_cached_keys *keys;
-		const u8 *ie;
-		size_t ie_len;
-		u8 bssid[ETH_ALEN];
-		u8 prev_bssid[ETH_ALEN];
-		u8 ssid[IEEE80211_MAX_SSID_LEN];
-		s8 default_key, default_mgmt_key;
-		bool prev_bssid_valid;
-	} wext;
+    /* wext data */
+    struct {
+        struct cfg80211_ibss_params ibss;
+        struct cfg80211_connect_params connect;
+        struct cfg80211_cached_keys *keys;
+        const u8 *ie;
+        size_t ie_len;
+        u8 bssid[ETH_ALEN];
+        u8 prev_bssid[ETH_ALEN];
+        u8 ssid[IEEE80211_MAX_SSID_LEN];
+        s8 default_key, default_mgmt_key;
+        bool prev_bssid_valid;
+    } wext;
 #endif
 
-	struct wiphy_work cqm_rssi_work;
-	struct cfg80211_cqm_config __rcu *cqm_config;
+    struct wiphy_work cqm_rssi_work;
+    struct cfg80211_cqm_config __rcu *cqm_config;
 
-	struct list_head pmsr_list;
-	spinlock_t pmsr_lock;
-	struct wiphy_work pmsr_free_wk;
+    struct list_head pmsr_list;
+    spinlock_t pmsr_lock;
+    struct wiphy_work pmsr_free_wk;
 
-	unsigned long unprot_beacon_reported;
+    unsigned long unprot_beacon_reported;
 
-	union {
-		struct {
-			u8 connected_addr[ETH_ALEN] __aligned(2);
-			u8 ssid[IEEE80211_MAX_SSID_LEN];
-			u8 ssid_len;
-		} client;
-		struct {
-			int beacon_interval;
-			struct cfg80211_chan_def preset_chandef;
-			struct cfg80211_chan_def chandef;
-			u8 id[IEEE80211_MAX_MESH_ID_LEN];
-			u8 id_len, id_up_len;
-		} mesh;
-		struct {
-			struct cfg80211_chan_def preset_chandef;
-			u8 ssid[IEEE80211_MAX_SSID_LEN];
-			u8 ssid_len;
-		} ap;
-		struct {
-			struct cfg80211_internal_bss *current_bss;
-			struct cfg80211_chan_def chandef;
-			int beacon_interval;
-			u8 ssid[IEEE80211_MAX_SSID_LEN];
-			u8 ssid_len;
-		} ibss;
-		struct {
-			struct cfg80211_chan_def chandef;
-		} ocb;
-		struct {
-			u8 cluster_id[ETH_ALEN] __aligned(2);
-			u8 n_channels;
-			struct cfg80211_chan_def *chandefs;
-			bool sched_update_pending;
-		} nan;
-	} u;
+    union {
+        struct {
+            u8 connected_addr[ETH_ALEN] __aligned(2);
+            u8 ssid[IEEE80211_MAX_SSID_LEN];
+            u8 ssid_len;
+        } client;
+        struct {
+            int beacon_interval;
+            struct cfg80211_chan_def preset_chandef;
+            struct cfg80211_chan_def chandef;
+            u8 id[IEEE80211_MAX_MESH_ID_LEN];
+            u8 id_len, id_up_len;
+        } mesh;
+        struct {
+            struct cfg80211_chan_def preset_chandef;
+            u8 ssid[IEEE80211_MAX_SSID_LEN];
+            u8 ssid_len;
+        } ap;
+        struct {
+            struct cfg80211_internal_bss *current_bss;
+            struct cfg80211_chan_def chandef;
+            int beacon_interval;
+            u8 ssid[IEEE80211_MAX_SSID_LEN];
+            u8 ssid_len;
+        } ibss;
+        struct {
+            struct cfg80211_chan_def chandef;
+        } ocb;
+        struct {
+            u8 cluster_id[ETH_ALEN] __aligned(2);
+            u8 n_channels;
+            struct cfg80211_chan_def *chandefs;
+            bool sched_update_pending;
+        } nan;
+    } u;
 
-	struct {
-		u8 addr[ETH_ALEN] __aligned(2);
-		union {
-			struct {
-				unsigned int beacon_interval;
-				struct cfg80211_chan_def chandef;
-			} ap;
-			struct {
-				struct cfg80211_internal_bss *current_bss;
-			} client;
-		};
+    struct {
+        u8 addr[ETH_ALEN] __aligned(2);
+        union {
+            struct {
+                unsigned int beacon_interval;
+                struct cfg80211_chan_def chandef;
+            } ap;
+            struct {
+                struct cfg80211_internal_bss *current_bss;
+            } client;
+        };
 
-		bool cac_started;
-		unsigned long cac_start_time;
-		unsigned int cac_time_ms;
-	} links[IEEE80211_MLD_MAX_NUM_LINKS];
-	u16 valid_links;
+        bool cac_started;
+        unsigned long cac_start_time;
+        unsigned int cac_time_ms;
+    } links[IEEE80211_MLD_MAX_NUM_LINKS];
+    u16 valid_links;
 
-	u32 radio_mask;
+    u32 radio_mask;
 };
 
 static inline const u8 *wdev_address(struct wireless_dev *wdev)
 {
-	if (wdev->netdev)
-		return wdev->netdev->dev_addr;
-	return wdev->address;
+    if (wdev->netdev)
+        return wdev->netdev->dev_addr;
+    return wdev->address;
 }
 
 static inline bool wdev_running(struct wireless_dev *wdev)
 {
-	if (wdev->netdev)
-		return netif_running(wdev->netdev);
-	return wdev->is_running;
+    if (wdev->netdev)
+        return netif_running(wdev->netdev);
+    return wdev->is_running;
 }
 
 /**
@@ -7370,8 +7078,8 @@ static inline bool wdev_running(struct wireless_dev *wdev)
  */
 static inline void *wdev_priv(struct wireless_dev *wdev)
 {
-	BUG_ON(!wdev);
-	return wiphy_priv(wdev->wiphy);
+    BUG_ON(!wdev);
+    return wiphy_priv(wdev->wiphy);
 }
 
 /**
@@ -7381,24 +7089,17 @@ static inline void *wdev_priv(struct wireless_dev *wdev)
  *
  * Return: The chandef depending on the mode, or %NULL.
  */
-struct cfg80211_chan_def *wdev_chandef(struct wireless_dev *wdev,
-				       unsigned int link_id);
+struct cfg80211_chan_def *wdev_chandef(struct wireless_dev *wdev, unsigned int link_id);
 
-static inline void WARN_INVALID_LINK_ID(struct wireless_dev *wdev,
-					unsigned int link_id)
+static inline void WARN_INVALID_LINK_ID(struct wireless_dev *wdev, unsigned int link_id)
 {
-	WARN_ON(link_id && !wdev->valid_links);
-	WARN_ON(wdev->valid_links &&
-		!(wdev->valid_links & BIT(link_id)));
+    WARN_ON(link_id && !wdev->valid_links);
+    WARN_ON(wdev->valid_links && !(wdev->valid_links & BIT(link_id)));
 }
 
-#define for_each_valid_link(link_info, link_id)			\
-	for (link_id = 0;					\
-	     link_id < ((link_info)->valid_links ?		\
-			ARRAY_SIZE((link_info)->links) : 1);	\
-	     link_id++)						\
-		if (!(link_info)->valid_links ||		\
-		    ((link_info)->valid_links & BIT(link_id)))
+#define for_each_valid_link(link_info, link_id)                                                             \
+    for (link_id = 0; link_id < ((link_info)->valid_links ? ARRAY_SIZE((link_info)->links) : 1); link_id++) \
+        if (!(link_info)->valid_links || ((link_info)->valid_links & BIT(link_id)))
 
 /**
  * DOC: Utility functions
@@ -7413,12 +7114,9 @@ static inline void WARN_INVALID_LINK_ID(struct wireless_dev *wdev,
  * @b: 2nd struct ieee80211_channel
  * Return: true if center frequency of @a == @b
  */
-static inline bool
-ieee80211_channel_equal(struct ieee80211_channel *a,
-			struct ieee80211_channel *b)
+static inline bool ieee80211_channel_equal(struct ieee80211_channel *a, struct ieee80211_channel *b)
 {
-	return (a->center_freq == b->center_freq &&
-		a->freq_offset == b->freq_offset);
+    return (a->center_freq == b->center_freq && a->freq_offset == b->freq_offset);
 }
 
 /**
@@ -7426,10 +7124,9 @@ ieee80211_channel_equal(struct ieee80211_channel *a,
  * @chan: struct ieee80211_channel to convert
  * Return: The corresponding frequency (in KHz)
  */
-static inline u32
-ieee80211_channel_to_khz(const struct ieee80211_channel *chan)
+static inline u32 ieee80211_channel_to_khz(const struct ieee80211_channel *chan)
 {
-	return MHZ_TO_KHZ(chan->center_freq) + chan->freq_offset;
+    return MHZ_TO_KHZ(chan->center_freq) + chan->freq_offset;
 }
 
 /**
@@ -7446,10 +7143,9 @@ u32 ieee80211_channel_to_freq_khz(int chan, enum nl80211_band band);
  * @band: band, necessary due to channel number overlap
  * Return: The corresponding frequency (in MHz), or 0 if the conversion failed.
  */
-static inline int
-ieee80211_channel_to_frequency(int chan, enum nl80211_band band)
+static inline int ieee80211_channel_to_frequency(int chan, enum nl80211_band band)
 {
-	return KHZ_TO_MHZ(ieee80211_channel_to_freq_khz(chan, band));
+    return KHZ_TO_MHZ(ieee80211_channel_to_freq_khz(chan, band));
 }
 
 /**
@@ -7464,10 +7160,9 @@ int ieee80211_freq_khz_to_channel(u32 freq);
  * @freq: center frequency in MHz
  * Return: The corresponding channel, or 0 if the conversion failed.
  */
-static inline int
-ieee80211_frequency_to_channel(int freq)
+static inline int ieee80211_frequency_to_channel(int freq)
 {
-	return ieee80211_freq_khz_to_channel(MHZ_TO_KHZ(freq));
+    return ieee80211_freq_khz_to_channel(MHZ_TO_KHZ(freq));
 }
 
 /**
@@ -7477,8 +7172,7 @@ ieee80211_frequency_to_channel(int freq)
  * @freq: the center frequency (in KHz) of the channel
  * Return: The channel struct from @wiphy at @freq.
  */
-struct ieee80211_channel *
-ieee80211_get_channel_khz(struct wiphy *wiphy, u32 freq);
+struct ieee80211_channel *ieee80211_get_channel_khz(struct wiphy *wiphy, u32 freq);
 
 /**
  * ieee80211_get_channel - get channel struct from wiphy for specified frequency
@@ -7487,10 +7181,9 @@ ieee80211_get_channel_khz(struct wiphy *wiphy, u32 freq);
  * @freq: the center frequency (in MHz) of the channel
  * Return: The channel struct from @wiphy at @freq.
  */
-static inline struct ieee80211_channel *
-ieee80211_get_channel(struct wiphy *wiphy, int freq)
+static inline struct ieee80211_channel *ieee80211_get_channel(struct wiphy *wiphy, int freq)
 {
-	return ieee80211_get_channel_khz(wiphy, MHZ_TO_KHZ(freq));
+    return ieee80211_get_channel_khz(wiphy, MHZ_TO_KHZ(freq));
 }
 
 /**
@@ -7504,10 +7197,10 @@ ieee80211_get_channel(struct wiphy *wiphy, int freq)
  */
 static inline bool cfg80211_channel_is_psc(struct ieee80211_channel *chan)
 {
-	if (chan->band != NL80211_BAND_6GHZ)
-		return false;
+    if (chan->band != NL80211_BAND_6GHZ)
+        return false;
 
-	return ieee80211_frequency_to_channel(chan->center_freq) % 16 == 5;
+    return ieee80211_frequency_to_channel(chan->center_freq) % 16 == 5;
 }
 
 /**
@@ -7520,8 +7213,7 @@ static inline bool cfg80211_channel_is_psc(struct ieee80211_channel *chan)
  *
  * Return: whether or not the given frequency range is valid for the given radio
  */
-bool ieee80211_radio_freq_range_valid(const struct wiphy_radio *radio,
-				      u32 freq, u32 width);
+bool ieee80211_radio_freq_range_valid(const struct wiphy_radio *radio, u32 freq, u32 width);
 
 /**
  * cfg80211_radio_chandef_valid - Check if the radio supports the chandef
@@ -7531,8 +7223,7 @@ bool ieee80211_radio_freq_range_valid(const struct wiphy_radio *radio,
  *
  * Return: whether or not the given chandef is valid for the given radio
  */
-bool cfg80211_radio_chandef_valid(const struct wiphy_radio *radio,
-				  const struct cfg80211_chan_def *chandef);
+bool cfg80211_radio_chandef_valid(const struct wiphy_radio *radio, const struct cfg80211_chan_def *chandef);
 
 /**
  * cfg80211_wdev_channel_allowed - Check if the wdev may use the channel
@@ -7542,8 +7233,7 @@ bool cfg80211_radio_chandef_valid(const struct wiphy_radio *radio,
  *
  * Return: whether or not the wdev may use the channel
  */
-bool cfg80211_wdev_channel_allowed(struct wireless_dev *wdev,
-				   struct ieee80211_channel *chan);
+bool cfg80211_wdev_channel_allowed(struct wireless_dev *wdev, struct ieee80211_channel *chan);
 
 /**
  * ieee80211_get_response_rate - get basic rate for a given rate
@@ -7557,9 +7247,8 @@ bool cfg80211_wdev_channel_allowed(struct wireless_dev *wdev,
  * which is, for this function, given as a bitmap of indices of
  * rates in the band's bitrate table.
  */
-const struct ieee80211_rate *
-ieee80211_get_response_rate(struct ieee80211_supported_band *sband,
-			    u32 basic_rates, int bitrate);
+const struct ieee80211_rate *ieee80211_get_response_rate(struct ieee80211_supported_band *sband, u32 basic_rates,
+                                                         int bitrate);
 
 /**
  * ieee80211_mandatory_rates - get mandatory rates for a given band
@@ -7578,19 +7267,19 @@ u32 ieee80211_mandatory_rates(struct ieee80211_supported_band *sband);
  */
 
 struct radiotap_align_size {
-	uint8_t align:4, size:4;
+    uint8_t align : 4, size : 4;
 };
 
 struct ieee80211_radiotap_namespace {
-	const struct radiotap_align_size *align_size;
-	int n_bits;
-	uint32_t oui;
-	uint8_t subns;
+    const struct radiotap_align_size *align_size;
+    int n_bits;
+    uint32_t oui;
+    uint8_t subns;
 };
 
 struct ieee80211_radiotap_vendor_namespaces {
-	const struct ieee80211_radiotap_namespace *ns;
-	int n_ns;
+    const struct ieee80211_radiotap_namespace *ns;
+    int n_ns;
 };
 
 /**
@@ -7623,34 +7312,30 @@ struct ieee80211_radiotap_vendor_namespaces {
  */
 
 struct ieee80211_radiotap_iterator {
-	struct ieee80211_radiotap_header *_rtheader;
-	const struct ieee80211_radiotap_vendor_namespaces *_vns;
-	const struct ieee80211_radiotap_namespace *current_namespace;
+    struct ieee80211_radiotap_header *_rtheader;
+    const struct ieee80211_radiotap_vendor_namespaces *_vns;
+    const struct ieee80211_radiotap_namespace *current_namespace;
 
-	unsigned char *_arg, *_next_ns_data;
-	__le32 *_next_bitmap;
+    unsigned char *_arg, *_next_ns_data;
+    __le32 *_next_bitmap;
 
-	unsigned char *this_arg;
-	int this_arg_index;
-	int this_arg_size;
+    unsigned char *this_arg;
+    int this_arg_index;
+    int this_arg_size;
 
-	int is_radiotap_ns;
+    int is_radiotap_ns;
 
-	int _max_length;
-	int _arg_index;
-	uint32_t _bitmap_shifter;
-	int _reset_on_ext;
+    int _max_length;
+    int _arg_index;
+    uint32_t _bitmap_shifter;
+    int _reset_on_ext;
 };
 
-int
-ieee80211_radiotap_iterator_init(struct ieee80211_radiotap_iterator *iterator,
-				 struct ieee80211_radiotap_header *radiotap_header,
-				 int max_length,
-				 const struct ieee80211_radiotap_vendor_namespaces *vns);
+int ieee80211_radiotap_iterator_init(struct ieee80211_radiotap_iterator *iterator,
+                                     struct ieee80211_radiotap_header *radiotap_header, int max_length,
+                                     const struct ieee80211_radiotap_vendor_namespaces *vns);
 
-int
-ieee80211_radiotap_iterator_next(struct ieee80211_radiotap_iterator *iterator);
-
+int ieee80211_radiotap_iterator_next(struct ieee80211_radiotap_iterator *iterator);
 
 extern const unsigned char rfc1042_header[6];
 extern const unsigned char bridge_tunnel_header[6];
@@ -7704,9 +7389,8 @@ unsigned int ieee80211_get_mesh_hdrlen(struct ieee80211s_hdr *meshhdr);
  * @is_amsdu: true if the 802.11 header is A-MSDU
  * Return: 0 on success. Non-zero on error.
  */
-int ieee80211_data_to_8023_exthdr(struct sk_buff *skb, struct ethhdr *ehdr,
-				  const u8 *addr, enum nl80211_iftype iftype,
-				  u8 data_offset, bool is_amsdu);
+int ieee80211_data_to_8023_exthdr(struct sk_buff *skb, struct ethhdr *ehdr, const u8 *addr, enum nl80211_iftype iftype,
+                                  u8 data_offset, bool is_amsdu);
 
 /**
  * ieee80211_data_to_8023 - convert an 802.11 data frame to 802.3
@@ -7715,10 +7399,9 @@ int ieee80211_data_to_8023_exthdr(struct sk_buff *skb, struct ethhdr *ehdr,
  * @iftype: the virtual interface type
  * Return: 0 on success. Non-zero on error.
  */
-static inline int ieee80211_data_to_8023(struct sk_buff *skb, const u8 *addr,
-					 enum nl80211_iftype iftype)
+static inline int ieee80211_data_to_8023(struct sk_buff *skb, const u8 *addr, enum nl80211_iftype iftype)
 {
-	return ieee80211_data_to_8023_exthdr(skb, NULL, addr, iftype, 0, false);
+    return ieee80211_data_to_8023_exthdr(skb, NULL, addr, iftype, 0, false);
 }
 
 /**
@@ -7754,11 +7437,9 @@ bool ieee80211_is_valid_amsdu(struct sk_buff *skb, u8 mesh_hdr);
  * @check_sa: SA to check in the inner ethernet header, or NULL
  * @mesh_control: see mesh_hdr in ieee80211_is_valid_amsdu
  */
-void ieee80211_amsdu_to_8023s(struct sk_buff *skb, struct sk_buff_head *list,
-			      const u8 *addr, enum nl80211_iftype iftype,
-			      const unsigned int extra_headroom,
-			      const u8 *check_da, const u8 *check_sa,
-			      u8 mesh_control);
+void ieee80211_amsdu_to_8023s(struct sk_buff *skb, struct sk_buff_head *list, const u8 *addr,
+                              enum nl80211_iftype iftype, const unsigned int extra_headroom, const u8 *check_da,
+                              const u8 *check_sa, u8 mesh_control);
 
 /**
  * ieee80211_get_8023_tunnel_proto - get RFC1042 or bridge tunnel encap protocol
@@ -7791,8 +7472,7 @@ int ieee80211_strip_8023_mesh_hdr(struct sk_buff *skb);
  * @qos_map: Interworking QoS mapping or %NULL if not in use
  * Return: The 802.1p/1d tag.
  */
-unsigned int cfg80211_classify8021d(struct sk_buff *skb,
-				    struct cfg80211_qos_map *qos_map);
+unsigned int cfg80211_classify8021d(struct sk_buff *skb, struct cfg80211_qos_map *qos_map);
 
 /**
  * cfg80211_find_elem_match - match information element and byte array in data
@@ -7816,10 +7496,8 @@ unsigned int cfg80211_classify8021d(struct sk_buff *skb,
  * having to fit into the given data and being large enough for the
  * byte array to match.
  */
-const struct element *
-cfg80211_find_elem_match(u8 eid, const u8 *ies, unsigned int len,
-			 const u8 *match, unsigned int match_len,
-			 unsigned int match_offset);
+const struct element *cfg80211_find_elem_match(u8 eid, const u8 *ies, unsigned int len, const u8 *match,
+                                               unsigned int match_len, unsigned int match_offset);
 
 /**
  * cfg80211_find_ie_match - match information element and byte array in data
@@ -7845,22 +7523,16 @@ cfg80211_find_elem_match(u8 eid, const u8 *ies, unsigned int len,
  * having to fit into the given data and being large enough for the
  * byte array to match.
  */
-static inline const u8 *
-cfg80211_find_ie_match(u8 eid, const u8 *ies, unsigned int len,
-		       const u8 *match, unsigned int match_len,
-		       unsigned int match_offset)
+static inline const u8 *cfg80211_find_ie_match(u8 eid, const u8 *ies, unsigned int len, const u8 *match,
+                                               unsigned int match_len, unsigned int match_offset)
 {
-	/* match_offset can't be smaller than 2, unless match_len is
+    /* match_offset can't be smaller than 2, unless match_len is
 	 * zero, in which case match_offset must be zero as well.
 	 */
-	if (WARN_ON((match_len && match_offset < 2) ||
-		    (!match_len && match_offset)))
-		return NULL;
+    if (WARN_ON((match_len && match_offset < 2) || (!match_len && match_offset)))
+        return NULL;
 
-	return (const void *)cfg80211_find_elem_match(eid, ies, len,
-						      match, match_len,
-						      match_offset ?
-							match_offset - 2 : 0);
+    return (const void *)cfg80211_find_elem_match(eid, ies, len, match, match_len, match_offset ? match_offset - 2 : 0);
 }
 
 /**
@@ -7878,10 +7550,9 @@ cfg80211_find_ie_match(u8 eid, const u8 *ies, unsigned int len,
  * Note: There are no checks on the element length other than
  * having to fit into the given data.
  */
-static inline const struct element *
-cfg80211_find_elem(u8 eid, const u8 *ies, int len)
+static inline const struct element *cfg80211_find_elem(u8 eid, const u8 *ies, int len)
 {
-	return cfg80211_find_elem_match(eid, ies, len, NULL, 0, 0);
+    return cfg80211_find_elem_match(eid, ies, len, NULL, 0, 0);
 }
 
 /**
@@ -7901,7 +7572,7 @@ cfg80211_find_elem(u8 eid, const u8 *ies, int len)
  */
 static inline const u8 *cfg80211_find_ie(u8 eid, const u8 *ies, int len)
 {
-	return cfg80211_find_ie_match(eid, ies, len, NULL, 0, 0);
+    return cfg80211_find_ie_match(eid, ies, len, NULL, 0, 0);
 }
 
 /**
@@ -7919,11 +7590,9 @@ static inline const u8 *cfg80211_find_ie(u8 eid, const u8 *ies, int len)
  * Note: There are no checks on the element length other than
  * having to fit into the given data.
  */
-static inline const struct element *
-cfg80211_find_ext_elem(u8 ext_eid, const u8 *ies, int len)
+static inline const struct element *cfg80211_find_ext_elem(u8 ext_eid, const u8 *ies, int len)
 {
-	return cfg80211_find_elem_match(WLAN_EID_EXTENSION, ies, len,
-					&ext_eid, 1, 0);
+    return cfg80211_find_elem_match(WLAN_EID_EXTENSION, ies, len, &ext_eid, 1, 0);
 }
 
 /**
@@ -7943,8 +7612,7 @@ cfg80211_find_ext_elem(u8 ext_eid, const u8 *ies, int len)
  */
 static inline const u8 *cfg80211_find_ext_ie(u8 ext_eid, const u8 *ies, int len)
 {
-	return cfg80211_find_ie_match(WLAN_EID_EXTENSION, ies, len,
-				      &ext_eid, 1, 2);
+    return cfg80211_find_ie_match(WLAN_EID_EXTENSION, ies, len, &ext_eid, 1, 2);
 }
 
 /**
@@ -7962,9 +7630,7 @@ static inline const u8 *cfg80211_find_ext_ie(u8 ext_eid, const u8 *ies, int len)
  * Note: There are no checks on the element length other than having to fit into
  * the given data.
  */
-const struct element *cfg80211_find_vendor_elem(unsigned int oui, int oui_type,
-						const u8 *ies,
-						unsigned int len);
+const struct element *cfg80211_find_vendor_elem(unsigned int oui, int oui_type, const u8 *ies, unsigned int len);
 
 /**
  * cfg80211_find_vendor_ie - find vendor specific information element in data
@@ -7982,11 +7648,9 @@ const struct element *cfg80211_find_vendor_elem(unsigned int oui, int oui_type,
  * Note: There are no checks on the element length other than having to fit into
  * the given data.
  */
-static inline const u8 *
-cfg80211_find_vendor_ie(unsigned int oui, int oui_type,
-			const u8 *ies, unsigned int len)
+static inline const u8 *cfg80211_find_vendor_ie(unsigned int oui, int oui_type, const u8 *ies, unsigned int len)
 {
-	return (const void *)cfg80211_find_vendor_elem(oui, oui_type, ies, len);
+    return (const void *)cfg80211_find_vendor_elem(oui, oui_type, ies, len);
 }
 
 /**
@@ -7996,9 +7660,9 @@ cfg80211_find_vendor_ie(unsigned int oui, int oui_type,
  * @RNR_ITER_ERROR: break iteration and return error
  */
 enum cfg80211_rnr_iter_ret {
-	RNR_ITER_CONTINUE,
-	RNR_ITER_BREAK,
-	RNR_ITER_ERROR,
+    RNR_ITER_CONTINUE,
+    RNR_ITER_BREAK,
+    RNR_ITER_ERROR,
 };
 
 /**
@@ -8015,11 +7679,10 @@ enum cfg80211_rnr_iter_ret {
  *	or elements were malformed.)
  */
 bool cfg80211_iter_rnr(const u8 *elems, size_t elems_len,
-		       enum cfg80211_rnr_iter_ret
-		       (*iter)(void *data, u8 type,
-			       const struct ieee80211_neighbor_ap_info *info,
-			       const u8 *tbtt_info, u8 tbtt_info_len),
-		       void *iter_data);
+                       enum cfg80211_rnr_iter_ret (*iter)(void *data, u8 type,
+                                                          const struct ieee80211_neighbor_ap_info *info,
+                                                          const u8 *tbtt_info, u8 tbtt_info_len),
+                       void *iter_data);
 
 /**
  * cfg80211_defragment_element - Defrag the given element data into a buffer
@@ -8039,9 +7702,8 @@ bool cfg80211_iter_rnr(const u8 *elems, size_t elems_len,
  * The function uses memmove() internally. It is acceptable to defragment an
  * element in-place.
  */
-ssize_t cfg80211_defragment_element(const struct element *elem, const u8 *ies,
-				    size_t ieslen, u8 *data, size_t data_len,
-				    u8 frag_id);
+ssize_t cfg80211_defragment_element(const struct element *elem, const u8 *ies, size_t ieslen, u8 *data, size_t data_len,
+                                    u8 frag_id);
 
 /**
  * cfg80211_send_layer2_update - send layer 2 update frame
@@ -8098,8 +7760,7 @@ int regulatory_hint(struct wiphy *wiphy, const char *alpha2);
  *
  * Return: 0 on success. -EINVAL, -EPERM
  */
-int regulatory_set_wiphy_regd(struct wiphy *wiphy,
-			      struct ieee80211_regdomain *rd);
+int regulatory_set_wiphy_regd(struct wiphy *wiphy, struct ieee80211_regdomain *rd);
 
 /**
  * regulatory_set_wiphy_regd_sync - set regdom for self-managed drivers
@@ -8112,8 +7773,7 @@ int regulatory_set_wiphy_regd(struct wiphy *wiphy,
  *
  * Return: 0 on success. -EINVAL, -EPERM
  */
-int regulatory_set_wiphy_regd_sync(struct wiphy *wiphy,
-				   struct ieee80211_regdomain *rd);
+int regulatory_set_wiphy_regd_sync(struct wiphy *wiphy, struct ieee80211_regdomain *rd);
 
 /**
  * wiphy_apply_custom_regulatory - apply a custom driver regulatory domain
@@ -8130,8 +7790,7 @@ int regulatory_set_wiphy_regd_sync(struct wiphy *wiphy,
  * REGULATORY_CUSTOM_REG or cfg80211 will set it for the wiphy
  * that called this helper.
  */
-void wiphy_apply_custom_regulatory(struct wiphy *wiphy,
-				   const struct ieee80211_regdomain *regd);
+void wiphy_apply_custom_regulatory(struct wiphy *wiphy, const struct ieee80211_regdomain *regd);
 
 /**
  * freq_reg_info - get regulatory information for the given frequency
@@ -8151,8 +7810,7 @@ void wiphy_apply_custom_regulatory(struct wiphy *wiphy,
  * See freq_in_rule_band() for our current definition of a band -- this is
  * purely subjective and right now it's 802.11 specific.
  */
-const struct ieee80211_reg_rule *freq_reg_info(struct wiphy *wiphy,
-					       u32 center_freq);
+const struct ieee80211_reg_rule *freq_reg_info(struct wiphy *wiphy, u32 center_freq);
 
 /**
  * reg_initiator_name - map regulatory request initiator enum to name
@@ -8197,8 +7855,7 @@ bool regulatory_pre_cac_allowed(struct wiphy *wiphy);
  *
  * Return: 0 on success. -ENODATA.
  */
-int reg_query_regdb_wmm(char *alpha2, int freq,
-			struct ieee80211_reg_rule *rule);
+int reg_query_regdb_wmm(char *alpha2, int freq, struct ieee80211_reg_rule *rule);
 
 /*
  * callbacks for asynchronous cfg80211 methods, notification
@@ -8211,8 +7868,7 @@ int reg_query_regdb_wmm(char *alpha2, int freq,
  * @request: the corresponding scan request
  * @info: information about the completed scan
  */
-void cfg80211_scan_done(struct cfg80211_scan_request *request,
-			struct cfg80211_scan_info *info);
+void cfg80211_scan_done(struct cfg80211_scan_request *request, struct cfg80211_scan_info *info);
 
 /**
  * cfg80211_sched_scan_results - notify that new scan results are available
@@ -8261,24 +7917,20 @@ void cfg80211_sched_scan_stopped_locked(struct wiphy *wiphy, u64 reqid);
  * Return: A referenced struct, must be released with cfg80211_put_bss()!
  * Or %NULL on error.
  */
-struct cfg80211_bss * __must_check
-cfg80211_inform_bss_frame_data(struct wiphy *wiphy,
-			       struct cfg80211_inform_bss *data,
-			       struct ieee80211_mgmt *mgmt, size_t len,
-			       gfp_t gfp);
+struct cfg80211_bss *__must_check cfg80211_inform_bss_frame_data(struct wiphy *wiphy, struct cfg80211_inform_bss *data,
+                                                                 struct ieee80211_mgmt *mgmt, size_t len, gfp_t gfp);
 
-static inline struct cfg80211_bss * __must_check
-cfg80211_inform_bss_frame(struct wiphy *wiphy,
-			  struct ieee80211_channel *rx_channel,
-			  struct ieee80211_mgmt *mgmt, size_t len,
-			  s32 signal, gfp_t gfp)
+static inline struct cfg80211_bss *__must_check cfg80211_inform_bss_frame(struct wiphy *wiphy,
+                                                                          struct ieee80211_channel *rx_channel,
+                                                                          struct ieee80211_mgmt *mgmt, size_t len,
+                                                                          s32 signal, gfp_t gfp)
 {
-	struct cfg80211_inform_bss data = {
-		.chan = rx_channel,
-		.signal = signal,
-	};
+    struct cfg80211_inform_bss data = {
+        .chan = rx_channel,
+        .signal = signal,
+    };
 
-	return cfg80211_inform_bss_frame_data(wiphy, &data, mgmt, len, gfp);
+    return cfg80211_inform_bss_frame_data(wiphy, &data, mgmt, len, gfp);
 }
 
 /**
@@ -8288,18 +7940,17 @@ cfg80211_inform_bss_frame(struct wiphy *wiphy,
  * @mbssid_index: BSSID index, taken from Multiple BSSID index element
  * @new_bssid: calculated nontransmitted BSSID
  */
-static inline void cfg80211_gen_new_bssid(const u8 *bssid, u8 max_bssid,
-					  u8 mbssid_index, u8 *new_bssid)
+static inline void cfg80211_gen_new_bssid(const u8 *bssid, u8 max_bssid, u8 mbssid_index, u8 *new_bssid)
 {
-	u64 bssid_u64 = ether_addr_to_u64(bssid);
-	u64 mask = GENMASK_ULL(max_bssid - 1, 0);
-	u64 new_bssid_u64;
+    u64 bssid_u64 = ether_addr_to_u64(bssid);
+    u64 mask = GENMASK_ULL(max_bssid - 1, 0);
+    u64 new_bssid_u64;
 
-	new_bssid_u64 = bssid_u64 & ~mask;
+    new_bssid_u64 = bssid_u64 & ~mask;
 
-	new_bssid_u64 |= ((bssid_u64 & mask) + mbssid_index) & mask;
+    new_bssid_u64 |= ((bssid_u64 & mask) + mbssid_index) & mask;
 
-	u64_to_ether_addr(new_bssid_u64, new_bssid);
+    u64_to_ether_addr(new_bssid_u64, new_bssid);
 }
 
 /**
@@ -8309,8 +7960,7 @@ static inline void cfg80211_gen_new_bssid(const u8 *bssid, u8 max_bssid,
  *
  * Return: %true if should be inherited, %false otherwise
  */
-bool cfg80211_is_element_inherited(const struct element *element,
-				   const struct element *non_inherit_element);
+bool cfg80211_is_element_inherited(const struct element *element, const struct element *non_inherit_element);
 
 /**
  * cfg80211_merge_profile - merges a MBSSID profile if it is split between IEs
@@ -8323,10 +7973,8 @@ bool cfg80211_is_element_inherited(const struct element *element,
  *
  * Return: the number of bytes merged
  */
-size_t cfg80211_merge_profile(const u8 *ie, size_t ielen,
-			      const struct element *mbssid_elem,
-			      const struct element *sub_elem,
-			      u8 *merged_ie, size_t max_copy_len);
+size_t cfg80211_merge_profile(const u8 *ie, size_t ielen, const struct element *mbssid_elem,
+                              const struct element *sub_elem, u8 *merged_ie, size_t max_copy_len);
 
 /**
  * enum cfg80211_bss_frame_type - frame type that the BSS data came from
@@ -8337,10 +7985,10 @@ size_t cfg80211_merge_profile(const u8 *ie, size_t ielen,
  * @CFG80211_BSS_FTYPE_S1G_BEACON: data comes from an S1G beacon
  */
 enum cfg80211_bss_frame_type {
-	CFG80211_BSS_FTYPE_UNKNOWN,
-	CFG80211_BSS_FTYPE_BEACON,
-	CFG80211_BSS_FTYPE_PRESP,
-	CFG80211_BSS_FTYPE_S1G_BEACON,
+    CFG80211_BSS_FTYPE_UNKNOWN,
+    CFG80211_BSS_FTYPE_BEACON,
+    CFG80211_BSS_FTYPE_PRESP,
+    CFG80211_BSS_FTYPE_S1G_BEACON,
 };
 
 /**
@@ -8351,8 +7999,7 @@ enum cfg80211_bss_frame_type {
  *
  * Return: the channel number, or -1 if none could be determined.
  */
-int cfg80211_get_ies_channel_number(const u8 *ie, size_t ielen,
-				    enum nl80211_band band);
+int cfg80211_get_ies_channel_number(const u8 *ie, size_t ielen, enum nl80211_band band);
 
 /**
  * cfg80211_ssid_eq - compare two SSIDs
@@ -8361,14 +8008,13 @@ int cfg80211_get_ies_channel_number(const u8 *ie, size_t ielen,
  *
  * Return: %true if SSIDs are equal, %false otherwise.
  */
-static inline bool
-cfg80211_ssid_eq(struct cfg80211_ssid *a, struct cfg80211_ssid *b)
+static inline bool cfg80211_ssid_eq(struct cfg80211_ssid *a, struct cfg80211_ssid *b)
 {
-	if (WARN_ON(!a || !b))
-		return false;
-	if (a->ssid_len != b->ssid_len)
-		return false;
-	return memcmp(a->ssid, b->ssid, a->ssid_len) ? false : true;
+    if (WARN_ON(!a || !b))
+        return false;
+    if (a->ssid_len != b->ssid_len)
+        return false;
+    return memcmp(a->ssid, b->ssid, a->ssid_len) ? false : true;
 }
 
 /**
@@ -8391,30 +8037,23 @@ cfg80211_ssid_eq(struct cfg80211_ssid *a, struct cfg80211_ssid *b)
  * Return: A referenced struct, must be released with cfg80211_put_bss()!
  * Or %NULL on error.
  */
-struct cfg80211_bss * __must_check
-cfg80211_inform_bss_data(struct wiphy *wiphy,
-			 struct cfg80211_inform_bss *data,
-			 enum cfg80211_bss_frame_type ftype,
-			 const u8 *bssid, u64 tsf, u16 capability,
-			 u16 beacon_interval, const u8 *ie, size_t ielen,
-			 gfp_t gfp);
+struct cfg80211_bss *__must_check cfg80211_inform_bss_data(struct wiphy *wiphy, struct cfg80211_inform_bss *data,
+                                                           enum cfg80211_bss_frame_type ftype, const u8 *bssid, u64 tsf,
+                                                           u16 capability, u16 beacon_interval, const u8 *ie,
+                                                           size_t ielen, gfp_t gfp);
 
-static inline struct cfg80211_bss * __must_check
-cfg80211_inform_bss(struct wiphy *wiphy,
-		    struct ieee80211_channel *rx_channel,
-		    enum cfg80211_bss_frame_type ftype,
-		    const u8 *bssid, u64 tsf, u16 capability,
-		    u16 beacon_interval, const u8 *ie, size_t ielen,
-		    s32 signal, gfp_t gfp)
+static inline struct cfg80211_bss *__must_check cfg80211_inform_bss(struct wiphy *wiphy,
+                                                                    struct ieee80211_channel *rx_channel,
+                                                                    enum cfg80211_bss_frame_type ftype, const u8 *bssid,
+                                                                    u64 tsf, u16 capability, u16 beacon_interval,
+                                                                    const u8 *ie, size_t ielen, s32 signal, gfp_t gfp)
 {
-	struct cfg80211_inform_bss data = {
-		.chan = rx_channel,
-		.signal = signal,
-	};
+    struct cfg80211_inform_bss data = {
+        .chan = rx_channel,
+        .signal = signal,
+    };
 
-	return cfg80211_inform_bss_data(wiphy, &data, ftype, bssid, tsf,
-					capability, beacon_interval, ie, ielen,
-					gfp);
+    return cfg80211_inform_bss_data(wiphy, &data, ftype, bssid, tsf, capability, beacon_interval, ie, ielen, gfp);
 }
 
 /**
@@ -8432,14 +8071,9 @@ cfg80211_inform_bss(struct wiphy *wiphy,
  *
  * Return: Reference-counted BSS on success. %NULL on error.
  */
-struct cfg80211_bss *__cfg80211_get_bss(struct wiphy *wiphy,
-					struct ieee80211_channel *channel,
-					const u8 *bssid,
-					const u8 *ssid, size_t ssid_len,
-					enum ieee80211_bss_type bss_type,
-					enum ieee80211_privacy privacy,
-					u32 use_for,
-					struct netlink_ext_ack *extack);
+struct cfg80211_bss *__cfg80211_get_bss(struct wiphy *wiphy, struct ieee80211_channel *channel, const u8 *bssid,
+                                        const u8 *ssid, size_t ssid_len, enum ieee80211_bss_type bss_type,
+                                        enum ieee80211_privacy privacy, u32 use_for, struct netlink_ext_ack *extack);
 
 /**
  * cfg80211_get_bss - get a BSS reference
@@ -8455,25 +8089,18 @@ struct cfg80211_bss *__cfg80211_get_bss(struct wiphy *wiphy,
  *
  * Return: Reference-counted BSS on success. %NULL on error.
  */
-static inline struct cfg80211_bss *
-cfg80211_get_bss(struct wiphy *wiphy, struct ieee80211_channel *channel,
-		 const u8 *bssid, const u8 *ssid, size_t ssid_len,
-		 enum ieee80211_bss_type bss_type,
-		 enum ieee80211_privacy privacy)
+static inline struct cfg80211_bss *cfg80211_get_bss(struct wiphy *wiphy, struct ieee80211_channel *channel,
+                                                    const u8 *bssid, const u8 *ssid, size_t ssid_len,
+                                                    enum ieee80211_bss_type bss_type, enum ieee80211_privacy privacy)
 {
-	return __cfg80211_get_bss(wiphy, channel, bssid, ssid, ssid_len,
-				  bss_type, privacy,
-				  NL80211_BSS_USE_FOR_NORMAL, NULL);
+    return __cfg80211_get_bss(wiphy, channel, bssid, ssid, ssid_len, bss_type, privacy, NL80211_BSS_USE_FOR_NORMAL,
+                              NULL);
 }
 
-static inline struct cfg80211_bss *
-cfg80211_get_ibss(struct wiphy *wiphy,
-		  struct ieee80211_channel *channel,
-		  const u8 *ssid, size_t ssid_len)
+static inline struct cfg80211_bss *cfg80211_get_ibss(struct wiphy *wiphy, struct ieee80211_channel *channel,
+                                                     const u8 *ssid, size_t ssid_len)
 {
-	return cfg80211_get_bss(wiphy, channel, NULL, ssid, ssid_len,
-				IEEE80211_BSS_TYPE_IBSS,
-				IEEE80211_PRIVACY_ANY);
+    return cfg80211_get_bss(wiphy, channel, NULL, ssid, ssid_len, IEEE80211_BSS_TYPE_IBSS, IEEE80211_PRIVACY_ANY);
 }
 
 /**
@@ -8519,12 +8146,8 @@ void cfg80211_unlink_bss(struct wiphy *wiphy, struct cfg80211_bss *bss);
  * @iter: the iterator function to call
  * @iter_data: an argument to the iterator function
  */
-void cfg80211_bss_iter(struct wiphy *wiphy,
-		       struct cfg80211_chan_def *chandef,
-		       void (*iter)(struct wiphy *wiphy,
-				    struct cfg80211_bss *bss,
-				    void *data),
-		       void *iter_data);
+void cfg80211_bss_iter(struct wiphy *wiphy, struct cfg80211_chan_def *chandef,
+                       void (*iter)(struct wiphy *wiphy, struct cfg80211_bss *bss, void *data), void *iter_data);
 
 /**
  * cfg80211_rx_mlme_mgmt - notification of processed MLME management frame
@@ -8575,18 +8198,18 @@ void cfg80211_auth_timeout(struct net_device *dev, const u8 *addr);
  *	were rejected by the AP.
  */
 struct cfg80211_rx_assoc_resp_data {
-	const u8 *buf;
-	size_t len;
-	const u8 *req_ies;
-	size_t req_ies_len;
-	int uapsd_queues;
-	bool assoc_encrypted;
-	const u8 *ap_mld_addr;
-	struct {
-		u8 addr[ETH_ALEN] __aligned(2);
-		struct cfg80211_bss *bss;
-		u16 status;
-	} links[IEEE80211_MLD_MAX_NUM_LINKS];
+    const u8 *buf;
+    size_t len;
+    const u8 *req_ies;
+    size_t req_ies_len;
+    int uapsd_queues;
+    bool assoc_encrypted;
+    const u8 *ap_mld_addr;
+    struct {
+        u8 addr[ETH_ALEN] __aligned(2);
+        struct cfg80211_bss *bss;
+        u16 status;
+    } links[IEEE80211_MLD_MAX_NUM_LINKS];
 };
 
 /**
@@ -8599,8 +8222,7 @@ struct cfg80211_rx_assoc_resp_data {
  *
  * This function may sleep. The caller must hold the corresponding wdev's mutex.
  */
-void cfg80211_rx_assoc_resp(struct net_device *dev,
-			    const struct cfg80211_rx_assoc_resp_data *data);
+void cfg80211_rx_assoc_resp(struct net_device *dev, const struct cfg80211_rx_assoc_resp_data *data);
 
 /**
  * struct cfg80211_assoc_failure - association failure data
@@ -8612,9 +8234,9 @@ void cfg80211_rx_assoc_resp(struct net_device *dev,
  *	other API (e.g. deauth RX)
  */
 struct cfg80211_assoc_failure {
-	const u8 *ap_mld_addr;
-	struct cfg80211_bss *bss[IEEE80211_MLD_MAX_NUM_LINKS];
-	bool timeout;
+    const u8 *ap_mld_addr;
+    struct cfg80211_bss *bss[IEEE80211_MLD_MAX_NUM_LINKS];
+    bool timeout;
 };
 
 /**
@@ -8624,8 +8246,7 @@ struct cfg80211_assoc_failure {
  *
  * This function may sleep. The caller must hold the corresponding wdev's mutex.
  */
-void cfg80211_assoc_failure(struct net_device *dev,
-			    struct cfg80211_assoc_failure *data);
+void cfg80211_assoc_failure(struct net_device *dev, struct cfg80211_assoc_failure *data);
 
 /**
  * cfg80211_tx_mlme_mgmt - notification of transmitted deauth/disassoc frame
@@ -8639,8 +8260,7 @@ void cfg80211_assoc_failure(struct net_device *dev,
  * locally generated ones. This function may sleep. The caller must hold the
  * corresponding wdev's mutex.
  */
-void cfg80211_tx_mlme_mgmt(struct net_device *dev, const u8 *buf, size_t len,
-			   bool reconnect);
+void cfg80211_tx_mlme_mgmt(struct net_device *dev, const u8 *buf, size_t len, bool reconnect);
 
 /**
  * cfg80211_rx_unprot_mlme_mgmt - notification of unprotected mlme mgmt frame
@@ -8656,8 +8276,7 @@ void cfg80211_tx_mlme_mgmt(struct net_device *dev, const u8 *buf, size_t len,
  *
  * This function may sleep.
  */
-void cfg80211_rx_unprot_mlme_mgmt(struct net_device *dev,
-				  const u8 *buf, size_t len);
+void cfg80211_rx_unprot_mlme_mgmt(struct net_device *dev, const u8 *buf, size_t len);
 
 /**
  * cfg80211_michael_mic_failure - notification of Michael MIC failure (TKIP)
@@ -8672,9 +8291,8 @@ void cfg80211_rx_unprot_mlme_mgmt(struct net_device *dev,
  * received frame. This matches with MLME-MICHAELMICFAILURE.indication()
  * primitive.
  */
-void cfg80211_michael_mic_failure(struct net_device *dev, const u8 *addr,
-				  enum nl80211_key_type key_type, int key_id,
-				  const u8 *tsc, gfp_t gfp);
+void cfg80211_michael_mic_failure(struct net_device *dev, const u8 *addr, enum nl80211_key_type key_type, int key_id,
+                                  const u8 *tsc, gfp_t gfp);
 
 /**
  * cfg80211_ibss_joined - notify cfg80211 that device joined an IBSS
@@ -8691,8 +8309,7 @@ void cfg80211_michael_mic_failure(struct net_device *dev, const u8 *addr,
  * with the locally generated beacon -- this guarantees that there is
  * always a scan result for this IBSS. cfg80211 will handle the rest.
  */
-void cfg80211_ibss_joined(struct net_device *dev, const u8 *bssid,
-			  struct ieee80211_channel *channel, gfp_t gfp);
+void cfg80211_ibss_joined(struct net_device *dev, const u8 *bssid, struct ieee80211_channel *channel, gfp_t gfp);
 
 /**
  * cfg80211_notify_new_peer_candidate - notify cfg80211 of a new mesh peer
@@ -8709,9 +8326,8 @@ void cfg80211_ibss_joined(struct net_device *dev, const u8 *bssid,
  * detected, most likely via a beacon or, less likely, via a probe response.
  * cfg80211 then sends a notification to userspace.
  */
-void cfg80211_notify_new_peer_candidate(struct net_device *dev,
-		const u8 *macaddr, const u8 *ie, size_t ie_len,
-		int sig_dbm, gfp_t gfp);
+void cfg80211_notify_new_peer_candidate(struct net_device *dev, const u8 *macaddr, const u8 *ie, size_t ie_len,
+                                        int sig_dbm, gfp_t gfp);
 
 /**
  * DOC: RFkill integration
@@ -8733,13 +8349,11 @@ void cfg80211_notify_new_peer_candidate(struct net_device *dev,
  * @blocked: block status
  * @reason: one of reasons in &enum rfkill_hard_block_reasons
  */
-void wiphy_rfkill_set_hw_state_reason(struct wiphy *wiphy, bool blocked,
-				      enum rfkill_hard_block_reasons reason);
+void wiphy_rfkill_set_hw_state_reason(struct wiphy *wiphy, bool blocked, enum rfkill_hard_block_reasons reason);
 
 static inline void wiphy_rfkill_set_hw_state(struct wiphy *wiphy, bool blocked)
 {
-	wiphy_rfkill_set_hw_state_reason(wiphy, blocked,
-					 RFKILL_HARD_BLOCK_SIGNAL);
+    wiphy_rfkill_set_hw_state_reason(wiphy, blocked, RFKILL_HARD_BLOCK_SIGNAL);
 }
 
 /**
@@ -8754,7 +8368,7 @@ void wiphy_rfkill_start_polling(struct wiphy *wiphy);
  */
 static inline void wiphy_rfkill_stop_polling(struct wiphy *wiphy)
 {
-	rfkill_pause_polling(wiphy->rfkill);
+    rfkill_pause_polling(wiphy->rfkill);
 }
 
 /**
@@ -8777,18 +8391,12 @@ static inline void wiphy_rfkill_stop_polling(struct wiphy *wiphy)
  * managers etc. need.
  */
 
-struct sk_buff *__cfg80211_alloc_reply_skb(struct wiphy *wiphy,
-					   enum nl80211_commands cmd,
-					   enum nl80211_attrs attr,
-					   int approxlen);
+struct sk_buff *__cfg80211_alloc_reply_skb(struct wiphy *wiphy, enum nl80211_commands cmd, enum nl80211_attrs attr,
+                                           int approxlen);
 
-struct sk_buff *__cfg80211_alloc_event_skb(struct wiphy *wiphy,
-					   struct wireless_dev *wdev,
-					   enum nl80211_commands cmd,
-					   enum nl80211_attrs attr,
-					   unsigned int portid,
-					   int vendor_event_idx,
-					   int approxlen, gfp_t gfp);
+struct sk_buff *__cfg80211_alloc_event_skb(struct wiphy *wiphy, struct wireless_dev *wdev, enum nl80211_commands cmd,
+                                           enum nl80211_attrs attr, unsigned int portid, int vendor_event_idx,
+                                           int approxlen, gfp_t gfp);
 
 void __cfg80211_send_event_skb(struct sk_buff *skb, gfp_t gfp);
 
@@ -8815,11 +8423,9 @@ void __cfg80211_send_event_skb(struct sk_buff *skb, gfp_t gfp);
  *
  * Return: An allocated and pre-filled skb. %NULL if any errors happen.
  */
-static inline struct sk_buff *
-cfg80211_vendor_cmd_alloc_reply_skb(struct wiphy *wiphy, int approxlen)
+static inline struct sk_buff *cfg80211_vendor_cmd_alloc_reply_skb(struct wiphy *wiphy, int approxlen)
 {
-	return __cfg80211_alloc_reply_skb(wiphy, NL80211_CMD_VENDOR,
-					  NL80211_ATTR_VENDOR_DATA, approxlen);
+    return __cfg80211_alloc_reply_skb(wiphy, NL80211_CMD_VENDOR, NL80211_ATTR_VENDOR_DATA, approxlen);
 }
 
 /**
@@ -8867,13 +8473,11 @@ unsigned int cfg80211_vendor_cmd_get_sender(struct wiphy *wiphy);
  *
  * Return: An allocated and pre-filled skb. %NULL if any errors happen.
  */
-static inline struct sk_buff *
-cfg80211_vendor_event_alloc(struct wiphy *wiphy, struct wireless_dev *wdev,
-			     int approxlen, int event_idx, gfp_t gfp)
+static inline struct sk_buff *cfg80211_vendor_event_alloc(struct wiphy *wiphy, struct wireless_dev *wdev, int approxlen,
+                                                          int event_idx, gfp_t gfp)
 {
-	return __cfg80211_alloc_event_skb(wiphy, wdev, NL80211_CMD_VENDOR,
-					  NL80211_ATTR_VENDOR_DATA,
-					  0, event_idx, approxlen, gfp);
+    return __cfg80211_alloc_event_skb(wiphy, wdev, NL80211_CMD_VENDOR, NL80211_ATTR_VENDOR_DATA, 0, event_idx,
+                                      approxlen, gfp);
 }
 
 /**
@@ -8900,15 +8504,12 @@ cfg80211_vendor_event_alloc(struct wiphy *wiphy, struct wireless_dev *wdev,
  *
  * Return: An allocated and pre-filled skb. %NULL if any errors happen.
  */
-static inline struct sk_buff *
-cfg80211_vendor_event_alloc_ucast(struct wiphy *wiphy,
-				  struct wireless_dev *wdev,
-				  unsigned int portid, int approxlen,
-				  int event_idx, gfp_t gfp)
+static inline struct sk_buff *cfg80211_vendor_event_alloc_ucast(struct wiphy *wiphy, struct wireless_dev *wdev,
+                                                                unsigned int portid, int approxlen, int event_idx,
+                                                                gfp_t gfp)
 {
-	return __cfg80211_alloc_event_skb(wiphy, wdev, NL80211_CMD_VENDOR,
-					  NL80211_ATTR_VENDOR_DATA,
-					  portid, event_idx, approxlen, gfp);
+    return __cfg80211_alloc_event_skb(wiphy, wdev, NL80211_CMD_VENDOR, NL80211_ATTR_VENDOR_DATA, portid, event_idx,
+                                      approxlen, gfp);
 }
 
 /**
@@ -8921,7 +8522,7 @@ cfg80211_vendor_event_alloc_ucast(struct wiphy *wiphy,
  */
 static inline void cfg80211_vendor_event(struct sk_buff *skb, gfp_t gfp)
 {
-	__cfg80211_send_event_skb(skb, gfp);
+    __cfg80211_send_event_skb(skb, gfp);
 }
 
 #ifdef CONFIG_NL80211_TESTMODE
@@ -8959,11 +8560,9 @@ static inline void cfg80211_vendor_event(struct sk_buff *skb, gfp_t gfp)
  *
  * Return: An allocated and pre-filled skb. %NULL if any errors happen.
  */
-static inline struct sk_buff *
-cfg80211_testmode_alloc_reply_skb(struct wiphy *wiphy, int approxlen)
+static inline struct sk_buff *cfg80211_testmode_alloc_reply_skb(struct wiphy *wiphy, int approxlen)
 {
-	return __cfg80211_alloc_reply_skb(wiphy, NL80211_CMD_TESTMODE,
-					  NL80211_ATTR_TESTDATA, approxlen);
+    return __cfg80211_alloc_reply_skb(wiphy, NL80211_CMD_TESTMODE, NL80211_ATTR_TESTDATA, approxlen);
 }
 
 /**
@@ -8980,7 +8579,7 @@ cfg80211_testmode_alloc_reply_skb(struct wiphy *wiphy, int approxlen)
  */
 static inline int cfg80211_testmode_reply(struct sk_buff *skb)
 {
-	return cfg80211_vendor_cmd_reply(skb);
+    return cfg80211_vendor_cmd_reply(skb);
 }
 
 /**
@@ -9004,12 +8603,9 @@ static inline int cfg80211_testmode_reply(struct sk_buff *skb)
  *
  * Return: An allocated and pre-filled skb. %NULL if any errors happen.
  */
-static inline struct sk_buff *
-cfg80211_testmode_alloc_event_skb(struct wiphy *wiphy, int approxlen, gfp_t gfp)
+static inline struct sk_buff *cfg80211_testmode_alloc_event_skb(struct wiphy *wiphy, int approxlen, gfp_t gfp)
 {
-	return __cfg80211_alloc_event_skb(wiphy, NULL, NL80211_CMD_TESTMODE,
-					  NL80211_ATTR_TESTDATA, 0, -1,
-					  approxlen, gfp);
+    return __cfg80211_alloc_event_skb(wiphy, NULL, NL80211_CMD_TESTMODE, NL80211_ATTR_TESTDATA, 0, -1, approxlen, gfp);
 }
 
 /**
@@ -9024,11 +8620,11 @@ cfg80211_testmode_alloc_event_skb(struct wiphy *wiphy, int approxlen, gfp_t gfp)
  */
 static inline void cfg80211_testmode_event(struct sk_buff *skb, gfp_t gfp)
 {
-	__cfg80211_send_event_skb(skb, gfp);
+    __cfg80211_send_event_skb(skb, gfp);
 }
 
-#define CFG80211_TESTMODE_CMD(cmd)	.testmode_cmd = (cmd),
-#define CFG80211_TESTMODE_DUMP(cmd)	.testmode_dump = (cmd),
+#define CFG80211_TESTMODE_CMD(cmd)  .testmode_cmd = (cmd),
+#define CFG80211_TESTMODE_DUMP(cmd) .testmode_dump = (cmd),
 #else
 #define CFG80211_TESTMODE_CMD(cmd)
 #define CFG80211_TESTMODE_DUMP(cmd)
@@ -9049,13 +8645,13 @@ static inline void cfg80211_testmode_event(struct sk_buff *skb, gfp_t gfp)
  *	used for this FILS connection (may be %NULL).
  */
 struct cfg80211_fils_resp_params {
-	const u8 *kek;
-	size_t kek_len;
-	bool update_erp_next_seq_num;
-	u16 erp_next_seq_num;
-	const u8 *pmk;
-	size_t pmk_len;
-	const u8 *pmkid;
+    const u8 *kek;
+    size_t kek_len;
+    bool update_erp_next_seq_num;
+    u16 erp_next_seq_num;
+    const u8 *pmk;
+    size_t pmk_len;
+    const u8 *pmkid;
 };
 
 /**
@@ -9105,23 +8701,23 @@ struct cfg80211_fils_resp_params {
  *	the air.
  */
 struct cfg80211_connect_resp_params {
-	int status;
-	const u8 *req_ie;
-	size_t req_ie_len;
-	const u8 *resp_ie;
-	size_t resp_ie_len;
-	struct cfg80211_fils_resp_params fils;
-	enum nl80211_timeout_reason timeout_reason;
-	bool assoc_encrypted;
+    int status;
+    const u8 *req_ie;
+    size_t req_ie_len;
+    const u8 *resp_ie;
+    size_t resp_ie_len;
+    struct cfg80211_fils_resp_params fils;
+    enum nl80211_timeout_reason timeout_reason;
+    bool assoc_encrypted;
 
-	const u8 *ap_mld_addr;
-	u16 valid_links;
-	struct {
-		const u8 *addr;
-		const u8 *bssid;
-		struct cfg80211_bss *bss;
-		u16 status;
-	} links[IEEE80211_MLD_MAX_NUM_LINKS];
+    const u8 *ap_mld_addr;
+    u16 valid_links;
+    struct {
+        const u8 *addr;
+        const u8 *bssid;
+        struct cfg80211_bss *bss;
+        u16 status;
+    } links[IEEE80211_MLD_MAX_NUM_LINKS];
 };
 
 /**
@@ -9138,9 +8734,7 @@ struct cfg80211_connect_resp_params {
  * cfg80211_connect_result(), cfg80211_connect_timeout(),
  * and cfg80211_connect_done() should be called.
  */
-void cfg80211_connect_done(struct net_device *dev,
-			   struct cfg80211_connect_resp_params *params,
-			   gfp_t gfp);
+void cfg80211_connect_done(struct net_device *dev, struct cfg80211_connect_resp_params *params, gfp_t gfp);
 
 /**
  * cfg80211_connect_bss - notify cfg80211 of connection result
@@ -9180,26 +8774,23 @@ void cfg80211_connect_done(struct net_device *dev,
  * cfg80211_connect_bss(), cfg80211_connect_result(),
  * cfg80211_connect_timeout(), and cfg80211_connect_done() should be called.
  */
-static inline void
-cfg80211_connect_bss(struct net_device *dev, const u8 *bssid,
-		     struct cfg80211_bss *bss, const u8 *req_ie,
-		     size_t req_ie_len, const u8 *resp_ie,
-		     size_t resp_ie_len, int status, gfp_t gfp,
-		     enum nl80211_timeout_reason timeout_reason)
+static inline void cfg80211_connect_bss(struct net_device *dev, const u8 *bssid, struct cfg80211_bss *bss,
+                                        const u8 *req_ie, size_t req_ie_len, const u8 *resp_ie, size_t resp_ie_len,
+                                        int status, gfp_t gfp, enum nl80211_timeout_reason timeout_reason)
 {
-	struct cfg80211_connect_resp_params params;
+    struct cfg80211_connect_resp_params params;
 
-	memset(&params, 0, sizeof(params));
-	params.status = status;
-	params.links[0].bssid = bssid;
-	params.links[0].bss = bss;
-	params.req_ie = req_ie;
-	params.req_ie_len = req_ie_len;
-	params.resp_ie = resp_ie;
-	params.resp_ie_len = resp_ie_len;
-	params.timeout_reason = timeout_reason;
+    memset(&params, 0, sizeof(params));
+    params.status = status;
+    params.links[0].bssid = bssid;
+    params.links[0].bss = bss;
+    params.req_ie = req_ie;
+    params.req_ie_len = req_ie_len;
+    params.resp_ie = resp_ie;
+    params.resp_ie_len = resp_ie_len;
+    params.timeout_reason = timeout_reason;
 
-	cfg80211_connect_done(dev, &params, gfp);
+    cfg80211_connect_done(dev, &params, gfp);
 }
 
 /**
@@ -9222,15 +8813,11 @@ cfg80211_connect_bss(struct net_device *dev, const u8 *bssid,
  * one of the functions among cfg80211_connect_bss(), cfg80211_connect_result(),
  * cfg80211_connect_timeout(), and cfg80211_connect_done() should be called.
  */
-static inline void
-cfg80211_connect_result(struct net_device *dev, const u8 *bssid,
-			const u8 *req_ie, size_t req_ie_len,
-			const u8 *resp_ie, size_t resp_ie_len,
-			u16 status, gfp_t gfp)
+static inline void cfg80211_connect_result(struct net_device *dev, const u8 *bssid, const u8 *req_ie, size_t req_ie_len,
+                                           const u8 *resp_ie, size_t resp_ie_len, u16 status, gfp_t gfp)
 {
-	cfg80211_connect_bss(dev, bssid, NULL, req_ie, req_ie_len, resp_ie,
-			     resp_ie_len, status, gfp,
-			     NL80211_TIMEOUT_UNSPECIFIED);
+    cfg80211_connect_bss(dev, bssid, NULL, req_ie, req_ie_len, resp_ie, resp_ie_len, status, gfp,
+                         NL80211_TIMEOUT_UNSPECIFIED);
 }
 
 /**
@@ -9251,13 +8838,10 @@ cfg80211_connect_result(struct net_device *dev, const u8 *bssid,
  * cfg80211_connect_bss(), cfg80211_connect_result(),
  * cfg80211_connect_timeout(), and cfg80211_connect_done() should be called.
  */
-static inline void
-cfg80211_connect_timeout(struct net_device *dev, const u8 *bssid,
-			 const u8 *req_ie, size_t req_ie_len, gfp_t gfp,
-			 enum nl80211_timeout_reason timeout_reason)
+static inline void cfg80211_connect_timeout(struct net_device *dev, const u8 *bssid, const u8 *req_ie,
+                                            size_t req_ie_len, gfp_t gfp, enum nl80211_timeout_reason timeout_reason)
 {
-	cfg80211_connect_bss(dev, bssid, NULL, req_ie, req_ie_len, NULL, 0, -1,
-			     gfp, timeout_reason);
+    cfg80211_connect_bss(dev, bssid, NULL, req_ie, req_ie_len, NULL, 0, -1, gfp, timeout_reason);
 }
 
 /**
@@ -9283,20 +8867,20 @@ cfg80211_connect_timeout(struct net_device *dev, const u8 *bssid,
  *	which STA got roamed (may be %NULL if %links.bssid is set)
  */
 struct cfg80211_roam_info {
-	const u8 *req_ie;
-	size_t req_ie_len;
-	const u8 *resp_ie;
-	size_t resp_ie_len;
-	struct cfg80211_fils_resp_params fils;
+    const u8 *req_ie;
+    size_t req_ie_len;
+    const u8 *resp_ie;
+    size_t resp_ie_len;
+    struct cfg80211_fils_resp_params fils;
 
-	const u8 *ap_mld_addr;
-	u16 valid_links;
-	struct {
-		const u8 *addr;
-		const u8 *bssid;
-		struct ieee80211_channel *channel;
-		struct cfg80211_bss *bss;
-	} links[IEEE80211_MLD_MAX_NUM_LINKS];
+    const u8 *ap_mld_addr;
+    u16 valid_links;
+    struct {
+        const u8 *addr;
+        const u8 *bssid;
+        struct ieee80211_channel *channel;
+        struct cfg80211_bss *bss;
+    } links[IEEE80211_MLD_MAX_NUM_LINKS];
 };
 
 /**
@@ -9317,8 +8901,7 @@ struct cfg80211_roam_info {
  * either in cfg80211_roamed() or in __cfg80211_romed(), Otherwise, it will be
  * released while disconnecting from the current bss.
  */
-void cfg80211_roamed(struct net_device *dev, struct cfg80211_roam_info *info,
-		     gfp_t gfp);
+void cfg80211_roamed(struct net_device *dev, struct cfg80211_roam_info *info, gfp_t gfp);
 
 /**
  * cfg80211_port_authorized - notify cfg80211 of successful security association
@@ -9340,8 +8923,8 @@ void cfg80211_roamed(struct net_device *dev, struct cfg80211_roam_info *info,
  * authentication offload. In this case the peer_mac passed is that of
  * associated STA/GC.
  */
-void cfg80211_port_authorized(struct net_device *dev, const u8 *peer_addr,
-			      const u8* td_bitmap, u8 td_bitmap_len, gfp_t gfp);
+void cfg80211_port_authorized(struct net_device *dev, const u8 *peer_addr, const u8 *td_bitmap, u8 td_bitmap_len,
+                              gfp_t gfp);
 
 /**
  * cfg80211_disconnected - notify cfg80211 that connection was dropped
@@ -9356,9 +8939,8 @@ void cfg80211_port_authorized(struct net_device *dev, const u8 *peer_addr,
  * After it calls this function, the driver should enter an idle state
  * and not try to connect to any AP any more.
  */
-void cfg80211_disconnected(struct net_device *dev, u16 reason,
-			   const u8 *ie, size_t ie_len,
-			   bool locally_generated, gfp_t gfp);
+void cfg80211_disconnected(struct net_device *dev, u16 reason, const u8 *ie, size_t ie_len, bool locally_generated,
+                           gfp_t gfp);
 
 /**
  * cfg80211_ready_on_channel - notification of remain_on_channel start
@@ -9369,9 +8951,8 @@ void cfg80211_disconnected(struct net_device *dev, u16 reason,
  *	channel
  * @gfp: allocation flags
  */
-void cfg80211_ready_on_channel(struct wireless_dev *wdev, u64 cookie,
-			       struct ieee80211_channel *chan,
-			       unsigned int duration, gfp_t gfp);
+void cfg80211_ready_on_channel(struct wireless_dev *wdev, u64 cookie, struct ieee80211_channel *chan,
+                               unsigned int duration, gfp_t gfp);
 
 /**
  * cfg80211_remain_on_channel_expired - remain_on_channel duration expired
@@ -9380,9 +8961,8 @@ void cfg80211_ready_on_channel(struct wireless_dev *wdev, u64 cookie,
  * @chan: The current channel (from remain_on_channel request)
  * @gfp: allocation flags
  */
-void cfg80211_remain_on_channel_expired(struct wireless_dev *wdev, u64 cookie,
-					struct ieee80211_channel *chan,
-					gfp_t gfp);
+void cfg80211_remain_on_channel_expired(struct wireless_dev *wdev, u64 cookie, struct ieee80211_channel *chan,
+                                        gfp_t gfp);
 
 /**
  * cfg80211_tx_mgmt_expired - tx_mgmt duration expired
@@ -9391,8 +8971,7 @@ void cfg80211_remain_on_channel_expired(struct wireless_dev *wdev, u64 cookie,
  * @chan: The current channel (from tx_mgmt request)
  * @gfp: allocation flags
  */
-void cfg80211_tx_mgmt_expired(struct wireless_dev *wdev, u64 cookie,
-			      struct ieee80211_channel *chan, gfp_t gfp);
+void cfg80211_tx_mgmt_expired(struct wireless_dev *wdev, u64 cookie, struct ieee80211_channel *chan, gfp_t gfp);
 
 /**
  * cfg80211_sinfo_alloc_tid_stats - allocate per-tid statistics.
@@ -9412,8 +8991,7 @@ int cfg80211_sinfo_alloc_tid_stats(struct station_info *sinfo, gfp_t gfp);
  *
  * Return: 0 on success. Non-zero on error.
  */
-int cfg80211_link_sinfo_alloc_tid_stats(struct link_station_info *link_sinfo,
-					gfp_t gfp);
+int cfg80211_link_sinfo_alloc_tid_stats(struct link_station_info *link_sinfo, gfp_t gfp);
 
 /**
  * cfg80211_sinfo_release_content - release contents of station info
@@ -9425,14 +9003,14 @@ int cfg80211_link_sinfo_alloc_tid_stats(struct link_station_info *link_sinfo,
  */
 static inline void cfg80211_sinfo_release_content(struct station_info *sinfo)
 {
-	kfree(sinfo->pertid);
+    kfree(sinfo->pertid);
 
-	for (int link_id = 0; link_id < ARRAY_SIZE(sinfo->links); link_id++) {
-		if (sinfo->links[link_id]) {
-			kfree(sinfo->links[link_id]->pertid);
-			kfree(sinfo->links[link_id]);
-		}
-	}
+    for (int link_id = 0; link_id < ARRAY_SIZE(sinfo->links); link_id++) {
+        if (sinfo->links[link_id]) {
+            kfree(sinfo->links[link_id]->pertid);
+            kfree(sinfo->links[link_id]);
+        }
+    }
 }
 
 /**
@@ -9443,8 +9021,7 @@ static inline void cfg80211_sinfo_release_content(struct station_info *sinfo)
  * @sinfo: the station information
  * @gfp: allocation flags
  */
-void cfg80211_new_sta(struct wireless_dev *wdev, const u8 *mac_addr,
-		      struct station_info *sinfo, gfp_t gfp);
+void cfg80211_new_sta(struct wireless_dev *wdev, const u8 *mac_addr, struct station_info *sinfo, gfp_t gfp);
 
 /**
  * cfg80211_del_sta_sinfo - notify userspace about deletion of a station
@@ -9453,8 +9030,7 @@ void cfg80211_new_sta(struct wireless_dev *wdev, const u8 *mac_addr,
  * @sinfo: the station information/statistics
  * @gfp: allocation flags
  */
-void cfg80211_del_sta_sinfo(struct wireless_dev *wdev, const u8 *mac_addr,
-			    struct station_info *sinfo, gfp_t gfp);
+void cfg80211_del_sta_sinfo(struct wireless_dev *wdev, const u8 *mac_addr, struct station_info *sinfo, gfp_t gfp);
 
 /**
  * cfg80211_del_sta - notify userspace about deletion of a station
@@ -9463,10 +9039,9 @@ void cfg80211_del_sta_sinfo(struct wireless_dev *wdev, const u8 *mac_addr,
  * @mac_addr: the station's address. For MLD station, MLD address is used.
  * @gfp: allocation flags
  */
-static inline void cfg80211_del_sta(struct wireless_dev *wdev,
-				    const u8 *mac_addr, gfp_t gfp)
+static inline void cfg80211_del_sta(struct wireless_dev *wdev, const u8 *mac_addr, gfp_t gfp)
 {
-	cfg80211_del_sta_sinfo(wdev, mac_addr, NULL, gfp);
+    cfg80211_del_sta_sinfo(wdev, mac_addr, NULL, gfp);
 }
 
 /**
@@ -9484,9 +9059,8 @@ static inline void cfg80211_del_sta(struct wireless_dev *wdev,
  * The reason for connection failure can be any of the value from
  * nl80211_connect_failed_reason enum
  */
-void cfg80211_conn_failed(struct net_device *dev, const u8 *mac_addr,
-			  enum nl80211_connect_failed_reason reason,
-			  gfp_t gfp);
+void cfg80211_conn_failed(struct net_device *dev, const u8 *mac_addr, enum nl80211_connect_failed_reason reason,
+                          gfp_t gfp);
 
 /**
  * struct cfg80211_rx_info - received management frame info
@@ -9503,15 +9077,15 @@ void cfg80211_conn_failed(struct net_device *dev, const u8 *mac_addr,
  * @ack_tstamp: Hardware timestamp of ack TX in nanoseconds
  */
 struct cfg80211_rx_info {
-	int freq;
-	int sig_dbm;
-	bool have_link_id;
-	u8 link_id;
-	const u8 *buf;
-	size_t len;
-	u32 flags;
-	u64 rx_tstamp;
-	u64 ack_tstamp;
+    int freq;
+    int sig_dbm;
+    bool have_link_id;
+    u8 link_id;
+    const u8 *buf;
+    size_t len;
+    u32 flags;
+    u64 rx_tstamp;
+    u64 ack_tstamp;
 };
 
 /**
@@ -9527,8 +9101,7 @@ struct cfg80211_rx_info {
  * action frames; %false otherwise, in which case for action frames the
  * driver is responsible for rejecting the frame.
  */
-bool cfg80211_rx_mgmt_ext(struct wireless_dev *wdev,
-			  struct cfg80211_rx_info *info);
+bool cfg80211_rx_mgmt_ext(struct wireless_dev *wdev, struct cfg80211_rx_info *info);
 
 /**
  * cfg80211_rx_mgmt_khz - notification of received, unprocessed management frame
@@ -9547,19 +9120,12 @@ bool cfg80211_rx_mgmt_ext(struct wireless_dev *wdev,
  * action frames; %false otherwise, in which case for action frames the
  * driver is responsible for rejecting the frame.
  */
-static inline bool cfg80211_rx_mgmt_khz(struct wireless_dev *wdev, int freq,
-					int sig_dbm, const u8 *buf, size_t len,
-					u32 flags)
+static inline bool cfg80211_rx_mgmt_khz(struct wireless_dev *wdev, int freq, int sig_dbm, const u8 *buf, size_t len,
+                                        u32 flags)
 {
-	struct cfg80211_rx_info info = {
-		.freq = freq,
-		.sig_dbm = sig_dbm,
-		.buf = buf,
-		.len = len,
-		.flags = flags
-	};
+    struct cfg80211_rx_info info = { .freq = freq, .sig_dbm = sig_dbm, .buf = buf, .len = len, .flags = flags };
 
-	return cfg80211_rx_mgmt_ext(wdev, &info);
+    return cfg80211_rx_mgmt_ext(wdev, &info);
 }
 
 /**
@@ -9579,19 +9145,14 @@ static inline bool cfg80211_rx_mgmt_khz(struct wireless_dev *wdev, int freq,
  * action frames; %false otherwise, in which case for action frames the
  * driver is responsible for rejecting the frame.
  */
-static inline bool cfg80211_rx_mgmt(struct wireless_dev *wdev, int freq,
-				    int sig_dbm, const u8 *buf, size_t len,
-				    u32 flags)
+static inline bool cfg80211_rx_mgmt(struct wireless_dev *wdev, int freq, int sig_dbm, const u8 *buf, size_t len,
+                                    u32 flags)
 {
-	struct cfg80211_rx_info info = {
-		.freq = MHZ_TO_KHZ(freq),
-		.sig_dbm = sig_dbm,
-		.buf = buf,
-		.len = len,
-		.flags = flags
-	};
+    struct cfg80211_rx_info info = {
+        .freq = MHZ_TO_KHZ(freq), .sig_dbm = sig_dbm, .buf = buf, .len = len, .flags = flags
+    };
 
-	return cfg80211_rx_mgmt_ext(wdev, &info);
+    return cfg80211_rx_mgmt_ext(wdev, &info);
 }
 
 /**
@@ -9605,12 +9166,12 @@ static inline bool cfg80211_rx_mgmt(struct wireless_dev *wdev, int freq,
  * @ack: Whether frame was acknowledged
  */
 struct cfg80211_tx_status {
-	u64 cookie;
-	u64 tx_tstamp;
-	u64 ack_tstamp;
-	const u8 *buf;
-	size_t len;
-	bool ack;
+    u64 cookie;
+    u64 tx_tstamp;
+    u64 ack_tstamp;
+    const u8 *buf;
+    size_t len;
+    bool ack;
 };
 
 /**
@@ -9623,8 +9184,7 @@ struct cfg80211_tx_status {
  * transmitted with cfg80211_ops::mgmt_tx() to report the TX status of the
  * transmission attempt with extended info.
  */
-void cfg80211_mgmt_tx_status_ext(struct wireless_dev *wdev,
-				 struct cfg80211_tx_status *status, gfp_t gfp);
+void cfg80211_mgmt_tx_status_ext(struct wireless_dev *wdev, struct cfg80211_tx_status *status, gfp_t gfp);
 
 /**
  * cfg80211_mgmt_tx_status - notification of TX status for management frame
@@ -9639,18 +9199,12 @@ void cfg80211_mgmt_tx_status_ext(struct wireless_dev *wdev,
  * transmitted with cfg80211_ops::mgmt_tx() to report the TX status of the
  * transmission attempt.
  */
-static inline void cfg80211_mgmt_tx_status(struct wireless_dev *wdev,
-					   u64 cookie, const u8 *buf,
-					   size_t len, bool ack, gfp_t gfp)
+static inline void cfg80211_mgmt_tx_status(struct wireless_dev *wdev, u64 cookie, const u8 *buf, size_t len, bool ack,
+                                           gfp_t gfp)
 {
-	struct cfg80211_tx_status status = {
-		.cookie = cookie,
-		.buf = buf,
-		.len = len,
-		.ack = ack
-	};
+    struct cfg80211_tx_status status = { .cookie = cookie, .buf = buf, .len = len, .ack = ack };
 
-	cfg80211_mgmt_tx_status_ext(wdev, &status, gfp);
+    cfg80211_mgmt_tx_status_ext(wdev, &status, gfp);
 }
 
 /**
@@ -9667,9 +9221,8 @@ static inline void cfg80211_mgmt_tx_status(struct wireless_dev *wdev,
  * transmitted with cfg80211_ops::tx_control_port() to report the TX status of
  * the transmission attempt.
  */
-void cfg80211_control_port_tx_status(struct wireless_dev *wdev, u64 cookie,
-				     const u8 *buf, size_t len, bool ack,
-				     gfp_t gfp);
+void cfg80211_control_port_tx_status(struct wireless_dev *wdev, u64 cookie, const u8 *buf, size_t len, bool ack,
+                                     gfp_t gfp);
 
 /**
  * cfg80211_rx_control_port - notification about a received control port frame
@@ -9691,8 +9244,7 @@ void cfg80211_control_port_tx_status(struct wireless_dev *wdev, u64 cookie,
  *
  * Return: %true if the frame was passed to userspace
  */
-bool cfg80211_rx_control_port(struct net_device *dev, struct sk_buff *skb,
-			      bool unencrypted, int link_id);
+bool cfg80211_rx_control_port(struct net_device *dev, struct sk_buff *skb, bool unencrypted, int link_id);
 
 /**
  * cfg80211_cqm_rssi_notify - connection quality monitoring rssi event
@@ -9704,9 +9256,8 @@ bool cfg80211_rx_control_port(struct net_device *dev, struct sk_buff *skb,
  * This function is called when a configured connection quality monitoring
  * rssi threshold reached event occurs.
  */
-void cfg80211_cqm_rssi_notify(struct net_device *dev,
-			      enum nl80211_cqm_rssi_threshold_event rssi_event,
-			      s32 rssi_level, gfp_t gfp);
+void cfg80211_cqm_rssi_notify(struct net_device *dev, enum nl80211_cqm_rssi_threshold_event rssi_event, s32 rssi_level,
+                              gfp_t gfp);
 
 /**
  * cfg80211_cqm_pktloss_notify - notify userspace about packetloss to peer
@@ -9717,8 +9268,7 @@ void cfg80211_cqm_rssi_notify(struct net_device *dev,
  *	threshold (to account for temporary interference)
  * @gfp: context flags
  */
-void cfg80211_cqm_pktloss_notify(struct net_device *dev,
-				 const u8 *peer, u32 num_packets, gfp_t gfp);
+void cfg80211_cqm_pktloss_notify(struct net_device *dev, const u8 *peer, u32 num_packets, gfp_t gfp);
 
 /**
  * cfg80211_cqm_txe_notify - TX error rate event
@@ -9732,8 +9282,7 @@ void cfg80211_cqm_pktloss_notify(struct net_device *dev,
  * Notify userspace when configured % TX failures over number of packets in a
  * given interval is exceeded.
  */
-void cfg80211_cqm_txe_notify(struct net_device *dev, const u8 *peer,
-			     u32 num_packets, u32 rate, u32 intvl, gfp_t gfp);
+void cfg80211_cqm_txe_notify(struct net_device *dev, const u8 *peer, u32 num_packets, u32 rate, u32 intvl, gfp_t gfp);
 
 /**
  * cfg80211_cqm_beacon_loss_notify - beacon loss event
@@ -9753,24 +9302,16 @@ void cfg80211_cqm_beacon_loss_notify(struct net_device *dev, gfp_t gfp);
  *
  * This function is called when a radar is detected on the current chanenl.
  */
-void __cfg80211_radar_event(struct wiphy *wiphy,
-			    struct cfg80211_chan_def *chandef,
-			    bool offchan, gfp_t gfp);
+void __cfg80211_radar_event(struct wiphy *wiphy, struct cfg80211_chan_def *chandef, bool offchan, gfp_t gfp);
 
-static inline void
-cfg80211_radar_event(struct wiphy *wiphy,
-		     struct cfg80211_chan_def *chandef,
-		     gfp_t gfp)
+static inline void cfg80211_radar_event(struct wiphy *wiphy, struct cfg80211_chan_def *chandef, gfp_t gfp)
 {
-	__cfg80211_radar_event(wiphy, chandef, false, gfp);
+    __cfg80211_radar_event(wiphy, chandef, false, gfp);
 }
 
-static inline void
-cfg80211_background_radar_event(struct wiphy *wiphy,
-				struct cfg80211_chan_def *chandef,
-				gfp_t gfp)
+static inline void cfg80211_background_radar_event(struct wiphy *wiphy, struct cfg80211_chan_def *chandef, gfp_t gfp)
 {
-	__cfg80211_radar_event(wiphy, chandef, true, gfp);
+    __cfg80211_radar_event(wiphy, chandef, true, gfp);
 }
 
 /**
@@ -9783,9 +9324,8 @@ cfg80211_background_radar_event(struct wiphy *wiphy,
  * Driver should call this function when station's opmode modified via action
  * frame.
  */
-void cfg80211_sta_opmode_change_notify(struct net_device *dev, const u8 *mac,
-				       struct sta_opmode_info *sta_opmode,
-				       gfp_t gfp);
+void cfg80211_sta_opmode_change_notify(struct net_device *dev, const u8 *mac, struct sta_opmode_info *sta_opmode,
+                                       gfp_t gfp);
 
 /**
  * cfg80211_cac_event - Channel availability check (CAC) event
@@ -9799,10 +9339,8 @@ void cfg80211_sta_opmode_change_notify(struct net_device *dev, const u8 *mac,
  * or aborted. This must be called to notify the completion of a CAC process,
  * also by full-MAC drivers.
  */
-void cfg80211_cac_event(struct net_device *netdev,
-			const struct cfg80211_chan_def *chandef,
-			enum nl80211_radar_event event, gfp_t gfp,
-			unsigned int link_id);
+void cfg80211_cac_event(struct net_device *netdev, const struct cfg80211_chan_def *chandef,
+                        enum nl80211_radar_event event, gfp_t gfp, unsigned int link_id);
 
 /**
  * cfg80211_background_cac_abort - Channel Availability Check offchan abort event
@@ -9820,8 +9358,7 @@ void cfg80211_background_cac_abort(struct wiphy *wiphy);
  * @replay_ctr: new replay counter
  * @gfp: allocation flags
  */
-void cfg80211_gtk_rekey_notify(struct net_device *dev, const u8 *bssid,
-			       const u8 *replay_ctr, gfp_t gfp);
+void cfg80211_gtk_rekey_notify(struct net_device *dev, const u8 *bssid, const u8 *replay_ctr, gfp_t gfp);
 
 /**
  * cfg80211_pmksa_candidate_notify - notify about PMKSA caching candidate
@@ -9831,8 +9368,7 @@ void cfg80211_gtk_rekey_notify(struct net_device *dev, const u8 *bssid,
  * @preauth: Whether AP advertises support for RSN pre-authentication
  * @gfp: allocation flags
  */
-void cfg80211_pmksa_candidate_notify(struct net_device *dev, int index,
-				     const u8 *bssid, bool preauth, gfp_t gfp);
+void cfg80211_pmksa_candidate_notify(struct net_device *dev, int index, const u8 *bssid, bool preauth, gfp_t gfp);
 
 /**
  * cfg80211_rx_spurious_frame - inform userspace about a spurious frame
@@ -9848,8 +9384,7 @@ void cfg80211_pmksa_candidate_notify(struct net_device *dev, int index,
  * Return: %true if the frame was passed to userspace (or this failed
  * for a reason other than not having a subscription.)
  */
-bool cfg80211_rx_spurious_frame(struct net_device *dev, const u8 *addr,
-				int link_id, gfp_t gfp);
+bool cfg80211_rx_spurious_frame(struct net_device *dev, const u8 *addr, int link_id, gfp_t gfp);
 
 /**
  * cfg80211_rx_unexpected_4addr_frame - inform about unexpected WDS frame
@@ -9865,8 +9400,7 @@ bool cfg80211_rx_spurious_frame(struct net_device *dev, const u8 *addr,
  * Return: %true if the frame was passed to userspace (or this failed
  * for a reason other than not having a subscription.)
  */
-bool cfg80211_rx_unexpected_4addr_frame(struct net_device *dev, const u8 *addr,
-					int link_id, gfp_t gfp);
+bool cfg80211_rx_unexpected_4addr_frame(struct net_device *dev, const u8 *addr, int link_id, gfp_t gfp);
 
 /**
  * cfg80211_probe_status - notify userspace about probe status
@@ -9880,9 +9414,8 @@ bool cfg80211_rx_unexpected_4addr_frame(struct net_device *dev, const u8 *addr,
  * @is_valid_ack_signal: indicates the ack_signal is valid or not.
  * @gfp: allocation flags
  */
-void cfg80211_probe_status(struct net_device *dev, const u8 *peer, u64 cookie,
-			   int link_id, bool acked, s32 ack_signal,
-			   bool is_valid_ack_signal, gfp_t gfp);
+void cfg80211_probe_status(struct net_device *dev, const u8 *peer, u64 cookie, int link_id, bool acked, s32 ack_signal,
+                           bool is_valid_ack_signal, gfp_t gfp);
 
 /**
  * cfg80211_report_obss_beacon_khz - report beacon from other APs
@@ -9896,8 +9429,7 @@ void cfg80211_probe_status(struct net_device *dev, const u8 *peer, u64 cookie,
  * received. It is not useful to call this when there is no
  * netdev that is in AP/GO mode.
  */
-void cfg80211_report_obss_beacon_khz(struct wiphy *wiphy, const u8 *frame,
-				     size_t len, int freq, int sig_dbm);
+void cfg80211_report_obss_beacon_khz(struct wiphy *wiphy, const u8 *frame, size_t len, int freq, int sig_dbm);
 
 /**
  * cfg80211_report_obss_beacon - report beacon from other APs
@@ -9911,12 +9443,9 @@ void cfg80211_report_obss_beacon_khz(struct wiphy *wiphy, const u8 *frame,
  * received. It is not useful to call this when there is no
  * netdev that is in AP/GO mode.
  */
-static inline void cfg80211_report_obss_beacon(struct wiphy *wiphy,
-					       const u8 *frame, size_t len,
-					       int freq, int sig_dbm)
+static inline void cfg80211_report_obss_beacon(struct wiphy *wiphy, const u8 *frame, size_t len, int freq, int sig_dbm)
 {
-	cfg80211_report_obss_beacon_khz(wiphy, frame, len, MHZ_TO_KHZ(freq),
-					sig_dbm);
+    cfg80211_report_obss_beacon_khz(wiphy, frame, len, MHZ_TO_KHZ(freq), sig_dbm);
 }
 
 /**
@@ -9929,9 +9458,9 @@ static inline void cfg80211_report_obss_beacon(struct wiphy *wiphy,
  *	advertised/used 6 GHz regulatory power setting
  */
 struct cfg80211_beaconing_check_config {
-	enum nl80211_iftype iftype;
-	enum ieee80211_ap_reg_power reg_power;
-	bool relax;
+    enum nl80211_iftype iftype;
+    enum ieee80211_ap_reg_power reg_power;
+    bool relax;
 };
 
 /**
@@ -9943,9 +9472,8 @@ struct cfg80211_beaconing_check_config {
  * Return: %true if there is no secondary channel or the secondary channel(s)
  * can be used for beaconing (i.e. is not a radar channel etc.)
  */
-bool cfg80211_reg_check_beaconing(struct wiphy *wiphy,
-				  struct cfg80211_chan_def *chandef,
-				  struct cfg80211_beaconing_check_config *cfg);
+bool cfg80211_reg_check_beaconing(struct wiphy *wiphy, struct cfg80211_chan_def *chandef,
+                                  struct cfg80211_beaconing_check_config *cfg);
 
 /**
  * cfg80211_reg_can_beacon - check if beaconing is allowed
@@ -9956,16 +9484,14 @@ bool cfg80211_reg_check_beaconing(struct wiphy *wiphy,
  * Return: %true if there is no secondary channel or the secondary channel(s)
  * can be used for beaconing (i.e. is not a radar channel etc.)
  */
-static inline bool
-cfg80211_reg_can_beacon(struct wiphy *wiphy,
-			struct cfg80211_chan_def *chandef,
-			enum nl80211_iftype iftype)
+static inline bool cfg80211_reg_can_beacon(struct wiphy *wiphy, struct cfg80211_chan_def *chandef,
+                                           enum nl80211_iftype iftype)
 {
-	struct cfg80211_beaconing_check_config config = {
-		.iftype = iftype,
-	};
+    struct cfg80211_beaconing_check_config config = {
+        .iftype = iftype,
+    };
 
-	return cfg80211_reg_check_beaconing(wiphy, chandef, &config);
+    return cfg80211_reg_check_beaconing(wiphy, chandef, &config);
 }
 
 /**
@@ -9981,17 +9507,15 @@ cfg80211_reg_can_beacon(struct wiphy *wiphy,
  *
  * Context: Requires the wiphy mutex to be held.
  */
-static inline bool
-cfg80211_reg_can_beacon_relax(struct wiphy *wiphy,
-			      struct cfg80211_chan_def *chandef,
-			      enum nl80211_iftype iftype)
+static inline bool cfg80211_reg_can_beacon_relax(struct wiphy *wiphy, struct cfg80211_chan_def *chandef,
+                                                 enum nl80211_iftype iftype)
 {
-	struct cfg80211_beaconing_check_config config = {
-		.iftype = iftype,
-		.relax = true,
-	};
+    struct cfg80211_beaconing_check_config config = {
+        .iftype = iftype,
+        .relax = true,
+    };
 
-	return cfg80211_reg_check_beaconing(wiphy, chandef, &config);
+    return cfg80211_reg_check_beaconing(wiphy, chandef, &config);
 }
 
 /**
@@ -10003,9 +9527,7 @@ cfg80211_reg_can_beacon_relax(struct wiphy *wiphy,
  * Caller must hold wiphy mutex, therefore must only be called from sleepable
  * driver context!
  */
-void cfg80211_ch_switch_notify(struct net_device *dev,
-			       struct cfg80211_chan_def *chandef,
-			       unsigned int link_id);
+void cfg80211_ch_switch_notify(struct net_device *dev, struct cfg80211_chan_def *chandef, unsigned int link_id);
 
 /**
  * cfg80211_ch_switch_started_notify - notify channel switch start
@@ -10019,10 +9541,8 @@ void cfg80211_ch_switch_notify(struct net_device *dev,
  * started, so that it can take appropriate actions (eg. starting
  * channel switch on other vifs), if necessary.
  */
-void cfg80211_ch_switch_started_notify(struct net_device *dev,
-				       struct cfg80211_chan_def *chandef,
-				       unsigned int link_id, u8 count,
-				       bool quiet);
+void cfg80211_ch_switch_started_notify(struct net_device *dev, struct cfg80211_chan_def *chandef, unsigned int link_id,
+                                       u8 count, bool quiet);
 
 /**
  * ieee80211_operating_class_to_band - convert operating class to band
@@ -10032,8 +9552,7 @@ void cfg80211_ch_switch_started_notify(struct net_device *dev,
  *
  * Return: %true if the conversion was successful, %false otherwise.
  */
-bool ieee80211_operating_class_to_band(u8 operating_class,
-				       enum nl80211_band *band);
+bool ieee80211_operating_class_to_band(u8 operating_class, enum nl80211_band *band);
 
 /**
  * ieee80211_operating_class_to_chandef - convert operating class to chandef
@@ -10044,9 +9563,8 @@ bool ieee80211_operating_class_to_band(u8 operating_class,
  *
  * Return: %true if the conversion was successful, %false otherwise.
  */
-bool ieee80211_operating_class_to_chandef(u8 operating_class,
-					  struct ieee80211_channel *chan,
-					  struct cfg80211_chan_def *chandef);
+bool ieee80211_operating_class_to_chandef(u8 operating_class, struct ieee80211_channel *chan,
+                                          struct cfg80211_chan_def *chandef);
 
 /**
  * ieee80211_chandef_to_operating_class - convert chandef to operation class
@@ -10056,8 +9574,7 @@ bool ieee80211_operating_class_to_chandef(u8 operating_class,
  *
  * Return: %true if the conversion was successful, %false otherwise.
  */
-bool ieee80211_chandef_to_operating_class(struct cfg80211_chan_def *chandef,
-					  u8 *op_class);
+bool ieee80211_chandef_to_operating_class(struct cfg80211_chan_def *chandef, u8 *op_class);
 
 /**
  * ieee80211_chandef_to_khz - convert chandef to frequency in KHz
@@ -10066,10 +9583,9 @@ bool ieee80211_chandef_to_operating_class(struct cfg80211_chan_def *chandef,
  *
  * Return: the center frequency of chandef (1st segment) in KHz.
  */
-static inline u32
-ieee80211_chandef_to_khz(const struct cfg80211_chan_def *chandef)
+static inline u32 ieee80211_chandef_to_khz(const struct cfg80211_chan_def *chandef)
 {
-	return MHZ_TO_KHZ(chandef->center_freq1) + chandef->freq1_offset;
+    return MHZ_TO_KHZ(chandef->center_freq1) + chandef->freq1_offset;
 }
 
 /**
@@ -10087,9 +9603,8 @@ ieee80211_chandef_to_khz(const struct cfg80211_chan_def *chandef)
  * if it can automatically determine when a TDLS link could be useful (e.g.,
  * based on traffic and signal strength for a peer).
  */
-void cfg80211_tdls_oper_request(struct net_device *dev, const u8 *peer,
-				enum nl80211_tdls_operation oper,
-				u16 reason_code, gfp_t gfp);
+void cfg80211_tdls_oper_request(struct net_device *dev, const u8 *peer, enum nl80211_tdls_operation oper,
+                                u16 reason_code, gfp_t gfp);
 
 /**
  * cfg80211_calculate_bitrate - calculate actual bitrate (in 100Kbps units)
@@ -10142,7 +9657,7 @@ int cfg80211_register_netdevice(struct net_device *dev);
 static inline void cfg80211_unregister_netdevice(struct net_device *dev)
 {
 #if IS_ENABLED(CONFIG_CFG80211)
-	cfg80211_unregister_wdev(dev->ieee80211_ptr);
+    cfg80211_unregister_wdev(dev->ieee80211_ptr);
 #endif
 }
 
@@ -10155,11 +9670,11 @@ static inline void cfg80211_unregister_netdevice(struct net_device *dev)
  * @ric_ies_len: length of the RIC IE in bytes
  */
 struct cfg80211_ft_event_params {
-	const u8 *ies;
-	size_t ies_len;
-	const u8 *target_ap;
-	const u8 *ric_ies;
-	size_t ric_ies_len;
+    const u8 *ies;
+    size_t ies_len;
+    const u8 *target_ap;
+    const u8 *ric_ies;
+    size_t ric_ies_len;
 };
 
 /**
@@ -10167,8 +9682,7 @@ struct cfg80211_ft_event_params {
  * @netdev: network device
  * @ft_event: IE information
  */
-void cfg80211_ft_event(struct net_device *netdev,
-		       struct cfg80211_ft_event_params *ft_event);
+void cfg80211_ft_event(struct net_device *netdev, struct cfg80211_ft_event_params *ft_event);
 
 /**
  * cfg80211_get_p2p_attr - find and copy a P2P attribute from IE buffer
@@ -10186,9 +9700,8 @@ void cfg80211_ft_event(struct net_device *netdev,
  * malformed or the attribute can't be found (respectively), or the
  * length of the found attribute (which can be zero).
  */
-int cfg80211_get_p2p_attr(const u8 *ies, unsigned int len,
-			  enum ieee80211_p2p_attr_id attr,
-			  u8 *buf, unsigned int bufsize);
+int cfg80211_get_p2p_attr(const u8 *ies, unsigned int len, enum ieee80211_p2p_attr_id attr, u8 *buf,
+                          unsigned int bufsize);
 
 /**
  * ieee80211_ie_split_ric - split an IE buffer according to ordering (with RIC)
@@ -10217,10 +9730,8 @@ int cfg80211_get_p2p_attr(const u8 *ies, unsigned int len,
  * may be @ielen if the entire (remainder) of the buffer should be
  * used.
  */
-size_t ieee80211_ie_split_ric(const u8 *ies, size_t ielen,
-			      const u8 *ids, int n_ids,
-			      const u8 *after_ric, int n_after_ric,
-			      size_t offset);
+size_t ieee80211_ie_split_ric(const u8 *ies, size_t ielen, const u8 *ids, int n_ids, const u8 *after_ric,
+                              int n_after_ric, size_t offset);
 
 /**
  * ieee80211_ie_split - split an IE buffer according to ordering
@@ -10247,10 +9758,9 @@ size_t ieee80211_ie_split_ric(const u8 *ies, size_t ielen,
  * may be @ielen if the entire (remainder) of the buffer should be
  * used.
  */
-static inline size_t ieee80211_ie_split(const u8 *ies, size_t ielen,
-					const u8 *ids, int n_ids, size_t offset)
+static inline size_t ieee80211_ie_split(const u8 *ies, size_t ielen, const u8 *ids, int n_ids, size_t offset)
 {
-	return ieee80211_ie_split_ric(ies, ielen, ids, n_ids, NULL, 0, offset);
+    return ieee80211_ie_split_ric(ies, ielen, ids, n_ids, NULL, 0, offset);
 }
 
 /**
@@ -10276,9 +9786,7 @@ void ieee80211_fragment_element(struct sk_buff *skb, u8 *len_pos, u8 frag_id);
  * pass %NULL as the @wakeup parameter to advertise that something
  * else caused the wakeup.
  */
-void cfg80211_report_wowlan_wakeup(struct wireless_dev *wdev,
-				   struct cfg80211_wowlan_wakeup *wakeup,
-				   gfp_t gfp);
+void cfg80211_report_wowlan_wakeup(struct wireless_dev *wdev, struct cfg80211_wowlan_wakeup *wakeup, gfp_t gfp);
 
 /**
  * cfg80211_crit_proto_stopped() - indicate critical protocol stopped by driver.
@@ -10312,8 +9820,7 @@ unsigned int ieee80211_get_num_supported_channels(struct wiphy *wiphy);
  *
  * Return: 0 if combinations are allowed. Non-zero on error.
  */
-int cfg80211_check_combinations(struct wiphy *wiphy,
-				struct iface_combination_params *params);
+int cfg80211_check_combinations(struct wiphy *wiphy, struct iface_combination_params *params);
 
 /**
  * cfg80211_iter_combinations - iterate over matching combinations
@@ -10329,11 +9836,8 @@ int cfg80211_check_combinations(struct wiphy *wiphy,
  *
  * Return: 0 on success. Non-zero on error.
  */
-int cfg80211_iter_combinations(struct wiphy *wiphy,
-			       struct iface_combination_params *params,
-			       void (*iter)(const struct ieee80211_iface_combination *c,
-					    void *data),
-			       void *data);
+int cfg80211_iter_combinations(struct wiphy *wiphy, struct iface_combination_params *params,
+                               void (*iter)(const struct ieee80211_iface_combination *c, void *data), void *data);
 /**
  * cfg80211_get_radio_idx_by_chan - get the radio index by the channel
  *
@@ -10342,8 +9846,7 @@ int cfg80211_iter_combinations(struct wiphy *wiphy,
  *
  * Return: radio index on success or -EINVAL otherwise
  */
-int cfg80211_get_radio_idx_by_chan(struct wiphy *wiphy,
-				   const struct ieee80211_channel *chan);
+int cfg80211_get_radio_idx_by_chan(struct wiphy *wiphy, const struct ieee80211_channel *chan);
 
 /**
  * cfg80211_stop_link - stop AP/P2P_GO link if link_id is non-negative or stops
@@ -10358,8 +9861,7 @@ int cfg80211_get_radio_idx_by_chan(struct wiphy *wiphy,
  * link and if link_id is set to -1 or last link is stopped, the entire
  * interface is stopped as if AP was stopped, IBSS/mesh left, STA disconnected.
  */
-void cfg80211_stop_link(struct wiphy *wiphy, struct wireless_dev *wdev,
-			int link_id, gfp_t gfp);
+void cfg80211_stop_link(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id, gfp_t gfp);
 
 /**
  * cfg80211_stop_iface - trigger interface disconnection
@@ -10373,10 +9875,9 @@ void cfg80211_stop_link(struct wiphy *wiphy, struct wireless_dev *wdev,
  *
  * Note: This doesn't need any locks and is asynchronous.
  */
-static inline void
-cfg80211_stop_iface(struct wiphy *wiphy, struct wireless_dev *wdev, gfp_t gfp)
+static inline void cfg80211_stop_iface(struct wiphy *wiphy, struct wireless_dev *wdev, gfp_t gfp)
 {
-	cfg80211_stop_link(wiphy, wdev, -1, gfp);
+    cfg80211_stop_link(wiphy, wdev, -1, gfp);
 }
 
 /**
@@ -10402,13 +9903,12 @@ void cfg80211_shutdown_all_interfaces(struct wiphy *wiphy);
  * The extended features are flagged in multiple bytes (see
  * &struct wiphy.@ext_features)
  */
-static inline void wiphy_ext_feature_set(struct wiphy *wiphy,
-					 enum nl80211_ext_feature_index ftidx)
+static inline void wiphy_ext_feature_set(struct wiphy *wiphy, enum nl80211_ext_feature_index ftidx)
 {
-	u8 *ft_byte;
+    u8 *ft_byte;
 
-	ft_byte = &wiphy->ext_features[ftidx / 8];
-	*ft_byte |= BIT(ftidx % 8);
+    ft_byte = &wiphy->ext_features[ftidx / 8];
+    *ft_byte |= BIT(ftidx % 8);
 }
 
 /**
@@ -10422,14 +9922,12 @@ static inline void wiphy_ext_feature_set(struct wiphy *wiphy,
  *
  * Return: %true if extended feature flag is set, %false otherwise
  */
-static inline bool
-wiphy_ext_feature_isset(struct wiphy *wiphy,
-			enum nl80211_ext_feature_index ftidx)
+static inline bool wiphy_ext_feature_isset(struct wiphy *wiphy, enum nl80211_ext_feature_index ftidx)
 {
-	u8 ft_byte;
+    u8 ft_byte;
 
-	ft_byte = wiphy->ext_features[ftidx / 8];
-	return (ft_byte & BIT(ftidx % 8)) != 0;
+    ft_byte = wiphy->ext_features[ftidx / 8];
+    return (ft_byte & BIT(ftidx % 8)) != 0;
 }
 
 /**
@@ -10455,13 +9953,13 @@ void cfg80211_free_nan_func(struct cfg80211_nan_func *f);
  * @cookie: unique identifier of the corresponding function
  */
 struct cfg80211_nan_match_params {
-	enum nl80211_nan_function_type type;
-	u8 inst_id;
-	u8 peer_inst_id;
-	const u8 *addr;
-	u8 info_len;
-	const u8 *info;
-	u64 cookie;
+    enum nl80211_nan_function_type type;
+    u8 inst_id;
+    u8 peer_inst_id;
+    const u8 *addr;
+    u8 info_len;
+    const u8 *info;
+    u64 cookie;
 };
 
 /**
@@ -10474,8 +9972,7 @@ struct cfg80211_nan_match_params {
  * can be a subscribe that had a match or a solicited publish that
  * was sent. It can also be a follow up that was received.
  */
-void cfg80211_nan_match(struct wireless_dev *wdev,
-			struct cfg80211_nan_match_params *match, gfp_t gfp);
+void cfg80211_nan_match(struct wireless_dev *wdev, struct cfg80211_nan_match_params *match, gfp_t gfp);
 
 /**
  * cfg80211_nan_func_terminated - notify about NAN function termination.
@@ -10488,10 +9985,8 @@ void cfg80211_nan_match(struct wireless_dev *wdev,
  *
  * This function reports that the a NAN function is terminated.
  */
-void cfg80211_nan_func_terminated(struct wireless_dev *wdev,
-				  u8 inst_id,
-				  enum nl80211_nan_func_term_reason reason,
-				  u64 cookie, gfp_t gfp);
+void cfg80211_nan_func_terminated(struct wireless_dev *wdev, u8 inst_id, enum nl80211_nan_func_term_reason reason,
+                                  u64 cookie, gfp_t gfp);
 
 /**
  * cfg80211_nan_sched_update_done - notify deferred schedule update completion
@@ -10502,8 +9997,7 @@ void cfg80211_nan_func_terminated(struct wireless_dev *wdev,
  * This function notifies user space that a deferred local NAN schedule update
  * (requested with %NL80211_ATTR_NAN_SCHED_DEFERRED) has been completed.
  */
-void cfg80211_nan_sched_update_done(struct wireless_dev *wdev, bool success,
-				    gfp_t gfp);
+void cfg80211_nan_sched_update_done(struct wireless_dev *wdev, bool success, gfp_t gfp);
 
 /* ethtool helper */
 void cfg80211_get_drvinfo(struct net_device *dev, struct ethtool_drvinfo *info);
@@ -10515,9 +10009,7 @@ void cfg80211_get_drvinfo(struct net_device *dev, struct ethtool_drvinfo *info);
  * @gfp: allocation flags
  * Returns: 0 on success, < 0 on error
  */
-int cfg80211_external_auth_request(struct net_device *netdev,
-				   struct cfg80211_external_auth_params *params,
-				   gfp_t gfp);
+int cfg80211_external_auth_request(struct net_device *netdev, struct cfg80211_external_auth_params *params, gfp_t gfp);
 
 /**
  * cfg80211_pmsr_report - report peer measurement result data
@@ -10526,10 +10018,8 @@ int cfg80211_external_auth_request(struct net_device *netdev,
  * @result: the result data
  * @gfp: allocation flags
  */
-void cfg80211_pmsr_report(struct wireless_dev *wdev,
-			  struct cfg80211_pmsr_request *req,
-			  struct cfg80211_pmsr_result *result,
-			  gfp_t gfp);
+void cfg80211_pmsr_report(struct wireless_dev *wdev, struct cfg80211_pmsr_request *req,
+                          struct cfg80211_pmsr_result *result, gfp_t gfp);
 
 /**
  * cfg80211_pmsr_complete - report peer measurement completed
@@ -10540,9 +10030,7 @@ void cfg80211_pmsr_report(struct wireless_dev *wdev,
  * Report that the entire measurement completed, after this
  * the request pointer will no longer be valid.
  */
-void cfg80211_pmsr_complete(struct wireless_dev *wdev,
-			    struct cfg80211_pmsr_request *req,
-			    gfp_t gfp);
+void cfg80211_pmsr_complete(struct wireless_dev *wdev, struct cfg80211_pmsr_request *req, gfp_t gfp);
 
 /**
  * cfg80211_iftype_allowed - check whether the interface can be allowed
@@ -10557,9 +10045,7 @@ void cfg80211_pmsr_complete(struct wireless_dev *wdev,
  *
  * Return: %true if allowed, %false otherwise
  */
-bool cfg80211_iftype_allowed(struct wiphy *wiphy, enum nl80211_iftype iftype,
-			     bool is_4addr, u8 check_swif);
-
+bool cfg80211_iftype_allowed(struct wiphy *wiphy, enum nl80211_iftype iftype, bool is_4addr, u8 check_swif);
 
 /**
  * cfg80211_assoc_comeback - notification of association that was
@@ -10570,52 +10056,38 @@ bool cfg80211_iftype_allowed(struct wiphy *wiphy, enum nl80211_iftype iftype,
  *
  * this function may sleep. the caller must hold the corresponding wdev's mutex.
  */
-void cfg80211_assoc_comeback(struct net_device *netdev,
-			     const u8 *ap_addr, u32 timeout);
+void cfg80211_assoc_comeback(struct net_device *netdev, const u8 *ap_addr, u32 timeout);
 
 /* Logging, debugging and troubleshooting/diagnostic helpers. */
 
 /* wiphy_printk helpers, similar to dev_printk */
 
-#define wiphy_printk(level, wiphy, format, args...)		\
-	dev_printk(level, &(wiphy)->dev, format, ##args)
-#define wiphy_emerg(wiphy, format, args...)			\
-	dev_emerg(&(wiphy)->dev, format, ##args)
-#define wiphy_alert(wiphy, format, args...)			\
-	dev_alert(&(wiphy)->dev, format, ##args)
-#define wiphy_crit(wiphy, format, args...)			\
-	dev_crit(&(wiphy)->dev, format, ##args)
-#define wiphy_err(wiphy, format, args...)			\
-	dev_err(&(wiphy)->dev, format, ##args)
-#define wiphy_warn(wiphy, format, args...)			\
-	dev_warn(&(wiphy)->dev, format, ##args)
-#define wiphy_notice(wiphy, format, args...)			\
-	dev_notice(&(wiphy)->dev, format, ##args)
-#define wiphy_info(wiphy, format, args...)			\
-	dev_info(&(wiphy)->dev, format, ##args)
-#define wiphy_info_once(wiphy, format, args...)			\
-	dev_info_once(&(wiphy)->dev, format, ##args)
+#define wiphy_printk(level, wiphy, format, args...)    dev_printk(level, &(wiphy)->dev, format, ##args)
+#define wiphy_emerg(wiphy, format, args...)            dev_emerg(&(wiphy)->dev, format, ##args)
+#define wiphy_alert(wiphy, format, args...)            dev_alert(&(wiphy)->dev, format, ##args)
+#define wiphy_crit(wiphy, format, args...)             dev_crit(&(wiphy)->dev, format, ##args)
+#define wiphy_err(wiphy, format, args...)              dev_err(&(wiphy)->dev, format, ##args)
+#define wiphy_warn(wiphy, format, args...)             dev_warn(&(wiphy)->dev, format, ##args)
+#define wiphy_notice(wiphy, format, args...)           dev_notice(&(wiphy)->dev, format, ##args)
+#define wiphy_info(wiphy, format, args...)             dev_info(&(wiphy)->dev, format, ##args)
+#define wiphy_info_once(wiphy, format, args...)        dev_info_once(&(wiphy)->dev, format, ##args)
 
-#define wiphy_err_ratelimited(wiphy, format, args...)		\
-	dev_err_ratelimited(&(wiphy)->dev, format, ##args)
-#define wiphy_warn_ratelimited(wiphy, format, args...)		\
-	dev_warn_ratelimited(&(wiphy)->dev, format, ##args)
+#define wiphy_err_ratelimited(wiphy, format, args...)  dev_err_ratelimited(&(wiphy)->dev, format, ##args)
+#define wiphy_warn_ratelimited(wiphy, format, args...) dev_warn_ratelimited(&(wiphy)->dev, format, ##args)
 
-#define wiphy_debug(wiphy, format, args...)			\
-	wiphy_printk(KERN_DEBUG, wiphy, format, ##args)
+#define wiphy_debug(wiphy, format, args...)            wiphy_printk(KERN_DEBUG, wiphy, format, ##args)
 
-#define wiphy_dbg(wiphy, format, args...)			\
-	dev_dbg(&(wiphy)->dev, format, ##args)
+#define wiphy_dbg(wiphy, format, args...)              dev_dbg(&(wiphy)->dev, format, ##args)
 
 #if defined(VERBOSE_DEBUG)
-#define wiphy_vdbg	wiphy_dbg
+#define wiphy_vdbg wiphy_dbg
 #else
-#define wiphy_vdbg(wiphy, format, args...)				\
-({									\
-	if (0)								\
-		wiphy_printk(KERN_DEBUG, wiphy, format, ##args);	\
-	0;								\
-})
+#define wiphy_vdbg(wiphy, format, args...)                   \
+    ({                                                       \
+        if (0)                                               \
+            wiphy_printk(KERN_DEBUG, wiphy, format, ##args); \
+        0;                                                   \
+    })
 #endif
 
 /*
@@ -10623,8 +10095,7 @@ void cfg80211_assoc_comeback(struct net_device *netdev,
  * of using a WARN/WARN_ON to get the message out, including the
  * file/line information and a backtrace.
  */
-#define wiphy_WARN(wiphy, format, args...)			\
-	WARN(1, "wiphy: %s\n" format, wiphy_name(wiphy), ##args);
+#define wiphy_WARN(wiphy, format, args...) WARN(1, "wiphy: %s\n" format, wiphy_name(wiphy), ##args);
 
 /**
  * cfg80211_update_owe_info_event - Notify the peer's OWE info to user space
@@ -10632,9 +10103,7 @@ void cfg80211_assoc_comeback(struct net_device *netdev,
  * @owe_info: peer's owe info
  * @gfp: allocation flags
  */
-void cfg80211_update_owe_info_event(struct net_device *netdev,
-				    struct cfg80211_update_owe_info *owe_info,
-				    gfp_t gfp);
+void cfg80211_update_owe_info_event(struct net_device *netdev, struct cfg80211_update_owe_info *owe_info, gfp_t gfp);
 
 /**
  * cfg80211_bss_flush - resets all the scan entries
@@ -10652,9 +10121,8 @@ void cfg80211_bss_flush(struct wiphy *wiphy);
  *
  * Return: 0 on success. Non-zero on error.
  */
-int cfg80211_bss_color_notify(struct net_device *dev,
-			      enum nl80211_commands cmd, u8 count,
-			      u64 color_bitmap, u8 link_id);
+int cfg80211_bss_color_notify(struct net_device *dev, enum nl80211_commands cmd, u8 count, u64 color_bitmap,
+                              u8 link_id);
 
 /**
  * cfg80211_obss_color_collision_notify - notify about bss color collision
@@ -10664,12 +10132,9 @@ int cfg80211_bss_color_notify(struct net_device *dev,
  *
  * Return: 0 on success. Non-zero on error.
  */
-static inline int cfg80211_obss_color_collision_notify(struct net_device *dev,
-						       u64 color_bitmap,
-						       u8 link_id)
+static inline int cfg80211_obss_color_collision_notify(struct net_device *dev, u64 color_bitmap, u8 link_id)
 {
-	return cfg80211_bss_color_notify(dev, NL80211_CMD_OBSS_COLOR_COLLISION,
-					 0, color_bitmap, link_id);
+    return cfg80211_bss_color_notify(dev, NL80211_CMD_OBSS_COLOR_COLLISION, 0, color_bitmap, link_id);
 }
 
 /**
@@ -10682,11 +10147,9 @@ static inline int cfg80211_obss_color_collision_notify(struct net_device *dev,
  *
  * Return: 0 on success. Non-zero on error.
  */
-static inline int cfg80211_color_change_started_notify(struct net_device *dev,
-						       u8 count, u8 link_id)
+static inline int cfg80211_color_change_started_notify(struct net_device *dev, u8 count, u8 link_id)
 {
-	return cfg80211_bss_color_notify(dev, NL80211_CMD_COLOR_CHANGE_STARTED,
-					 count, 0, link_id);
+    return cfg80211_bss_color_notify(dev, NL80211_CMD_COLOR_CHANGE_STARTED, count, 0, link_id);
 }
 
 /**
@@ -10698,11 +10161,9 @@ static inline int cfg80211_color_change_started_notify(struct net_device *dev,
  *
  * Return: 0 on success. Non-zero on error.
  */
-static inline int cfg80211_color_change_aborted_notify(struct net_device *dev,
-						       u8 link_id)
+static inline int cfg80211_color_change_aborted_notify(struct net_device *dev, u8 link_id)
 {
-	return cfg80211_bss_color_notify(dev, NL80211_CMD_COLOR_CHANGE_ABORTED,
-					 0, 0, link_id);
+    return cfg80211_bss_color_notify(dev, NL80211_CMD_COLOR_CHANGE_ABORTED, 0, 0, link_id);
 }
 
 /**
@@ -10714,12 +10175,9 @@ static inline int cfg80211_color_change_aborted_notify(struct net_device *dev,
  *
  * Return: 0 on success. Non-zero on error.
  */
-static inline int cfg80211_color_change_notify(struct net_device *dev,
-					       u8 link_id)
+static inline int cfg80211_color_change_notify(struct net_device *dev, u8 link_id)
 {
-	return cfg80211_bss_color_notify(dev,
-					 NL80211_CMD_COLOR_CHANGE_COMPLETED,
-					 0, 0, link_id);
+    return cfg80211_bss_color_notify(dev, NL80211_CMD_COLOR_CHANGE_COMPLETED, 0, 0, link_id);
 }
 
 /**
@@ -10730,26 +10188,25 @@ static inline int cfg80211_color_change_notify(struct net_device *dev,
  *
  * Return: regulatory power type from &enum ieee80211_ap_reg_power
  */
-static inline enum ieee80211_ap_reg_power
-cfg80211_6ghz_power_type(u8 control, u32 client_flags)
+static inline enum ieee80211_ap_reg_power cfg80211_6ghz_power_type(u8 control, u32 client_flags)
 {
-	switch (u8_get_bits(control, IEEE80211_HE_6GHZ_OPER_CTRL_REG_INFO)) {
-	case IEEE80211_6GHZ_CTRL_REG_LPI_AP:
-	case IEEE80211_6GHZ_CTRL_REG_INDOOR_LPI_AP:
-	case IEEE80211_6GHZ_CTRL_REG_AP_ROLE_NOT_RELEVANT:
-	case IEEE80211_6GHZ_CTRL_REG_INDOOR_SP_AP_OLD:
-		return IEEE80211_REG_LPI_AP;
-	case IEEE80211_6GHZ_CTRL_REG_SP_AP:
-		return IEEE80211_REG_SP_AP;
-	case IEEE80211_6GHZ_CTRL_REG_VLP_AP:
-		return IEEE80211_REG_VLP_AP;
-	case IEEE80211_6GHZ_CTRL_REG_INDOOR_SP_AP:
-		if (client_flags & IEEE80211_CHAN_NO_6GHZ_AFC_CLIENT)
-			return IEEE80211_REG_LPI_AP;
-		return IEEE80211_REG_SP_AP;
-	default:
-		return IEEE80211_REG_UNSET_AP;
-	}
+    switch (u8_get_bits(control, IEEE80211_HE_6GHZ_OPER_CTRL_REG_INFO)) {
+        case IEEE80211_6GHZ_CTRL_REG_LPI_AP:
+        case IEEE80211_6GHZ_CTRL_REG_INDOOR_LPI_AP:
+        case IEEE80211_6GHZ_CTRL_REG_AP_ROLE_NOT_RELEVANT:
+        case IEEE80211_6GHZ_CTRL_REG_INDOOR_SP_AP_OLD:
+            return IEEE80211_REG_LPI_AP;
+        case IEEE80211_6GHZ_CTRL_REG_SP_AP:
+            return IEEE80211_REG_SP_AP;
+        case IEEE80211_6GHZ_CTRL_REG_VLP_AP:
+            return IEEE80211_REG_VLP_AP;
+        case IEEE80211_6GHZ_CTRL_REG_INDOOR_SP_AP:
+            if (client_flags & IEEE80211_CHAN_NO_6GHZ_AFC_CLIENT)
+                return IEEE80211_REG_LPI_AP;
+            return IEEE80211_REG_SP_AP;
+        default:
+            return IEEE80211_REG_UNSET_AP;
+    }
 }
 
 /**
@@ -10784,14 +10241,14 @@ void cfg80211_links_removed(struct net_device *dev, u16 link_mask);
  * requested in the assoc_ml_reconf callback.
  */
 struct cfg80211_mlo_reconf_done_data {
-	const u8 *buf;
-	size_t len;
-	bool driver_initiated;
-	u16 added_links;
-	struct {
-		struct cfg80211_bss *bss;
-		u8 *addr;
-	} links[IEEE80211_MLD_MAX_NUM_LINKS];
+    const u8 *buf;
+    size_t len;
+    bool driver_initiated;
+    u16 added_links;
+    struct {
+        struct cfg80211_bss *bss;
+        u8 *addr;
+    } links[IEEE80211_MLD_MAX_NUM_LINKS];
 };
 
 /**
@@ -10802,8 +10259,7 @@ struct cfg80211_mlo_reconf_done_data {
  * Inform cfg80211 and the userspace that processing of ML reconfiguration
  * request to add links to the association is done.
  */
-void cfg80211_mlo_reconf_add_done(struct net_device *dev,
-				  struct cfg80211_mlo_reconf_done_data *data);
+void cfg80211_mlo_reconf_add_done(struct net_device *dev, struct cfg80211_mlo_reconf_done_data *data);
 
 /**
  * cfg80211_schedule_channels_check - schedule regulatory check if needed
@@ -10828,8 +10284,7 @@ void cfg80211_epcs_changed(struct net_device *netdev, bool enabled);
  * @chan: DW channel (6, 44 or 149)
  * @gfp: Memory allocation flags
  */
-void cfg80211_next_nan_dw_notif(struct wireless_dev *wdev,
-				struct ieee80211_channel *chan, gfp_t gfp);
+void cfg80211_next_nan_dw_notif(struct wireless_dev *wdev, struct ieee80211_channel *chan, gfp_t gfp);
 
 /**
  * cfg80211_nan_cluster_joined - Notify about NAN cluster join
@@ -10841,9 +10296,7 @@ void cfg80211_next_nan_dw_notif(struct wireless_dev *wdev,
  * This function is used to notify user space when a NAN cluster has been
  * joined, providing the cluster ID and a flag whether it is a new cluster.
  */
-void cfg80211_nan_cluster_joined(struct wireless_dev *wdev,
-				 const u8 *cluster_id, bool new_cluster,
-				 gfp_t gfp);
+void cfg80211_nan_cluster_joined(struct wireless_dev *wdev, const u8 *cluster_id, bool new_cluster, gfp_t gfp);
 
 /**
  * cfg80211_nan_ulw_update - Notify user space about ULW update
@@ -10856,8 +10309,7 @@ void cfg80211_nan_cluster_joined(struct wireless_dev *wdev,
  * ULW (Unaligned Schedule) blob has been updated. User space can use this
  * blob to attach to frames sent to peers.
  */
-void cfg80211_nan_ulw_update(struct wireless_dev *wdev,
-			     const u8 *ulw, size_t ulw_len, gfp_t gfp);
+void cfg80211_nan_ulw_update(struct wireless_dev *wdev, const u8 *ulw, size_t ulw_len, gfp_t gfp);
 
 /**
  * cfg80211_nan_channel_evac - Notify user space about NAN channel evacuation
@@ -10874,9 +10326,7 @@ void cfg80211_nan_ulw_update(struct wireless_dev *wdev,
  * switch). User space may reconfigure the local schedule to exclude the
  * evacuated channel.
  */
-void cfg80211_nan_channel_evac(struct wireless_dev *wdev,
-			       const struct cfg80211_chan_def *chandef,
-			       gfp_t gfp);
+void cfg80211_nan_channel_evac(struct wireless_dev *wdev, const struct cfg80211_chan_def *chandef, gfp_t gfp);
 
 #ifdef CONFIG_CFG80211_DEBUGFS
 /**
@@ -10893,16 +10343,9 @@ void cfg80211_nan_channel_evac(struct wireless_dev *wdev,
  *
  * Return: the number of characters read, or a negative errno
  */
-ssize_t wiphy_locked_debugfs_read(struct wiphy *wiphy, struct file *file,
-				  char *buf, size_t bufsize,
-				  char __user *userbuf, size_t count,
-				  loff_t *ppos,
-				  ssize_t (*handler)(struct wiphy *wiphy,
-						     struct file *file,
-						     char *buf,
-						     size_t bufsize,
-						     void *data),
-				  void *data);
+ssize_t wiphy_locked_debugfs_read(
+    struct wiphy *wiphy, struct file *file, char *buf, size_t bufsize, char __user *userbuf, size_t count, loff_t *ppos,
+    ssize_t (*handler)(struct wiphy *wiphy, struct file *file, char *buf, size_t bufsize, void *data), void *data);
 
 /**
  * wiphy_locked_debugfs_write - do a locked write in debugfs
@@ -10917,15 +10360,9 @@ ssize_t wiphy_locked_debugfs_read(struct wiphy *wiphy, struct file *file,
  *
  * Return: the number of characters written, or a negative errno
  */
-ssize_t wiphy_locked_debugfs_write(struct wiphy *wiphy, struct file *file,
-				   char *buf, size_t bufsize,
-				   const char __user *userbuf, size_t count,
-				   ssize_t (*handler)(struct wiphy *wiphy,
-						      struct file *file,
-						      char *buf,
-						      size_t count,
-						      void *data),
-				   void *data);
+ssize_t wiphy_locked_debugfs_write(
+    struct wiphy *wiphy, struct file *file, char *buf, size_t bufsize, const char __user *userbuf, size_t count,
+    ssize_t (*handler)(struct wiphy *wiphy, struct file *file, char *buf, size_t count, void *data), void *data);
 #endif
 
 /**
@@ -10934,13 +10371,11 @@ ssize_t wiphy_locked_debugfs_write(struct wiphy *wiphy, struct file *file,
  *
  * Return: the chandefs starting frequency in KHz
  */
-static inline u32
-cfg80211_s1g_get_start_freq_khz(const struct cfg80211_chan_def *chandef)
+static inline u32 cfg80211_s1g_get_start_freq_khz(const struct cfg80211_chan_def *chandef)
 {
-	u32 bw_mhz = cfg80211_chandef_get_width(chandef);
-	u32 center_khz =
-		MHZ_TO_KHZ(chandef->center_freq1) + chandef->freq1_offset;
-	return center_khz - bw_mhz * 500 + 500;
+    u32 bw_mhz = cfg80211_chandef_get_width(chandef);
+    u32 center_khz = MHZ_TO_KHZ(chandef->center_freq1) + chandef->freq1_offset;
+    return center_khz - bw_mhz * 500 + 500;
 }
 
 /**
@@ -10949,13 +10384,11 @@ cfg80211_s1g_get_start_freq_khz(const struct cfg80211_chan_def *chandef)
  *
  * Return: the chandefs ending frequency in KHz
  */
-static inline u32
-cfg80211_s1g_get_end_freq_khz(const struct cfg80211_chan_def *chandef)
+static inline u32 cfg80211_s1g_get_end_freq_khz(const struct cfg80211_chan_def *chandef)
 {
-	u32 bw_mhz = cfg80211_chandef_get_width(chandef);
-	u32 center_khz =
-		MHZ_TO_KHZ(chandef->center_freq1) + chandef->freq1_offset;
-	return center_khz + bw_mhz * 500 - 500;
+    u32 bw_mhz = cfg80211_chandef_get_width(chandef);
+    u32 center_khz = MHZ_TO_KHZ(chandef->center_freq1) + chandef->freq1_offset;
+    return center_khz + bw_mhz * 500 - 500;
 }
 
 /**
@@ -10971,31 +10404,29 @@ cfg80211_s1g_get_end_freq_khz(const struct cfg80211_chan_def *chandef)
  *
  * Returns: the sibling 1MHz &struct ieee80211_channel, or %NULL on failure.
  */
-static inline struct ieee80211_channel *
-cfg80211_s1g_get_primary_sibling(struct wiphy *wiphy,
-				 const struct cfg80211_chan_def *chandef)
+static inline struct ieee80211_channel *cfg80211_s1g_get_primary_sibling(struct wiphy *wiphy,
+                                                                         const struct cfg80211_chan_def *chandef)
 {
-	int width_mhz = cfg80211_chandef_get_width(chandef);
-	u32 pri_1mhz_khz, sibling_1mhz_khz, op_low_1mhz_khz, pri_index;
+    int width_mhz = cfg80211_chandef_get_width(chandef);
+    u32 pri_1mhz_khz, sibling_1mhz_khz, op_low_1mhz_khz, pri_index;
 
-	if (!chandef->s1g_primary_2mhz || width_mhz < 2)
-		return NULL;
+    if (!chandef->s1g_primary_2mhz || width_mhz < 2)
+        return NULL;
 
-	pri_1mhz_khz = ieee80211_channel_to_khz(chandef->chan);
-	op_low_1mhz_khz = cfg80211_s1g_get_start_freq_khz(chandef);
+    pri_1mhz_khz = ieee80211_channel_to_khz(chandef->chan);
+    op_low_1mhz_khz = cfg80211_s1g_get_start_freq_khz(chandef);
 
-	/*
+    /*
 	 * Compute the index of the primary 1 MHz subchannel within the
 	 * operating channel, relative to the lowest 1 MHz center frequency.
 	 * Flip the least significant bit to select the even/odd sibling,
 	 * then translate that index back into a channel frequency.
 	 */
-	pri_index = (pri_1mhz_khz - op_low_1mhz_khz) / 1000;
-	sibling_1mhz_khz = op_low_1mhz_khz + ((pri_index ^ 1) * 1000);
+    pri_index = (pri_1mhz_khz - op_low_1mhz_khz) / 1000;
+    sibling_1mhz_khz = op_low_1mhz_khz + ((pri_index ^ 1) * 1000);
 
-	return ieee80211_get_channel_khz(wiphy, sibling_1mhz_khz);
+    return ieee80211_get_channel_khz(wiphy, sibling_1mhz_khz);
 }
-
 
 /**
  * cfg80211_incumbent_signal_notify - Notify userspace of incumbent signal detection
@@ -11014,9 +10445,7 @@ cfg80211_s1g_get_primary_sibling(struct wiphy *wiphy,
  * Punctured sub-channels are included in the bitmap structure but are always
  * set to zero since interference detection is not performed on them.
  */
-void cfg80211_incumbent_signal_notify(struct wiphy *wiphy,
-				      const struct cfg80211_chan_def *chandef,
-				      u32 signal_interference_bitmap,
-				      gfp_t gfp);
+void cfg80211_incumbent_signal_notify(struct wiphy *wiphy, const struct cfg80211_chan_def *chandef,
+                                      u32 signal_interference_bitmap, gfp_t gfp);
 
 #endif /* __NET_CFG80211_H */

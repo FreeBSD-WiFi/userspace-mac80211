@@ -22,13 +22,12 @@
 #include <linux/ipv6.h>
 
 /* [LNX] include/net/ipv6.h:43 */
-#define	NEXTHDR_NONE		59	/* No next header */
+#define NEXTHDR_NONE 59 /* No next header */
 
 /* [LNX] include/net/ipv6.h:505-508 */
-static __always_inline __unused int
-ipv6_addr_cmp(const struct in6_addr *a1, const struct in6_addr *a2)
+static __always_inline __unused int ipv6_addr_cmp(const struct in6_addr *a1, const struct in6_addr *a2)
 {
-	return memcmp(a1, a2, sizeof(struct in6_addr));
+    return memcmp(a1, a2, sizeof(struct in6_addr));
 }
 
 /* [LNX] include/net/ipv6.h:1107 */

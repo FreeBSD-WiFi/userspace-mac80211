@@ -41,41 +41,37 @@
  * fills the slot exactly at either word size (the per-slot assert below proves it;
  * a tail written in uint64_t would be right on one target only).
  */
-#define	LKPI_SHELL_RESERVED_WORDS(slot_bytes, fixed_bytes)		\
-	(((slot_bytes) - (fixed_bytes)) / sizeof(void *))
+#define LKPI_SHELL_RESERVED_WORDS(slot_bytes, fixed_bytes) (((slot_bytes) - (fixed_bytes)) / sizeof(void *))
 
 struct lkpi_mutex_shell {
-	lkpi_os_mutex_t	id;
-	uint32_t	inited;
-	uint32_t	locked;		/* bookkeeping for mutex_is_locked() */
-	void		*_reserved[LKPI_SHELL_RESERVED_WORDS(8 * sizeof(void *),
-				    sizeof(lkpi_os_mutex_t) + 2 * sizeof(uint32_t))];
+    lkpi_os_mutex_t id;
+    uint32_t inited;
+    uint32_t locked; /* bookkeeping for mutex_is_locked() */
+    void *_reserved[LKPI_SHELL_RESERVED_WORDS(8 * sizeof(void *), sizeof(lkpi_os_mutex_t) + 2 * sizeof(uint32_t))];
 };
 
 struct lkpi_cv_shell {
-	lkpi_os_sem_t	sem;
-	uint32_t	waiters;
-	uint32_t	inited;
-	void		*_reserved[LKPI_SHELL_RESERVED_WORDS(12 * sizeof(void *),
-				    sizeof(lkpi_os_sem_t) + 2 * sizeof(uint32_t))];
+    lkpi_os_sem_t sem;
+    uint32_t waiters;
+    uint32_t inited;
+    void *_reserved[LKPI_SHELL_RESERVED_WORDS(12 * sizeof(void *), sizeof(lkpi_os_sem_t) + 2 * sizeof(uint32_t))];
 };
 
 struct lkpi_callout_shell {
-	lkpi_os_timer_t	timer;
-	void		*owner;		/* the object the callback belongs to */
-	uint32_t	inited;
-	uint32_t	pending;
-	void		*_reserved[LKPI_SHELL_RESERVED_WORDS(14 * sizeof(void *),
-				    sizeof(lkpi_os_timer_t) + sizeof(void *) +
-				    2 * sizeof(uint32_t))];
+    lkpi_os_timer_t timer;
+    void *owner; /* the object the callback belongs to */
+    uint32_t inited;
+    uint32_t pending;
+    void *_reserved[LKPI_SHELL_RESERVED_WORDS(14 * sizeof(void *),
+                                              sizeof(lkpi_os_timer_t) + sizeof(void *) + 2 * sizeof(uint32_t))];
 };
 
 _Static_assert(sizeof(struct lkpi_mutex_shell) == 8 * sizeof(void *),
-	       "the mutex shell must fill struct mutex._storage exactly");
+               "the mutex shell must fill struct mutex._storage exactly");
 _Static_assert(sizeof(struct lkpi_cv_shell) == 12 * sizeof(void *),
-	       "the condition shell must fill the _cv slot exactly");
+               "the condition shell must fill the _cv slot exactly");
 _Static_assert(sizeof(struct lkpi_callout_shell) == 14 * sizeof(void *),
-	       "the callout shell must fill the _callout slot exactly");
+               "the callout shell must fill the _callout slot exactly");
 
 /*
  * Start the component's services: creates the system workqueue and its worker thread.

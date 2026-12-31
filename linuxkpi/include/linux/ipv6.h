@@ -23,44 +23,42 @@
 
 /* [LNX] include/uapi/linux/in6.h: the 128-bit address record. */
 struct in6_addr {
-	union {
-		__u8		u6_addr8[16];
-		__be16		u6_addr16[8];
-		__be32		u6_addr32[4];
-	} in6_u;
-#define	s6_addr			in6_u.u6_addr8
-#define	s6_addr16		in6_u.u6_addr16
-#define	s6_addr32		in6_u.u6_addr32
+    union {
+        __u8 u6_addr8[16];
+        __be16 u6_addr16[8];
+        __be32 u6_addr32[4];
+    } in6_u;
+#define s6_addr   in6_u.u6_addr8
+#define s6_addr16 in6_u.u6_addr16
+#define s6_addr32 in6_u.u6_addr32
 };
 
 /* [LNX] include/uapi/linux/ipv6.h: the IPv6 wire header. */
 struct ipv6hdr {
-	__u8			priority:4,
-				version:4;
-	__u8			flow_lbl[3];
+    __u8 priority : 4, version : 4;
+    __u8 flow_lbl[3];
 
-	__be16			payload_len;
-	__u8			nexthdr;
-	__u8			hop_limit;
+    __be16 payload_len;
+    __u8 nexthdr;
+    __u8 hop_limit;
 
-	struct in6_addr		saddr;
-	struct in6_addr		daddr;
+    struct in6_addr saddr;
+    struct in6_addr daddr;
 };
 
 /* [LNX] include/uapi/linux/in6.h:135 */
-#define	IPPROTO_ICMPV6		58	/* ICMPv6 */
+#define IPPROTO_ICMPV6 58 /* ICMPv6 */
 
 /* [LNX] include/uapi/linux/ipv6.h:63-68: the extension-header record a transmit
  * path walks with ipv6_optlen(). */
 struct ipv6_opt_hdr {
-	__u8	nexthdr;
-	__u8	hdrlen;
-	/* TLV encoded option data follows. */
+    __u8 nexthdr;
+    __u8 hdrlen;
+    /* TLV encoded option data follows. */
 } __packed;
 
 /* [LNX] include/linux/ipv6.h:8 */
-#define	ipv6_optlen(p)		((((p)->hdrlen) + 1) << 3)
-
+#define ipv6_optlen(p) ((((p)->hdrlen) + 1) << 3)
 
 /* [LNX] include/net/ipv6.h: the IPv6 header of the buffer, derived from the
  * network header the port's skb face already answers. */
@@ -69,7 +67,7 @@ unsigned char *skb_network_header(const struct sk_buff *skb);
 
 static inline struct ipv6hdr *ipv6_hdr(const struct sk_buff *skb)
 {
-	return (struct ipv6hdr *)skb_network_header(skb);
+    return (struct ipv6hdr *)skb_network_header(skb);
 }
 
 #endif /* _LINUXKPI_LINUX_IPV6_H_ */

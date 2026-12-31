@@ -16,4 +16,4 @@
  */
 #define ARRAY_END(arr)  (&(arr)[ARRAY_SIZE(arr)])
 
-#endif  /* _LINUX_ARRAY_SIZE_H */
+#endif /* _LINUX_ARRAY_SIZE_H */

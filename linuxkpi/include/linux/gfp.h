@@ -21,8 +21,8 @@
 #include "../../linuxkpi_core.h"
 
 /* [LNX] include/linux/gfp_types.h:40, 75: BIT(13) */
-#define	__GFP_NOWARN		BIT(13)
+#define __GFP_NOWARN BIT(13)
 /* [LNX] include/linux/gfp_types.h:43, 80: BIT(18) */
-#define	__GFP_COMP		BIT(18)
+#define __GFP_COMP   BIT(18)
 
 #endif /* _LINUXKPI_LINUX_GFP_H_ */

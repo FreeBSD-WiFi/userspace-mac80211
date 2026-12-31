@@ -37,7 +37,9 @@ extern int rtnl_lock_interruptible(void);
  * is an empty statement; the port runs no lock validator, so that is the arm
  * the wireless stack compiles against. */
 #ifndef ASSERT_RTNL
-#define	ASSERT_RTNL()		do { } while (0)
+#define ASSERT_RTNL() \
+    do {              \
+    } while (0)
 #endif
 
 #endif /* _LINUXKPI_LINUX_RTNETLINK_H_ */

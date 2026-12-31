@@ -29,69 +29,58 @@
 
 /* One page, the kernel's own bound for a parameter's printable value
  * (kernel/params.c:param_get_* write into a PAGE_SIZE buffer). */
-#define LKPI_PARAM_BUF		4096
+#define LKPI_PARAM_BUF 4096
 
-static int
-lkpi_param_set_no_channel(const char *val, const struct kernel_param *kp)
+static int lkpi_param_set_no_channel(const char *val, const struct kernel_param *kp)
 {
-
-	(void)val;
-	(void)kp;
-	return -EOPNOTSUPP;
+    (void)val;
+    (void)kp;
+    return -EOPNOTSUPP;
 }
 
-static int
-lkpi_param_get_int(char *buffer, const struct kernel_param *kp)
+static int lkpi_param_get_int(char *buffer, const struct kernel_param *kp)
 {
-
-	return scnprintf(buffer, LKPI_PARAM_BUF, "%d", *(const int *)kp->arg);
+    return scnprintf(buffer, LKPI_PARAM_BUF, "%d", *(const int *)kp->arg);
 }
 
-static int
-lkpi_param_get_uint(char *buffer, const struct kernel_param *kp)
+static int lkpi_param_get_uint(char *buffer, const struct kernel_param *kp)
 {
-
-	return scnprintf(buffer, LKPI_PARAM_BUF, "%u",
-	    *(const unsigned int *)kp->arg);
+    return scnprintf(buffer, LKPI_PARAM_BUF, "%u", *(const unsigned int *)kp->arg);
 }
 
-static int
-lkpi_param_get_bool(char *buffer, const struct kernel_param *kp)
+static int lkpi_param_get_bool(char *buffer, const struct kernel_param *kp)
 {
-
-	return scnprintf(buffer, LKPI_PARAM_BUF, "%c",
-	    *(const bool *)kp->arg ? 'Y' : 'N');
+    return scnprintf(buffer, LKPI_PARAM_BUF, "%c", *(const bool *)kp->arg ? 'Y' : 'N');
 }
 
-static int
-lkpi_param_get_charp(char *buffer, const struct kernel_param *kp)
+static int lkpi_param_get_charp(char *buffer, const struct kernel_param *kp)
 {
-	const char *s = *(char *const *)kp->arg;
+    const char *s = *(char *const *)kp->arg;
 
-	return scnprintf(buffer, LKPI_PARAM_BUF, "%s", (s != NULL) ? s : "");
+    return scnprintf(buffer, LKPI_PARAM_BUF, "%s", (s != NULL) ? s : "");
 }
 
 /* [LNX] kernel/params.c: the exported records the module_param() expansion
  * names (`param_ops_##type`).  The setter is the port's answer, the getter is
  * the value's. */
 const struct kernel_param_ops param_ops_int = {
-	.set = lkpi_param_set_no_channel,
-	.get = lkpi_param_get_int,
+    .set = lkpi_param_set_no_channel,
+    .get = lkpi_param_get_int,
 };
 
 const struct kernel_param_ops param_ops_uint = {
-	.set = lkpi_param_set_no_channel,
-	.get = lkpi_param_get_uint,
+    .set = lkpi_param_set_no_channel,
+    .get = lkpi_param_get_uint,
 };
 
 const struct kernel_param_ops param_ops_bool = {
-	.set = lkpi_param_set_no_channel,
-	.get = lkpi_param_get_bool,
+    .set = lkpi_param_set_no_channel,
+    .get = lkpi_param_get_bool,
 };
 
 const struct kernel_param_ops param_ops_charp = {
-	.set = lkpi_param_set_no_channel,
-	.get = lkpi_param_get_charp,
+    .set = lkpi_param_set_no_channel,
+    .get = lkpi_param_get_charp,
 };
 
 /* The array record: module_param_array() takes its address and keeps the
@@ -100,6 +89,6 @@ const struct kernel_param_ops param_ops_charp = {
  * entries are absent rather than invented (the struct's own contract allows
  * them to be NULL; only set/get are documented as the pair a caller uses). */
 const struct kernel_param_ops param_array_ops = {
-	.set = NULL,
-	.get = NULL,
+    .set = NULL,
+    .get = NULL,
 };

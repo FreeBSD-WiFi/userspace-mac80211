@@ -19,9 +19,9 @@
 #include <stdint.h>
 
 struct lkpi_fw_entry {
-	const char	*name;
-	const uint8_t	*data;
-	size_t		size;
+    const char *name;
+    const uint8_t *data;
+    size_t size;
 };
 
 /* Register a blob under the name a driver will request.  Idempotent for the

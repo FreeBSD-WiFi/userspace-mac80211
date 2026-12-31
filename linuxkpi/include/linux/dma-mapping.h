@@ -45,59 +45,48 @@ struct sg_table;
 /* [LNX] include/linux/dma-direction.h:6-11, values kept identical (a driver
  * compares a direction, and the adapter switches on it). */
 enum dma_data_direction {
-	DMA_BIDIRECTIONAL = 0,
-	DMA_TO_DEVICE = 1,
-	DMA_FROM_DEVICE = 2,
-	DMA_NONE = 3,
+    DMA_BIDIRECTIONAL = 0,
+    DMA_TO_DEVICE = 1,
+    DMA_FROM_DEVICE = 2,
+    DMA_NONE = 3,
 };
 
 /* [LNX] include/linux/dma-mapping.h:37: the attribute bit that asks the platform
  * to skip cache maintenance on the mapping (the vendored transmit path's page
  * mappings carry it). */
-#define	DMA_ATTR_SKIP_CPU_SYNC		(1UL << 5)
+#define DMA_ATTR_SKIP_CPU_SYNC (1UL << 5)
 
 /* [LNX] include/linux/dma-mapping.h:22: the all-ones handle a failed map returns. */
-#define	DMA_MAPPING_ERROR	(~(dma_addr_t)0)
+#define DMA_MAPPING_ERROR      (~(dma_addr_t)0)
 
 /* [LNX] include/linux/dma-mapping.h:30: the mask for n address bits. */
-#define	DMA_BIT_MASK(n)	(((n) == 64) ? ~0ULL : ((1ULL << (n)) - 1))
+#define DMA_BIT_MASK(n)        (((n) == 64) ? ~0ULL : ((1ULL << (n)) - 1))
 
-void	*dma_alloc_coherent(struct device *dev, size_t size,
-	    dma_addr_t *dma_handle, gfp_t flag);
-void	dma_free_coherent(struct device *dev, size_t size, void *cpu_addr,
-	    dma_addr_t dma_handle);
+void *dma_alloc_coherent(struct device *dev, size_t size, dma_addr_t *dma_handle, gfp_t flag);
+void dma_free_coherent(struct device *dev, size_t size, void *cpu_addr, dma_addr_t dma_handle);
 
-dma_addr_t	dma_map_single(struct device *dev, void *ptr, size_t size,
-	    enum dma_data_direction dir);
-void	dma_unmap_single(struct device *dev, dma_addr_t addr, size_t size,
-	    enum dma_data_direction dir);
+dma_addr_t dma_map_single(struct device *dev, void *ptr, size_t size, enum dma_data_direction dir);
+void dma_unmap_single(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
 
 /* [LNX] include/linux/dma-mapping.h: the page and attribute-map forms, the
  * single-direction sync pair, and the scatter/gather table pair. They reach the
  * same engine as the single map/unmap above. */
-dma_addr_t	dma_map_page(struct device *dev, struct page *page,
-	    size_t offset, size_t size, enum dma_data_direction dir);
-void	dma_unmap_page(struct device *dev, dma_addr_t addr, size_t size,
-	    enum dma_data_direction dir);
-dma_addr_t	dma_map_page_attrs(struct device *dev, struct page *page,
-	    size_t offset, size_t size, enum dma_data_direction dir,
-	    unsigned long attrs);
-void	dma_sync_single_for_cpu(struct device *dev, dma_addr_t addr,
-	    size_t size, enum dma_data_direction dir);
-void	dma_sync_single_for_device(struct device *dev, dma_addr_t addr,
-	    size_t size, enum dma_data_direction dir);
-int	dma_map_sgtable(struct device *dev, struct sg_table *sgt,
-	    enum dma_data_direction dir, unsigned long attrs);
-void	dma_unmap_sgtable(struct device *dev, struct sg_table *sgt,
-	    enum dma_data_direction dir, unsigned long attrs);
+dma_addr_t dma_map_page(struct device *dev, struct page *page, size_t offset, size_t size, enum dma_data_direction dir);
+void dma_unmap_page(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
+dma_addr_t dma_map_page_attrs(struct device *dev, struct page *page, size_t offset, size_t size,
+                              enum dma_data_direction dir, unsigned long attrs);
+void dma_sync_single_for_cpu(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
+void dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
+int dma_map_sgtable(struct device *dev, struct sg_table *sgt, enum dma_data_direction dir, unsigned long attrs);
+void dma_unmap_sgtable(struct device *dev, struct sg_table *sgt, enum dma_data_direction dir, unsigned long attrs);
 
-int	dma_set_mask_and_coherent(struct device *dev, u64 mask);
+int dma_set_mask_and_coherent(struct device *dev, u64 mask);
 
 /* [LNX] include/linux/dma-mapping.h:75-78: a failed map is the all-ones handle. */
 static inline int dma_mapping_error(struct device *dev, dma_addr_t dma_addr)
 {
-	(void)dev;
-	return dma_addr == DMA_MAPPING_ERROR;
+    (void)dev;
+    return dma_addr == DMA_MAPPING_ERROR;
 }
 
 #endif /* _LINUXKPI_LINUX_DMA_MAPPING_H_ */

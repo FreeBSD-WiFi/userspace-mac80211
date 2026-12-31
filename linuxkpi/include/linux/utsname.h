@@ -21,36 +21,35 @@
 #include "../../linuxkpi_core.h"
 #include "version.h"
 
-#define	LKPI_NEW_UTS_LEN	64
+#define LKPI_NEW_UTS_LEN 64
 
 struct new_utsname {
-	char sysname[LKPI_NEW_UTS_LEN + 1];
-	char nodename[LKPI_NEW_UTS_LEN + 1];
-	char release[LKPI_NEW_UTS_LEN + 1];
-	char version[LKPI_NEW_UTS_LEN + 1];
-	char machine[LKPI_NEW_UTS_LEN + 1];
-	char domainname[LKPI_NEW_UTS_LEN + 1];
+    char sysname[LKPI_NEW_UTS_LEN + 1];
+    char nodename[LKPI_NEW_UTS_LEN + 1];
+    char release[LKPI_NEW_UTS_LEN + 1];
+    char version[LKPI_NEW_UTS_LEN + 1];
+    char machine[LKPI_NEW_UTS_LEN + 1];
+    char domainname[LKPI_NEW_UTS_LEN + 1];
 };
 
 static inline struct new_utsname *utsname(void)
 {
-	static struct new_utsname lkpi_utsname = {
-		.sysname = "Linux",
-		.nodename = "",
-		.release = UTS_RELEASE,
-		.version = "",
-		.machine = "",
-		.domainname = "",
-	};
+    static struct new_utsname lkpi_utsname = {
+        .sysname = "Linux",
+        .nodename = "",
+        .release = UTS_RELEASE,
+        .version = "",
+        .machine = "",
+        .domainname = "",
+    };
 
-	return &lkpi_utsname;
+    return &lkpi_utsname;
 }
 /* [LNX] include/linux/utsname.h: the initial utsname the version string is
  * read from; one image, so the boot record is the only one. */
 static inline struct new_utsname *init_utsname(void)
 {
-	return utsname();
+    return utsname();
 }
-
 
 #endif /* _LINUXKPI_LINUX_UTSNAME_H_ */

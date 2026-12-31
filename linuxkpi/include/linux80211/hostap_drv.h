@@ -20,86 +20,86 @@
 /* mirrors enum hostapd_hw_mode (src/common/defs.h, this hostap pin):
  * 11B=0, 11G=1, 11A=2, 11AD=3, ANY=4.  The G value is 1, not 2 - the older
  * order (A before G) is a different hostap generation and does not apply. */
-#define LKPI_HOSTAP_MODE_11B	0
-#define LKPI_HOSTAP_MODE_11G	1
-#define LKPI_HOSTAP_MODE_11A	2
+#define LKPI_HOSTAP_MODE_11B       0
+#define LKPI_HOSTAP_MODE_11G       1
+#define LKPI_HOSTAP_MODE_11A       2
 
 /* mirrors enum hostapd_chan_width_attr */
-#define LKPI_HOSTAP_CHAN_WIDTH_20	(1u << 1)
-#define LKPI_HOSTAP_CHAN_WIDTH_40P	(1u << 2)
-#define LKPI_HOSTAP_CHAN_WIDTH_40M	(1u << 3)
+#define LKPI_HOSTAP_CHAN_WIDTH_20  (1u << 1)
+#define LKPI_HOSTAP_CHAN_WIDTH_40P (1u << 2)
+#define LKPI_HOSTAP_CHAN_WIDTH_40M (1u << 3)
 
 /* RSN cipher suite: CCMP-128 (the only cipher this round installs) */
-#define LKPI_HOSTAP_CIPHER_CCMP		0x000fac04u
+#define LKPI_HOSTAP_CIPHER_CCMP    0x000fac04u
 
 /* mirrors HOSTAPD_CHAN_* flags */
-#define LKPI_HOSTAP_CHAN_DISABLED	0x00000001
-#define LKPI_HOSTAP_CHAN_NO_IR		0x00000002
-#define LKPI_HOSTAP_CHAN_RADAR		0x00000008
+#define LKPI_HOSTAP_CHAN_DISABLED  0x00000001
+#define LKPI_HOSTAP_CHAN_NO_IR     0x00000002
+#define LKPI_HOSTAP_CHAN_RADAR     0x00000008
 
 /* 40 = the 5 GHz band's 25 channels plus the 2.4 GHz band's 14, with room to
  * spare: the two modes share this one fixed array and hostapd walks both. */
-#define LKPI_HOSTAP_MAX_CHAN	40
-#define LKPI_HOSTAP_MAX_RATES	16
+#define LKPI_HOSTAP_MAX_CHAN       40
+#define LKPI_HOSTAP_MAX_RATES      16
 
 struct lkpi_hostap_chan {
-	int		chan;
-	int		freq;
-	int		flags;
-	unsigned int	allowed_bw;
+    int chan;
+    int freq;
+    int flags;
+    unsigned int allowed_bw;
 };
 
 struct lkpi_hostap_mode {
-	int			mode;
-	int			num_channels;
-	struct lkpi_hostap_chan	channels[LKPI_HOSTAP_MAX_CHAN];
-	int			num_rates;
-	int			rates[LKPI_HOSTAP_MAX_RATES];
-	unsigned short		ht_capab;
-	unsigned char		mcs_set[16];
-	unsigned char		a_mpdu_params;
-	int			ht_supported;
+    int mode;
+    int num_channels;
+    struct lkpi_hostap_chan channels[LKPI_HOSTAP_MAX_CHAN];
+    int num_rates;
+    int rates[LKPI_HOSTAP_MAX_RATES];
+    unsigned short ht_capab;
+    unsigned char mcs_set[16];
+    unsigned char a_mpdu_params;
+    int ht_supported;
 };
 
 struct lkpi_hostap_ap_params {
-	const void	*head;
-	size_t		 head_len;
-	const void	*tail;
-	size_t		 tail_len;
-	const void	*ssid;
-	size_t		 ssid_len;
-	int		 freq;
-	int		 bw_mhz;		/* hostapd's bandwidth unit: 20/40/80/160 */
-	int		 beacon_int;
-	int		 dtim;
-	int		 privacy;		/* WPA2: the beacon's privacy bit */
+    const void *head;
+    size_t head_len;
+    const void *tail;
+    size_t tail_len;
+    const void *ssid;
+    size_t ssid_len;
+    int freq;
+    int bw_mhz; /* hostapd's bandwidth unit: 20/40/80/160 */
+    int beacon_int;
+    int dtim;
+    int privacy; /* WPA2: the beacon's privacy bit */
 };
 
 /* hostapd's set_key(), reduced to what this port maps onto nl80211.  The
  * cipher is the RSN cipher-suite value (0x000fac04 for CCMP); addr is NULL
  * for a group key and the station's address for a pairwise key. */
 struct lkpi_hostap_key {
-	const unsigned char	*addr;		/* NULL or 6 bytes */
-	int			 key_idx;
-	unsigned int		 cipher;
-	const void		*key;
-	size_t			 key_len;
-	const void		*seq;		/* optional */
-	size_t			 seq_len;
-	int			 pairwise;
-	int			 default_key;	/* the AP's GTK becomes default */
+    const unsigned char *addr; /* NULL or 6 bytes */
+    int key_idx;
+    unsigned int cipher;
+    const void *key;
+    size_t key_len;
+    const void *seq; /* optional */
+    size_t seq_len;
+    int pairwise;
+    int default_key; /* the AP's GTK becomes default */
 };
 
 struct lkpi_hostap_sta_add {
-	const unsigned char	*addr;		/* 6 bytes */
-	unsigned short		 aid;
-	unsigned short		 capability;
-	int			 listen_interval;
-	const void		*rates;		/* 802.11 rates IE bytes */
-	size_t			 rates_len;
-	const void		*ht_capa;	/* 26 bytes, or NULL */
-	size_t			 ht_capa_len;
-	int			 wmm;
+    const unsigned char *addr; /* 6 bytes */
+    unsigned short aid;
+    unsigned short capability;
+    int listen_interval;
+    const void *rates; /* 802.11 rates IE bytes */
+    size_t rates_len;
+    const void *ht_capa; /* 26 bytes, or NULL */
+    size_t ht_capa_len;
+    int wmm;
 };
 
 /* bind the driver to the interface ("wlan0"); 0 or a negative errno */

@@ -25,49 +25,49 @@
  * the device interrupt only when it returns less than the budget, so a hit
  * that is not followed by another poll leaves CSR_INT_MASK at zero. */
 struct lkpi_napi_health {
-	unsigned long	schedules;
-	unsigned long	polls;
-	unsigned long	budget_hits;
-	unsigned long	completes;
-	unsigned long	last_ret;
-	unsigned long	last_weight;
-	unsigned long	rounds_exhausted;	/* the re-poll cap was reached */
-	unsigned long	last_schedule_jiffies;
-	unsigned long	last_complete_jiffies;
+    unsigned long schedules;
+    unsigned long polls;
+    unsigned long budget_hits;
+    unsigned long completes;
+    unsigned long last_ret;
+    unsigned long last_weight;
+    unsigned long rounds_exhausted; /* the re-poll cap was reached */
+    unsigned long last_schedule_jiffies;
+    unsigned long last_complete_jiffies;
 };
 
 void lkpi_napi_health_get(struct lkpi_napi_health *out);
 
 /* The CSR offsets the breadcrumbs classify (the AC 7260's register map, the
  * same numbers the board adapter's interrupt trace reads). */
-#define LKPI_MMIO_CSR_INT		0x008u
-#define LKPI_MMIO_CSR_INT_MASK		0x00cu
-#define LKPI_MMIO_CSR_FH_INT_STATUS	0x010u
-#define LKPI_MMIO_HBUS_TARG_WRPTR	0x460u
+#define LKPI_MMIO_CSR_INT           0x008u
+#define LKPI_MMIO_CSR_INT_MASK      0x00cu
+#define LKPI_MMIO_CSR_FH_INT_STATUS 0x010u
+#define LKPI_MMIO_HBUS_TARG_WRPTR   0x460u
 
-#define LKPI_MMIO_RING_MAX	4
+#define LKPI_MMIO_RING_MAX          4
 
 struct lkpi_mmio_op {
-	unsigned long	tick;
-	uint32_t	ofs;
-	uint32_t	val;
-	uint32_t	ctx;		/* lkpi_napi_poll_depth at the access */
-	const void	*caller;
-	uint8_t		write;
+    unsigned long tick;
+    uint32_t ofs;
+    uint32_t val;
+    uint32_t ctx; /* lkpi_napi_poll_depth at the access */
+    const void *caller;
+    uint8_t write;
 };
 
 struct lkpi_mmio_health {
-	unsigned long	mask_writes;
-	unsigned long	mask_zero_writes;
-	unsigned long	ack_writes;
-	unsigned long	doorbell_writes;
-	unsigned long	int_reads;
-	unsigned long	fh_reads;
-	unsigned long	int_enable_calls;
-	unsigned long	int_disable_calls;
-	struct lkpi_mmio_op ring[LKPI_MMIO_RING_MAX];
-	unsigned int	ring_next;
-	unsigned int	ring_count;
+    unsigned long mask_writes;
+    unsigned long mask_zero_writes;
+    unsigned long ack_writes;
+    unsigned long doorbell_writes;
+    unsigned long int_reads;
+    unsigned long fh_reads;
+    unsigned long int_enable_calls;
+    unsigned long int_disable_calls;
+    struct lkpi_mmio_op ring[LKPI_MMIO_RING_MAX];
+    unsigned int ring_next;
+    unsigned int ring_count;
 };
 
 void lkpi_mmio_health_get(struct lkpi_mmio_health *out);

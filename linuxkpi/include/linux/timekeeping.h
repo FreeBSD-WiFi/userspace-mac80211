@@ -24,16 +24,16 @@
 #include "../../linuxkpi_core.h"
 
 /* [LNX] include/uapi/asm-generic/posix_types.h: the clock id type. */
-typedef int			clockid_t;
+typedef int clockid_t;
 
 /* [LNX] include/uapi/linux/time.h:49,56 */
-#define	CLOCK_REALTIME		0
-#define	CLOCK_BOOTTIME		7
+#define CLOCK_REALTIME 0
+#define CLOCK_BOOTTIME 7
 
 /* [LNX] include/linux/time64.h:19-22. The second-count type is a core scalar. */
 struct timespec64 {
-	time64_t	tv_sec;		/* seconds */
-	long		tv_nsec;	/* nanoseconds */
+    time64_t tv_sec; /* seconds */
+    long tv_nsec;    /* nanoseconds */
 };
 
 /* [LNX] include/linux/time64.h:34 */
@@ -44,10 +44,10 @@ struct timespec64 ns_to_timespec64(s64 nsec);
  * device and sys_systime; no compiled consumer names it, and the record it drags
  * has no counterpart on this port, so it is not stated. */
 struct system_device_crosststamp {
-	clockid_t	clock_id;
-	ktime_t		device;
-	ktime_t		sys_systime;
-	ktime_t		sys_monoraw;
+    clockid_t clock_id;
+    ktime_t device;
+    ktime_t sys_systime;
+    ktime_t sys_monoraw;
 };
 
 #endif /* _LINUXKPI_LINUX_TIMEKEEPING_H_ */

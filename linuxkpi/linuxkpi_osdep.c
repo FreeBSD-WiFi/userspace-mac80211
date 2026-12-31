@@ -68,10 +68,10 @@
 /* ------------------------------------------------------------------ */
 
 #ifndef CONFIG_LKPI_KTHREAD_MAX
-#define CONFIG_LKPI_KTHREAD_MAX		8
+#define CONFIG_LKPI_KTHREAD_MAX 8
 #endif
 #ifndef CONFIG_LKPI_KTHREAD_STACK
-#define CONFIG_LKPI_KTHREAD_STACK	8192
+#define CONFIG_LKPI_KTHREAD_STACK 8192
 #endif
 
 /*
@@ -82,42 +82,40 @@
  * exactly as the interface's create/run split requires.
  */
 struct lkpi_kthread {
-	struct task_struct	task;
-	lkpi_os_thread_t		id;
-	lkpi_os_sem_t		gate;		/* released by wake_up_process */
-	int			(*threadfn)(void *);
-	void			*data;
-	volatile int		should_stop;
-	volatile int		exited;
-	volatile int		used;
+    struct task_struct task;
+    lkpi_os_thread_t id;
+    lkpi_os_sem_t gate; /* released by wake_up_process */
+    int (*threadfn)(void *);
+    void *data;
+    volatile int should_stop;
+    volatile int exited;
+    volatile int used;
 };
 
 static struct lkpi_kthread lkpi_kthreads[CONFIG_LKPI_KTHREAD_MAX];
 
-static struct lkpi_kthread *
-lkpi_kthread_of(struct task_struct *task)
+static struct lkpi_kthread *lkpi_kthread_of(struct task_struct *task)
 {
-	unsigned int i;
+    unsigned int i;
 
-	if (task == NULL)
-		return NULL;
-	for (i = 0; i < CONFIG_LKPI_KTHREAD_MAX; i++)
-		if (lkpi_kthreads[i].used && &lkpi_kthreads[i].task == task)
-			return &lkpi_kthreads[i];
-	return NULL;
+    if (task == NULL)
+        return NULL;
+    for (i = 0; i < CONFIG_LKPI_KTHREAD_MAX; i++)
+        if (lkpi_kthreads[i].used && &lkpi_kthreads[i].task == task)
+            return &lkpi_kthreads[i];
+    return NULL;
 }
 
-static struct lkpi_kthread *
-lkpi_kthread_by_thread(lkpi_os_thread_t id)
+static struct lkpi_kthread *lkpi_kthread_by_thread(lkpi_os_thread_t id)
 {
-	unsigned int i;
+    unsigned int i;
 
-	if (id == NULL)
-		return NULL;
-	for (i = 0; i < CONFIG_LKPI_KTHREAD_MAX; i++)
-		if (lkpi_kthreads[i].used && lkpi_kthreads[i].id == id)
-			return &lkpi_kthreads[i];
-	return NULL;
+    if (id == NULL)
+        return NULL;
+    for (i = 0; i < CONFIG_LKPI_KTHREAD_MAX; i++)
+        if (lkpi_kthreads[i].used && lkpi_kthreads[i].id == id)
+            return &lkpi_kthreads[i];
+    return NULL;
 }
 
 /*
@@ -125,118 +123,109 @@ lkpi_kthread_by_thread(lkpi_os_thread_t id)
  * closed, kthread_run's wake_up_process opens it. When the function returns the
  * thread is over and the flag lets kthread_stop reap it.
  */
-static void
-lkpi_kthread_entry(void *arg)
+static void lkpi_kthread_entry(void *arg)
 {
-	struct lkpi_kthread *k = arg;
+    struct lkpi_kthread *k = arg;
 
-	(void)lkpi_os_sem_acquire(k->gate, LKPI_OS_WAIT_FOREVER);
-	(void)k->threadfn(k->data);
-	k->exited = 1;
-	/* the body returning ends the thread; kthread_stop reaps the slot */
+    (void)lkpi_os_sem_acquire(k->gate, LKPI_OS_WAIT_FOREVER);
+    (void)k->threadfn(k->data);
+    k->exited = 1;
+    /* the body returning ends the thread; kthread_stop reaps the slot */
 }
 
-struct task_struct *
-kthread_create_on_node(int (*threadfn)(void *data), void *data, int node,
-    const char namefmt[], ...)
+struct task_struct *kthread_create_on_node(int (*threadfn)(void *data), void *data, int node, const char namefmt[], ...)
 {
-	struct lkpi_kthread *k = NULL;
-	lkpi_os_thread_attr_t attr;
-	va_list ap;
-	unsigned int i;
+    struct lkpi_kthread *k = NULL;
+    lkpi_os_thread_attr_t attr;
+    va_list ap;
+    unsigned int i;
 
-	(void)node;	/* one memory node on this port (NUMA_NO_NODE) */
-	if (threadfn == NULL)
-		return ERR_PTR(-EINVAL);
-	for (i = 0; i < CONFIG_LKPI_KTHREAD_MAX; i++)
-		if (!lkpi_kthreads[i].used) {
-			k = &lkpi_kthreads[i];
-			break;
-		}
-	if (k == NULL) {
-		lkpi_printf(ULOG_ERROR_LEVEL, "lkpi kthread: table full (%u)\n",
-		    (unsigned)CONFIG_LKPI_KTHREAD_MAX);
-		return ERR_PTR(-ENOMEM);
-	}
-	memset(k, 0, sizeof(*k));
-	k->used = 1;
-	k->threadfn = threadfn;
-	k->data = data;
-	k->task.pid = (pid_t)(i + 1u);
-	va_start(ap, namefmt);
-	(void)vsnprintf(k->task.comm, sizeof(k->task.comm), namefmt, ap);
-	va_end(ap);
-	k->gate = lkpi_os_sem_new(1u, 0u, NULL);
-	if (k->gate == NULL) {
-		k->used = 0;
-		return ERR_PTR(-ENOMEM);
-	}
-	memset(&attr, 0, sizeof(attr));
-	attr.name = k->task.comm;
-	attr.stack_size = CONFIG_LKPI_KTHREAD_STACK;
-	attr.priority = LKPI_OS_PRIORITY_NORMAL;
-	k->id = lkpi_os_thread_new(lkpi_kthread_entry, k, &attr);
-	if (k->id == NULL) {
-		(void)lkpi_os_sem_delete(k->gate);
-		k->used = 0;
-		return ERR_PTR(-ENOMEM);
-	}
-	return &k->task;
+    (void)node; /* one memory node on this port (NUMA_NO_NODE) */
+    if (threadfn == NULL)
+        return ERR_PTR(-EINVAL);
+    for (i = 0; i < CONFIG_LKPI_KTHREAD_MAX; i++)
+        if (!lkpi_kthreads[i].used) {
+            k = &lkpi_kthreads[i];
+            break;
+        }
+    if (k == NULL) {
+        lkpi_printf(ULOG_ERROR_LEVEL, "lkpi kthread: table full (%u)\n", (unsigned)CONFIG_LKPI_KTHREAD_MAX);
+        return ERR_PTR(-ENOMEM);
+    }
+    memset(k, 0, sizeof(*k));
+    k->used = 1;
+    k->threadfn = threadfn;
+    k->data = data;
+    k->task.pid = (pid_t)(i + 1u);
+    va_start(ap, namefmt);
+    (void)vsnprintf(k->task.comm, sizeof(k->task.comm), namefmt, ap);
+    va_end(ap);
+    k->gate = lkpi_os_sem_new(1u, 0u, NULL);
+    if (k->gate == NULL) {
+        k->used = 0;
+        return ERR_PTR(-ENOMEM);
+    }
+    memset(&attr, 0, sizeof(attr));
+    attr.name = k->task.comm;
+    attr.stack_size = CONFIG_LKPI_KTHREAD_STACK;
+    attr.priority = LKPI_OS_PRIORITY_NORMAL;
+    k->id = lkpi_os_thread_new(lkpi_kthread_entry, k, &attr);
+    if (k->id == NULL) {
+        (void)lkpi_os_sem_delete(k->gate);
+        k->used = 0;
+        return ERR_PTR(-ENOMEM);
+    }
+    return &k->task;
 }
 
-int
-wake_up_process(struct task_struct *tsk)
+int wake_up_process(struct task_struct *tsk)
 {
-	struct lkpi_kthread *k = lkpi_kthread_of(tsk);
+    struct lkpi_kthread *k = lkpi_kthread_of(tsk);
 
-	if (k == NULL)
-		return 0;
-	(void)lkpi_os_sem_release(k->gate);
-	return 1;
+    if (k == NULL)
+        return 0;
+    (void)lkpi_os_sem_release(k->gate);
+    return 1;
 }
 
-bool
-kthread_should_stop(void)
+bool kthread_should_stop(void)
 {
-	struct lkpi_kthread *k = lkpi_kthread_by_thread(lkpi_os_thread_self());
+    struct lkpi_kthread *k = lkpi_kthread_by_thread(lkpi_os_thread_self());
 
-	/* a thread this file did not create has no stop flag: never true */
-	return (k != NULL) ? (k->should_stop != 0) : false;
+    /* a thread this file did not create has no stop flag: never true */
+    return (k != NULL) ? (k->should_stop != 0) : false;
 }
 
-int
-kthread_stop(struct task_struct *k)
+int kthread_stop(struct task_struct *k)
 {
-	struct lkpi_kthread *kt = lkpi_kthread_of(k);
+    struct lkpi_kthread *kt = lkpi_kthread_of(k);
 
-	if (kt == NULL)
-		return -EINVAL;
-	kt->should_stop = 1;
-	/*
+    if (kt == NULL)
+        return -EINVAL;
+    kt->should_stop = 1;
+    /*
 	 * A stop before the thread ever ran still releases the gate, so the body
 	 * runs its stop check and returns instead of waiting forever.
 	 */
-	(void)lkpi_os_sem_release(kt->gate);
-	while (!kt->exited)
-		(void)lkpi_os_delay(1);
-	(void)lkpi_os_sem_delete(kt->gate);
-	kt->gate = NULL;
-	kt->id = NULL;
-	kt->used = 0;
-	return 0;
+    (void)lkpi_os_sem_release(kt->gate);
+    while (!kt->exited)
+        (void)lkpi_os_delay(1);
+    (void)lkpi_os_sem_delete(kt->gate);
+    kt->gate = NULL;
+    kt->id = NULL;
+    kt->used = 0;
+    return 0;
 }
 
-void
-kthread_complete_and_exit(struct completion *comp, long code)
+void kthread_complete_and_exit(struct completion *comp, long code)
 {
-
-	(void)code;
-	if (comp != NULL)
-		complete(comp);
-	/* the calling thread ends here; the return is unreachable by contract */
-	(void)lkpi_os_thread_terminate(lkpi_os_thread_self());
-	for (;;)
-		(void)lkpi_os_delay(1000);
+    (void)code;
+    if (comp != NULL)
+        complete(comp);
+    /* the calling thread ends here; the return is unreachable by contract */
+    (void)lkpi_os_thread_terminate(lkpi_os_thread_self());
+    for (;;)
+        (void)lkpi_os_delay(1000);
 }
 
 /* ------------------------------------------------------------------ */
@@ -244,36 +233,30 @@ kthread_complete_and_exit(struct completion *comp, long code)
 /* osdep_service.h:432 stop wait)                                       */
 /* ------------------------------------------------------------------ */
 
-void
-schedule(void)
+void schedule(void)
 {
-
-	/*
+    /*
 	 * The interface's schedule() blocks the caller until it is woken. This
 	 * port has no runqueue wakeup, so the honest approximation is to sleep
 	 * one tick: the only caller (the thread stop-wait loop, osdep_service.h:
 	 * 432) re-checks its condition each time round, and a plain yield would
 	 * busy-spin the single core against every other thread.
 	 */
-	(void)lkpi_os_delay(1);
+    (void)lkpi_os_delay(1);
 }
 
-long
-schedule_timeout(long timeout)
+long schedule_timeout(long timeout)
 {
-
-	if (timeout > 0)
-		(void)lkpi_os_delay((uint32_t)timeout);
-	else
-		(void)lkpi_os_yield();
-	return 0;	/* the timeout expired; this port models no early wake */
+    if (timeout > 0)
+        (void)lkpi_os_delay((uint32_t)timeout);
+    else
+        (void)lkpi_os_yield();
+    return 0; /* the timeout expired; this port models no early wake */
 }
 
-void
-yield(void)
+void yield(void)
 {
-
-	(void)lkpi_os_yield();
+    (void)lkpi_os_yield();
 }
 
 /* ------------------------------------------------------------------ */
@@ -291,93 +274,82 @@ yield(void)
  */
 #ifdef CONFIG_LKPI_CENSUS
 struct lkpi_osdep_census {
-	uint32_t	down_calls;
-	uint64_t	down_iters;
-	uint64_t	down_spent_ns;
-	uint64_t	down_max_ns;
-	uint32_t	wake_takes;
-	struct lkpi_census_histo	wake_delay;
-	/* the same latency keyed by the semaphore that was released. The transmit
+    uint32_t down_calls;
+    uint64_t down_iters;
+    uint64_t down_spent_ns;
+    uint64_t down_max_ns;
+    uint32_t wake_takes;
+    struct lkpi_census_histo wake_delay;
+    /* the same latency keyed by the semaphore that was released. The transmit
 	 * path has more than one counted semaphore (the vendor driver's assembly
 	 * and write threads each wait on their own), and the aggregate histogram
 	 * above cannot say which one the tail belongs to. The address is the key -
 	 * it resolves to the owning object through the image's own symbol map, the
 	 * way the delay-site tables already read. */
-	struct lkpi_census_sites	wake_by_sem;
+    struct lkpi_census_sites wake_by_sem;
 };
 
 static struct lkpi_osdep_census lkpi_osdep_census_state;
 
 /* the last release per semaphore (address-keyed, small and evicting), so a
  * take can be dated against the release that should have woken it */
-#define	LKPI_SEM_RELEASE_TRACK	8
+#define LKPI_SEM_RELEASE_TRACK 8
 static const void *lkpi_sem_release_where[LKPI_SEM_RELEASE_TRACK];
 static uint64_t lkpi_sem_release_ns[LKPI_SEM_RELEASE_TRACK];
 static unsigned int lkpi_sem_release_next;
 
-static void
-lkpi_sem_release_note(const void *sem, uint64_t when)
+static void lkpi_sem_release_note(const void *sem, uint64_t when)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0u; i < (unsigned int)LKPI_SEM_RELEASE_TRACK; i++) {
-		if (lkpi_sem_release_where[i] == sem) {
-			lkpi_sem_release_ns[i] = when;
-			return;
-		}
-	}
-	i = lkpi_sem_release_next;
-	lkpi_sem_release_next = (lkpi_sem_release_next + 1u) %
-	    (unsigned int)LKPI_SEM_RELEASE_TRACK;
-	lkpi_sem_release_where[i] = sem;
-	lkpi_sem_release_ns[i] = when;
+    for (i = 0u; i < (unsigned int)LKPI_SEM_RELEASE_TRACK; i++) {
+        if (lkpi_sem_release_where[i] == sem) {
+            lkpi_sem_release_ns[i] = when;
+            return;
+        }
+    }
+    i = lkpi_sem_release_next;
+    lkpi_sem_release_next = (lkpi_sem_release_next + 1u) % (unsigned int)LKPI_SEM_RELEASE_TRACK;
+    lkpi_sem_release_where[i] = sem;
+    lkpi_sem_release_ns[i] = when;
 }
 
-static void
-lkpi_sem_take_note(const void *sem, uint64_t now)
+static void lkpi_sem_take_note(const void *sem, uint64_t now)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0u; i < (unsigned int)LKPI_SEM_RELEASE_TRACK; i++) {
-		if (lkpi_sem_release_where[i] != sem || lkpi_sem_release_ns[i] == 0u)
-			continue;
-		if (now > lkpi_sem_release_ns[i]) {
-			uint64_t delta = now - lkpi_sem_release_ns[i];
+    for (i = 0u; i < (unsigned int)LKPI_SEM_RELEASE_TRACK; i++) {
+        if (lkpi_sem_release_where[i] != sem || lkpi_sem_release_ns[i] == 0u)
+            continue;
+        if (now > lkpi_sem_release_ns[i]) {
+            uint64_t delta = now - lkpi_sem_release_ns[i];
 
-			lkpi_census_histo_add(&lkpi_osdep_census_state.wake_delay,
-			    delta);
-			lkpi_census_sites_add(&lkpi_osdep_census_state.wake_by_sem,
-			    sem, delta);
-			lkpi_osdep_census_state.wake_takes++;
-		}
-		lkpi_sem_release_ns[i] = 0u;
-		return;
-	}
+            lkpi_census_histo_add(&lkpi_osdep_census_state.wake_delay, delta);
+            lkpi_census_sites_add(&lkpi_osdep_census_state.wake_by_sem, sem, delta);
+            lkpi_osdep_census_state.wake_takes++;
+        }
+        lkpi_sem_release_ns[i] = 0u;
+        return;
+    }
 }
 
-void
-lkpi_osdep_census_reset(void)
+void lkpi_osdep_census_reset(void)
 {
-
-	(void)memset(&lkpi_osdep_census_state, 0, sizeof(lkpi_osdep_census_state));
-	(void)memset(lkpi_sem_release_ns, 0, sizeof(lkpi_sem_release_ns));
+    (void)memset(&lkpi_osdep_census_state, 0, sizeof(lkpi_osdep_census_state));
+    (void)memset(lkpi_sem_release_ns, 0, sizeof(lkpi_sem_release_ns));
 }
 
-void
-lkpi_osdep_census_print(void)
+void lkpi_osdep_census_print(void)
 {
-	struct lkpi_osdep_census *c = &lkpi_osdep_census_state;
+    struct lkpi_osdep_census *c = &lkpi_osdep_census_state;
 
-	lkpi_printf(ULOG_INFO_LEVEL,
-	    "perf census: D sem down n=%u iters=%llu spent_us=%llu max_us=%llu\n",
-	    c->down_calls, c->down_iters, c->down_spent_ns / 1000u,
-	    c->down_max_ns / 1000u);
-	lkpi_printf(ULOG_INFO_LEVEL, "perf census: D semwake n=%u\n",
-	    c->wake_takes);
-	lkpi_census_histo_print("perf census: D semwake", &c->wake_delay);
-	lkpi_census_sites_print("perf census: D semwake_sem", &c->wake_by_sem);
+    lkpi_printf(ULOG_INFO_LEVEL, "perf census: D sem down n=%u iters=%llu spent_us=%llu max_us=%llu\n", c->down_calls,
+                c->down_iters, c->down_spent_ns / 1000u, c->down_max_ns / 1000u);
+    lkpi_printf(ULOG_INFO_LEVEL, "perf census: D semwake n=%u\n", c->wake_takes);
+    lkpi_census_histo_print("perf census: D semwake", &c->wake_delay);
+    lkpi_census_sites_print("perf census: D semwake_sem", &c->wake_by_sem);
 }
-#endif	/* CONFIG_LKPI_CENSUS */
+#endif /* CONFIG_LKPI_CENSUS */
 
 /*
  * The parking objects. One per semaphore that ever waits, attached lazily
@@ -391,38 +363,36 @@ lkpi_osdep_census_print(void)
  * says so once.
  */
 #ifndef CONFIG_LKPI_SEM_WAKE_MAX
-#define	CONFIG_LKPI_SEM_WAKE_MAX	32
+#define CONFIG_LKPI_SEM_WAKE_MAX 32
 #endif
 
-static lkpi_os_sem_t	lkpi_sem_wakes[CONFIG_LKPI_SEM_WAKE_MAX];
-static unsigned int	lkpi_sem_wake_count;
+static lkpi_os_sem_t lkpi_sem_wakes[CONFIG_LKPI_SEM_WAKE_MAX];
+static unsigned int lkpi_sem_wake_count;
 
-static lkpi_os_sem_t
-lkpi_sem_wake_of(struct semaphore *sem)
+static lkpi_os_sem_t lkpi_sem_wake_of(struct semaphore *sem)
 {
-	lkpi_os_sem_t wake;
+    lkpi_os_sem_t wake;
 
-	if (sem->first_waiter != NULL)
-		return (lkpi_os_sem_t)sem->first_waiter;
-	if (lkpi_sem_wake_count >= (unsigned int)CONFIG_LKPI_SEM_WAKE_MAX)
-		return NULL;
-	wake = lkpi_os_sem_new(1u, 0u, NULL);
-	if (wake == NULL)
-		return NULL;
-	lkpi_sem_wakes[lkpi_sem_wake_count++] = wake;
-	sem->first_waiter = (struct semaphore_waiter *)wake;
-	return wake;
+    if (sem->first_waiter != NULL)
+        return (lkpi_os_sem_t)sem->first_waiter;
+    if (lkpi_sem_wake_count >= (unsigned int)CONFIG_LKPI_SEM_WAKE_MAX)
+        return NULL;
+    wake = lkpi_os_sem_new(1u, 0u, NULL);
+    if (wake == NULL)
+        return NULL;
+    lkpi_sem_wakes[lkpi_sem_wake_count++] = wake;
+    sem->first_waiter = (struct semaphore_waiter *)wake;
+    return wake;
 }
 
-int
-down_interruptible(struct semaphore *sem)
+int down_interruptible(struct semaphore *sem)
 {
 #ifdef CONFIG_LKPI_CENSUS
-	uint64_t t0 = lkpi_census_now_ns();
-	uint64_t iters = 0u;
+    uint64_t t0 = lkpi_census_now_ns();
+    uint64_t iters = 0u;
 #endif
 
-	/*
+    /*
 	 * The face's semaphore is a count and a lock slot; this port adds a parking
 	 * object the release side wakes (first_waiter). The take is the interface's:
 	 * succeed when the count is positive, consume it atomically; otherwise park
@@ -430,162 +400,150 @@ down_interruptible(struct semaphore *sem)
 	 * signal-interruption has no counterpart on this port (no signal delivery),
 	 * so the take always reports success once it has a permit.
 	 */
-	if (sem == NULL)
-		return -EINVAL;
-	for (;;) {
-		lkpi_os_sem_t wake;
-		unsigned long long flags = lkpi_spin_lock_irqsave(&sem->lock);
+    if (sem == NULL)
+        return -EINVAL;
+    for (;;) {
+        lkpi_os_sem_t wake;
+        unsigned long long flags = lkpi_spin_lock_irqsave(&sem->lock);
 
-		if (sem->count > 0) {
-			sem->count--;
-			lkpi_spin_unlock_irqrestore(&sem->lock, flags);
+        if (sem->count > 0) {
+            sem->count--;
+            lkpi_spin_unlock_irqrestore(&sem->lock, flags);
 #ifdef CONFIG_LKPI_CENSUS
-			lkpi_sem_take_note(sem, lkpi_census_now_ns());
-			{
-				uint64_t spent = lkpi_census_now_ns() - t0;
+            lkpi_sem_take_note(sem, lkpi_census_now_ns());
+            {
+                uint64_t spent = lkpi_census_now_ns() - t0;
 
-				lkpi_osdep_census_state.down_calls++;
-				lkpi_osdep_census_state.down_iters += iters;
-				lkpi_osdep_census_state.down_spent_ns += spent;
-				if (spent > lkpi_osdep_census_state.down_max_ns)
-					lkpi_osdep_census_state.down_max_ns = spent;
-			}
+                lkpi_osdep_census_state.down_calls++;
+                lkpi_osdep_census_state.down_iters += iters;
+                lkpi_osdep_census_state.down_spent_ns += spent;
+                if (spent > lkpi_osdep_census_state.down_max_ns)
+                    lkpi_osdep_census_state.down_max_ns = spent;
+            }
 #endif
-			return 0;
-		}
-		wake = lkpi_sem_wake_of(sem);
-		lkpi_spin_unlock_irqrestore(&sem->lock, flags);
-		if (wake == NULL) {
-			/* the parking table is full: the portable re-check shape */
-			(void)lkpi_os_delay(1);
+            return 0;
+        }
+        wake = lkpi_sem_wake_of(sem);
+        lkpi_spin_unlock_irqrestore(&sem->lock, flags);
+        if (wake == NULL) {
+            /* the parking table is full: the portable re-check shape */
+            (void)lkpi_os_delay(1);
 #ifdef CONFIG_LKPI_CENSUS
-			iters++;
+            iters++;
 #endif
-			continue;
-		}
-		(void)lkpi_os_sem_acquire(wake, LKPI_OS_WAIT_FOREVER);
-	}
+            continue;
+        }
+        (void)lkpi_os_sem_acquire(wake, LKPI_OS_WAIT_FOREVER);
+    }
 }
 
 /* [LNX] include/linux/semaphore.h: down() is the uninterruptible take (no
  * signal delivery on this port, so it is the same loop as the interruptible
  * one), down_trylock() is the non-blocking decrement, and down_timeout() bounds
  * the wait in tick milliseconds. */
-void
-down(struct semaphore *sem)
+void down(struct semaphore *sem)
 {
-	(void)down_interruptible(sem);
+    (void)down_interruptible(sem);
 }
 
-int
-down_trylock(struct semaphore *sem)
+int down_trylock(struct semaphore *sem)
 {
-	unsigned long long flags;
-	int ret = 1;
+    unsigned long long flags;
+    int ret = 1;
 
-	if (sem == NULL)
-		return 1;
-	flags = lkpi_spin_lock_irqsave(&sem->lock);
-	if (sem->count > 0u) {
-		sem->count--;
-		ret = 0;
-	}
-	lkpi_spin_unlock_irqrestore(&sem->lock, flags);
-	return ret;
+    if (sem == NULL)
+        return 1;
+    flags = lkpi_spin_lock_irqsave(&sem->lock);
+    if (sem->count > 0u) {
+        sem->count--;
+        ret = 0;
+    }
+    lkpi_spin_unlock_irqrestore(&sem->lock, flags);
+    return ret;
 }
 
-int
-down_timeout(struct semaphore *sem, long timeout)
+int down_timeout(struct semaphore *sem, long timeout)
 {
-	uint32_t deadline = lkpi_os_tick_count() + (uint32_t)timeout;
+    uint32_t deadline = lkpi_os_tick_count() + (uint32_t)timeout;
 
-	for (;;) {
-		if (down_trylock(sem) == 0)
-			return 0;
-		if ((int32_t)(lkpi_os_tick_count() - deadline) >= 0)
-			return 1;
-		(void)lkpi_os_delay(1);
-	}
+    for (;;) {
+        if (down_trylock(sem) == 0)
+            return 0;
+        if ((int32_t)(lkpi_os_tick_count() - deadline) >= 0)
+            return 1;
+        (void)lkpi_os_delay(1);
+    }
 }
 
-void
-up(struct semaphore *sem)
+void up(struct semaphore *sem)
 {
-	unsigned long long flags;
-	lkpi_os_sem_t wake = NULL;
+    unsigned long long flags;
+    lkpi_os_sem_t wake = NULL;
 
-	if (sem == NULL)
-		return;
-	flags = lkpi_spin_lock_irqsave(&sem->lock);
-	if (sem->count == 0u && sem->first_waiter != NULL)
-		wake = (lkpi_os_sem_t)sem->first_waiter;
-	sem->count++;
-	lkpi_spin_unlock_irqrestore(&sem->lock, flags);
-	if (wake != NULL) {
+    if (sem == NULL)
+        return;
+    flags = lkpi_spin_lock_irqsave(&sem->lock);
+    if (sem->count == 0u && sem->first_waiter != NULL)
+        wake = (lkpi_os_sem_t)sem->first_waiter;
+    sem->count++;
+    lkpi_spin_unlock_irqrestore(&sem->lock, flags);
+    if (wake != NULL) {
 #ifdef CONFIG_LKPI_CENSUS
-		/* the release that wakes a parked waiter: date it before the wake,
+        /* the release that wakes a parked waiter: date it before the wake,
 		 * so the take it wakes can report how long the thread stayed
 		 * runnable-but-not-run */
-		lkpi_sem_release_note(sem, lkpi_census_now_ns());
+        lkpi_sem_release_note(sem, lkpi_census_now_ns());
 #endif
-		(void)lkpi_os_sem_release(wake);
-	}
+        (void)lkpi_os_sem_release(wake);
+    }
 }
 
-int
-mutex_lock_interruptible(struct mutex *lock)
+int mutex_lock_interruptible(struct mutex *lock)
 {
-
-	/*
+    /*
 	 * This port's mutex is a plain lkpi_os mutex with no abortable wait, so
 	 * the interruptible take is the blocking take; it never reports -EINTR
 	 * because no signal delivery exists to interrupt it.
 	 */
-	if (lock == NULL)
-		return -EINVAL;
-	lkpi_mutex_lock(lock);
-	return 0;
+    if (lock == NULL)
+        return -EINVAL;
+    lkpi_mutex_lock(lock);
+    return 0;
 }
 
 /* ------------------------------------------------------------------ */
 /* the file seam (driver: osdep_service.c:2117 filp_open, :2151 read)   */
 /* ------------------------------------------------------------------ */
 
-struct file *
-filp_open(const char *name, int flags, umode_t mode)
+struct file *filp_open(const char *name, int flags, umode_t mode)
 {
-
-	/*
+    /*
 	 * This image has no virtual filesystem: the driver's firmware/efuse
 	 * file reader gets -ENOENT (the shape it already handles by falling
 	 * back), rather than a fake handle that would fail later.
 	 */
-	(void)name;
-	(void)flags;
-	(void)mode;
-	return ERR_PTR(-ENOENT);
+    (void)name;
+    (void)flags;
+    (void)mode;
+    return ERR_PTR(-ENOENT);
 }
 
-int
-filp_close(struct file *filp, fl_owner_t id)
+int filp_close(struct file *filp, fl_owner_t id)
 {
-
-	(void)filp;
-	(void)id;
-	return 0;
+    (void)filp;
+    (void)id;
+    return 0;
 }
 
-ssize_t
-kernel_read(struct file *file, void *buf, size_t count, loff_t *pos)
+ssize_t kernel_read(struct file *file, void *buf, size_t count, loff_t *pos)
 {
-
-	/* unreachable behind a filp_open that always fails; the honest answer
+    /* unreachable behind a filp_open that always fails; the honest answer
 	 * for a file that cannot be opened is "not found" */
-	(void)file;
-	(void)buf;
-	(void)count;
-	(void)pos;
-	return -ENOENT;
+    (void)file;
+    (void)buf;
+    (void)count;
+    (void)pos;
+    return -ENOENT;
 }
 
 /* ------------------------------------------------------------------ */
@@ -593,24 +551,20 @@ kernel_read(struct file *file, void *buf, size_t count, loff_t *pos)
 /* rtw_signal_process, signal.h:allow_signal)                           */
 /* ------------------------------------------------------------------ */
 
-struct pid *
-find_vpid(int nr)
+struct pid *find_vpid(int nr)
 {
-
-	/* no process table on this port: no pid resolves */
-	(void)nr;
-	return NULL;
+    /* no process table on this port: no pid resolves */
+    (void)nr;
+    return NULL;
 }
 
-int
-kill_pid(struct pid *pid, int sig, int priv)
+int kill_pid(struct pid *pid, int sig, int priv)
 {
-
-	/* no pid and no signal delivery: the interface's "no such process" */
-	(void)pid;
-	(void)sig;
-	(void)priv;
-	return -ESRCH;
+    /* no pid and no signal delivery: the interface's "no such process" */
+    (void)pid;
+    (void)sig;
+    (void)priv;
+    return -ESRCH;
 }
 
 struct task_struct;
@@ -621,25 +575,21 @@ struct task_struct;
  * empty answer, which is what the vendor driver's flush_signals_thread()
  * asks for after a failed command wait.
  */
-void
-flush_signals(struct task_struct *p)
+void flush_signals(struct task_struct *p)
 {
-
-	(void)p;
+    (void)p;
 }
 
-void
-kernel_sigaction(int sig, lkpi_sighandler_t handler)
+void kernel_sigaction(int sig, lkpi_sighandler_t handler)
 {
-
-	/*
+    /*
 	 * Installing a signal action needs a per-task action table, which this
 	 * port does not carry. allow_signal()/disallow_signal() call this to
 	 * mark a kernel thread's own signals; with no delivery, the call has
 	 * nothing to install and is inert.
 	 */
-	(void)sig;
-	(void)handler;
+    (void)sig;
+    (void)handler;
 }
 
 /* ------------------------------------------------------------------ */
@@ -659,64 +609,59 @@ kernel_sigaction(int sig, lkpi_sighandler_t handler)
 /* the checksum primitives (driver: rtw_br_ext.c:1351, :1354)           */
 /* ------------------------------------------------------------------ */
 
-__wsum
-csum_partial(const void *buff, int len, __wsum sum)
+__wsum csum_partial(const void *buff, int len, __wsum sum)
 {
-	const u8 *p = buff;
-	u32 acc = (u32)sum;
+    const u8 *p = buff;
+    u32 acc = (u32)sum;
 
-	/* the interface's running sum: 16-bit words in network order, unfolded
+    /* the interface's running sum: 16-bit words in network order, unfolded
 	 * (the caller folds it through csum_ipv6_magic) */
-	while (len > 1) {
-		acc += (u32)(((u32)p[0] << 8) | p[1]);
-		p += 2;
-		len -= 2;
-	}
-	if (len > 0)
-		acc += (u32)((u32)p[0] << 8);
-	return (__wsum)acc;
+    while (len > 1) {
+        acc += (u32)(((u32)p[0] << 8) | p[1]);
+        p += 2;
+        len -= 2;
+    }
+    if (len > 0)
+        acc += (u32)((u32)p[0] << 8);
+    return (__wsum)acc;
 }
 
-__sum16
-csum_ipv6_magic(const struct in6_addr *saddr, const struct in6_addr *daddr,
-    __u32 len, __u8 proto, __wsum csum)
+__sum16 csum_ipv6_magic(const struct in6_addr *saddr, const struct in6_addr *daddr, __u32 len, __u8 proto, __wsum csum)
 {
-	const u8 *s = saddr->s6_addr;
-	const u8 *d = daddr->s6_addr;
-	u32 sum = (u32)csum;
-	int i;
+    const u8 *s = saddr->s6_addr;
+    const u8 *d = daddr->s6_addr;
+    u32 sum = (u32)csum;
+    int i;
 
-	/*
+    /*
 	 * [LNX] net/ipv6/checksum.c:csum_ipv6_magic: fold the IPv6 pseudo-header
 	 * (both addresses, the upper-layer length and the next-header value)
 	 * into the running sum, then complement. The sum is kept in network
 	 * order throughout so the result is the wire checksum.
 	 */
-	for (i = 0; i < 16; i += 2) {
-		sum += (u32)(((u32)s[i] << 8) | s[i + 1]);
-		sum += (u32)(((u32)d[i] << 8) | d[i + 1]);
-	}
-	sum += (len >> 16) & 0xffffu;
-	sum += len & 0xffffu;
-	sum += (u32)proto & 0xffffu;
-	while (sum >> 16)
-		sum = (sum & 0xffffu) + (sum >> 16);
-	return (__sum16)(~sum & 0xffffu);
+    for (i = 0; i < 16; i += 2) {
+        sum += (u32)(((u32)s[i] << 8) | s[i + 1]);
+        sum += (u32)(((u32)d[i] << 8) | d[i + 1]);
+    }
+    sum += (len >> 16) & 0xffffu;
+    sum += len & 0xffffu;
+    sum += (u32)proto & 0xffffu;
+    while (sum >> 16)
+        sum = (sum & 0xffffu) + (sum >> 16);
+    return (__sum16)(~sum & 0xffffu);
 }
 
 /* ------------------------------------------------------------------ */
 /* the padded copy                                                      */
 /* ------------------------------------------------------------------ */
 
-void
-memcpy_and_pad(void *dest, size_t dest_len, const void *src, size_t count,
-    int pad)
+void memcpy_and_pad(void *dest, size_t dest_len, const void *src, size_t count, int pad)
 {
-	size_t n = count < dest_len ? count : dest_len;
+    size_t n = count < dest_len ? count : dest_len;
 
-	memcpy(dest, src, n);
-	if (n < dest_len)
-		memset((char *)dest + n, pad, dest_len - n);
+    memcpy(dest, src, n);
+    if (n < dest_len)
+        memset((char *)dest + n, pad, dest_len - n);
 }
 
 /* ------------------------------------------------------------------ */
@@ -731,19 +676,15 @@ memcpy_and_pad(void *dest, size_t dest_len, const void *src, size_t count,
  */
 struct net init_net;
 
-
 /*
  * The driver's threads ask for SCHED_FIFO after kthread_run.  The host OSAL
  * keeps a logical priority for diagnostics but does not change the host
  * scheduler policy, so this is the interface's no-op answer.
  */
-int
-sched_setscheduler(struct task_struct *p, int policy,
-    const struct sched_param *param)
+int sched_setscheduler(struct task_struct *p, int policy, const struct sched_param *param)
 {
-
-	(void)p;
-	(void)policy;
-	(void)param;
-	return (0);
+    (void)p;
+    (void)policy;
+    (void)param;
+    return (0);
 }

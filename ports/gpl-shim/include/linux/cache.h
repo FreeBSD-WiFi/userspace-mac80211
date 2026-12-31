@@ -15,23 +15,22 @@
 #define WIFI_GPL_SHIM_LINUX_CACHE_H
 
 #ifndef L1_CACHE_SHIFT
-#define L1_CACHE_SHIFT		6
+#define L1_CACHE_SHIFT 6
 #endif
 #ifndef L1_CACHE_BYTES
-#define L1_CACHE_BYTES		(1 << L1_CACHE_SHIFT)
+#define L1_CACHE_BYTES (1 << L1_CACHE_SHIFT)
 #endif
 #ifndef SMP_CACHE_BYTES
-#define SMP_CACHE_BYTES		L1_CACHE_BYTES
+#define SMP_CACHE_BYTES L1_CACHE_BYTES
 #endif
 #ifndef ____cacheline_aligned
-#define ____cacheline_aligned	__attribute__((__aligned__(SMP_CACHE_BYTES)))
+#define ____cacheline_aligned __attribute__((__aligned__(SMP_CACHE_BYTES)))
 #endif
 #ifndef ____cacheline_aligned_in_smp
-#define ____cacheline_aligned_in_smp	____cacheline_aligned
+#define ____cacheline_aligned_in_smp ____cacheline_aligned
 #endif
 #ifndef ____cacheline_internodealigned_in_smp
-#define ____cacheline_internodealigned_in_smp \
-	__attribute__((__aligned__(SMP_CACHE_BYTES)))
+#define ____cacheline_internodealigned_in_smp __attribute__((__aligned__(SMP_CACHE_BYTES)))
 #endif
 #ifndef __read_mostly
 #define __read_mostly

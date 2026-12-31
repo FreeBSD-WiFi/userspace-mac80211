@@ -8,11 +8,11 @@
 #ifndef KPI_TYPES_COMPAT_H
 #define KPI_TYPES_COMPAT_H
 
-typedef unsigned int	uid_t;
-typedef unsigned int	gid_t;
+typedef unsigned int uid_t;
+typedef unsigned int gid_t;
 
 #include "linuxkpi_core.h"
-typedef spinlock_t	raw_spinlock_t;
+typedef spinlock_t raw_spinlock_t;
 
 #ifndef asmlinkage
 #define asmlinkage

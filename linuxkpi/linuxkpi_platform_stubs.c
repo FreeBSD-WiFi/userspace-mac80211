@@ -21,39 +21,44 @@
 #include <linux/fs.h>
 #include <linux/printk.h>
 
-struct dentry *
-debugfs_create_dir(const char *name, struct dentry *parent)
+struct dentry *debugfs_create_dir(const char *name, struct dentry *parent)
 {
-
-	(void)name;
-	(void)parent;
-	return NULL;		/* no debugfs in the host build */
+    (void)name;
+    (void)parent;
+    return NULL; /* no debugfs in the host build */
 }
 
-struct dentry *
-debugfs_create_file_short(const char *name, umode_t mode,
-    struct dentry *parent, void *data, const void *aux,
-    const struct debugfs_short_fops *fops)
+struct dentry *debugfs_create_file_short(const char *name, umode_t mode, struct dentry *parent, void *data,
+                                         const void *aux, const struct debugfs_short_fops *fops)
 {
-
-	(void)name; (void)mode; (void)parent; (void)data; (void)aux; (void)fops;
-	return NULL;
+    (void)name;
+    (void)mode;
+    (void)parent;
+    (void)data;
+    (void)aux;
+    (void)fops;
+    return NULL;
 }
 
-ssize_t
-simple_read_from_buffer(void __user *to, size_t count, loff_t *ppos,
-    const void *from, size_t available)
+ssize_t simple_read_from_buffer(void __user *to, size_t count, loff_t *ppos, const void *from, size_t available)
 {
-
-	(void)to; (void)count; (void)ppos; (void)from; (void)available;
-	return 0;
+    (void)to;
+    (void)count;
+    (void)ppos;
+    (void)from;
+    (void)available;
+    return 0;
 }
 
-void
-print_hex_dump(const char *level, const char *prefix_str, int prefix_type,
-    int rowsize, int groupsize, const void *buf, size_t len, bool ascii)
+void print_hex_dump(const char *level, const char *prefix_str, int prefix_type, int rowsize, int groupsize,
+                    const void *buf, size_t len, bool ascii)
 {
-
-	(void)level; (void)prefix_str; (void)prefix_type; (void)rowsize;
-	(void)groupsize; (void)buf; (void)len; (void)ascii;
+    (void)level;
+    (void)prefix_str;
+    (void)prefix_type;
+    (void)rowsize;
+    (void)groupsize;
+    (void)buf;
+    (void)len;
+    (void)ascii;
 }

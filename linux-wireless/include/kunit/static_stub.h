@@ -11,7 +11,9 @@
 #if !IS_ENABLED(CONFIG_KUNIT)
 
 /* If CONFIG_KUNIT is not enabled, these stubs quietly disappear. */
-#define KUNIT_STATIC_STUB_REDIRECT(real_fn_name, args...) do {} while (0)
+#define KUNIT_STATIC_STUB_REDIRECT(real_fn_name, args...) \
+    do {                                                  \
+    } while (0)
 
 #else
 
@@ -19,8 +21,7 @@
 #include <kunit/test-bug.h>
 
 #include <linux/compiler.h> /* for {un,}likely() */
-#include <linux/sched.h> /* for task_struct */
-
+#include <linux/sched.h>    /* for task_struct */
 
 /**
  * KUNIT_STATIC_STUB_REDIRECT() - call a replacement 'static stub' if one exists
@@ -56,27 +57,24 @@
  *	}
  *
  */
-#define KUNIT_STATIC_STUB_REDIRECT(real_fn_name, args...)		\
-do {									\
-	typeof(&real_fn_name) replacement;				\
-	struct kunit *current_test = kunit_get_current_test();		\
-									\
-	if (likely(!current_test))					\
-		break;							\
-									\
-	replacement = kunit_hooks.get_static_stub_address(current_test,	\
-							&real_fn_name);	\
-									\
-	if (unlikely(replacement))					\
-		return replacement(args);				\
-} while (0)
+#define KUNIT_STATIC_STUB_REDIRECT(real_fn_name, args...)                               \
+    do {                                                                                \
+        typeof(&real_fn_name) replacement;                                              \
+        struct kunit *current_test = kunit_get_current_test();                          \
+                                                                                        \
+        if (likely(!current_test))                                                      \
+            break;                                                                      \
+                                                                                        \
+        replacement = kunit_hooks.get_static_stub_address(current_test, &real_fn_name); \
+                                                                                        \
+        if (unlikely(replacement))                                                      \
+            return replacement(args);                                                   \
+    } while (0)
 
 /* Helper function for kunit_activate_static_stub(). The macro does
  * typechecking, so use it instead.
  */
-void __kunit_activate_static_stub(struct kunit *test,
-				  void *real_fn_addr,
-				  void *replacement_addr);
+void __kunit_activate_static_stub(struct kunit *test, void *real_fn_addr, void *replacement_addr);
 
 /**
  * kunit_activate_static_stub() - replace a function using static stubs.
@@ -92,11 +90,11 @@ void __kunit_activate_static_stub(struct kunit *test,
  *
  * The redirection can be disabled again with kunit_deactivate_static_stub().
  */
-#define kunit_activate_static_stub(test, real_fn_addr, replacement_addr) do {	\
-	typecheck_fn(typeof(&replacement_addr), real_fn_addr);			\
-	__kunit_activate_static_stub(test, real_fn_addr, replacement_addr);	\
-} while (0)
-
+#define kunit_activate_static_stub(test, real_fn_addr, replacement_addr)    \
+    do {                                                                    \
+        typecheck_fn(typeof(&replacement_addr), real_fn_addr);              \
+        __kunit_activate_static_stub(test, real_fn_addr, replacement_addr); \
+    } while (0)
 
 /**
  * kunit_deactivate_static_stub() - disable a function redirection

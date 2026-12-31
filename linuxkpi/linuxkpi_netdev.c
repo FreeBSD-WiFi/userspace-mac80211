@@ -51,7 +51,7 @@
 /* ------------------------------------------------------------------ */
 
 #ifndef CONFIG_LKPI_NETDEV_MAX
-#define CONFIG_LKPI_NETDEV_MAX	4
+#define CONFIG_LKPI_NETDEV_MAX 4
 #endif
 
 /*
@@ -63,44 +63,39 @@
  */
 static struct net_device *lkpi_netdevs[CONFIG_LKPI_NETDEV_MAX];
 
-static bool
-lkpi_netdev_track(struct net_device *dev)
+static bool lkpi_netdev_track(struct net_device *dev)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++)
-		if (lkpi_netdevs[i] == dev)
-			return false;	/* already registered */
-	for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++)
-		if (lkpi_netdevs[i] == NULL) {
-			lkpi_netdevs[i] = dev;
-			return true;
-		}
-	lkpi_printf(ULOG_ERROR_LEVEL, "lkpi netdev: registry full (%u)\n",
-	    (unsigned)CONFIG_LKPI_NETDEV_MAX);
-	return false;
+    for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++)
+        if (lkpi_netdevs[i] == dev)
+            return false; /* already registered */
+    for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++)
+        if (lkpi_netdevs[i] == NULL) {
+            lkpi_netdevs[i] = dev;
+            return true;
+        }
+    lkpi_printf(ULOG_ERROR_LEVEL, "lkpi netdev: registry full (%u)\n", (unsigned)CONFIG_LKPI_NETDEV_MAX);
+    return false;
 }
 
-static void
-lkpi_netdev_untrack(struct net_device *dev)
+static void lkpi_netdev_untrack(struct net_device *dev)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++)
-		if (lkpi_netdevs[i] == dev)
-			lkpi_netdevs[i] = NULL;
+    for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++)
+        if (lkpi_netdevs[i] == dev)
+            lkpi_netdevs[i] = NULL;
 }
 
-static bool
-lkpi_netdev_name_in_use(const char *name)
+static bool lkpi_netdev_name_in_use(const char *name)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++)
-		if (lkpi_netdevs[i] != NULL &&
-		    strcmp(lkpi_netdevs[i]->name, name) == 0)
-			return true;
-	return false;
+    for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++)
+        if (lkpi_netdevs[i] != NULL && strcmp(lkpi_netdevs[i]->name, name) == 0)
+            return true;
+    return false;
 }
 
 /*
@@ -109,85 +104,80 @@ lkpi_netdev_name_in_use(const char *name)
  * pnetdev->ieee80211_ptr = wdev, ioctl_cfg80211.c:9987). The cfg80211
  * substitute's scan path calls this (linuxkpi_cfg80211.c).
  */
-struct net_device *
-lkpi_netdev_by_wiphy(struct wiphy *wiphy)
+struct net_device *lkpi_netdev_by_wiphy(struct wiphy *wiphy)
 {
-	unsigned int i;
+    unsigned int i;
 
-	if (wiphy == NULL)
-		return NULL;
-	for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++) {
-		struct net_device *dev = lkpi_netdevs[i];
+    if (wiphy == NULL)
+        return NULL;
+    for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++) {
+        struct net_device *dev = lkpi_netdevs[i];
 
-		if (dev != NULL && dev->ieee80211_ptr != NULL &&
-		    dev->ieee80211_ptr->wiphy == wiphy)
-			return dev;
-	}
-	return NULL;
+        if (dev != NULL && dev->ieee80211_ptr != NULL && dev->ieee80211_ptr->wiphy == wiphy)
+            return dev;
+    }
+    return NULL;
 }
 
 /* ------------------------------------------------------------------ */
 /* allocation (driver: osdep_service.c:2441 rtw_alloc_etherdev)         */
 /* ------------------------------------------------------------------ */
 
-struct net_device *
-alloc_etherdev_mqs(int sizeof_priv, unsigned int txqs, unsigned int rxqs)
+struct net_device *alloc_etherdev_mqs(int sizeof_priv, unsigned int txqs, unsigned int rxqs)
 {
-	struct net_device *dev;
-	unsigned int i;
+    struct net_device *dev;
+    unsigned int i;
 
-	(void)rxqs;	/* this port has no per-queue receive ring */
-	if (sizeof_priv < 0)
-		return NULL;
+    (void)rxqs; /* this port has no per-queue receive ring */
+    if (sizeof_priv < 0)
+        return NULL;
 
-	/*
+    /*
 	 * One block for the record plus the driver's private area. The private
 	 * area is the record's `priv[]` tail, so it starts exactly at
 	 * netdev_priv(dev) and is sizeof_priv bytes long.
 	 */
-	dev = kzalloc(sizeof(*dev) + (size_t)sizeof_priv, GFP_KERNEL);
-	if (dev == NULL)
-		return NULL;
+    dev = kzalloc(sizeof(*dev) + (size_t)sizeof_priv, GFP_KERNEL);
+    if (dev == NULL)
+        return NULL;
 
-	/*
+    /*
 	 * ether_setup's substance for this port (the record carries no mtu or
 	 * hard_header_len member): an Ethernet device with its own six-byte
 	 * address storage, which dev_addr_mod()/eth_hw_addr_set() write through.
 	 */
-	dev->type = ARPHRD_ETHER;
-	dev->addr_len = ETH_ALEN;
-	dev->dev_addr = kzalloc(ETH_ALEN, GFP_KERNEL);
-	if (dev->dev_addr == NULL) {
-		kfree(dev);
-		return NULL;
-	}
+    dev->type = ARPHRD_ETHER;
+    dev->addr_len = ETH_ALEN;
+    dev->dev_addr = kzalloc(ETH_ALEN, GFP_KERNEL);
+    if (dev->dev_addr == NULL) {
+        kfree(dev);
+        return NULL;
+    }
 
-	dev->num_tx_queues = txqs;
-	dev->real_num_tx_queues = txqs;
-	if (txqs > 0) {
-		dev->_tx = kcalloc(txqs, sizeof(struct netdev_queue), GFP_KERNEL);
-		if (dev->_tx == NULL) {
-			kfree((void *)dev->dev_addr);
-			kfree(dev);
-			return NULL;
-		}
-		for (i = 0; i < txqs; i++)
-			dev->_tx[i].dev = dev;
-	}
-	return dev;
+    dev->num_tx_queues = txqs;
+    dev->real_num_tx_queues = txqs;
+    if (txqs > 0) {
+        dev->_tx = kcalloc(txqs, sizeof(struct netdev_queue), GFP_KERNEL);
+        if (dev->_tx == NULL) {
+            kfree((void *)dev->dev_addr);
+            kfree(dev);
+            return NULL;
+        }
+        for (i = 0; i < txqs; i++)
+            dev->_tx[i].dev = dev;
+    }
+    return dev;
 }
 
-void
-free_netdev(struct net_device *dev)
+void free_netdev(struct net_device *dev)
 {
-
-	if (dev == NULL)
-		return;
-	lkpi_netdev_untrack(dev);
-	if (dev->dev_addr != NULL)
-		kfree((void *)dev->dev_addr);
-	kfree(dev->_tx);
-	kfree(dev);
+    if (dev == NULL)
+        return;
+    lkpi_netdev_untrack(dev);
+    if (dev->dev_addr != NULL)
+        kfree((void *)dev->dev_addr);
+    kfree(dev->_tx);
+    kfree(dev);
 }
 
 /*
@@ -200,18 +190,17 @@ free_netdev(struct net_device *dev)
  * One block for the record plus the private tail, zeroed - the same object shape
  * alloc_etherdev_mqs uses, without the ethernet setup this device does not want.
  */
-struct net_device *
-alloc_netdev_dummy(int sizeof_priv)
+struct net_device *alloc_netdev_dummy(int sizeof_priv)
 {
-	struct net_device *dev;
+    struct net_device *dev;
 
-	if (sizeof_priv < 0)
-		return NULL;
-	dev = kzalloc(sizeof(*dev) + (size_t)sizeof_priv, GFP_KERNEL);
-	if (dev == NULL)
-		return NULL;
-	/* the private area is the record's `priv[]` tail (netdev_priv) */
-	return dev;
+    if (sizeof_priv < 0)
+        return NULL;
+    dev = kzalloc(sizeof(*dev) + (size_t)sizeof_priv, GFP_KERNEL);
+    if (dev == NULL)
+        return NULL;
+    /* the private area is the record's `priv[]` tail (netdev_priv) */
+    return dev;
 }
 
 /* ------------------------------------------------------------------ */
@@ -227,32 +216,28 @@ static void lkpi_netdev_notify(unsigned long event, struct net_device *dev);
  * NL80211_ATTR_IFINDEX, so a registered device must have a non-zero one. */
 static unsigned int lkpi_netdev_ifindex;
 
-int
-register_netdev(struct net_device *dev)
+int register_netdev(struct net_device *dev)
 {
-
-	if (dev == NULL)
-		return -EINVAL;
-	if (dev->ifindex == 0)
-		dev->ifindex = (int)++lkpi_netdev_ifindex;
-	lkpi_netdev_notify(NETDEV_POST_INIT, dev);
-	if (!lkpi_netdev_track(dev))
-		return 0;		/* already findable by name */
-	/* the device is present; the link's carrier is the driver's to raise */
-	set_bit(__LINK_STATE_PRESENT, &dev->state);
-	lkpi_netdev_notify(NETDEV_REGISTER, dev);
-	lkpi_printf(ULOG_INFO_LEVEL, "lkpi netdev: registered %s\n", dev->name);
-	return 0;
+    if (dev == NULL)
+        return -EINVAL;
+    if (dev->ifindex == 0)
+        dev->ifindex = (int)++lkpi_netdev_ifindex;
+    lkpi_netdev_notify(NETDEV_POST_INIT, dev);
+    if (!lkpi_netdev_track(dev))
+        return 0; /* already findable by name */
+    /* the device is present; the link's carrier is the driver's to raise */
+    set_bit(__LINK_STATE_PRESENT, &dev->state);
+    lkpi_netdev_notify(NETDEV_REGISTER, dev);
+    lkpi_printf(ULOG_INFO_LEVEL, "lkpi netdev: registered %s\n", dev->name);
+    return 0;
 }
 
-void
-unregister_netdev(struct net_device *dev)
+void unregister_netdev(struct net_device *dev)
 {
-
-	if (dev != NULL) {
-		lkpi_netdev_notify(NETDEV_UNREGISTER, dev);
-		lkpi_netdev_untrack(dev);
-	}
+    if (dev != NULL) {
+        lkpi_netdev_notify(NETDEV_UNREGISTER, dev);
+        lkpi_netdev_untrack(dev);
+    }
 }
 
 /*
@@ -261,33 +246,27 @@ unregister_netdev(struct net_device *dev)
  * the two are the same registration; a driver picks one or the other from
  * rtw_rtnl_lock_needed() and both must leave the device findable.
  */
-int
-register_netdevice(struct net_device *dev)
+int register_netdevice(struct net_device *dev)
 {
-
-	return register_netdev(dev);
+    return register_netdev(dev);
 }
 
-void
-unregister_netdevice(struct net_device *dev)
+void unregister_netdevice(struct net_device *dev)
 {
-
-	unregister_netdev(dev);
+    unregister_netdev(dev);
 }
 
-struct net_device *
-dev_get_by_name(struct net *net, const char *name)
+struct net_device *dev_get_by_name(struct net *net, const char *name)
 {
-	unsigned int i;
+    unsigned int i;
 
-	(void)net;	/* this port has one namespace, init_net */
-	if (name == NULL)
-		return NULL;
-	for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++)
-		if (lkpi_netdevs[i] != NULL &&
-		    strcmp(lkpi_netdevs[i]->name, name) == 0)
-			return lkpi_netdevs[i];
-	return NULL;
+    (void)net; /* this port has one namespace, init_net */
+    if (name == NULL)
+        return NULL;
+    for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++)
+        if (lkpi_netdevs[i] != NULL && strcmp(lkpi_netdevs[i]->name, name) == 0)
+            return lkpi_netdevs[i];
+    return NULL;
 }
 
 /*
@@ -295,11 +274,9 @@ dev_get_by_name(struct net *net, const char *name)
  * device lives until its driver frees it), so the drop is inert; the driver
  * calls it unconditionally after dev_get_by_name.
  */
-void
-dev_put(struct net_device *dev)
+void dev_put(struct net_device *dev)
 {
-
-	(void)dev;
+    (void)dev;
 }
 
 /* ------------------------------------------------------------------ */
@@ -307,36 +284,34 @@ dev_put(struct net_device *dev)
 /* ------------------------------------------------------------------ */
 
 #ifndef CONFIG_LKPI_NOTIFIER_MAX
-#define CONFIG_LKPI_NOTIFIER_MAX	4
+#define CONFIG_LKPI_NOTIFIER_MAX 4
 #endif
 
 static struct notifier_block *lkpi_netdev_notifiers[CONFIG_LKPI_NOTIFIER_MAX];
 static struct notifier_block *lkpi_inetaddr_notifiers[CONFIG_LKPI_NOTIFIER_MAX];
 
-static int
-lkpi_notifier_add(struct notifier_block **chain, struct notifier_block *nb)
+static int lkpi_notifier_add(struct notifier_block **chain, struct notifier_block *nb)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < CONFIG_LKPI_NOTIFIER_MAX; i++)
-		if (chain[i] == nb)
-			return 0;
-	for (i = 0; i < CONFIG_LKPI_NOTIFIER_MAX; i++)
-		if (chain[i] == NULL) {
-			chain[i] = nb;
-			return 0;
-		}
-	return -ENOSPC;
+    for (i = 0; i < CONFIG_LKPI_NOTIFIER_MAX; i++)
+        if (chain[i] == nb)
+            return 0;
+    for (i = 0; i < CONFIG_LKPI_NOTIFIER_MAX; i++)
+        if (chain[i] == NULL) {
+            chain[i] = nb;
+            return 0;
+        }
+    return -ENOSPC;
 }
 
-static void
-lkpi_notifier_del(struct notifier_block **chain, struct notifier_block *nb)
+static void lkpi_notifier_del(struct notifier_block **chain, struct notifier_block *nb)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < CONFIG_LKPI_NOTIFIER_MAX; i++)
-		if (chain[i] == nb)
-			chain[i] = NULL;
+    for (i = 0; i < CONFIG_LKPI_NOTIFIER_MAX; i++)
+        if (chain[i] == nb)
+            chain[i] = NULL;
 }
 
 /*
@@ -348,48 +323,37 @@ lkpi_notifier_del(struct notifier_block **chain, struct notifier_block *nb)
  * producer for (CHANGE, UP/DOWN, ...) are not invented; the scan path does not
  * need them.
  */
-static void
-lkpi_netdev_notify(unsigned long event, struct net_device *dev)
+static void lkpi_netdev_notify(unsigned long event, struct net_device *dev)
 {
-	struct netdev_notifier_info info;
-	unsigned int i;
+    struct netdev_notifier_info info;
+    unsigned int i;
 
-	memset(&info, 0, sizeof(info));
-	info.dev = dev;
-	for (i = 0; i < CONFIG_LKPI_NOTIFIER_MAX; i++)
-		if (lkpi_netdev_notifiers[i] != NULL &&
-		    lkpi_netdev_notifiers[i]->notifier_call != NULL)
-			(void)lkpi_netdev_notifiers[i]->notifier_call(
-				lkpi_netdev_notifiers[i], event, &info);
+    memset(&info, 0, sizeof(info));
+    info.dev = dev;
+    for (i = 0; i < CONFIG_LKPI_NOTIFIER_MAX; i++)
+        if (lkpi_netdev_notifiers[i] != NULL && lkpi_netdev_notifiers[i]->notifier_call != NULL)
+            (void)lkpi_netdev_notifiers[i]->notifier_call(lkpi_netdev_notifiers[i], event, &info);
 }
-int
-register_netdevice_notifier(struct notifier_block *nb)
+int register_netdevice_notifier(struct notifier_block *nb)
 {
-
-	return lkpi_notifier_add(lkpi_netdev_notifiers, nb);
+    return lkpi_notifier_add(lkpi_netdev_notifiers, nb);
 }
 
-int
-unregister_netdevice_notifier(struct notifier_block *nb)
+int unregister_netdevice_notifier(struct notifier_block *nb)
 {
-
-	lkpi_notifier_del(lkpi_netdev_notifiers, nb);
-	return 0;
+    lkpi_notifier_del(lkpi_netdev_notifiers, nb);
+    return 0;
 }
 
-int
-register_inetaddr_notifier(struct notifier_block *nb)
+int register_inetaddr_notifier(struct notifier_block *nb)
 {
-
-	return lkpi_notifier_add(lkpi_inetaddr_notifiers, nb);
+    return lkpi_notifier_add(lkpi_inetaddr_notifiers, nb);
 }
 
-int
-unregister_inetaddr_notifier(struct notifier_block *nb)
+int unregister_inetaddr_notifier(struct notifier_block *nb)
 {
-
-	lkpi_notifier_del(lkpi_inetaddr_notifiers, nb);
-	return 0;
+    lkpi_notifier_del(lkpi_inetaddr_notifiers, nb);
+    return 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -397,81 +361,72 @@ unregister_inetaddr_notifier(struct notifier_block *nb)
 /* :1392/:1840 eth_hw_addr_set -> dev_addr_mod)                         */
 /* ------------------------------------------------------------------ */
 
-int
-dev_alloc_name(struct net_device *dev, const char *name)
+int dev_alloc_name(struct net_device *dev, const char *name)
 {
-	char buf[IFNAMSIZ];
-	unsigned int i;
-	bool has_pct = false;
+    char buf[IFNAMSIZ];
+    unsigned int i;
+    bool has_pct = false;
 
-	if (dev == NULL || name == NULL)
-		return -EINVAL;
+    if (dev == NULL || name == NULL)
+        return -EINVAL;
 
-	/* a literal name (no '%d') is taken as-is */
-	for (i = 0; name[i] != '\0'; i++)
-		if (name[i] == '%')
-			has_pct = true;
+    /* a literal name (no '%d') is taken as-is */
+    for (i = 0; name[i] != '\0'; i++)
+        if (name[i] == '%')
+            has_pct = true;
 
-	if (!has_pct) {
-		(void)snprintf(dev->name, IFNAMSIZ, "%s", name);
-		return 0;
-	}
+    if (!has_pct) {
+        (void)snprintf(dev->name, IFNAMSIZ, "%s", name);
+        return 0;
+    }
 
-	/*
+    /*
 	 * The interface's own rule: substitute the first index that is not
 	 * already taken by a registered device ("wlan%d" -> "wlan0", the name
 	 * the board test expects).
 	 */
-	for (i = 0; i < 1000u; i++) {
-		(void)snprintf(buf, sizeof(buf), name, (int)i);
-		if (!lkpi_netdev_name_in_use(buf)) {
-			(void)snprintf(dev->name, IFNAMSIZ, "%s", buf);
-			return (int)i;
-		}
-	}
-	return -ENOMEM;
+    for (i = 0; i < 1000u; i++) {
+        (void)snprintf(buf, sizeof(buf), name, (int)i);
+        if (!lkpi_netdev_name_in_use(buf)) {
+            (void)snprintf(dev->name, IFNAMSIZ, "%s", buf);
+            return (int)i;
+        }
+    }
+    return -ENOMEM;
 }
 
-void
-dev_addr_mod(struct net_device *dev, unsigned int offset, const void *addr,
-    size_t len)
+void dev_addr_mod(struct net_device *dev, unsigned int offset, const void *addr, size_t len)
 {
-
-	if (dev == NULL || dev->dev_addr == NULL)
-		return;
-	/* the address storage this file allocated; eth_hw_addr_set writes at 0 */
-	memcpy((void *)(dev->dev_addr + offset), addr, len);
+    if (dev == NULL || dev->dev_addr == NULL)
+        return;
+    /* the address storage this file allocated; eth_hw_addr_set writes at 0 */
+    memcpy((void *)(dev->dev_addr + offset), addr, len);
 }
 
 /* ------------------------------------------------------------------ */
 /* link and queue state (driver: os_intfs.c:1670 netif_carrier_off)     */
 /* ------------------------------------------------------------------ */
 
-void
-netif_carrier_on(struct net_device *dev)
+void netif_carrier_on(struct net_device *dev)
 {
-
-	if (dev != NULL)
-		clear_bit(__LINK_STATE_NOCARRIER, &dev->state);
+    if (dev != NULL)
+        clear_bit(__LINK_STATE_NOCARRIER, &dev->state);
 }
 
-void
-netif_carrier_off(struct net_device *dev)
+void netif_carrier_off(struct net_device *dev)
 {
-
-	if (dev != NULL)
-		set_bit(__LINK_STATE_NOCARRIER, &dev->state);
+    if (dev != NULL)
+        set_bit(__LINK_STATE_NOCARRIER, &dev->state);
 }
 
-void
-netif_tx_stop_all_queues(struct net_device *dev)
+void netif_tx_stop_all_queues(struct net_device *dev)
 {
-	unsigned int i;
+    unsigned int i;
 
-	if (dev == NULL)
-		return;
-	for (i = 0; i < dev->num_tx_queues; i++)
-		netif_tx_stop_queue(netdev_get_tx_queue(dev, i));
+    if (dev == NULL)
+        return;
+    for (i = 0; i < dev->num_tx_queues; i++)
+        netif_tx_stop_queue(netdev_get_tx_queue(dev, i));
 }
 
 /* ------------------------------------------------------------------ */
@@ -479,47 +434,45 @@ netif_tx_stop_all_queues(struct net_device *dev)
 /* :545 netif_rx)                                                       */
 /* ------------------------------------------------------------------ */
 
-__be16
-eth_type_trans(struct sk_buff *skb, struct net_device *dev)
+__be16 eth_type_trans(struct sk_buff *skb, struct net_device *dev)
 {
-	struct ethhdr *eth;
+    struct ethhdr *eth;
 
-	if (skb == NULL)
-		return 0;
-	skb->dev = dev;
-	/* [LNX] net/ethernet/eth.c:eth_type_trans: the interface records the
+    if (skb == NULL)
+        return 0;
+    skb->dev = dev;
+    /* [LNX] net/ethernet/eth.c:eth_type_trans: the interface records the
 	 * MAC header before pulling it.  Without this line skb_mac_header()
 	 * falls back to skb->data, and a caller that rewrites the destination
 	 * after the pull (mac80211's control-port delivery) writes the AP's
 	 * address over the first six bytes of the EAPOL PDU.  That was the
 	 * "frame too short for this IEEE 802.1X packet" on the AP. */
-	skb_reset_mac_header(skb);
-	eth = (struct ethhdr *)skb->data;
+    skb_reset_mac_header(skb);
+    eth = (struct ethhdr *)skb->data;
 
-	/*
+    /*
 	 * The receive classification the interface makes from the destination
 	 * address (net/ethernet/eth.c:eth_type_trans): broadcast, other
 	 * multicast, to us, or to someone else.
 	 */
-	if (is_multicast_ether_addr(eth->h_dest))
-		skb->pkt_type = is_broadcast_ether_addr(eth->h_dest) ?
-		    PACKET_BROADCAST : PACKET_MULTICAST;
-	else if (dev != NULL && ether_addr_equal(eth->h_dest, dev->dev_addr))
-		skb->pkt_type = PACKET_HOST;
-	else
-		skb->pkt_type = PACKET_OTHERHOST;
+    if (is_multicast_ether_addr(eth->h_dest))
+        skb->pkt_type = is_broadcast_ether_addr(eth->h_dest) ? PACKET_BROADCAST : PACKET_MULTICAST;
+    else if (dev != NULL && ether_addr_equal(eth->h_dest, dev->dev_addr))
+        skb->pkt_type = PACKET_HOST;
+    else
+        skb->pkt_type = PACKET_OTHERHOST;
 
-	skb_pull(skb, ETH_HLEN);
+    skb_pull(skb, ETH_HLEN);
 
-	/*
+    /*
 	 * A protocol field at or above 0x0600 is an EtherType; below it the field
 	 * is a length and the frame is 802.2 LLC (ETH_P_802_2 = 0x0004).
 	 */
-	if (ntohs(eth->h_proto) >= 0x0600)
-		skb->protocol = eth->h_proto;
-	else
-		skb->protocol = htons(0x0004);
-	return skb->protocol;
+    if (ntohs(eth->h_proto) >= 0x0600)
+        skb->protocol = eth->h_proto;
+    else
+        skb->protocol = htons(0x0004);
+    return skb->protocol;
 }
 
 /*
@@ -545,50 +498,44 @@ extern void lkpi_netdev_rx(struct sk_buff *skb) __attribute__((weak));
 static int lkpi_mon_enabled;
 static struct lkpi_net_mon_diag lkpi_mon;
 
-int
-lkpi_net_monitor_enable(int enable)
+int lkpi_net_monitor_enable(int enable)
 {
-	int prev = lkpi_mon_enabled;
+    int prev = lkpi_mon_enabled;
 
-	lkpi_mon_enabled = enable != 0;
-	return prev;
+    lkpi_mon_enabled = enable != 0;
+    return prev;
 }
 
-int
-lkpi_net_monitor_enabled(void)
+int lkpi_net_monitor_enabled(void)
 {
-
-	return lkpi_mon_enabled;
+    return lkpi_mon_enabled;
 }
 
-void
-lkpi_net_monitor_reset(void)
+void lkpi_net_monitor_reset(void)
 {
-
-	memset(&lkpi_mon, 0, sizeof(lkpi_mon));
+    memset(&lkpi_mon, 0, sizeof(lkpi_mon));
 }
 
-void
-lkpi_net_monitor_diag(struct lkpi_net_mon_diag *out)
+void lkpi_net_monitor_diag(struct lkpi_net_mon_diag *out)
 {
-	unsigned long best = 0UL;
-	unsigned int i;
+    unsigned long best = 0UL;
+    unsigned int i;
 
-	if (out == NULL)
-		return;
-	*out = lkpi_mon;
-	/* The dominant channel, not the first: a monitor opened before its
+    if (out == NULL)
+        return;
+    *out = lkpi_mon;
+    /* The dominant channel, not the first: a monitor opened before its
 	 * channel request lands sees the wiphy's default channel for a few
 	 * frames, and the frame count is what makes 2432 the answer. */
-	out->freq_mhz = 0u;
-	for (i = 0u; i < LKPI_NET_MON_FREQS; i++) {
-		if (out->freq[i].freq == 0u)
-			continue;
-		if (out->freq[i].count >= best) {
-			best = out->freq[i].count;
-			out->freq_mhz = out->freq[i].freq;
-		}
-	}
+    out->freq_mhz = 0u;
+    for (i = 0u; i < LKPI_NET_MON_FREQS; i++) {
+        if (out->freq[i].freq == 0u)
+            continue;
+        if (out->freq[i].count >= best) {
+            best = out->freq[i].count;
+            out->freq_mhz = out->freq[i].freq;
+        }
+    }
 }
 
 /*
@@ -606,40 +553,33 @@ lkpi_net_monitor_diag(struct lkpi_net_mon_diag *out)
  * verdict needs; a field this table does not know ends the walk without a
  * frequency rather than guessing one.
  */
-static const unsigned char lkpi_rtap_size[29] = {
-	8, 1, 1, 4, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1, 2, 2, 1, 1, 1, 3,
-	8, 12, 12, 12, 12, 6, 12, 1, 4
-};
-static const unsigned char lkpi_rtap_align[29] = {
-	8, 1, 1, 2, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1,
-	8, 2, 8, 2, 2, 2, 2, 1, 2
-};
+static const unsigned char lkpi_rtap_size[29] = { 8, 1, 1, 4, 2, 1, 1,  2,  2,  2,  1, 1,  1, 1, 2,
+                                                  2, 1, 1, 1, 3, 8, 12, 12, 12, 12, 6, 12, 1, 4 };
+static const unsigned char lkpi_rtap_align[29] = { 8, 1, 1, 2, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1, 2,
+                                                   2, 1, 1, 1, 1, 8, 2, 8, 2, 2, 2, 2, 1, 2 };
 
-static unsigned int
-lkpi_rtap_align_up(unsigned int off, unsigned int a)
+static unsigned int lkpi_rtap_align_up(unsigned int off, unsigned int a)
 {
-
-	return (off + a - 1u) & ~(a - 1u);
+    return (off + a - 1u) & ~(a - 1u);
 }
 
 /* Fills *freq with the radiotap channel frequency; returns the it_len, or 0
  * when the header cannot be walked. */
-static unsigned int
-lkpi_rtap_walk(const unsigned char *data, unsigned int len, unsigned int *freq)
+static unsigned int lkpi_rtap_walk(const unsigned char *data, unsigned int len, unsigned int *freq)
 {
-	unsigned int it_len;
-	unsigned int present;
-	unsigned int off = 8u;
-	unsigned int bit;
+    unsigned int it_len;
+    unsigned int present;
+    unsigned int off = 8u;
+    unsigned int bit;
 
-	if (len < 8u)
-		return 0u;
-	it_len = (unsigned int)data[2] | ((unsigned int)data[3] << 8);
-	if (it_len < 8u || it_len > len)
-		return 0u;
-	present = (unsigned int)data[4] | ((unsigned int)data[5] << 8) |
-		  ((unsigned int)data[6] << 16) | ((unsigned int)data[7] << 24);
-	/*
+    if (len < 8u)
+        return 0u;
+    it_len = (unsigned int)data[2] | ((unsigned int)data[3] << 8);
+    if (it_len < 8u || it_len > len)
+        return 0u;
+    present = (unsigned int)data[4] | ((unsigned int)data[5] << 8) | ((unsigned int)data[6] << 16) |
+              ((unsigned int)data[7] << 24);
+    /*
 	 * A presence word with bit 31 set is followed by another word, and the
 	 * fixed fields begin after the last one (iwlwifi's monitor frames carry
 	 * three: the standard set, its antenna pair, and a namespace word -
@@ -647,171 +587,174 @@ lkpi_rtap_walk(const unsigned char *data, unsigned int len, unsigned int *freq)
 	 * first word from the wrong base misreads the channel, which is how the
 	 * first sink version reported 8 MHz for a 2432 MHz capture.
 	 */
-	while ((present & 0x80000000u) != 0u) {
-		if (off + 4u > it_len)
-			return 0u;
-		present = (unsigned int)data[off] |
-			  ((unsigned int)data[off + 1u] << 8) |
-			  ((unsigned int)data[off + 2u] << 16) |
-			  ((unsigned int)data[off + 3u] << 24);
-		off += 4u;
-	}
-	/* The standard fields are the first word's bits 0..28 (the namespace
+    while ((present & 0x80000000u) != 0u) {
+        if (off + 4u > it_len)
+            return 0u;
+        present = (unsigned int)data[off] | ((unsigned int)data[off + 1u] << 8) | ((unsigned int)data[off + 2u] << 16) |
+                  ((unsigned int)data[off + 3u] << 24);
+        off += 4u;
+    }
+    /* The standard fields are the first word's bits 0..28 (the namespace
 	 * words' fields are vendor data and are not walked). */
-	present = (unsigned int)data[4] | ((unsigned int)data[5] << 8) |
-		  ((unsigned int)data[6] << 16) | ((unsigned int)data[7] << 24);
-	present &= 0x1fffffffu;
-	for (bit = 0u; bit < 29u; bit++) {
-		if ((present & (1u << bit)) == 0u)
-			continue;
-		off = lkpi_rtap_align_up(off, lkpi_rtap_align[bit]);
-		if (off + lkpi_rtap_size[bit] > it_len)
-			return it_len;
-		if (bit == 3u) {	/* CHANNEL: u16 freq, u16 flags */
-			*freq = (unsigned int)data[off] |
-				((unsigned int)data[off + 1u] << 8);
-		}
-		off += lkpi_rtap_size[bit];
-	}
-	return it_len;
+    present = (unsigned int)data[4] | ((unsigned int)data[5] << 8) | ((unsigned int)data[6] << 16) |
+              ((unsigned int)data[7] << 24);
+    present &= 0x1fffffffu;
+    for (bit = 0u; bit < 29u; bit++) {
+        if ((present & (1u << bit)) == 0u)
+            continue;
+        off = lkpi_rtap_align_up(off, lkpi_rtap_align[bit]);
+        if (off + lkpi_rtap_size[bit] > it_len)
+            return it_len;
+        if (bit == 3u) { /* CHANNEL: u16 freq, u16 flags */
+            *freq = (unsigned int)data[off] | ((unsigned int)data[off + 1u] << 8);
+        }
+        off += lkpi_rtap_size[bit];
+    }
+    return it_len;
 }
 
-static void
-lkpi_mon_absorb(struct sk_buff *skb)
+static void lkpi_mon_absorb(struct sk_buff *skb)
 {
-	struct lkpi_net_mon_diag *d = &lkpi_mon;
-	unsigned int len = skb->len;
-	unsigned int it_len;
-	unsigned int freq = 0u;
-	unsigned int fc;
-	unsigned int type;
-	unsigned int subtype;
+    struct lkpi_net_mon_diag *d = &lkpi_mon;
+    unsigned int len = skb->len;
+    unsigned int it_len;
+    unsigned int freq = 0u;
+    unsigned int fc;
+    unsigned int type;
+    unsigned int subtype;
 
-	it_len = lkpi_rtap_walk(skb->data, len, &freq);
-	if (it_len < 8u) {
-		d->bad_radiotap++;
-		return;
-	}
-	if (freq != 0u) {
-		unsigned int i;
+    it_len = lkpi_rtap_walk(skb->data, len, &freq);
+    if (it_len < 8u) {
+        d->bad_radiotap++;
+        return;
+    }
+    if (freq != 0u) {
+        unsigned int i;
 
-		for (i = 0u; i < LKPI_NET_MON_FREQS; i++) {
-			if (d->freq[i].freq == freq) {
-				d->freq[i].count++;
-				break;
-			}
-			if (d->freq[i].freq == 0u) {
-				d->freq[i].freq = freq;
-				d->freq[i].count = 1;
-				break;
-			}
-		}
-	}
-	if (d->it_len_min == 0u || it_len < d->it_len_min)
-		d->it_len_min = it_len;
-	if (it_len > d->it_len_max)
-		d->it_len_max = it_len;
-	if (it_len + 2u > len) {
-		d->too_short++;
-		return;
-	}
-	fc = (unsigned int)skb->data[it_len] |
-	     ((unsigned int)skb->data[it_len + 1u] << 8);
-	type = (fc >> 2) & 3u;
-	subtype = (fc >> 4) & 0xfu;
+        for (i = 0u; i < LKPI_NET_MON_FREQS; i++) {
+            if (d->freq[i].freq == freq) {
+                d->freq[i].count++;
+                break;
+            }
+            if (d->freq[i].freq == 0u) {
+                d->freq[i].freq = freq;
+                d->freq[i].count = 1;
+                break;
+            }
+        }
+    }
+    if (d->it_len_min == 0u || it_len < d->it_len_min)
+        d->it_len_min = it_len;
+    if (it_len > d->it_len_max)
+        d->it_len_max = it_len;
+    if (it_len + 2u > len) {
+        d->too_short++;
+        return;
+    }
+    fc = (unsigned int)skb->data[it_len] | ((unsigned int)skb->data[it_len + 1u] << 8);
+    type = (fc >> 2) & 3u;
+    subtype = (fc >> 4) & 0xfu;
 
-	d->frames++;
-	d->bytes += len;
-	switch (type) {
-	case 0:	/* management */
-		switch (subtype) {
-		case 8:  d->beacons++; break;
-		case 4:  d->probes++; break;
-		case 5:  d->probes++; d->probe_resp++; break;
-		case 11: d->auth++; break;
-		case 0:
-		case 1:
-		case 2:
-		case 3:  d->assoc++; break;
-		default: d->other++; break;
-		}
-		break;
-	case 1:
-		d->ctrl++;
-		break;
-	case 2:
-		d->data++;
-		break;
-	default:
-		d->other++;
-		break;
-	}
-	/*
+    d->frames++;
+    d->bytes += len;
+    switch (type) {
+        case 0: /* management */
+            switch (subtype) {
+                case 8:
+                    d->beacons++;
+                    break;
+                case 4:
+                    d->probes++;
+                    break;
+                case 5:
+                    d->probes++;
+                    d->probe_resp++;
+                    break;
+                case 11:
+                    d->auth++;
+                    break;
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                    d->assoc++;
+                    break;
+                default:
+                    d->other++;
+                    break;
+            }
+            break;
+        case 1:
+            d->ctrl++;
+            break;
+        case 2:
+            d->data++;
+            break;
+        default:
+            d->other++;
+            break;
+    }
+    /*
 	 * The per-BSSID beacon census: addr3 of a beacon is the BSSID, and on a
 	 * bench with neighbours the total above says nothing about the AP under
 	 * test.  The table is fixed-size and keyed by addr3 only; a full table
 	 * drops later BSSes, which is visible in the case's line count.
 	 */
-	if (type == 0u && subtype == 8u && it_len + 22u <= len) {
-		const unsigned char *b = &skb->data[it_len + 16u];
-		unsigned int i;
-		bool placed = false;
+    if (type == 0u && subtype == 8u && it_len + 22u <= len) {
+        const unsigned char *b = &skb->data[it_len + 16u];
+        unsigned int i;
+        bool placed = false;
 
-		for (i = 0u; i < LKPI_NET_MON_BSS; i++) {
-			if (d->bss[i].beacons != 0u &&
-			    memcmp(d->bss[i].bssid, b, 6u) == 0) {
-				d->bss[i].beacons++;
-				placed = true;
-				break;
-			}
-			if (d->bss[i].beacons == 0u) {
-				memcpy(d->bss[i].bssid, b, 6u);
-				d->bss[i].beacons = 1ul;
-				d->bss_kept++;
-				placed = true;
-				break;
-			}
-		}
-		/* A full table must not hide itself: mon3 (2026-11-14) lost the
+        for (i = 0u; i < LKPI_NET_MON_BSS; i++) {
+            if (d->bss[i].beacons != 0u && memcmp(d->bss[i].bssid, b, 6u) == 0) {
+                d->bss[i].beacons++;
+                placed = true;
+                break;
+            }
+            if (d->bss[i].beacons == 0u) {
+                memcpy(d->bss[i].bssid, b, 6u);
+                d->bss[i].beacons = 1ul;
+                d->bss_kept++;
+                placed = true;
+                break;
+            }
+        }
+        /* A full table must not hide itself: mon3 (2026-11-14) lost the
 		 * bench AP's 139 beacons into the four neighbour BSSes' slots
 		 * before the table was widened, and the case's census line was
 		 * the only place that could have said so. */
-		if (!placed)
-			d->bss_full++;
-	}
-	if (d->kept < LKPI_NET_MON_KEEP) {
-		struct lkpi_net_mon_frame *k = &d->keep[d->kept];
-		unsigned int n = len < LKPI_NET_MON_KEEP_BYTES ?
-				 len : LKPI_NET_MON_KEEP_BYTES;
+        if (!placed)
+            d->bss_full++;
+    }
+    if (d->kept < LKPI_NET_MON_KEEP) {
+        struct lkpi_net_mon_frame *k = &d->keep[d->kept];
+        unsigned int n = len < LKPI_NET_MON_KEEP_BYTES ? len : LKPI_NET_MON_KEEP_BYTES;
 
-		memset(k, 0, sizeof(*k));
-		k->len = len;
-		k->it_len = it_len;
-		k->fc = fc;
-		memcpy(k->head, skb->data, n);
-		d->kept++;
-	}
+        memset(k, 0, sizeof(*k));
+        k->len = len;
+        k->it_len = it_len;
+        k->fc = fc;
+        memcpy(k->head, skb->data, n);
+        d->kept++;
+    }
 }
 
-int
-netif_rx(struct sk_buff *skb)
+int netif_rx(struct sk_buff *skb)
 {
-
-	if (skb == NULL)
-		return NET_RX_DROP;
-	if (lkpi_mon_enabled && skb->dev != NULL &&
-	    skb->dev->type == ARPHRD_IEEE80211_RADIOTAP) {
-		lkpi_mon_absorb(skb);
-		kfree_skb(skb);
-		return NET_RX_SUCCESS;
-	}
-	if (lkpi_netdev_rx != NULL) {
-		lkpi_netdev_rx(skb);
-		return NET_RX_SUCCESS;
-	}
-	/* no presentation layer registered: the frame is consumed here */
-	kfree_skb(skb);
-	return NET_RX_DROP;
+    if (skb == NULL)
+        return NET_RX_DROP;
+    if (lkpi_mon_enabled && skb->dev != NULL && skb->dev->type == ARPHRD_IEEE80211_RADIOTAP) {
+        lkpi_mon_absorb(skb);
+        kfree_skb(skb);
+        return NET_RX_SUCCESS;
+    }
+    if (lkpi_netdev_rx != NULL) {
+        lkpi_netdev_rx(skb);
+        return NET_RX_SUCCESS;
+    }
+    /* no presentation layer registered: the frame is consumed here */
+    kfree_skb(skb);
+    return NET_RX_DROP;
 }
 
 /* ------------------------------------------------------------------ */
@@ -833,49 +776,40 @@ netif_rx(struct sk_buff *skb)
  * sets them again. The interface's wait loops are absent because nothing here
  * polls concurrently - the poll, when it runs, runs inline in the caller.
  */
-void
-netif_napi_add(struct net_device *dev, struct napi_struct *napi,
-    int (*poll)(struct napi_struct *, int))
+void netif_napi_add(struct net_device *dev, struct napi_struct *napi, int (*poll)(struct napi_struct *, int))
 {
-
-	if (napi == NULL)
-		return;
-	napi->dev = dev;
-	napi->poll = poll;
-	napi->weight = NAPI_POLL_WEIGHT;
-	INIT_LIST_HEAD(&napi->poll_list);
-	set_bit(NAPI_STATE_SCHED, &napi->state);
-	set_bit(NAPI_STATE_NPSVC, &napi->state);
+    if (napi == NULL)
+        return;
+    napi->dev = dev;
+    napi->poll = poll;
+    napi->weight = NAPI_POLL_WEIGHT;
+    INIT_LIST_HEAD(&napi->poll_list);
+    set_bit(NAPI_STATE_SCHED, &napi->state);
+    set_bit(NAPI_STATE_NPSVC, &napi->state);
 }
 
-void
-netif_napi_del(struct napi_struct *napi)
+void netif_napi_del(struct napi_struct *napi)
 {
-
-	if (napi == NULL)
-		return;
-	napi->poll = NULL;
-	napi->dev = NULL;
+    if (napi == NULL)
+        return;
+    napi->poll = NULL;
+    napi->dev = NULL;
 }
 
-void
-napi_enable(struct napi_struct *n)
+void napi_enable(struct napi_struct *n)
 {
-
-	if (n == NULL)
-		return;
-	clear_bit(NAPI_STATE_SCHED, &n->state);
-	clear_bit(NAPI_STATE_NPSVC, &n->state);
+    if (n == NULL)
+        return;
+    clear_bit(NAPI_STATE_SCHED, &n->state);
+    clear_bit(NAPI_STATE_NPSVC, &n->state);
 }
 
-void
-napi_disable(struct napi_struct *n)
+void napi_disable(struct napi_struct *n)
 {
-
-	if (n == NULL)
-		return;
-	set_bit(NAPI_STATE_SCHED, &n->state);
-	set_bit(NAPI_STATE_NPSVC, &n->state);
+    if (n == NULL)
+        return;
+    set_bit(NAPI_STATE_SCHED, &n->state);
+    set_bit(NAPI_STATE_NPSVC, &n->state);
 }
 
 /*
@@ -890,12 +824,10 @@ napi_disable(struct napi_struct *n)
  */
 static struct lkpi_napi_health lkpi_napi_health;
 
-void
-lkpi_napi_health_get(struct lkpi_napi_health *out)
+void lkpi_napi_health_get(struct lkpi_napi_health *out)
 {
-
-	if (out != NULL)
-		*out = lkpi_napi_health;
+    if (out != NULL)
+        *out = lkpi_napi_health;
 }
 
 /*
@@ -906,17 +838,15 @@ lkpi_napi_health_get(struct lkpi_napi_health *out)
  * "complete, safe to rearm" - true - and the SCHED clear is idempotent with the
  * scheduler's.
  */
-bool
-napi_complete_done(struct napi_struct *n, int work_done)
+bool napi_complete_done(struct napi_struct *n, int work_done)
 {
-
-	(void)work_done;
-	if (n == NULL)
-		return false;
-	lkpi_napi_health.completes++;
-	lkpi_napi_health.last_complete_jiffies = jiffies;
-	clear_bit(NAPI_STATE_SCHED, &n->state);
-	return true;
+    (void)work_done;
+    if (n == NULL)
+        return false;
+    lkpi_napi_health.completes++;
+    lkpi_napi_health.last_complete_jiffies = jiffies;
+    clear_bit(NAPI_STATE_SCHED, &n->state);
+    return true;
 }
 
 /*
@@ -925,24 +855,20 @@ napi_complete_done(struct napi_struct *n, int work_done)
  * filled from the port's random source. The driver seeds a firmware command's
  * secret key with it (mvm/fw.c:67), which wants fresh random bytes either way.
  */
-void
-netdev_rss_key_fill(void *buffer, size_t len)
+void netdev_rss_key_fill(void *buffer, size_t len)
 {
-
-	if (buffer == NULL || len == 0)
-		return;
-	get_random_bytes(buffer, len);
+    if (buffer == NULL || len == 0)
+        return;
+    get_random_bytes(buffer, len);
 }
 
 /* ------------------------------------------------------------------ */
 /* the rtnetlink lock query (driver: os_intfs.c:2412)                   */
 /* ------------------------------------------------------------------ */
 
-int
-rtnl_is_locked(void)
+int rtnl_is_locked(void)
 {
-
-	/*
+    /*
 	 * This port has no rtnetlink core and so no rtnl mutex. The driver asks
 	 * from the interface add/del/change paths, which on Linux run with the
 	 * lock held; here those paths are serialized by the driver's own device
@@ -950,7 +876,7 @@ rtnl_is_locked(void)
 	 * answer and keeps the driver's rtw_rtnl_lock_needed() bookkeeping in the
 	 * state it expects. Minimal on purpose: no lock object is created.
 	 */
-	return 1;
+    return 1;
 }
 
 /* ------------------------------------------------------------------ */
@@ -965,14 +891,12 @@ rtnl_is_locked(void)
  * ieee80211_configure_filter is the only caller of the driver's
  * configure_filter on the station path).
  */
-void
-dev_set_rx_mode(struct net_device *dev)
+void dev_set_rx_mode(struct net_device *dev)
 {
-
-	if (dev == NULL || dev->netdev_ops == NULL)
-		return;
-	if (dev->netdev_ops->ndo_set_rx_mode != NULL)
-		dev->netdev_ops->ndo_set_rx_mode(dev);
+    if (dev == NULL || dev->netdev_ops == NULL)
+        return;
+    if (dev->netdev_ops->ndo_set_rx_mode != NULL)
+        dev->netdev_ops->ndo_set_rx_mode(dev);
 }
 
 /*
@@ -981,24 +905,22 @@ dev_set_rx_mode(struct net_device *dev)
  * the interface sets but this record does not have (hard_header_len, header
  * ops) are not carried, and nothing in the set reads them.
  */
-void
-ether_setup(struct net_device *dev)
+void ether_setup(struct net_device *dev)
 {
+    if (dev == NULL)
+        return;
+    dev->type = ARPHRD_ETHER;
+    dev->addr_len = ETH_ALEN;
+    dev->min_mtu = 68; /* ETH_MIN_MTU (uapi/linux/if_ether.h) */
+    dev->max_mtu = ETH_DATA_LEN;
+    if (dev->dev_addr == NULL) {
+        unsigned char *addr = kzalloc(ETH_ALEN, GFP_KERNEL);
 
-	if (dev == NULL)
-		return;
-	dev->type = ARPHRD_ETHER;
-	dev->addr_len = ETH_ALEN;
-	dev->min_mtu = 68;	/* ETH_MIN_MTU (uapi/linux/if_ether.h) */
-	dev->max_mtu = ETH_DATA_LEN;
-	if (dev->dev_addr == NULL) {
-		unsigned char *addr = kzalloc(ETH_ALEN, GFP_KERNEL);
-
-		if (addr != NULL) {
-			dev->dev_addr = addr;
-			dev->perm_addr = addr;
-		}
-	}
+        if (addr != NULL) {
+            dev->dev_addr = addr;
+            dev->perm_addr = addr;
+        }
+    }
 }
 
 /*
@@ -1008,124 +930,111 @@ ether_setup(struct net_device *dev)
  * ether_setup; keeping this one general is what mac80211's
  * `alloc_netdev_mqs(size, "wlan%d", ..., ieee80211_if_setup, 1, 1)` needs.
  */
-struct net_device *
-alloc_netdev_mqs(int sizeof_priv, const char *name,
-		 unsigned char name_assign_type, void (*setup)(struct net_device *),
-		 unsigned int txqs, unsigned int rxqs)
+struct net_device *alloc_netdev_mqs(int sizeof_priv, const char *name, unsigned char name_assign_type,
+                                    void (*setup)(struct net_device *), unsigned int txqs, unsigned int rxqs)
 {
-	struct net_device *dev;
-	unsigned int i;
+    struct net_device *dev;
+    unsigned int i;
 
-	(void)name_assign_type;
-	(void)rxqs;
-	if (sizeof_priv < 0)
-		return NULL;
-	dev = kzalloc(sizeof(*dev) + (size_t)sizeof_priv, GFP_KERNEL);
-	if (dev == NULL)
-		return NULL;
-	if (name != NULL)
-		snprintf(dev->name, IFNAMSIZ, "%s", name);
-	if (setup != NULL)
-		setup(dev);
-	else
-		ether_setup(dev);
-	if (dev->dev_addr == NULL) {
-		/* a setup() that did not give the device an address: the port's
+    (void)name_assign_type;
+    (void)rxqs;
+    if (sizeof_priv < 0)
+        return NULL;
+    dev = kzalloc(sizeof(*dev) + (size_t)sizeof_priv, GFP_KERNEL);
+    if (dev == NULL)
+        return NULL;
+    if (name != NULL)
+        snprintf(dev->name, IFNAMSIZ, "%s", name);
+    if (setup != NULL)
+        setup(dev);
+    else
+        ether_setup(dev);
+    if (dev->dev_addr == NULL) {
+        /* a setup() that did not give the device an address: the port's
 		 * allocator still needs storage for eth_hw_addr_set()/perm_addr */
-		unsigned char *addr = kzalloc(ETH_ALEN, GFP_KERNEL);
+        unsigned char *addr = kzalloc(ETH_ALEN, GFP_KERNEL);
 
-		if (addr == NULL) {
-			kfree(dev);
-			return NULL;
-		}
-		dev->dev_addr = addr;
-		dev->perm_addr = addr;
-	}
-	dev->num_tx_queues = txqs;
-	dev->real_num_tx_queues = txqs;
-	if (txqs > 0) {
-		dev->_tx = kcalloc(txqs, sizeof(struct netdev_queue), GFP_KERNEL);
-		if (dev->_tx == NULL) {
-			kfree((void *)dev->dev_addr);
-			kfree(dev);
-			return NULL;
-		}
-		for (i = 0; i < txqs; i++)
-			dev->_tx[i].dev = dev;
-	}
-	return dev;
+        if (addr == NULL) {
+            kfree(dev);
+            return NULL;
+        }
+        dev->dev_addr = addr;
+        dev->perm_addr = addr;
+    }
+    dev->num_tx_queues = txqs;
+    dev->real_num_tx_queues = txqs;
+    if (txqs > 0) {
+        dev->_tx = kcalloc(txqs, sizeof(struct netdev_queue), GFP_KERNEL);
+        if (dev->_tx == NULL) {
+            kfree((void *)dev->dev_addr);
+            kfree(dev);
+            return NULL;
+        }
+        for (i = 0; i < txqs; i++)
+            dev->_tx[i].dev = dev;
+    }
+    return dev;
 }
 
 /* [LNX] net/core/dev.c: the ndo_set_mac_address default. */
-bool
-eth_mac_addr(struct net_device *dev, void *p)
+bool eth_mac_addr(struct net_device *dev, void *p)
 {
-
-	if (dev == NULL || p == NULL)
-		return false;
-	dev_addr_mod(dev, 0, p, ETH_ALEN);
-	return true;
+    if (dev == NULL || p == NULL)
+        return false;
+    dev_addr_mod(dev, 0, p, ETH_ALEN);
+    return true;
 }
 
-void
-netdev_set_default_ethtool_ops(struct net_device *dev,
-			       const struct ethtool_ops *ops)
+void netdev_set_default_ethtool_ops(struct net_device *dev, const struct ethtool_ops *ops)
 {
-
-	/* this net_device record has no ethtool_ops slot (the face's note); the
+    /* this net_device record has no ethtool_ops slot (the face's note); the
 	 * default only matters to a userspace ioctl path this port does not have */
-	(void)dev;
-	(void)ops;
+    (void)dev;
+    (void)ops;
 }
 
-u32
-ethtool_op_get_link(struct net_device *dev)
+u32 ethtool_op_get_link(struct net_device *dev)
 {
-
-	(void)dev;
-	/* no carrier state is modelled at the ethtool level; the netdev's own
+    (void)dev;
+    /* no carrier state is modelled at the ethtool level; the netdev's own
 	 * IFF_UP/operstate is the observable, and it is not this call's */
-	return 1;
+    return 1;
 }
 
 /* ------------------------------------------------------------------ */
 /* the operations cfg80211's netdev path names                          */
 /* ------------------------------------------------------------------ */
 
-struct net_device *
-__dev_get_by_index(struct net *net, int ifindex)
+struct net_device *__dev_get_by_index(struct net *net, int ifindex)
 {
-	unsigned int i;
+    unsigned int i;
 
-	(void)net;
-	for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++) {
-		struct net_device *dev = lkpi_netdevs[i];
+    (void)net;
+    for (i = 0; i < CONFIG_LKPI_NETDEV_MAX; i++) {
+        struct net_device *dev = lkpi_netdevs[i];
 
-		if (dev != NULL && dev->ifindex == ifindex)
-			return dev;
-	}
-	return NULL;
+        if (dev != NULL && dev->ifindex == ifindex)
+            return dev;
+    }
+    return NULL;
 }
 
-struct net_device *
-dev_get_by_index(struct net *net, int ifindex)
+struct net_device *dev_get_by_index(struct net *net, int ifindex)
 {
-	return __dev_get_by_index(net, ifindex);
+    return __dev_get_by_index(net, ifindex);
 }
 
-void
-dev_hold(struct net_device *dev)
+void dev_hold(struct net_device *dev)
 {
-	(void)dev;
+    (void)dev;
 }
 
-int
-dev_change_net_namespace(struct net_device *dev, struct net *net, const char *pat)
+int dev_change_net_namespace(struct net_device *dev, struct net *net, const char *pat)
 {
-	(void)dev;
-	(void)net;
-	(void)pat;
-	return 0;
+    (void)dev;
+    (void)net;
+    (void)pat;
+    return 0;
 }
 
 /* [LNX] net/core/dev.c: open/close the device through its ndo pair.  The
@@ -1147,64 +1056,58 @@ dev_change_net_namespace(struct net_device *dev, struct net *net, const char *pa
  * a graceful leave (a station's deauth-on-close) has to call it itself, and
  * that is stated where the case lives.
  */
-int
-dev_open(struct net_device *dev)
+int dev_open(struct net_device *dev)
 {
-	int r = 0;
+    int r = 0;
 
-	if (dev == NULL)
-		return -EINVAL;
-	if (dev->flags & IFF_UP)
-		return 0;
-	if (dev->netdev_ops != NULL && dev->netdev_ops->ndo_open != NULL) {
-		r = dev->netdev_ops->ndo_open(dev);
-		if (r != 0)
-			return r;
-	}
-	/* [LNX] net/core/dev.c __dev_open(): netif_running() (and therefore
+    if (dev == NULL)
+        return -EINVAL;
+    if (dev->flags & IFF_UP)
+        return 0;
+    if (dev->netdev_ops != NULL && dev->netdev_ops->ndo_open != NULL) {
+        r = dev->netdev_ops->ndo_open(dev);
+        if (r != 0)
+            return r;
+    }
+    /* [LNX] net/core/dev.c __dev_open(): netif_running() (and therefore
 	 * cfg80211's wdev_running()) reads this bit, not IFF_UP.  Without it the
 	 * interface is "up" to dev_open() and "down" to nl80211, which is the
 	 * shape C4's scan trigger hits first. */
-	set_bit(__LINK_STATE_START, &dev->state);
-	dev->flags |= IFF_UP;
-	lkpi_netdev_notify(NETDEV_UP, dev);
-	return 0;
+    set_bit(__LINK_STATE_START, &dev->state);
+    dev->flags |= IFF_UP;
+    lkpi_netdev_notify(NETDEV_UP, dev);
+    return 0;
 }
 
-void
-dev_close(struct net_device *dev)
+void dev_close(struct net_device *dev)
 {
-
-	if (dev == NULL)
-		return;
-	if (!(dev->flags & IFF_UP))
-		return;
-	if (dev->netdev_ops != NULL && dev->netdev_ops->ndo_stop != NULL)
-		(void)dev->netdev_ops->ndo_stop(dev);
-	clear_bit(__LINK_STATE_START, &dev->state);
-	dev->flags &= ~IFF_UP;
-	lkpi_netdev_notify(NETDEV_DOWN, dev);
+    if (dev == NULL)
+        return;
+    if (!(dev->flags & IFF_UP))
+        return;
+    if (dev->netdev_ops != NULL && dev->netdev_ops->ndo_stop != NULL)
+        (void)dev->netdev_ops->ndo_stop(dev);
+    clear_bit(__LINK_STATE_START, &dev->state);
+    dev->flags &= ~IFF_UP;
+    lkpi_netdev_notify(NETDEV_DOWN, dev);
 }
 
-int
-dev_queue_xmit(struct sk_buff *skb)
+int dev_queue_xmit(struct sk_buff *skb)
 {
-
-	/* no egress adapter is attached in the C2/C3 images; a frame that
+    /* no egress adapter is attached in the C2/C3 images; a frame that
 	 * reaches here is consumed and reported as dropped */
-	kfree_skb(skb);
-	return 1;	/* NET_XMIT_DROP: the interface's "dropped" answer */
+    kfree_skb(skb);
+    return 1; /* NET_XMIT_DROP: the interface's "dropped" answer */
 }
 
-gro_result_t
-napi_gro_receive(struct napi_struct *napi, struct sk_buff *skb)
+gro_result_t napi_gro_receive(struct napi_struct *napi, struct sk_buff *skb)
 {
-	/* no GRO engine on this port: hand the frame to the same seam the
+    /* no GRO engine on this port: hand the frame to the same seam the
 	 * non-NAPI path uses (ieee80211_rx_napi reaches here for every data
 	 * frame, because the driver passes its napi instance). */
-	(void)napi;
-	(void)netif_rx(skb);
-	return GRO_CONSUMED;
+    (void)napi;
+    (void)netif_rx(skb);
+    return GRO_CONSUMED;
 }
 
 /*
@@ -1215,59 +1118,49 @@ napi_gro_receive(struct napi_struct *napi, struct sk_buff *skb)
  * reply that should answer the first ping was consumed by this stub
  * (2026-11-11 C5-open, C6: rx_frames=0 with the association up).
  */
-int
-netif_receive_skb(struct sk_buff *skb)
+int netif_receive_skb(struct sk_buff *skb)
 {
-
-	return netif_rx(skb);
+    return netif_rx(skb);
 }
 
-void
-netif_receive_skb_list(struct list_head *head)
+void netif_receive_skb_list(struct list_head *head)
 {
-	struct sk_buff *skb;
-	struct sk_buff *tmp;
+    struct sk_buff *skb;
+    struct sk_buff *tmp;
 
-	if (head == NULL)
-		return;
-	list_for_each_entry_safe(skb, tmp, head, list) {
-		list_del_init(&skb->list);
-		(void)netif_rx(skb);
-	}
+    if (head == NULL)
+        return;
+    list_for_each_entry_safe(skb, tmp, head, list)
+    {
+        list_del_init(&skb->list);
+        (void)netif_rx(skb);
+    }
 }
 
 /* ------------------------------------------------------------------ */
 /* multicast address lists (empty in these images)                     */
 /* ------------------------------------------------------------------ */
 
-void
-__hw_addr_init(struct netdev_hw_addr_list *list)
+void __hw_addr_init(struct netdev_hw_addr_list *list)
 {
-
-	if (list == NULL)
-		return;
-	INIT_LIST_HEAD(&list->list);
-	list->count = 0;
+    if (list == NULL)
+        return;
+    INIT_LIST_HEAD(&list->list);
+    list->count = 0;
 }
 
-void
-__hw_addr_sync(struct netdev_hw_addr_list *to_list,
-	       struct netdev_hw_addr_list *from_list, int addr_len)
+void __hw_addr_sync(struct netdev_hw_addr_list *to_list, struct netdev_hw_addr_list *from_list, int addr_len)
 {
-
-	(void)to_list;
-	(void)from_list;
-	(void)addr_len;
+    (void)to_list;
+    (void)from_list;
+    (void)addr_len;
 }
 
-void
-__hw_addr_unsync(struct netdev_hw_addr_list *to_list,
-		 struct netdev_hw_addr_list *from_list, int addr_len)
+void __hw_addr_unsync(struct netdev_hw_addr_list *to_list, struct netdev_hw_addr_list *from_list, int addr_len)
 {
-
-	(void)to_list;
-	(void)from_list;
-	(void)addr_len;
+    (void)to_list;
+    (void)from_list;
+    (void)addr_len;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1298,14 +1191,12 @@ unsigned int lkpi_napi_poll_depth;
  * depth. */
 unsigned int lkpi_tx_dequeue_depth;
 
-bool
-napi_schedule_prep(struct napi_struct *n)
+bool napi_schedule_prep(struct napi_struct *n)
 {
-
-	if (n == NULL)
-		return false;
-	/* test_and_set: false when SCHED was already set (already scheduled) */
-	return !test_and_set_bit(NAPI_STATE_SCHED, &n->state);
+    if (n == NULL)
+        return false;
+    /* test_and_set: false when SCHED was already set (already scheduled) */
+    return !test_and_set_bit(NAPI_STATE_SCHED, &n->state);
 }
 
 /*
@@ -1314,25 +1205,24 @@ napi_schedule_prep(struct napi_struct *n)
  * ring; sixteen leaves the counter room to prove a drain that is not making
  * progress instead of spinning forever in the interrupt thread.
  */
-#define LKPI_NAPI_ROUNDS_MAX	16u
+#define LKPI_NAPI_ROUNDS_MAX 16u
 
-void
-__napi_schedule(struct napi_struct *n)
+void __napi_schedule(struct napi_struct *n)
 {
-	int ret = 0;
-	unsigned int weight, round;
+    int ret = 0;
+    unsigned int weight, round;
 
-	if (n == NULL || n->poll == NULL)
-		return;
-	if (test_bit(NAPI_STATE_NPSVC, &n->state)) {
-		clear_bit(NAPI_STATE_SCHED, &n->state);
-		return;
-	}
-	weight = (n->weight != 0) ? (unsigned int)n->weight : 64u;
-	lkpi_napi_health.schedules++;
-	lkpi_napi_health.last_schedule_jiffies = jiffies;
-	lkpi_napi_health.last_weight = (unsigned long)weight;
-	/*
+    if (n == NULL || n->poll == NULL)
+        return;
+    if (test_bit(NAPI_STATE_NPSVC, &n->state)) {
+        clear_bit(NAPI_STATE_SCHED, &n->state);
+        return;
+    }
+    weight = (n->weight != 0) ? (unsigned int)n->weight : 64u;
+    lkpi_napi_health.schedules++;
+    lkpi_napi_health.last_schedule_jiffies = jiffies;
+    lkpi_napi_health.last_weight = (unsigned long)weight;
+    /*
 	 * Linux's receive softirq polls until a poll returns less than its
 	 * budget; only that poll re-enables the device interrupt
 	 * (iwlwifi's iwl_pcie_napi_poll() writes CSR_INT_MASK from inside it).
@@ -1342,17 +1232,17 @@ __napi_schedule(struct napi_struct *n)
 	 * 2026-11-12 AP stall's exact shape (napi_ret=64, napi_comp one short
 	 * of napi_polls, IRQ thread returned, hard count frozen).
 	 */
-	for (round = 0u; round < LKPI_NAPI_ROUNDS_MAX; round++) {
-		lkpi_napi_poll_depth++;
-		ret = n->poll(n, (int)weight);
-		lkpi_napi_poll_depth--;
-		lkpi_napi_health.polls++;
-		lkpi_napi_health.last_ret = (unsigned long)ret;
-		if (ret < (int)weight)
-			break;
-		lkpi_napi_health.budget_hits++;
-	}
-	if (ret >= (int)weight)
-		lkpi_napi_health.rounds_exhausted++;
-	clear_bit(NAPI_STATE_SCHED, &n->state);
+    for (round = 0u; round < LKPI_NAPI_ROUNDS_MAX; round++) {
+        lkpi_napi_poll_depth++;
+        ret = n->poll(n, (int)weight);
+        lkpi_napi_poll_depth--;
+        lkpi_napi_health.polls++;
+        lkpi_napi_health.last_ret = (unsigned long)ret;
+        if (ret < (int)weight)
+            break;
+        lkpi_napi_health.budget_hits++;
+    }
+    if (ret >= (int)weight)
+        lkpi_napi_health.rounds_exhausted++;
+    clear_bit(NAPI_STATE_SCHED, &n->state);
 }

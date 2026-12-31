@@ -16,8 +16,7 @@
 
 /* Connect the control, event and EAPOL sockets.  Driver operations may be
  * issued once this succeeds. */
-int lkpi_sta_link_open(const char *control_path, const char *event_path,
-    const char *eapol_path);
+int lkpi_sta_link_open(const char *control_path, const char *event_path, const char *eapol_path);
 
 /* Close all three sockets. */
 void lkpi_sta_link_close(void);
@@ -34,8 +33,7 @@ int lkpi_sta_link_eapol_fd(void);
 int lkpi_sta_link_read_event(struct sta_link_event *event);
 
 /* Read one EAPOL RX message.  Returns 1, 0 on EOF, or a negative errno. */
-int lkpi_sta_link_read_eapol(unsigned char src[6], unsigned char *pdu,
-    size_t pdu_max, size_t *pdu_len);
+int lkpi_sta_link_read_eapol(unsigned char src[6], unsigned char *pdu, size_t pdu_max, size_t *pdu_len);
 
 /* Tell the host that the supplicant reached WPA_COMPLETED so it may bring up
  * the TAP interface.  Returns 0 or a negative errno. */

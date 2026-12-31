@@ -27,38 +27,38 @@
 
 /* [LNX] include/linux/hrtimer.h: what a callback asks the timer subsystem to do. */
 enum hrtimer_restart {
-	HRTIMER_NORESTART,
-	HRTIMER_RESTART,
+    HRTIMER_NORESTART,
+    HRTIMER_RESTART,
 };
 
 /* [LNX] include/uapi/linux/time.h + include/linux/time.h: the clock ids the
  * wiphy hrtimer work names (CLOCK_MONOTONIC is in linux/timekeeping.h). */
 #ifndef CLOCK_MONOTONIC
-#define	CLOCK_MONOTONIC		1
+#define CLOCK_MONOTONIC 1
 #endif
 #ifndef CLOCK_BOOTTIME
-#define	CLOCK_BOOTTIME		7
+#define CLOCK_BOOTTIME 7
 #endif
 
 /* [LNX] include/linux/hrtimer.h: the mode the setup/start calls take.  The
  * interface spells it as an enum (and derives the pin/soft bits from it); the
  * port carries the enumerators the compiled stack names. */
 enum hrtimer_mode {
-	HRTIMER_MODE_ABS		= 0x00,
-	HRTIMER_MODE_REL		= 0x01,
-	HRTIMER_MODE_PINNED		= 0x02,
-	HRTIMER_MODE_SOFT		= 0x04,
-	HRTIMER_MODE_HARD		= 0x08,
-	HRTIMER_MODE_ABS_PINNED		= 0x00 | 0x02,
-	HRTIMER_MODE_REL_PINNED		= 0x01 | 0x02,
-	HRTIMER_MODE_ABS_SOFT		= 0x00 | 0x04,
-	HRTIMER_MODE_REL_SOFT		= 0x01 | 0x04,
-	HRTIMER_MODE_ABS_PINNED_SOFT	= 0x00 | 0x02 | 0x04,
-	HRTIMER_MODE_REL_PINNED_SOFT	= 0x01 | 0x02 | 0x04,
-	HRTIMER_MODE_ABS_HARD		= 0x00 | 0x08,
-	HRTIMER_MODE_REL_HARD		= 0x01 | 0x08,
-	HRTIMER_MODE_ABS_PINNED_HARD	= 0x00 | 0x02 | 0x08,
-	HRTIMER_MODE_REL_PINNED_HARD	= 0x01 | 0x02 | 0x08,
+    HRTIMER_MODE_ABS = 0x00,
+    HRTIMER_MODE_REL = 0x01,
+    HRTIMER_MODE_PINNED = 0x02,
+    HRTIMER_MODE_SOFT = 0x04,
+    HRTIMER_MODE_HARD = 0x08,
+    HRTIMER_MODE_ABS_PINNED = 0x00 | 0x02,
+    HRTIMER_MODE_REL_PINNED = 0x01 | 0x02,
+    HRTIMER_MODE_ABS_SOFT = 0x00 | 0x04,
+    HRTIMER_MODE_REL_SOFT = 0x01 | 0x04,
+    HRTIMER_MODE_ABS_PINNED_SOFT = 0x00 | 0x02 | 0x04,
+    HRTIMER_MODE_REL_PINNED_SOFT = 0x01 | 0x02 | 0x04,
+    HRTIMER_MODE_ABS_HARD = 0x00 | 0x08,
+    HRTIMER_MODE_REL_HARD = 0x01 | 0x08,
+    HRTIMER_MODE_ABS_PINNED_HARD = 0x00 | 0x02 | 0x08,
+    HRTIMER_MODE_REL_PINNED_HARD = 0x01 | 0x02 | 0x08,
 };
 
 /* [LNX] include/linux/hrtimer.h: the record.  Opaque storage here: the
@@ -66,7 +66,7 @@ enum hrtimer_mode {
  * words.  A caller only embeds it and passes its address, so the size is the
  * contract, not the layout. */
 struct hrtimer {
-	u64	_storage[9];
+    u64 _storage[9];
 } __aligned(8);
 
 #endif /* _LINUXKPI_LINUX_HRTIMER_TYPES_H_ */

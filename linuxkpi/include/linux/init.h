@@ -31,32 +31,32 @@
  * `subsys_initcall(ieee80211_init)`; `late_initcall` carries cfg80211's
  * regulatory-db loader.
  */
-#define	early_initcall(fn)	module_init(fn)
-#define	core_initcall(fn)	module_init(fn)
-#define	postcore_initcall(fn)	module_init(fn)
-#define	arch_initcall(fn)	module_init(fn)
-#define	subsys_initcall(fn)	module_init(fn)
-#define	fs_initcall(fn)		module_init(fn)
-#define	device_initcall(fn)	module_init(fn)
-#define	late_initcall(fn)	module_init(fn)
+#define early_initcall(fn)    module_init(fn)
+#define core_initcall(fn)     module_init(fn)
+#define postcore_initcall(fn) module_init(fn)
+#define arch_initcall(fn)     module_init(fn)
+#define subsys_initcall(fn)   module_init(fn)
+#define fs_initcall(fn)       module_init(fn)
+#define device_initcall(fn)   module_init(fn)
+#define late_initcall(fn)     module_init(fn)
 
 #ifndef __initdata
-#define	__initdata
+#define __initdata
 #endif
 #ifndef __initconst
-#define	__initconst
+#define __initconst
 #endif
 #ifndef __exitdata
-#define	__exitdata
+#define __exitdata
 #endif
 #ifndef __meminit
-#define	__meminit
+#define __meminit
 #endif
 #ifndef __read_mostly
-#define	__read_mostly
+#define __read_mostly
 #endif
 #ifndef __ro_after_init
-#define	__ro_after_init
+#define __ro_after_init
 #endif
 
 #endif /* _LINUXKPI_LINUX_INIT_H_ */

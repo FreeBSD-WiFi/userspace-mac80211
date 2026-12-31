@@ -34,145 +34,131 @@
 /* attribute parsing (real)                                            */
 /* ------------------------------------------------------------------ */
 
-int
-__nla_validate(const struct nlattr *head, int len, int maxtype,
-	       const struct nla_policy *policy, unsigned int validate,
-	       struct netlink_ext_ack *extack)
+int __nla_validate(const struct nlattr *head, int len, int maxtype, const struct nla_policy *policy,
+                   unsigned int validate, struct netlink_ext_ack *extack)
 {
-	const struct nlattr *nla;
-	int rem = len;
+    const struct nlattr *nla;
+    int rem = len;
 
-	(void)maxtype;
-	(void)policy;
-	(void)validate;
-	(void)extack;
-	for (nla = head, rem = len; nla_ok(nla, rem);
-	     nla = nla_next(nla, &rem)) {
-		if (rem < 0)
-			return -EINVAL;
-	}
-	return rem == 0 ? 0 : -EINVAL;
+    (void)maxtype;
+    (void)policy;
+    (void)validate;
+    (void)extack;
+    for (nla = head, rem = len; nla_ok(nla, rem); nla = nla_next(nla, &rem)) {
+        if (rem < 0)
+            return -EINVAL;
+    }
+    return rem == 0 ? 0 : -EINVAL;
 }
 
-int
-__nla_parse(struct nlattr **tb, int maxtype, const struct nlattr *head,
-	    int len, const struct nla_policy *policy, unsigned int validate,
-	    struct netlink_ext_ack *extack)
+int __nla_parse(struct nlattr **tb, int maxtype, const struct nlattr *head, int len, const struct nla_policy *policy,
+                unsigned int validate, struct netlink_ext_ack *extack)
 {
-	const struct nlattr *nla;
-	int rem;
-	int type;
+    const struct nlattr *nla;
+    int rem;
+    int type;
 
-	if (tb == NULL || maxtype < 0)
-		return -EINVAL;
-	memset(tb, 0, (size_t)(maxtype + 1) * sizeof(tb[0]));
-	for (nla = head, rem = len; nla_ok(nla, rem);
-	     nla = nla_next(nla, &rem)) {
-		type = nla_type(nla);
-		if (type <= maxtype)
-			tb[type] = (struct nlattr *)nla;
-	}
-	if (rem != 0)
-		return -EINVAL;
-	(void)policy;
-	(void)validate;
-	(void)extack;
-	return 0;
+    if (tb == NULL || maxtype < 0)
+        return -EINVAL;
+    memset(tb, 0, (size_t)(maxtype + 1) * sizeof(tb[0]));
+    for (nla = head, rem = len; nla_ok(nla, rem); nla = nla_next(nla, &rem)) {
+        type = nla_type(nla);
+        if (type <= maxtype)
+            tb[type] = (struct nlattr *)nla;
+    }
+    if (rem != 0)
+        return -EINVAL;
+    (void)policy;
+    (void)validate;
+    (void)extack;
+    return 0;
 }
 
-struct nlattr *
-nla_find(const struct nlattr *head, int len, int attrtype)
+struct nlattr *nla_find(const struct nlattr *head, int len, int attrtype)
 {
-	const struct nlattr *nla;
-	int rem;
+    const struct nlattr *nla;
+    int rem;
 
-	for (nla = head, rem = len; nla_ok(nla, rem);
-	     nla = nla_next(nla, &rem)) {
-		if (nla_type(nla) == attrtype)
-			return (struct nlattr *)nla;
-	}
-	return NULL;
+    for (nla = head, rem = len; nla_ok(nla, rem); nla = nla_next(nla, &rem)) {
+        if (nla_type(nla) == attrtype)
+            return (struct nlattr *)nla;
+    }
+    return NULL;
 }
 
-int
-nla_memcpy(void *dest, const struct nlattr *src, int count)
+int nla_memcpy(void *dest, const struct nlattr *src, int count)
 {
-	int len;
+    int len;
 
-	if (dest == NULL || src == NULL || count < 0)
-		return -EINVAL;
-	len = nla_len(src);
-	if (count > len)
-		count = len;
-	memcpy(dest, nla_data(src), (size_t)count);
-	return count;
+    if (dest == NULL || src == NULL || count < 0)
+        return -EINVAL;
+    len = nla_len(src);
+    if (count > len)
+        count = len;
+    memcpy(dest, nla_data(src), (size_t)count);
+    return count;
 }
 
 /* ------------------------------------------------------------------ */
 /* attribute construction (appends to the skb, discarded on send)      */
 /* ------------------------------------------------------------------ */
 
-struct nlattr *
-nla_reserve(struct sk_buff *skb, int attrtype, int attrlen)
+struct nlattr *nla_reserve(struct sk_buff *skb, int attrtype, int attrlen)
 {
-	struct nlattr *nla;
-	int total;
-	unsigned char *p;
+    struct nlattr *nla;
+    int total;
+    unsigned char *p;
 
-	if (skb == NULL || attrlen < 0)
-		return NULL;
-	total = nla_total_size(attrlen);
-	if (total > skb_tailroom(skb))
-		return NULL;
-	p = skb_put(skb, (unsigned int)total);
-	memset(p, 0, (size_t)total);
-	nla = (struct nlattr *)p;
-	nla->nla_type = (u16)attrtype;
-	nla->nla_len = (u16)(NLA_HDRLEN + attrlen);
-	return nla;
+    if (skb == NULL || attrlen < 0)
+        return NULL;
+    total = nla_total_size(attrlen);
+    if (total > skb_tailroom(skb))
+        return NULL;
+    p = skb_put(skb, (unsigned int)total);
+    memset(p, 0, (size_t)total);
+    nla = (struct nlattr *)p;
+    nla->nla_type = (u16)attrtype;
+    nla->nla_len = (u16)(NLA_HDRLEN + attrlen);
+    return nla;
 }
 
-struct nlattr *
-nla_reserve_64bit(struct sk_buff *skb, int attrtype, int attrlen, int padattr)
+struct nlattr *nla_reserve_64bit(struct sk_buff *skb, int attrtype, int attrlen, int padattr)
 {
-	struct nlattr *nla;
-	int total;
+    struct nlattr *nla;
+    int total;
 
-	total = nla_total_size(attrlen);
-	if (total > skb_tailroom(skb))
-		return NULL;
-	nla = nla_reserve(skb, attrtype, attrlen);
-	if (nla == NULL)
-		return NULL;
-	(void)padattr;
-	return nla;
+    total = nla_total_size(attrlen);
+    if (total > skb_tailroom(skb))
+        return NULL;
+    nla = nla_reserve(skb, attrtype, attrlen);
+    if (nla == NULL)
+        return NULL;
+    (void)padattr;
+    return nla;
 }
 
-int
-nla_put(struct sk_buff *skb, int attrtype, int attrlen, const void *data)
+int nla_put(struct sk_buff *skb, int attrtype, int attrlen, const void *data)
 {
-	struct nlattr *nla;
+    struct nlattr *nla;
 
-	nla = nla_reserve(skb, attrtype, attrlen);
-	if (nla == NULL)
-		return -EMSGSIZE;
-	if (attrlen > 0 && data != NULL)
-		memcpy(nla_data(nla), data, (size_t)attrlen);
-	return 0;
+    nla = nla_reserve(skb, attrtype, attrlen);
+    if (nla == NULL)
+        return -EMSGSIZE;
+    if (attrlen > 0 && data != NULL)
+        memcpy(nla_data(nla), data, (size_t)attrlen);
+    return 0;
 }
 
-int
-nla_put_64bit(struct sk_buff *skb, int attrtype, int attrlen,
-	      const void *data, int padattr)
+int nla_put_64bit(struct sk_buff *skb, int attrtype, int attrlen, const void *data, int padattr)
 {
-	struct nlattr *nla;
+    struct nlattr *nla;
 
-	nla = nla_reserve_64bit(skb, attrtype, attrlen, padattr);
-	if (nla == NULL)
-		return -EMSGSIZE;
-	if (attrlen > 0 && data != NULL)
-		memcpy(nla_data(nla), data, (size_t)attrlen);
-	return 0;
+    nla = nla_reserve_64bit(skb, attrtype, attrlen, padattr);
+    if (nla == NULL)
+        return -EMSGSIZE;
+    if (attrlen > 0 && data != NULL)
+        memcpy(nla_data(nla), data, (size_t)attrlen);
+    return 0;
 }
 
 /*
@@ -182,65 +168,60 @@ nla_put_64bit(struct sk_buff *skb, int attrtype, int attrlen,
  * way.  The reserve is the same tailroom check as nla_reserve, minus the
  * header, and the put copies into it.
  */
-void *
-nla_reserve_nohdr(struct sk_buff *skb, int attrlen)
+void *nla_reserve_nohdr(struct sk_buff *skb, int attrlen)
 {
-	unsigned char *p;
+    unsigned char *p;
 
-	if (skb == NULL || attrlen < 0)
-		return NULL;
-	if (attrlen > skb_tailroom(skb))
-		return NULL;
-	p = skb_put(skb, (unsigned int)attrlen);
-	memset(p, 0, (size_t)attrlen);
-	return p;
+    if (skb == NULL || attrlen < 0)
+        return NULL;
+    if (attrlen > skb_tailroom(skb))
+        return NULL;
+    p = skb_put(skb, (unsigned int)attrlen);
+    memset(p, 0, (size_t)attrlen);
+    return p;
 }
 
-void
-__nla_put_nohdr(struct sk_buff *skb, int attrlen, const void *data)
+void __nla_put_nohdr(struct sk_buff *skb, int attrlen, const void *data)
 {
-	void *p;
+    void *p;
 
-	p = nla_reserve_nohdr(skb, attrlen);
-	if (p != NULL && attrlen > 0 && data != NULL)
-		memcpy(p, data, (size_t)attrlen);
+    p = nla_reserve_nohdr(skb, attrlen);
+    if (p != NULL && attrlen > 0 && data != NULL)
+        memcpy(p, data, (size_t)attrlen);
 }
 
-int
-nla_put_nohdr(struct sk_buff *skb, int attrlen, const void *data)
+int nla_put_nohdr(struct sk_buff *skb, int attrlen, const void *data)
 {
-	void *p;
+    void *p;
 
-	p = nla_reserve_nohdr(skb, attrlen);
-	if (p == NULL)
-		return -EMSGSIZE;
-	if (attrlen > 0 && data != NULL)
-		memcpy(p, data, (size_t)attrlen);
-	return 0;
+    p = nla_reserve_nohdr(skb, attrlen);
+    if (p == NULL)
+        return -EMSGSIZE;
+    if (attrlen > 0 && data != NULL)
+        memcpy(p, data, (size_t)attrlen);
+    return 0;
 }
 
 /* [LNX] net/netlink/af_netlink.c: put the message header at the skb's tail.
  * This is the raw spelling nlmsg_put() wraps, and it is real (lengths and
  * pointers are honest); only the send half of the stack is a discard. */
-struct nlmsghdr *
-__nlmsg_put(struct sk_buff *skb, u32 portid, u32 seq, int type, int len,
-	    int flags)
+struct nlmsghdr *__nlmsg_put(struct sk_buff *skb, u32 portid, u32 seq, int type, int len, int flags)
 {
-	struct nlmsghdr *nlh;
-	int total;
+    struct nlmsghdr *nlh;
+    int total;
 
-	if (skb == NULL || len < 0)
-		return NULL;
-	total = NLMSG_HDRLEN + len;
-	if (total > skb_tailroom(skb))
-		return NULL;
-	nlh = (struct nlmsghdr *)skb_put(skb, (unsigned int)total);
-	nlh->nlmsg_len = (u32)total;
-	nlh->nlmsg_type = (u16)type;
-	nlh->nlmsg_flags = (u16)flags;
-	nlh->nlmsg_seq = seq;
-	nlh->nlmsg_pid = portid;
-	return nlh;
+    if (skb == NULL || len < 0)
+        return NULL;
+    total = NLMSG_HDRLEN + len;
+    if (total > skb_tailroom(skb))
+        return NULL;
+    nlh = (struct nlmsghdr *)skb_put(skb, (unsigned int)total);
+    nlh->nlmsg_len = (u32)total;
+    nlh->nlmsg_type = (u16)type;
+    nlh->nlmsg_flags = (u16)flags;
+    nlh->nlmsg_seq = seq;
+    nlh->nlmsg_pid = portid;
+    return nlh;
 }
 
 /* ------------------------------------------------------------------ */
@@ -254,178 +235,156 @@ __nlmsg_put(struct sk_buff *skb, u32 portid, u32 seq, int type, int len,
  * pointers here, and let the bench helper call pre_doit/doit/post_doit with a
  * parsed message.  Nothing is exposed to userspace; there is still no socket.
  */
-#define LKPI_GENL_FAMILY_MAX	8
+#define LKPI_GENL_FAMILY_MAX 8
 
 static const struct genl_family *lkpi_genl_families[LKPI_GENL_FAMILY_MAX];
 static unsigned int lkpi_genl_family_n;
 
-const struct genl_family *
-lkpi_genl_family_get(const char *name)
+const struct genl_family *lkpi_genl_family_get(const char *name)
 {
-	unsigned int i;
+    unsigned int i;
 
-	if (name == NULL)
-		return NULL;
-	for (i = 0; i < lkpi_genl_family_n; i++)
-		if (strcmp(lkpi_genl_families[i]->name, name) == 0)
-			return lkpi_genl_families[i];
-	return NULL;
+    if (name == NULL)
+        return NULL;
+    for (i = 0; i < lkpi_genl_family_n; i++)
+        if (strcmp(lkpi_genl_families[i]->name, name) == 0)
+            return lkpi_genl_families[i];
+    return NULL;
 }
 
-int
-genl_register_family(struct genl_family *family)
+int genl_register_family(struct genl_family *family)
 {
-	if (family == NULL)
-		return -EINVAL;
-	if (lkpi_genl_family_n >= LKPI_GENL_FAMILY_MAX)
-		return -ENOSPC;
-	lkpi_genl_families[lkpi_genl_family_n++] = family;
-	return 0;
+    if (family == NULL)
+        return -EINVAL;
+    if (lkpi_genl_family_n >= LKPI_GENL_FAMILY_MAX)
+        return -ENOSPC;
+    lkpi_genl_families[lkpi_genl_family_n++] = family;
+    return 0;
 }
 
-int
-genl_unregister_family(const struct genl_family *family)
+int genl_unregister_family(const struct genl_family *family)
 {
-	unsigned int i;
+    unsigned int i;
 
-	for (i = 0; i < lkpi_genl_family_n; i++) {
-		if (lkpi_genl_families[i] != family)
-			continue;
-		memmove(&lkpi_genl_families[i], &lkpi_genl_families[i + 1],
-			(lkpi_genl_family_n - i - 1) *
-			sizeof(lkpi_genl_families[0]));
-		lkpi_genl_family_n--;
-		return 0;
-	}
-	return 0;
+    for (i = 0; i < lkpi_genl_family_n; i++) {
+        if (lkpi_genl_families[i] != family)
+            continue;
+        memmove(&lkpi_genl_families[i], &lkpi_genl_families[i + 1],
+                (lkpi_genl_family_n - i - 1) * sizeof(lkpi_genl_families[0]));
+        lkpi_genl_family_n--;
+        return 0;
+    }
+    return 0;
 }
 
-void *
-genlmsg_put(struct sk_buff *skb, u32 portid, u32 seq,
-	    const struct genl_family *family, int flags, u8 cmd)
+void *genlmsg_put(struct sk_buff *skb, u32 portid, u32 seq, const struct genl_family *family, int flags, u8 cmd)
 {
-	struct nlmsghdr *nlh;
-	struct genlmsghdr *hdr;
+    struct nlmsghdr *nlh;
+    struct genlmsghdr *hdr;
 
-	if (skb == NULL || family == NULL)
-		return NULL;
-	nlh = nlmsg_put(skb, portid, seq, family->id,
-			GENL_HDRLEN + (int)family->hdrsize, flags);
-	if (nlh == NULL)
-		return NULL;
-	hdr = nlmsg_data(nlh);
-	hdr->cmd = cmd;
-	hdr->version = (u8)family->version;
-	hdr->reserved = 0;
-	return (u8 *)hdr + GENL_HDRLEN;
+    if (skb == NULL || family == NULL)
+        return NULL;
+    nlh = nlmsg_put(skb, portid, seq, family->id, GENL_HDRLEN + (int)family->hdrsize, flags);
+    if (nlh == NULL)
+        return NULL;
+    hdr = nlmsg_data(nlh);
+    hdr->cmd = cmd;
+    hdr->version = (u8)family->version;
+    hdr->reserved = 0;
+    return (u8 *)hdr + GENL_HDRLEN;
 }
 
-int
-genlmsg_multicast_allns(const struct genl_family *family, struct sk_buff *skb,
-			u32 portid, unsigned int group)
+int genlmsg_multicast_allns(const struct genl_family *family, struct sk_buff *skb, u32 portid, unsigned int group)
 {
-	(void)family;
-	(void)portid;
-	(void)group;
-	/* no receiver: the message is consumed here, as the seam contract says */
-	kfree_skb(skb);
-	return 0;
+    (void)family;
+    (void)portid;
+    (void)group;
+    /* no receiver: the message is consumed here, as the seam contract says */
+    kfree_skb(skb);
+    return 0;
 }
 
 /* ------------------------------------------------------------------ */
 /* netlink core calls (no socket, no receiver)                         */
 /* ------------------------------------------------------------------ */
 
-int
-netlink_unicast(struct sock *ssk, struct sk_buff *skb, u32 portid, int nonblock)
+int netlink_unicast(struct sock *ssk, struct sk_buff *skb, u32 portid, int nonblock)
 {
-	(void)ssk;
-	(void)portid;
-	(void)nonblock;
-	kfree_skb(skb);
-	return 0;
+    (void)ssk;
+    (void)portid;
+    (void)nonblock;
+    kfree_skb(skb);
+    return 0;
 }
 
-int
-netlink_broadcast_filtered(struct sock *ssk, struct sk_buff *skb, u32 portid,
-			   u32 group, gfp_t allocation,
-			   netlink_filter_fn filter, void *filter_data)
+int netlink_broadcast_filtered(struct sock *ssk, struct sk_buff *skb, u32 portid, u32 group, gfp_t allocation,
+                               netlink_filter_fn filter, void *filter_data)
 {
-	(void)ssk;
-	(void)portid;
-	(void)group;
-	(void)allocation;
-	(void)filter;
-	(void)filter_data;
-	kfree_skb(skb);
-	return 0;
+    (void)ssk;
+    (void)portid;
+    (void)group;
+    (void)allocation;
+    (void)filter;
+    (void)filter_data;
+    kfree_skb(skb);
+    return 0;
 }
 
-int
-netlink_register_notifier(struct notifier_block *nb)
+int netlink_register_notifier(struct notifier_block *nb)
 {
-	(void)nb;
-	return 0;
+    (void)nb;
+    return 0;
 }
 
-int
-netlink_unregister_notifier(struct notifier_block *nb)
+int netlink_unregister_notifier(struct notifier_block *nb)
 {
-	(void)nb;
-	return 0;
+    (void)nb;
+    return 0;
 }
 
-void
-do_trace_netlink_extack(const char *msg)
+void do_trace_netlink_extack(const char *msg)
 {
-	(void)msg;
+    (void)msg;
 }
 
 /* ------------------------------------------------------------------ */
 /* per-net operations (one namespace) and namespace lookup             */
 /* ------------------------------------------------------------------ */
 
-int
-register_pernet_device(struct pernet_operations *ops)
+int register_pernet_device(struct pernet_operations *ops)
 {
-	(void)ops;
-	return 0;
+    (void)ops;
+    return 0;
 }
 
-void
-unregister_pernet_device(struct pernet_operations *ops)
+void unregister_pernet_device(struct pernet_operations *ops)
 {
-	(void)ops;
+    (void)ops;
 }
 
-struct net *
-get_net_ns_by_pid(pid_t pid)
+struct net *get_net_ns_by_pid(pid_t pid)
 {
-	(void)pid;
-	return ERR_PTR(-ESRCH);
+    (void)pid;
+    return ERR_PTR(-ESRCH);
 }
 
-struct net *
-get_net_ns_by_fd(int fd)
+struct net *get_net_ns_by_fd(int fd)
 {
-	(void)fd;
-	return ERR_PTR(-EBADF);
+    (void)fd;
+    return ERR_PTR(-EBADF);
 }
 
 /* ------------------------------------------------------------------ */
 /* drop-reason registry (recording only)                               */
 /* ------------------------------------------------------------------ */
 
-void
-drop_reasons_register_subsys(enum skb_drop_reason_subsys subsys,
-			     const struct drop_reason_list *list)
+void drop_reasons_register_subsys(enum skb_drop_reason_subsys subsys, const struct drop_reason_list *list)
 {
-	(void)subsys;
-	(void)list;
+    (void)subsys;
+    (void)list;
 }
 
-void
-drop_reasons_unregister_subsys(enum skb_drop_reason_subsys subsys)
+void drop_reasons_unregister_subsys(enum skb_drop_reason_subsys subsys)
 {
-	(void)subsys;
+    (void)subsys;
 }

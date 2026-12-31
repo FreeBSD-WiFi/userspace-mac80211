@@ -26,23 +26,23 @@
 #include "swab.h"
 
 /* the `__`-prefixed primitives the core does not carry (it spells the 16/32-bit ones) */
-#define	__cpu_to_le64(x)	cpu_to_le64(x)
-#define	__le64_to_cpu(x)	le64_to_cpu(x)
-#define	__cpu_to_be16(x)	cpu_to_be16(x)
-#define	__cpu_to_be32(x)	cpu_to_be32(x)
-#define	__cpu_to_be64(x)	cpu_to_be64(x)
-#define	__be16_to_cpu(x)	be16_to_cpu(x)
-#define	__be32_to_cpu(x)	be32_to_cpu(x)
-#define	__be64_to_cpu(x)	be64_to_cpu(x)
+#define __cpu_to_le64(x)  cpu_to_le64(x)
+#define __le64_to_cpu(x)  le64_to_cpu(x)
+#define __cpu_to_be16(x)  cpu_to_be16(x)
+#define __cpu_to_be32(x)  cpu_to_be32(x)
+#define __cpu_to_be64(x)  cpu_to_be64(x)
+#define __be16_to_cpu(x)  be16_to_cpu(x)
+#define __be32_to_cpu(x)  be32_to_cpu(x)
+#define __be64_to_cpu(x)  be64_to_cpu(x)
 
 /* the pointer and in-situ forms of the same set */
-#define	__cpu_to_le32p(p)	((__u32)cpu_to_le32(*(const __u32 *)(p)))
-#define	__cpu_to_le64p(p)	((__u64)cpu_to_le64(*(const __u64 *)(p)))
-#define	__le32_to_cpup(p)	((__u32)le32_to_cpu(*(const __le32 *)(p)))
-#define	__le64_to_cpup(p)	((__u64)le64_to_cpu(*(const __le64 *)(p)))
-#define	__cpu_to_be32p(p)	__swab32p(p)
-#define	__cpu_to_be64p(p)	__swab64p(p)
-#define	__be32_to_cpup(p)	__swab32p(p)
-#define	__be64_to_cpup(p)	__swab64p(p)
+#define __cpu_to_le32p(p) ((__u32)cpu_to_le32(*(const __u32 *)(p)))
+#define __cpu_to_le64p(p) ((__u64)cpu_to_le64(*(const __u64 *)(p)))
+#define __le32_to_cpup(p) ((__u32)le32_to_cpu(*(const __le32 *)(p)))
+#define __le64_to_cpup(p) ((__u64)le64_to_cpu(*(const __le64 *)(p)))
+#define __cpu_to_be32p(p) __swab32p(p)
+#define __cpu_to_be64p(p) __swab64p(p)
+#define __be32_to_cpup(p) __swab32p(p)
+#define __be64_to_cpup(p) __swab64p(p)
 
 #endif /* _LINUX_BYTEORDER_GENERIC_H */

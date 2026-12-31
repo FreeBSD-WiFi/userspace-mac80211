@@ -14,16 +14,16 @@
 #define ULOG_H
 
 typedef enum {
-	ULOG_VERBOSE_LEVEL = 0,
-	ULOG_TRACE_LEVEL = ULOG_VERBOSE_LEVEL,
-	ULOG_DEBUG_LEVEL = 1,
-	ULOG_INFO_LEVEL = 2,
-	ULOG_WARNING_LEVEL = 3,
-	ULOG_ERROR_LEVEL = 4,
-	ULOG_CRITICAL_LEVEL = 5,
-	/* never filtered: judged anchors and the bounded diagnostic records a
+    ULOG_VERBOSE_LEVEL = 0,
+    ULOG_TRACE_LEVEL = ULOG_VERBOSE_LEVEL,
+    ULOG_DEBUG_LEVEL = 1,
+    ULOG_INFO_LEVEL = 2,
+    ULOG_WARNING_LEVEL = 3,
+    ULOG_ERROR_LEVEL = 4,
+    ULOG_CRITICAL_LEVEL = 5,
+    /* never filtered: judged anchors and the bounded diagnostic records a
 	 * bench round asks for */
-	ULOG_ALWAYS_LEVEL = 6
+    ULOG_ALWAYS_LEVEL = 6
 } ulog_level_t;
 
 #endif /* ULOG_H */

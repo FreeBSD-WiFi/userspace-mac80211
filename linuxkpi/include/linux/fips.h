@@ -22,6 +22,6 @@
 
 /* [LNX] include/linux/fips.h:14: the CONFIG_CRYPTO_FIPS-off arm, which is the
  * one this port's configuration selects. */
-#define	fips_enabled	0
+#define fips_enabled 0
 
 #endif /* _LINUXKPI_LINUX_FIPS_H_ */

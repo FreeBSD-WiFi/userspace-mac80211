@@ -25,13 +25,13 @@
  * the same size it wrote.
  */
 struct pci_device_id {
-	u32		vendor;		/* vendor id, or PCI_ANY_ID */
-	u32		device;		/* device id, or PCI_ANY_ID */
-	u32		subvendor;	/* subsystem vendor id, or PCI_ANY_ID */
-	u32		subdevice;	/* subsystem device id, or PCI_ANY_ID */
-	u32		class;		/* class/subclass/prog-if triple */
-	u32		class_mask;	/* the bits of `class` that must match */
-	unsigned long	driver_data;	/* private to the driver */
+    u32 vendor;                /* vendor id, or PCI_ANY_ID */
+    u32 device;                /* device id, or PCI_ANY_ID */
+    u32 subvendor;             /* subsystem vendor id, or PCI_ANY_ID */
+    u32 subdevice;             /* subsystem device id, or PCI_ANY_ID */
+    u32 class;                 /* class/subclass/prog-if triple */
+    u32 class_mask;            /* the bits of `class` that must match */
+    unsigned long driver_data; /* private to the driver */
 };
 
 #endif /* _LINUXKPI_LINUX_DEVICE_ID_PCI_H_ */

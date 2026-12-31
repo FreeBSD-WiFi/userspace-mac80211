@@ -29,39 +29,34 @@ struct file_operations;
  * basic read/write entry points.
  */
 struct debugfs_short_fops {
-	ssize_t	(*read)(struct file *, char __user *, size_t, loff_t *);
-	ssize_t	(*write)(struct file *, const char __user *, size_t, loff_t *);
-	loff_t	(*llseek)(struct file *, loff_t, int);
+    ssize_t (*read)(struct file *, char __user *, size_t, loff_t *);
+    ssize_t (*write)(struct file *, const char __user *, size_t, loff_t *);
+    loff_t (*llseek)(struct file *, loff_t, int);
 };
 
 struct dentry *debugfs_create_dir(const char *name, struct dentry *parent);
 void debugfs_remove(struct dentry *dentry);
-#define	debugfs_remove_recursive	debugfs_remove
+#define debugfs_remove_recursive debugfs_remove
 
-struct dentry *debugfs_create_file_full(const char *name, umode_t mode,
-					struct dentry *parent, void *data,
-					const void *aux,
-					const struct file_operations *fops);
-struct dentry *debugfs_create_file_short(const char *name, umode_t mode,
-					 struct dentry *parent, void *data,
-					 const void *aux,
-					 const struct debugfs_short_fops *fops);
+struct dentry *debugfs_create_file_full(const char *name, umode_t mode, struct dentry *parent, void *data,
+                                        const void *aux, const struct file_operations *fops);
+struct dentry *debugfs_create_file_short(const char *name, umode_t mode, struct dentry *parent, void *data,
+                                         const void *aux, const struct debugfs_short_fops *fops);
 
-#define	debugfs_create_file(name, mode, parent, data, fops)		\
-	_Generic(fops,							\
-		 const struct file_operations *: debugfs_create_file_full, \
-		 const struct debugfs_short_fops *: debugfs_create_file_short, \
-		 struct file_operations *: debugfs_create_file_full,	\
-		 struct debugfs_short_fops *: debugfs_create_file_short) \
-		(name, mode, parent, data, NULL, fops)
+#define debugfs_create_file(name, mode, parent, data, fops)           \
+    _Generic(fops,                                                    \
+        const struct file_operations *: debugfs_create_file_full,     \
+        const struct debugfs_short_fops *: debugfs_create_file_short, \
+        struct file_operations *: debugfs_create_file_full,           \
+        struct debugfs_short_fops *: debugfs_create_file_short)(name, mode, parent, data, NULL, fops)
 
 /* [LNX] include/linux/debugfs.h:359: with debugfs off the rename is a no-op
  * that still type-checks its arguments. */
 static inline int debugfs_change_name(struct dentry *dentry, const char *fmt, ...)
 {
-	(void)dentry;
-	(void)fmt;
-	return 0;
+    (void)dentry;
+    (void)fmt;
+    return 0;
 }
 
 #endif /* _LINUXKPI_LINUX_DEBUGFS_H_ */

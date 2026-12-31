@@ -25,27 +25,26 @@
 
 #include "tx_agg.h"
 
-int
-host_tx_agg_set_hold(struct net_device *dev, unsigned int hold_us)
+int host_tx_agg_set_hold(struct net_device *dev, unsigned int hold_us)
 {
-	struct ieee80211_vif *vif;
-	struct ieee80211_sub_if_data *sdata;
-	struct ieee80211_local *local;
-	struct rtw_dev *rtwdev;
+    struct ieee80211_vif *vif;
+    struct ieee80211_sub_if_data *sdata;
+    struct ieee80211_local *local;
+    struct rtw_dev *rtwdev;
 
-	if (dev == NULL || dev->ieee80211_ptr == NULL)
-		return -1;
-	vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
-	if (vif == NULL)
-		return -1;
-	sdata = vif_to_sdata(vif);
-	local = sdata->local;
-	if (local == NULL || local->hw.priv == NULL)
-		return -1;
-	rtwdev = local->hw.priv;
-	if (rtwdev->tx_wq == NULL)
-		return -1;
-	if (!lkpi_workqueue_set_batch_us(rtwdev->tx_wq, hold_us))
-		return -1;
-	return 0;
+    if (dev == NULL || dev->ieee80211_ptr == NULL)
+        return -1;
+    vif = wdev_to_ieee80211_vif(dev->ieee80211_ptr);
+    if (vif == NULL)
+        return -1;
+    sdata = vif_to_sdata(vif);
+    local = sdata->local;
+    if (local == NULL || local->hw.priv == NULL)
+        return -1;
+    rtwdev = local->hw.priv;
+    if (rtwdev->tx_wq == NULL)
+        return -1;
+    if (!lkpi_workqueue_set_batch_us(rtwdev->tx_wq, hold_us))
+        return -1;
+    return 0;
 }

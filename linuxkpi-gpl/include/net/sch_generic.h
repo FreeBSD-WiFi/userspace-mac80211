@@ -22,8 +22,8 @@
  * empty and the interface's own answer for an empty range is true. */
 static inline bool qdisc_all_tx_empty(const struct net_device *dev)
 {
-	(void)dev;
-	return true;
+    (void)dev;
+    return true;
 }
 
 #endif /* _LINUXKPI_NET_SCH_GENERIC_H_ */

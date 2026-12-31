@@ -21,6 +21,6 @@
 #include "../../linuxkpi_core.h"
 
 /* [LNX] include/linux/stringify.h:13 */
-#define	FILE_LINE	__FILE__ ":" __stringify(__LINE__)
+#define FILE_LINE __FILE__ ":" __stringify(__LINE__)
 
 #endif /* _LINUXKPI_LINUX_STRINGIFY_H_ */

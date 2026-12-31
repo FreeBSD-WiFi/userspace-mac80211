@@ -25,16 +25,16 @@
 /* [LNX] include/uapi/linux/socket.h + include/linux/socket.h: the message flag
  * netlink's receive-side helper passes; the port's netlink layer never reaches
  * the receive call, but the constant is part of the call's spelling. */
-#define	MSG_DONTWAIT	0x40
-#define	MSG_DONTROUTE	0x04
+#define MSG_DONTWAIT  0x40
+#define MSG_DONTROUTE 0x04
 
-typedef unsigned short	__kernel_sa_family_t;
-typedef __kernel_sa_family_t	sa_family_t;
+typedef unsigned short __kernel_sa_family_t;
+typedef __kernel_sa_family_t sa_family_t;
 
 /* [LNX] include/linux/socket.h:36-39 */
 struct sockaddr {
-	sa_family_t	sa_family;	/* address family, AF_xxx */
-	char		sa_data[14];	/* 14 bytes of protocol address */
+    sa_family_t sa_family; /* address family, AF_xxx */
+    char sa_data[14];      /* 14 bytes of protocol address */
 };
 
 #endif /* _LINUXKPI_LINUX_SOCKET_H_ */

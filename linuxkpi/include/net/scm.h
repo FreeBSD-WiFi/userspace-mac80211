@@ -25,12 +25,12 @@
  * interface's shapes sized like a 32-bit kernel's kuid_t/kgid_t (an int each),
  * which is what makes the structure's size match the interface's on the same
  * ABI. */
-typedef unsigned int	kuid_t;
-typedef unsigned int	kgid_t;
+typedef unsigned int kuid_t;
+typedef unsigned int kgid_t;
 
 struct scm_creds {
-	kuid_t	uid;
-	kgid_t	gid;
+    kuid_t uid;
+    kgid_t gid;
 };
 
 #endif /* _LINUXKPI_NET_SCM_H_ */

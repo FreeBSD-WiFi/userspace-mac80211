@@ -38,12 +38,12 @@ struct page;
 
 /* [LNX] include/linux/gfp.h:302-307 */
 struct page *alloc_pages(gfp_t gfp_mask, unsigned int order);
-#define	alloc_page(gfp_mask)	alloc_pages((gfp_mask), 0)
+#define alloc_page(gfp_mask) alloc_pages((gfp_mask), 0)
 
 /* [LNX] include/linux/gfp.h:342-346 */
 void __free_pages(struct page *page, unsigned int order);
 void free_pages(unsigned long addr, unsigned int order);
-#define	__free_page(page)	__free_pages((page), 0)
+#define __free_page(page) __free_pages((page), 0)
 
 /* [LNX] include/linux/mm.h:3104: `void *page_address(const struct page *page)`.
  * The interface's body is a real function because its page record lives in a
@@ -52,10 +52,9 @@ void free_pages(unsigned long addr, unsigned int order);
  * than out of line on purpose: a translation unit that reaches the page API only
  * through this accessor - the skbuff pool's fragment path does - must not have to
  * link the allocator bodies to get it. */
-static __always_inline __unused void *
-page_address(const struct page *page)
+static __always_inline __unused void *page_address(const struct page *page)
 {
-	return (void *)(uintptr_t)page;
+    return (void *)(uintptr_t)page;
 }
 
 /* [LNX] include/linux/mm.h: the reference the interface takes on a page it is
@@ -64,38 +63,36 @@ page_address(const struct page *page)
  * linuxkpi_compat.c), and the take is the increment; the release below returns
  * the block only when the last reference goes. Out of line because the count
  * lives in the allocator's private header rather than in this face. */
-void	lkpi_page_get(struct page *page);
+void lkpi_page_get(struct page *page);
 
-static __always_inline __unused void
-get_page(struct page *page)
+static __always_inline __unused void get_page(struct page *page)
 {
-	lkpi_page_get(page);
+    lkpi_page_get(page);
 }
 
 /* [LNX] include/linux/mm.h: `put_page()` drops one reference and returns the
  * block on the last. The interface reads the order back from its page record;
  * this port's allocation header kept it, so the release needs no argument. */
-void	put_page(struct page *page);
+void put_page(struct page *page);
 
 /* [LNX] include/asm-generic/getorder.h:29: the generic inline body, stated here
  * because the interface's own home for it is an asm-generic header this face does
  * not carry; the arithmetic is the interface's. */
-static __always_inline __unused int
-get_order(unsigned long size)
+static __always_inline __unused int get_order(unsigned long size)
 {
-	if (__builtin_constant_p(size)) {
-		if (!size)
-			return BITS_PER_LONG - PAGE_SHIFT;
-		if (size < (1UL << PAGE_SHIFT))
-			return 0;
-		return (int)(ilog2(size - 1) - PAGE_SHIFT + 1);
-	}
+    if (__builtin_constant_p(size)) {
+        if (!size)
+            return BITS_PER_LONG - PAGE_SHIFT;
+        if (size < (1UL << PAGE_SHIFT))
+            return 0;
+        return (int)(ilog2(size - 1) - PAGE_SHIFT + 1);
+    }
 
-	size--;
-	size >>= PAGE_SHIFT;
-	if (size == 0)
-		return 0;
-	return (int)(64 - __builtin_clzll((unsigned long long)size));
+    size--;
+    size >>= PAGE_SHIFT;
+    if (size == 0)
+        return 0;
+    return (int)(64 - __builtin_clzll((unsigned long long)size));
 }
 
 #endif /* _LINUXKPI_LINUX_MM_H_ */

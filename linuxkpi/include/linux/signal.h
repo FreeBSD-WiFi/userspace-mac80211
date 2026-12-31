@@ -30,31 +30,31 @@
 /* [LNX] include/uapi/asm-generic/signal-defs.h:82-83.
  * The names are project-private because FreeBSD's <sys/signal.h> already owns
  * lkpi_sighandler_t with a different spelling (a function type, not a pointer). */
-typedef void			lkpi_signalfn_t(int);
-typedef lkpi_signalfn_t __user	*lkpi_sighandler_t;
+typedef void lkpi_signalfn_t(int);
+typedef lkpi_signalfn_t __user *lkpi_sighandler_t;
 /* keep the interface's own spelling on hosts whose libc does not own it */
 #if !defined(__FreeBSD__)
-typedef lkpi_sighandler_t	__sighandler_t;
+typedef lkpi_sighandler_t __sighandler_t;
 #endif
 
 /* [LNX] include/uapi/asm-generic/signal-defs.h:88-90 */
-#define	SIG_DFL		((__force lkpi_sighandler_t)0)	/* default signal handling */
-#define	SIG_IGN		((__force lkpi_sighandler_t)1)	/* ignore signal */
-#define	SIG_ERR		((__force lkpi_sighandler_t)-1)	/* error return from signal */
+#define SIG_DFL            ((__force lkpi_sighandler_t)0)    /* default signal handling */
+#define SIG_IGN            ((__force lkpi_sighandler_t)1)    /* ignore signal */
+#define SIG_ERR            ((__force lkpi_sighandler_t) - 1) /* error return from signal */
 
 /* The signal numbers the vendored bytes name ([LNX] include/uapi/asm-generic/signal.h,
  * the asm-generic numbering). */
-#define	SIGINT		2
-#define	SIGKILL		9
-#define	SIGUSR1		10
-#define	SIGUSR2		12
-#define	SIGALRM		14
-#define	SIGTERM		15
+#define SIGINT             2
+#define SIGKILL            9
+#define SIGUSR1            10
+#define SIGUSR2            12
+#define SIGALRM            14
+#define SIGTERM            15
 
 /* [LNX] include/linux/signal.h:299-300: the sentinel handlers marking a signal a kernel
  * thread handles itself. */
-#define	SIG_KTHREAD		((__force lkpi_sighandler_t)2)
-#define	SIG_KTHREAD_KERNEL	((__force lkpi_sighandler_t)3)
+#define SIG_KTHREAD        ((__force lkpi_sighandler_t)2)
+#define SIG_KTHREAD_KERNEL ((__force lkpi_sighandler_t)3)
 
 /*
  * [LNX] include/linux/signal.h:298: extern void kernel_sigaction(int, lkpi_sighandler_t);
@@ -72,17 +72,17 @@ extern void kernel_sigaction(int, lkpi_sighandler_t);
  * the interface's, so the meaning of the call site is preserved exactly. */
 static inline void allow_signal(int sig)
 {
-	kernel_sigaction(sig, SIG_KTHREAD);
+    kernel_sigaction(sig, SIG_KTHREAD);
 }
 
 static inline void allow_kernel_signal(int sig)
 {
-	kernel_sigaction(sig, SIG_KTHREAD_KERNEL);
+    kernel_sigaction(sig, SIG_KTHREAD_KERNEL);
 }
 
 static inline void disallow_signal(int sig)
 {
-	kernel_sigaction(sig, SIG_IGN);
+    kernel_sigaction(sig, SIG_IGN);
 }
 
 #endif /* _LINUXKPI_LINUX_SIGNAL_H_ */

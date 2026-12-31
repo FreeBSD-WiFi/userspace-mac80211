@@ -18,9 +18,9 @@
 
 /* [LNX] include/uapi/linux/in.h:32,38,44 (the enumerators the compiled set names) */
 enum {
-	IPPROTO_ICMP = 1,
-	IPPROTO_TCP = 6,
-	IPPROTO_UDP = 17,
+    IPPROTO_ICMP = 1,
+    IPPROTO_TCP = 6,
+    IPPROTO_UDP = 17,
 };
 
 #endif /* _LINUXKPI_LINUX_IN_H_ */

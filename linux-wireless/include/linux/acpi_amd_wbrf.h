@@ -11,11 +11,11 @@
 #include <linux/notifier.h>
 
 /* The maximum number of frequency band ranges */
-#define MAX_NUM_OF_WBRF_RANGES		11
+#define MAX_NUM_OF_WBRF_RANGES 11
 
 /* Record actions */
-#define WBRF_RECORD_ADD		0x0
-#define WBRF_RECORD_REMOVE	0x1
+#define WBRF_RECORD_ADD        0x0
+#define WBRF_RECORD_REMOVE     0x1
 
 /**
  * struct freq_band_range - Wifi frequency band range definition
@@ -23,8 +23,8 @@
  * @end: end frequency point (in Hz)
  */
 struct freq_band_range {
-	u64		start;
-	u64		end;
+    u64 start;
+    u64 end;
 };
 
 /**
@@ -33,8 +33,8 @@ struct freq_band_range {
  * @band_list: array of Wifi band ranges
  */
 struct wbrf_ranges_in_out {
-	u64			num_of_ranges;
-	struct freq_band_range	band_list[MAX_NUM_OF_WBRF_RANGES];
+    u64 num_of_ranges;
+    struct freq_band_range band_list[MAX_NUM_OF_WBRF_RANGES];
 };
 
 /**
@@ -43,7 +43,7 @@ struct wbrf_ranges_in_out {
  *               should retrieve the latest active frequency bands.
  */
 enum wbrf_notifier_actions {
-	WBRF_CHANGED,
+    WBRF_CHANGED,
 };
 
 #if IS_ENABLED(CONFIG_AMD_WBRF)
@@ -54,37 +54,31 @@ int amd_wbrf_retrieve_freq_band(struct device *dev, struct wbrf_ranges_in_out *o
 int amd_wbrf_register_notifier(struct notifier_block *nb);
 int amd_wbrf_unregister_notifier(struct notifier_block *nb);
 #else
-static inline
-bool acpi_amd_wbrf_supported_consumer(struct device *dev)
+static inline bool acpi_amd_wbrf_supported_consumer(struct device *dev)
 {
-	return false;
+    return false;
 }
 
-static inline
-int acpi_amd_wbrf_add_remove(struct device *dev, uint8_t action, struct wbrf_ranges_in_out *in)
+static inline int acpi_amd_wbrf_add_remove(struct device *dev, uint8_t action, struct wbrf_ranges_in_out *in)
 {
-	return -ENODEV;
+    return -ENODEV;
 }
 
-static inline
-bool acpi_amd_wbrf_supported_producer(struct device *dev)
+static inline bool acpi_amd_wbrf_supported_producer(struct device *dev)
 {
-	return false;
+    return false;
 }
-static inline
-int amd_wbrf_retrieve_freq_band(struct device *dev, struct wbrf_ranges_in_out *out)
+static inline int amd_wbrf_retrieve_freq_band(struct device *dev, struct wbrf_ranges_in_out *out)
 {
-	return -ENODEV;
+    return -ENODEV;
 }
-static inline
-int amd_wbrf_register_notifier(struct notifier_block *nb)
+static inline int amd_wbrf_register_notifier(struct notifier_block *nb)
 {
-	return -ENODEV;
+    return -ENODEV;
 }
-static inline
-int amd_wbrf_unregister_notifier(struct notifier_block *nb)
+static inline int amd_wbrf_unregister_notifier(struct notifier_block *nb)
 {
-	return -ENODEV;
+    return -ENODEV;
 }
 #endif /* CONFIG_AMD_WBRF */
 

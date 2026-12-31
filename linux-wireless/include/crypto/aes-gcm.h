@@ -15,25 +15,25 @@
  * struct aes_gcm_key - A key prepared for AES-GCM encryption and decryption
  */
 struct aes_gcm_key {
-	/* private: */
-	struct aes_enckey aes;
-	struct ghash_key ghash;
-	size_t authtag_len; /* Length of authentication tags in bytes */
+    /* private: */
+    struct aes_enckey aes;
+    struct ghash_key ghash;
+    size_t authtag_len; /* Length of authentication tags in bytes */
 };
 
 /**
  * struct aes_gcm_ctx - Context for incrementally en/decrypting a message
  */
 struct aes_gcm_ctx {
-	/* private: */
-	/*
+    /* private: */
+    /*
 	 * Pointer to the key, which is assumed to live at least as long as this
 	 * struct.
 	 */
-	const struct aes_gcm_key *key;
-	/* The current GHASH context */
-	struct ghash_ctx ghash;
-	/*
+    const struct aes_gcm_key *key;
+    /* The current GHASH context */
+    struct ghash_ctx ghash;
+    /*
 	 * The current counter.  This can be viewed as either a 128-bit big
 	 * endian counter, or as a 96-bit nonce followed by a 32-bit big endian
 	 * counter; it doesn't matter, since the last 32-bit word starts at 1,
@@ -44,18 +44,18 @@ struct aes_gcm_ctx {
 	 *
 	 * 'long' alignment is for crypto_xor() to work more efficiently.
 	 */
-	union {
-		u8 ctr[AES_BLOCK_SIZE];
-		__be32 ctr32[AES_BLOCK_SIZE / 4];
-	} __aligned(__alignof__(long));
-	/* Buffered keystream for partial block updates */
-	u8 keystream[AES_BLOCK_SIZE] __aligned(__alignof__(long));
-	/* Encrypted counter of 1.  This gets XOR'ed with the tag at the end. */
-	u8 j0_enc[AES_BLOCK_SIZE] __aligned(__alignof__(long));
-	/* Number of associated data bytes processed so far */
-	u64 ad_len;
-	/* Number of en/decrypted bytes processed so far */
-	u64 data_len;
+    union {
+        u8 ctr[AES_BLOCK_SIZE];
+        __be32 ctr32[AES_BLOCK_SIZE / 4];
+    } __aligned(__alignof__(long));
+    /* Buffered keystream for partial block updates */
+    u8 keystream[AES_BLOCK_SIZE] __aligned(__alignof__(long));
+    /* Encrypted counter of 1.  This gets XOR'ed with the tag at the end. */
+    u8 j0_enc[AES_BLOCK_SIZE] __aligned(__alignof__(long));
+    /* Number of associated data bytes processed so far */
+    u64 ad_len;
+    /* Number of en/decrypted bytes processed so far */
+    u64 data_len;
 };
 
 /**
@@ -74,8 +74,7 @@ struct aes_gcm_ctx {
  * * 0 on success
  * * -EINVAL if either of the lengths is invalid
  */
-int __must_check aes_gcm_preparekey(struct aes_gcm_key *key, const u8 *in_key,
-				    size_t key_len, size_t authtag_len);
+int __must_check aes_gcm_preparekey(struct aes_gcm_key *key, const u8 *in_key, size_t key_len, size_t authtag_len);
 
 /**
  * aes_gcm_encrypt() - Encrypt a message with AES-GCM
@@ -98,9 +97,8 @@ int __must_check aes_gcm_preparekey(struct aes_gcm_key *key, const u8 *in_key,
  *
  * Context: Any context.
  */
-void aes_gcm_encrypt(u8 *dst, const u8 *src, size_t data_len, u8 *authtag,
-		     const u8 *ad, size_t ad_len, const u8 nonce[at_least 12],
-		     const struct aes_gcm_key *key);
+void aes_gcm_encrypt(u8 *dst, const u8 *src, size_t data_len, u8 *authtag, const u8 *ad, size_t ad_len,
+                     const u8 nonce[at_least 12], const struct aes_gcm_key *key);
 
 /**
  * aes_gcm_decrypt() - Decrypt a message with AES-GCM
@@ -127,10 +125,8 @@ void aes_gcm_encrypt(u8 *dst, const u8 *src, size_t data_len, u8 *authtag,
  *   can be used.
  * * -EBADMSG if the message is inauthentic
  */
-int __must_check aes_gcm_decrypt(u8 *dst, const u8 *src, size_t data_len,
-				 const u8 *authtag, const u8 *ad, size_t ad_len,
-				 const u8 nonce[at_least 12],
-				 const struct aes_gcm_key *key);
+int __must_check aes_gcm_decrypt(u8 *dst, const u8 *src, size_t data_len, const u8 *authtag, const u8 *ad,
+                                 size_t ad_len, const u8 nonce[at_least 12], const struct aes_gcm_key *key);
 
 /**
  * aes_gcm_init() - Initialize context for incremental AES-GCM encryption or
@@ -176,8 +172,7 @@ int __must_check aes_gcm_decrypt(u8 *dst, const u8 *src, size_t data_len,
  *
  * Context: Any context.
  */
-void aes_gcm_init(struct aes_gcm_ctx *ctx, const u8 nonce[at_least 12],
-		  const struct aes_gcm_key *key);
+void aes_gcm_init(struct aes_gcm_ctx *ctx, const u8 nonce[at_least 12], const struct aes_gcm_key *key);
 
 /**
  * aes_gcm_auth_update() - Incrementally process AES-GCM associated data
@@ -206,8 +201,7 @@ void aes_gcm_auth_update(struct aes_gcm_ctx *ctx, const u8 *ad, size_t len);
  *
  * Context: Any context.
  */
-void aes_gcm_encrypt_update(struct aes_gcm_ctx *ctx, u8 *dst, const u8 *src,
-			    size_t len);
+void aes_gcm_encrypt_update(struct aes_gcm_ctx *ctx, u8 *dst, const u8 *src, size_t len);
 
 /**
  * aes_gcm_decrypt_update() - Incrementally decrypt data with AES-GCM
@@ -225,8 +219,7 @@ void aes_gcm_encrypt_update(struct aes_gcm_ctx *ctx, u8 *dst, const u8 *src,
  *
  * Context: Any context.
  */
-void aes_gcm_decrypt_update(struct aes_gcm_ctx *ctx, u8 *dst, const u8 *src,
-			    size_t len);
+void aes_gcm_decrypt_update(struct aes_gcm_ctx *ctx, u8 *dst, const u8 *src, size_t len);
 
 /**
  * aes_gcm_encrypt_final() - Finish encrypting a message with AES-GCM
@@ -254,7 +247,6 @@ void aes_gcm_encrypt_final(struct aes_gcm_ctx *ctx, u8 *authtag);
  *   can be used.
  * * -EBADMSG if the message is inauthentic
  */
-int __must_check aes_gcm_decrypt_final(struct aes_gcm_ctx *ctx,
-				       const u8 *authtag);
+int __must_check aes_gcm_decrypt_final(struct aes_gcm_ctx *ctx, const u8 *authtag);
 
 #endif /* _CRYPTO_AES_GCM_H */

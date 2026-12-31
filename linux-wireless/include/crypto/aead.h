@@ -88,17 +88,17 @@ struct scatterlist;
  *	@__ctx: Start of private context data
  */
 struct aead_request {
-	struct crypto_async_request base;
+    struct crypto_async_request base;
 
-	unsigned int assoclen;
-	unsigned int cryptlen;
+    unsigned int assoclen;
+    unsigned int cryptlen;
 
-	u8 *iv;
+    u8 *iv;
 
-	struct scatterlist *src;
-	struct scatterlist *dst;
+    struct scatterlist *src;
+    struct scatterlist *dst;
 
-	void *__ctx[] CRYPTO_MINALIGN_ATTR;
+    void *__ctx[] CRYPTO_MINALIGN_ATTR;
 };
 
 /**
@@ -137,46 +137,41 @@ struct aead_request {
  * All fields except @ivsize is mandatory and must be filled.
  */
 struct aead_alg {
-	int (*setkey)(struct crypto_aead *tfm, const u8 *key,
-	              unsigned int keylen);
-	int (*setauthsize)(struct crypto_aead *tfm, unsigned int authsize);
-	int (*encrypt)(struct aead_request *req);
-	int (*decrypt)(struct aead_request *req);
-	int (*init)(struct crypto_aead *tfm);
-	void (*exit)(struct crypto_aead *tfm);
+    int (*setkey)(struct crypto_aead *tfm, const u8 *key, unsigned int keylen);
+    int (*setauthsize)(struct crypto_aead *tfm, unsigned int authsize);
+    int (*encrypt)(struct aead_request *req);
+    int (*decrypt)(struct aead_request *req);
+    int (*init)(struct crypto_aead *tfm);
+    void (*exit)(struct crypto_aead *tfm);
 
-	unsigned int ivsize;
-	unsigned int maxauthsize;
-	unsigned int chunksize;
+    unsigned int ivsize;
+    unsigned int maxauthsize;
+    unsigned int chunksize;
 
-	struct crypto_alg base;
+    struct crypto_alg base;
 };
 
 struct crypto_aead {
-	unsigned int authsize;
-	unsigned int reqsize;
+    unsigned int authsize;
+    unsigned int reqsize;
 
-	struct crypto_tfm base;
+    struct crypto_tfm base;
 };
 
 struct crypto_sync_aead {
-	struct crypto_aead base;
+    struct crypto_aead base;
 };
 
-#define MAX_SYNC_AEAD_REQSIZE		384
+#define MAX_SYNC_AEAD_REQSIZE 384
 
-#define SYNC_AEAD_REQUEST_ON_STACK(name, _tfm)		\
-	char __##name##_desc[sizeof(struct aead_request) +	\
-			     MAX_SYNC_AEAD_REQSIZE		\
-			    ] CRYPTO_MINALIGN_ATTR;		\
-	struct aead_request *name =				\
-		(((struct aead_request *)__##name##_desc)->base.tfm = \
-			crypto_sync_aead_tfm((_tfm)),		\
-		 (void *)__##name##_desc)
+#define SYNC_AEAD_REQUEST_ON_STACK(name, _tfm)                                                      \
+    char __##name##_desc[sizeof(struct aead_request) + MAX_SYNC_AEAD_REQSIZE] CRYPTO_MINALIGN_ATTR; \
+    struct aead_request *name =                                                                     \
+        (((struct aead_request *)__##name##_desc)->base.tfm = crypto_sync_aead_tfm((_tfm)), (void *)__##name##_desc)
 
 static inline struct crypto_aead *__crypto_aead_cast(struct crypto_tfm *tfm)
 {
-	return container_of(tfm, struct crypto_aead, base);
+    return container_of(tfm, struct crypto_aead, base);
 }
 
 /**
@@ -199,12 +194,12 @@ struct crypto_sync_aead *crypto_alloc_sync_aead(const char *alg_name, u32 type, 
 
 static inline struct crypto_tfm *crypto_aead_tfm(struct crypto_aead *tfm)
 {
-	return &tfm->base;
+    return &tfm->base;
 }
 
 static inline struct crypto_tfm *crypto_sync_aead_tfm(struct crypto_sync_aead *tfm)
 {
-	return crypto_aead_tfm(&tfm->base);
+    return crypto_aead_tfm(&tfm->base);
 }
 
 /**
@@ -215,12 +210,12 @@ static inline struct crypto_tfm *crypto_sync_aead_tfm(struct crypto_sync_aead *t
  */
 static inline void crypto_free_aead(struct crypto_aead *tfm)
 {
-	crypto_destroy_tfm(tfm, crypto_aead_tfm(tfm));
+    crypto_destroy_tfm(tfm, crypto_aead_tfm(tfm));
 }
 
 static inline void crypto_free_sync_aead(struct crypto_sync_aead *tfm)
 {
-	crypto_free_aead(&tfm->base);
+    crypto_free_aead(&tfm->base);
 }
 
 /**
@@ -237,18 +232,17 @@ int crypto_has_aead(const char *alg_name, u32 type, u32 mask);
 
 static inline const char *crypto_aead_driver_name(struct crypto_aead *tfm)
 {
-	return crypto_tfm_alg_driver_name(crypto_aead_tfm(tfm));
+    return crypto_tfm_alg_driver_name(crypto_aead_tfm(tfm));
 }
 
 static inline struct aead_alg *crypto_aead_alg(struct crypto_aead *tfm)
 {
-	return container_of(crypto_aead_tfm(tfm)->__crt_alg,
-			    struct aead_alg, base);
+    return container_of(crypto_aead_tfm(tfm)->__crt_alg, struct aead_alg, base);
 }
 
 static inline unsigned int crypto_aead_alg_ivsize(struct aead_alg *alg)
 {
-	return alg->ivsize;
+    return alg->ivsize;
 }
 
 /**
@@ -262,12 +256,12 @@ static inline unsigned int crypto_aead_alg_ivsize(struct aead_alg *alg)
  */
 static inline unsigned int crypto_aead_ivsize(struct crypto_aead *tfm)
 {
-	return crypto_aead_alg_ivsize(crypto_aead_alg(tfm));
+    return crypto_aead_alg_ivsize(crypto_aead_alg(tfm));
 }
 
 static inline unsigned int crypto_sync_aead_ivsize(struct crypto_sync_aead *tfm)
 {
-	return crypto_aead_ivsize(&tfm->base);
+    return crypto_aead_ivsize(&tfm->base);
 }
 
 /**
@@ -284,27 +278,27 @@ static inline unsigned int crypto_sync_aead_ivsize(struct crypto_sync_aead *tfm)
  */
 static inline unsigned int crypto_aead_authsize(struct crypto_aead *tfm)
 {
-	return tfm->authsize;
+    return tfm->authsize;
 }
 
 static inline unsigned int crypto_sync_aead_authsize(struct crypto_sync_aead *tfm)
 {
-	return crypto_aead_authsize(&tfm->base);
+    return crypto_aead_authsize(&tfm->base);
 }
 
 static inline unsigned int crypto_aead_alg_maxauthsize(struct aead_alg *alg)
 {
-	return alg->maxauthsize;
+    return alg->maxauthsize;
 }
 
 static inline unsigned int crypto_aead_maxauthsize(struct crypto_aead *aead)
 {
-	return crypto_aead_alg_maxauthsize(crypto_aead_alg(aead));
+    return crypto_aead_alg_maxauthsize(crypto_aead_alg(aead));
 }
 
 static inline unsigned int crypto_sync_aead_maxauthsize(struct crypto_sync_aead *tfm)
 {
-	return crypto_aead_maxauthsize(&tfm->base);
+    return crypto_aead_maxauthsize(&tfm->base);
 }
 
 /**
@@ -319,47 +313,47 @@ static inline unsigned int crypto_sync_aead_maxauthsize(struct crypto_sync_aead 
  */
 static inline unsigned int crypto_aead_blocksize(struct crypto_aead *tfm)
 {
-	return crypto_tfm_alg_blocksize(crypto_aead_tfm(tfm));
+    return crypto_tfm_alg_blocksize(crypto_aead_tfm(tfm));
 }
 
 static inline unsigned int crypto_sync_aead_blocksize(struct crypto_sync_aead *tfm)
 {
-	return crypto_aead_blocksize(&tfm->base);
+    return crypto_aead_blocksize(&tfm->base);
 }
 
 static inline unsigned int crypto_aead_alignmask(struct crypto_aead *tfm)
 {
-	return crypto_tfm_alg_alignmask(crypto_aead_tfm(tfm));
+    return crypto_tfm_alg_alignmask(crypto_aead_tfm(tfm));
 }
 
 static inline u32 crypto_aead_get_flags(struct crypto_aead *tfm)
 {
-	return crypto_tfm_get_flags(crypto_aead_tfm(tfm));
+    return crypto_tfm_get_flags(crypto_aead_tfm(tfm));
 }
 
 static inline void crypto_aead_set_flags(struct crypto_aead *tfm, u32 flags)
 {
-	crypto_tfm_set_flags(crypto_aead_tfm(tfm), flags);
+    crypto_tfm_set_flags(crypto_aead_tfm(tfm), flags);
 }
 
 static inline void crypto_aead_clear_flags(struct crypto_aead *tfm, u32 flags)
 {
-	crypto_tfm_clear_flags(crypto_aead_tfm(tfm), flags);
+    crypto_tfm_clear_flags(crypto_aead_tfm(tfm), flags);
 }
 
 static inline u32 crypto_sync_aead_get_flags(struct crypto_sync_aead *tfm)
 {
-	return crypto_aead_get_flags(&tfm->base);
+    return crypto_aead_get_flags(&tfm->base);
 }
 
 static inline void crypto_sync_aead_set_flags(struct crypto_sync_aead *tfm, u32 flags)
 {
-	crypto_aead_set_flags(&tfm->base, flags);
+    crypto_aead_set_flags(&tfm->base, flags);
 }
 
 static inline void crypto_sync_aead_clear_flags(struct crypto_sync_aead *tfm, u32 flags)
 {
-	crypto_aead_clear_flags(&tfm->base, flags);
+    crypto_aead_clear_flags(&tfm->base, flags);
 }
 
 /**
@@ -378,13 +372,11 @@ static inline void crypto_sync_aead_clear_flags(struct crypto_sync_aead *tfm, u3
  *
  * Return: 0 if the setting of the key was successful; < 0 if an error occurred
  */
-int crypto_aead_setkey(struct crypto_aead *tfm,
-		       const u8 *key, unsigned int keylen);
+int crypto_aead_setkey(struct crypto_aead *tfm, const u8 *key, unsigned int keylen);
 
-static inline int crypto_sync_aead_setkey(struct crypto_sync_aead *tfm,
-					 const u8 *key, unsigned int keylen)
+static inline int crypto_sync_aead_setkey(struct crypto_sync_aead *tfm, const u8 *key, unsigned int keylen)
 {
-	return crypto_aead_setkey(&tfm->base, key, keylen);
+    return crypto_aead_setkey(&tfm->base, key, keylen);
 }
 
 /**
@@ -399,22 +391,21 @@ static inline int crypto_sync_aead_setkey(struct crypto_sync_aead *tfm,
  */
 int crypto_aead_setauthsize(struct crypto_aead *tfm, unsigned int authsize);
 
-static inline int crypto_sync_aead_setauthsize(struct crypto_sync_aead *tfm,
-					       unsigned int authsize)
+static inline int crypto_sync_aead_setauthsize(struct crypto_sync_aead *tfm, unsigned int authsize)
 {
-	return crypto_aead_setauthsize(&tfm->base, authsize);
+    return crypto_aead_setauthsize(&tfm->base, authsize);
 }
 
 static inline struct crypto_aead *crypto_aead_reqtfm(struct aead_request *req)
 {
-	return __crypto_aead_cast(req->base.tfm);
+    return __crypto_aead_cast(req->base.tfm);
 }
 
 static inline struct crypto_sync_aead *crypto_sync_aead_reqtfm(struct aead_request *req)
 {
-	struct crypto_aead *tfm = crypto_aead_reqtfm(req);
+    struct crypto_aead *tfm = crypto_aead_reqtfm(req);
 
-	return container_of(tfm, struct crypto_sync_aead, base);
+    return container_of(tfm, struct crypto_sync_aead, base);
 }
 
 /**
@@ -481,7 +472,7 @@ int crypto_aead_decrypt(struct aead_request *req);
  */
 static inline unsigned int crypto_aead_reqsize(struct crypto_aead *tfm)
 {
-	return tfm->reqsize;
+    return tfm->reqsize;
 }
 
 /**
@@ -492,16 +483,14 @@ static inline unsigned int crypto_aead_reqsize(struct crypto_aead *tfm)
  * Allow the caller to replace the existing aead handle in the request
  * data structure with a different one.
  */
-static inline void aead_request_set_tfm(struct aead_request *req,
-					struct crypto_aead *tfm)
+static inline void aead_request_set_tfm(struct aead_request *req, struct crypto_aead *tfm)
 {
-	req->base.tfm = crypto_aead_tfm(tfm);
+    req->base.tfm = crypto_aead_tfm(tfm);
 }
 
-static inline void aead_request_set_sync_tfm(struct aead_request *req,
-					     struct crypto_sync_aead *tfm)
+static inline void aead_request_set_sync_tfm(struct aead_request *req, struct crypto_sync_aead *tfm)
 {
-	aead_request_set_tfm(req, &tfm->base);
+    aead_request_set_tfm(req, &tfm->base);
 }
 
 /**
@@ -515,17 +504,16 @@ static inline void aead_request_set_sync_tfm(struct aead_request *req,
  *
  * Return: allocated request handle in case of success, or NULL if out of memory
  */
-static inline struct aead_request *aead_request_alloc(struct crypto_aead *tfm,
-						      gfp_t gfp)
+static inline struct aead_request *aead_request_alloc(struct crypto_aead *tfm, gfp_t gfp)
 {
-	struct aead_request *req;
+    struct aead_request *req;
 
-	req = kmalloc(sizeof(*req) + crypto_aead_reqsize(tfm), gfp);
+    req = kmalloc(sizeof(*req) + crypto_aead_reqsize(tfm), gfp);
 
-	if (likely(req))
-		aead_request_set_tfm(req, tfm);
+    if (likely(req))
+        aead_request_set_tfm(req, tfm);
 
-	return req;
+    return req;
 }
 
 /**
@@ -534,7 +522,7 @@ static inline struct aead_request *aead_request_alloc(struct crypto_aead *tfm,
  */
 static inline void aead_request_free(struct aead_request *req)
 {
-	kfree_sensitive(req);
+    kfree_sensitive(req);
 }
 
 /**
@@ -562,14 +550,11 @@ static inline void aead_request_free(struct aead_request *req)
  *
  *	void callback_function(struct crypto_async_request *req, int error)
  */
-static inline void aead_request_set_callback(struct aead_request *req,
-					     u32 flags,
-					     crypto_completion_t compl,
-					     void *data)
+static inline void aead_request_set_callback(struct aead_request *req, u32 flags, crypto_completion_t compl, void *data)
 {
-	req->base.complete = compl;
-	req->base.data = data;
-	req->base.flags = flags;
+    req->base.complete = compl;
+    req->base.data = data;
+    req->base.flags = flags;
 }
 
 /**
@@ -602,15 +587,13 @@ static inline void aead_request_set_callback(struct aead_request *req,
  * use an in-place cipher operation (i.e. same memory location for
  * input/output memory location).
  */
-static inline void aead_request_set_crypt(struct aead_request *req,
-					  struct scatterlist *src,
-					  struct scatterlist *dst,
-					  unsigned int cryptlen, u8 *iv)
+static inline void aead_request_set_crypt(struct aead_request *req, struct scatterlist *src, struct scatterlist *dst,
+                                          unsigned int cryptlen, u8 *iv)
 {
-	req->src = src;
-	req->dst = dst;
-	req->cryptlen = cryptlen;
-	req->iv = iv;
+    req->src = src;
+    req->dst = dst;
+    req->cryptlen = cryptlen;
+    req->iv = iv;
 }
 
 /**
@@ -621,10 +604,9 @@ static inline void aead_request_set_crypt(struct aead_request *req,
  * Setting the AD information.  This function sets the length of
  * the associated data.
  */
-static inline void aead_request_set_ad(struct aead_request *req,
-				       unsigned int assoclen)
+static inline void aead_request_set_ad(struct aead_request *req, unsigned int assoclen)
 {
-	req->assoclen = assoclen;
+    req->assoclen = assoclen;
 }
 
-#endif	/* _CRYPTO_AEAD_H */
+#endif /* _CRYPTO_AEAD_H */

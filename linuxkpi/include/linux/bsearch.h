@@ -26,32 +26,30 @@ typedef int (*cmp_func_t)(const void *a, const void *b);
 /* [LNX] include/linux/bsearch.h:6-28: the interface's inline binary search, which
  * bsearch() below is a call into. Transcribed verbatim (the halving walk over the
  * comparator); nothing about it is platform-specific. */
-static __always_inline __unused void *
-__inline_bsearch(const void *key, const void *base, size_t num, size_t size,
-		 cmp_func_t cmp)
+static __always_inline __unused void *__inline_bsearch(const void *key, const void *base, size_t num, size_t size,
+                                                       cmp_func_t cmp)
 {
-	const char *pivot;
-	int result;
+    const char *pivot;
+    int result;
 
-	while (num > 0) {
-		pivot = (const char *)base + (num >> 1) * size;
-		result = cmp(key, pivot);
+    while (num > 0) {
+        pivot = (const char *)base + (num >> 1) * size;
+        result = cmp(key, pivot);
 
-		if (result == 0)
-			return (void *)pivot;
+        if (result == 0)
+            return (void *)pivot;
 
-		if (result > 0) {
-			base = pivot + size;
-			num--;
-		}
-		num >>= 1;
-	}
+        if (result > 0) {
+            base = pivot + size;
+            num--;
+        }
+        num >>= 1;
+    }
 
-	return NULL;
+    return NULL;
 }
 
 /* [LNX] include/linux/bsearch.h:33 */
-void *bsearch(const void *key, const void *base, size_t num, size_t size,
-	      cmp_func_t cmp);
+void *bsearch(const void *key, const void *base, size_t num, size_t size, cmp_func_t cmp);
 
 #endif /* _LINUXKPI_LINUX_BSEARCH_H_ */

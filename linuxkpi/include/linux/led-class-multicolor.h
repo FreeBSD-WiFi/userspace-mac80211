@@ -21,20 +21,20 @@
 
 /* [LNX] include/linux/led-class-multicolor.h:32-38 */
 struct mc_subled {
-	unsigned int	color_index;
-	unsigned int	brightness;
-	unsigned int	intensity;
-	unsigned int	max_intensity;
-	unsigned int	channel;
+    unsigned int color_index;
+    unsigned int brightness;
+    unsigned int intensity;
+    unsigned int max_intensity;
+    unsigned int channel;
 };
 
 /* [LNX] include/linux/led-class-multicolor.h:40-47 */
 struct led_classdev_mc {
-	/* led class device */
-	struct led_classdev	led_cdev;
-	unsigned int		num_colors;
+    /* led class device */
+    struct led_classdev led_cdev;
+    unsigned int num_colors;
 
-	struct mc_subled	*subled_info;
+    struct mc_subled *subled_info;
 };
 
 #endif /* _LINUXKPI_LINUX_LED_CLASS_MULTICOLOR_H_ */

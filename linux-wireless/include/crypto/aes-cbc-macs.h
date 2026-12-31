@@ -18,11 +18,11 @@
  *	     k_final[1] (CMAC K2, XCBC-MAC K3) is used if it's a partial block.
  */
 struct aes_cmac_key {
-	struct aes_enckey aes;
-	union {
-		u8 b[AES_BLOCK_SIZE];
-		__be64 w[2];
-	} k_final[2];
+    struct aes_enckey aes;
+    union {
+        u8 b[AES_BLOCK_SIZE];
+        __be64 w[2];
+    } k_final[2];
 };
 
 /**
@@ -35,7 +35,7 @@ struct aes_cmac_key {
  */
 static inline void aes_cmac_zeroize_key(struct aes_cmac_key *key)
 {
-	memzero_explicit(key, sizeof(*key));
+    memzero_explicit(key, sizeof(*key));
 }
 
 /**
@@ -49,9 +49,9 @@ static inline void aes_cmac_zeroize_key(struct aes_cmac_key *key)
  * @h: The current chaining value
  */
 struct aes_cmac_ctx {
-	const struct aes_cmac_key *key;
-	size_t partial_len;
-	u8 h[AES_BLOCK_SIZE];
+    const struct aes_cmac_key *key;
+    size_t partial_len;
+    u8 h[AES_BLOCK_SIZE];
 };
 
 /**
@@ -64,7 +64,7 @@ struct aes_cmac_ctx {
  */
 static inline void aes_cmac_zeroize_ctx(struct aes_cmac_ctx *ctx)
 {
-	memzero_explicit(ctx, sizeof(*ctx));
+    memzero_explicit(ctx, sizeof(*ctx));
 }
 
 /**
@@ -83,8 +83,7 @@ static inline void aes_cmac_zeroize_ctx(struct aes_cmac_ctx *ctx)
  *	   errors are possible, so callers that always pass a valid key length
  *	   don't need to check for errors.
  */
-int aes_cmac_preparekey(struct aes_cmac_key *key, const u8 *in_key,
-			size_t key_len);
+int aes_cmac_preparekey(struct aes_cmac_key *key, const u8 *in_key, size_t key_len);
 
 /**
  * aes_xcbcmac_preparekey() - Prepare a key for AES-XCBC-MAC
@@ -99,8 +98,7 @@ int aes_cmac_preparekey(struct aes_cmac_key *key, const u8 *in_key,
  *
  * Context: Any context.
  */
-void aes_xcbcmac_preparekey(struct aes_cmac_key *key,
-			    const u8 in_key[at_least AES_KEYSIZE_128]);
+void aes_xcbcmac_preparekey(struct aes_cmac_key *key, const u8 in_key[at_least AES_KEYSIZE_128]);
 
 /**
  * aes_cmac_init() - Start computing an AES-CMAC or AES-XCBC-MAC value
@@ -114,10 +112,9 @@ void aes_xcbcmac_preparekey(struct aes_cmac_key *key,
  * The caller should ensure that the context is zeroized at the end of its
  * lifetime, e.g. by calling aes_cmac_final() or aes_cmac_zeroize_ctx().
  */
-static inline void aes_cmac_init(struct aes_cmac_ctx *ctx,
-				 const struct aes_cmac_key *key)
+static inline void aes_cmac_init(struct aes_cmac_ctx *ctx, const struct aes_cmac_key *key)
 {
-	*ctx = (struct aes_cmac_ctx){ .key = key };
+    *ctx = (struct aes_cmac_ctx){ .key = key };
 }
 
 /**
@@ -155,14 +152,14 @@ void aes_cmac_final(struct aes_cmac_ctx *ctx, u8 out[at_least AES_BLOCK_SIZE]);
  *
  * Context: Any context.
  */
-static inline void aes_cmac(const struct aes_cmac_key *key, const u8 *data,
-			    size_t data_len, u8 out[at_least AES_BLOCK_SIZE])
+static inline void aes_cmac(const struct aes_cmac_key *key, const u8 *data, size_t data_len,
+                            u8 out[at_least AES_BLOCK_SIZE])
 {
-	struct aes_cmac_ctx ctx;
+    struct aes_cmac_ctx ctx;
 
-	aes_cmac_init(&ctx, key);
-	aes_cmac_update(&ctx, data, data_len);
-	aes_cmac_final(&ctx, out);
+    aes_cmac_init(&ctx, key);
+    aes_cmac_update(&ctx, data, data_len);
+    aes_cmac_final(&ctx, out);
 }
 
 /*
@@ -171,18 +168,15 @@ static inline void aes_cmac(const struct aes_cmac_key *key, const u8 *data,
  * AES-XCBC-MAC, AES-CBC-MAC isn't a secure MAC for variable-length messages.
  */
 struct aes_cbcmac_ctx {
-	const struct aes_enckey *key;
-	size_t partial_len;
-	u8 h[AES_BLOCK_SIZE];
+    const struct aes_enckey *key;
+    size_t partial_len;
+    u8 h[AES_BLOCK_SIZE];
 };
-static inline void aes_cbcmac_init(struct aes_cbcmac_ctx *ctx,
-				   const struct aes_enckey *key)
+static inline void aes_cbcmac_init(struct aes_cbcmac_ctx *ctx, const struct aes_enckey *key)
 {
-	*ctx = (struct aes_cbcmac_ctx){ .key = key };
+    *ctx = (struct aes_cbcmac_ctx){ .key = key };
 }
-void aes_cbcmac_update(struct aes_cbcmac_ctx *ctx, const u8 *data,
-		       size_t data_len);
-void aes_cbcmac_final(struct aes_cbcmac_ctx *ctx,
-		      u8 out[at_least AES_BLOCK_SIZE]);
+void aes_cbcmac_update(struct aes_cbcmac_ctx *ctx, const u8 *data, size_t data_len);
+void aes_cbcmac_final(struct aes_cbcmac_ctx *ctx, u8 out[at_least AES_BLOCK_SIZE]);
 
 #endif /* _CRYPTO_AES_CBC_MACS_H */

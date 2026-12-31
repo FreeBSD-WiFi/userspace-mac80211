@@ -83,8 +83,7 @@ struct net_device;
  * headroom. `dev` may be NULL: nothing in this project charges the allocation to a
  * net device. Returns NULL when the pool is exhausted.
  */
-struct sk_buff *__netdev_alloc_skb(struct net_device *dev, unsigned int length,
-				   gfp_t gfp_mask);
+struct sk_buff *__netdev_alloc_skb(struct net_device *dev, unsigned int length, gfp_t gfp_mask);
 
 /*
  * Clone a socket buffer: a second descriptor over the same payload, with its own head
@@ -107,10 +106,9 @@ struct sk_buff *skb_clone(const struct sk_buff *skb, gfp_t gfp_mask);
 unsigned char *skb_network_header(const struct sk_buff *skb);
 int skb_network_offset(const struct sk_buff *skb);
 
-static inline struct sk_buff *netdev_alloc_skb(struct net_device *dev,
-					       unsigned int length)
+static inline struct sk_buff *netdev_alloc_skb(struct net_device *dev, unsigned int length)
 {
-	return __netdev_alloc_skb(dev, length, GFP_ATOMIC);
+    return __netdev_alloc_skb(dev, length, GFP_ATOMIC);
 }
 
 /*
@@ -121,17 +119,15 @@ static inline struct sk_buff *netdev_alloc_skb(struct net_device *dev,
  * shared-information block would begin at; the vendored receive path stores it as the
  * upper bound of a frame's payload, which is what the offset means here.
  */
-static __always_inline __unused unsigned char *
-skb_end_pointer(const struct sk_buff *skb)
+static __always_inline __unused unsigned char *skb_end_pointer(const struct sk_buff *skb)
 {
-	return skb->head + skb->end;
+    return skb->head + skb->end;
 }
 
 /* [LNX] include/linux/skbuff.h:2725-2728 (offset build) */
-static __always_inline __unused unsigned char *
-skb_tail_pointer(const struct sk_buff *skb)
+static __always_inline __unused unsigned char *skb_tail_pointer(const struct sk_buff *skb)
 {
-	return skb->head + skb->tail;
+    return skb->head + skb->tail;
 }
 
 /* [LNX] include/linux/skbuff.h:2726-2730 (offset build). The offset is relative to
@@ -146,12 +142,11 @@ skb_tail_pointer(const struct sk_buff *skb)
  * pool enforces "the tail covers headroom plus payload" on every geometry operation
  * (skbuff_pool.c:234-249), and a helper that legally desyncs the two in Linux would
  * make that check refuse the driver's next skb_put. */
-static __always_inline __unused void
-skb_set_tail_pointer(struct sk_buff *skb, const int offset)
+static __always_inline __unused void skb_set_tail_pointer(struct sk_buff *skb, const int offset)
 {
-	skb_reset_tail_pointer(skb);
-	skb->tail += (unsigned int)offset;
-	skb->len = skb->tail - (unsigned int)(skb->data - skb->head);
+    skb_reset_tail_pointer(skb);
+    skb->tail += (unsigned int)offset;
+    skb->len = skb->tail - (unsigned int)(skb->data - skb->head);
 }
 
 /*
@@ -168,42 +163,37 @@ skb_set_tail_pointer(struct sk_buff *skb, const int offset)
 struct device;
 
 typedef struct skb_frag {
-	struct page	*bv_page;
-	unsigned int	bv_len;
-	unsigned int	bv_offset;
+    struct page *bv_page;
+    unsigned int bv_len;
+    unsigned int bv_offset;
 } skb_frag_t;
 
 /* [LNX] include/linux/skbuff.h:354: the fragment capacity of the shared record. */
-#define	MAX_SKB_FRAGS	17
+#define MAX_SKB_FRAGS 17
 
-static __always_inline __unused unsigned int
-skb_frag_size(const skb_frag_t *frag)
+static __always_inline __unused unsigned int skb_frag_size(const skb_frag_t *frag)
 {
-	return frag->bv_len;
+    return frag->bv_len;
 }
 
-static __always_inline __unused struct page *
-skb_frag_page(const skb_frag_t *frag)
+static __always_inline __unused struct page *skb_frag_page(const skb_frag_t *frag)
 {
-	return frag->bv_page;
+    return frag->bv_page;
 }
 
 /* [LNX] include/linux/skbuff.h:3766-3771 */
-static __always_inline __unused void *
-skb_frag_address(const skb_frag_t *frag)
+static __always_inline __unused void *skb_frag_address(const skb_frag_t *frag)
 {
-	return (void *)((char *)page_address(frag->bv_page) + frag->bv_offset);
+    return (void *)((char *)page_address(frag->bv_page) + frag->bv_offset);
 }
 
 /* [LNX] include/linux/skbuff.h: skb_frag_dma_map() maps the fragment for a device.
  * This face has one streaming map (dma_map_single), so the fragment view is that
  * call over the fragment's address. */
-static __always_inline __unused dma_addr_t
-skb_frag_dma_map(struct device *dev, const skb_frag_t *frag, size_t offset,
-		 size_t size, enum dma_data_direction dir)
+static __always_inline __unused dma_addr_t skb_frag_dma_map(struct device *dev, const skb_frag_t *frag, size_t offset,
+                                                            size_t size, enum dma_data_direction dir)
 {
-	return dma_map_single(dev, (void *)((char *)skb_frag_address(frag) + offset),
-			      size, dir);
+    return dma_map_single(dev, (void *)((char *)skb_frag_address(frag) + offset), size, dir);
 }
 
 /*
@@ -220,18 +210,18 @@ skb_frag_dma_map(struct device *dev, const skb_frag_t *frag, size_t offset,
  * interface unions the timestamp with a net-device cookie; the timestamp member is
  * the one the compiled set names. */
 struct skb_shared_hwtstamps {
-	ktime_t		hwtstamp;
+    ktime_t hwtstamp;
 };
 
 struct skb_shared_info {
-	__u8		nr_frags;
-	unsigned short	gso_size;
-	unsigned short	gso_segs;
-	struct sk_buff	*frag_list;
-	skb_frag_t	frags[MAX_SKB_FRAGS];
-	/* [LNX] include/linux/skbuff.h:603: the hardware-timestamp record the receive
+    __u8 nr_frags;
+    unsigned short gso_size;
+    unsigned short gso_segs;
+    struct sk_buff *frag_list;
+    skb_frag_t frags[MAX_SKB_FRAGS];
+    /* [LNX] include/linux/skbuff.h:603: the hardware-timestamp record the receive
 	 * path stamps a buffer with. */
-	struct skb_shared_hwtstamps hwtstamps;
+    struct skb_shared_hwtstamps hwtstamps;
 };
 
 /*
@@ -256,31 +246,27 @@ struct skb_shared_info {
  * gap, and every user goes through this macro - UBSan named the misaligned member
  * access the direct address form produced.
  */
-static __always_inline __unused struct skb_shared_info *
-lkpi_skb_shinfo_at(const struct sk_buff *skb)
+static __always_inline __unused struct skb_shared_info *lkpi_skb_shinfo_at(const struct sk_buff *skb)
 {
-	uintptr_t at = ((uintptr_t)skb->head + (uintptr_t)skb->end + 7u) &
-	    ~(uintptr_t)7u;
+    uintptr_t at = ((uintptr_t)skb->head + (uintptr_t)skb->end + 7u) & ~(uintptr_t)7u;
 
-	return (struct skb_shared_info *)at;
+    return (struct skb_shared_info *)at;
 }
 
-#define	skb_shinfo(SKB)	lkpi_skb_shinfo_at(SKB)
+#define skb_shinfo(SKB) lkpi_skb_shinfo_at(SKB)
 
 /* [LNX] include/linux/skbuff.h:1786-1789: the hardware-timestamp record of a
  * buffer. This port reaches it through the same shared record as everything else
  * (see skb_shinfo above), so the accessor is that record's member. */
-static __always_inline __unused struct skb_shared_hwtstamps *
-skb_hwtstamps(struct sk_buff *skb)
+static __always_inline __unused struct skb_shared_hwtstamps *skb_hwtstamps(struct sk_buff *skb)
 {
-	return &skb_shinfo(skb)->hwtstamps;
+    return &skb_shinfo(skb)->hwtstamps;
 }
 
 /* [LNX] include/linux/skbuff.h:2527-2530 */
-static __always_inline __unused bool
-skb_is_nonlinear(const struct sk_buff *skb)
+static __always_inline __unused bool skb_is_nonlinear(const struct sk_buff *skb)
 {
-	return skb->data_len;
+    return skb->data_len;
 }
 
 /*
@@ -289,10 +275,9 @@ skb_is_nonlinear(const struct sk_buff *skb)
  * skbs through this field; the receive path's extra data still rides the
  * frags array, which this port does not support.
  */
-static __always_inline __unused bool
-skb_has_frag_list(const struct sk_buff *skb)
+static __always_inline __unused bool skb_has_frag_list(const struct sk_buff *skb)
 {
-	return skb_shinfo(skb)->frag_list != NULL;
+    return skb_shinfo(skb)->frag_list != NULL;
 }
 
 /*
@@ -306,11 +291,10 @@ skb_has_frag_list(const struct sk_buff *skb)
  * that writes it. A buffer that took a private copy is also told "shared", which at
  * worst costs it a fast path - never its data.
  */
-static __always_inline __unused int
-skb_cloned(const struct sk_buff *skb)
+static __always_inline __unused int skb_cloned(const struct sk_buff *skb)
 {
-	(void)skb;
-	return 1;
+    (void)skb;
+    return 1;
 }
 
 /*
@@ -330,15 +314,14 @@ int skb_copy_bits(const struct sk_buff *skb, int offset, void *to, int len);
  * structure a list has - so the walk is the body, and it reuses kfree_skb() (the
  * contract header's single release call) rather than adding a second release path.
  */
-static __always_inline __unused void
-kfree_skb_list(struct sk_buff *segs)
+static __always_inline __unused void kfree_skb_list(struct sk_buff *segs)
 {
-	while (segs != NULL) {
-		struct sk_buff *next = segs->next;
+    while (segs != NULL) {
+        struct sk_buff *next = segs->next;
 
-		kfree_skb(segs);
-		segs = next;
-	}
+        kfree_skb(segs);
+        segs = next;
+    }
 }
 
 /*
@@ -350,10 +333,9 @@ kfree_skb_list(struct sk_buff *segs)
  * frame rebuild instead - no compiled caller hands it one, and the boundary is named
  * here rather than answered silently.
  */
-static __always_inline __unused struct sk_buff *
-pskb_copy(struct sk_buff *skb, gfp_t gfp_mask)
+static __always_inline __unused struct sk_buff *pskb_copy(struct sk_buff *skb, gfp_t gfp_mask)
 {
-	return skb_copy(skb, gfp_mask);
+    return skb_copy(skb, gfp_mask);
 }
 
 /*
@@ -364,10 +346,9 @@ pskb_copy(struct sk_buff *skb, gfp_t gfp_mask)
  */
 static __always_inline __unused int __skb_linearize(struct sk_buff *skb);
 
-static __always_inline __unused int
-skb_linearize(struct sk_buff *skb)
+static __always_inline __unused int skb_linearize(struct sk_buff *skb)
 {
-	return skb_is_nonlinear(skb) ? __skb_linearize(skb) : 0;
+    return skb_is_nonlinear(skb) ? __skb_linearize(skb) : 0;
 }
 
 /*
@@ -376,9 +357,7 @@ skb_linearize(struct sk_buff *skb)
  * *list*, which chains whole skbs; mac80211's TX A-MSDU aggregation is its
  * producer here.
  */
-#define	skb_walk_frags(skb, iter)					\
-	for ((iter) = skb_shinfo(skb)->frag_list;			\
-	     (iter) != NULL; (iter) = (iter)->next)
+#define skb_walk_frags(skb, iter) for ((iter) = skb_shinfo(skb)->frag_list; (iter) != NULL; (iter) = (iter)->next)
 
 /*
  * [LNX] include/linux/skbuff.h:5476-5479: `return skb->kcov_handle;`.  This port
@@ -387,11 +366,10 @@ skb_linearize(struct sk_buff *skb)
  * answer.  mac80211's rx path passes it to kcov_remote_start_common(), whose
  * non-KCOV body is empty.
  */
-static __always_inline __unused struct kcov_common_handle_id
-skb_get_kcov_handle(struct sk_buff *skb)
+static __always_inline __unused struct kcov_common_handle_id skb_get_kcov_handle(struct sk_buff *skb)
 {
-	(void)skb;
-	return (struct kcov_common_handle_id){};
+    (void)skb;
+    return (struct kcov_common_handle_id){};
 }
 
 /*
@@ -405,16 +383,14 @@ skb_get_kcov_handle(struct sk_buff *skb)
 
 /* [LNX] include/linux/skbuff.h:4253-4256: the buffer-list walk a transmit path
  * uses to step a segmented list. */
-#define	skb_list_walk_safe(first, skb, next_skb)			\
-	for ((skb) = (first), (next_skb) = (skb) ? (skb)->next : NULL;	\
-	     (skb) != NULL;						\
-	     (skb) = (next_skb), (next_skb) = (skb) ? (skb)->next : NULL)
+#define skb_list_walk_safe(first, skb, next_skb)                                  \
+    for ((skb) = (first), (next_skb) = (skb) ? (skb)->next : NULL; (skb) != NULL; \
+         (skb) = (next_skb), (next_skb) = (skb) ? (skb)->next : NULL)
 
 /* [LNX] include/linux/skbuff.h:1789-1792 */
-static __always_inline __unused void
-skb_mark_not_on_list(struct sk_buff *skb)
+static __always_inline __unused void skb_mark_not_on_list(struct sk_buff *skb)
 {
-	skb->next = NULL;
+    skb->next = NULL;
 }
 
 /*
@@ -423,10 +399,9 @@ skb_mark_not_on_list(struct sk_buff *skb)
  * -ENOMEM; }`. The pool implementation folds a fragment list (A-MSDU) into a
  * larger linear buffer and frees the subframe skbs; page frags are refused.
  */
-static __always_inline __unused int
-__skb_linearize(struct sk_buff *skb)
+static __always_inline __unused int __skb_linearize(struct sk_buff *skb)
 {
-	return lkpi_skb_linearize(skb);
+    return lkpi_skb_linearize(skb);
 }
 
 /*
@@ -438,13 +413,12 @@ __skb_linearize(struct sk_buff *skb)
  * one kfree_skb the contract header maps. Transcribed as the interface's inline
  * so a call site that holds the queue lock keeps Linux's semantics.
  */
-static __always_inline __unused void
-__skb_queue_purge(struct sk_buff_head *list)
+static __always_inline __unused void __skb_queue_purge(struct sk_buff_head *list)
 {
-	struct sk_buff *skb;
+    struct sk_buff *skb;
 
-	while ((skb = __skb_dequeue(list)) != NULL)
-		kfree_skb(skb);
+    while ((skb = __skb_dequeue(list)) != NULL)
+        kfree_skb(skb);
 }
 
 /*
@@ -459,12 +433,10 @@ __skb_queue_purge(struct sk_buff_head *list)
  * port is the MQ receive path (mvm/rxmq.c:176), which the AC 7260 (non-MQ) does
  * not run, but the update is the interface's and costs nothing to carry whole.
  */
-static __always_inline __unused void
-skb_postpush_rcsum(struct sk_buff *skb, const void *start, unsigned int len)
+static __always_inline __unused void skb_postpush_rcsum(struct sk_buff *skb, const void *start, unsigned int len)
 {
-	if (skb->ip_summed == CHECKSUM_COMPLETE)
-		skb->csum = (__wsum)((u32)skb->csum +
-		    (u32)csum_partial(start, (int)len, 0));
+    if (skb->ip_summed == CHECKSUM_COMPLETE)
+        skb->csum = (__wsum)((u32)skb->csum + (u32)csum_partial(start, (int)len, 0));
 }
 
 /*
@@ -477,8 +449,7 @@ skb_postpush_rcsum(struct sk_buff *skb, const void *start, unsigned int len)
  * owns the buffer geometry (skbuff_pool.c), next to the other receive-side skb
  * operations there, rather than being a second fragment mechanism stated here.
  */
-void skb_add_rx_frag(struct sk_buff *skb, int i, struct page *page, int off,
-		     int size, unsigned int truesize);
+void skb_add_rx_frag(struct sk_buff *skb, int i, struct page *page, int off, int size, unsigned int truesize);
 
 /*
  * [LNX] net/core/skbuff.c:2146: `void skb_copy_header(struct sk_buff *new, const
@@ -498,51 +469,47 @@ void skb_add_rx_frag(struct sk_buff *skb, int i, struct page *page, int off,
  * there is nothing to copy for them; `sk` is deliberately not copied by the
  * interface either (skbuff.c:1562).
  */
-static __always_inline __unused void
-skb_copy_header(struct sk_buff *new, const struct sk_buff *old)
+static __always_inline __unused void skb_copy_header(struct sk_buff *new, const struct sk_buff *old)
 {
-	if (new == NULL || old == NULL)
-		return;
-	new->dev = old->dev;
-	memcpy(new->cb, old->cb, sizeof(old->cb));
-	new->queue_mapping = old->queue_mapping;
-	new->protocol = old->protocol;
-	new->csum = old->csum;
-	new->priority = old->priority;
-	new->pkt_type = old->pkt_type;
-	new->ip_summed = old->ip_summed;
-	/* the interface's GSO triple; this record carries size and segs, and a
+    if (new == NULL || old == NULL)
+        return;
+    new->dev = old->dev;
+    memcpy(new->cb, old->cb, sizeof(old->cb));
+    new->queue_mapping = old->queue_mapping;
+    new->protocol = old->protocol;
+    new->csum = old->csum;
+    new->priority = old->priority;
+    new->pkt_type = old->pkt_type;
+    new->ip_summed = old->ip_summed;
+    /* the interface's GSO triple; this record carries size and segs, and a
 	 * member it does not carry is a fact about the record rather than a field
 	 * to invent here */
-	skb_shinfo(new)->gso_size = skb_shinfo(old)->gso_size;
-	skb_shinfo(new)->gso_segs = skb_shinfo(old)->gso_segs;
+    skb_shinfo(new)->gso_size = skb_shinfo(old)->gso_size;
+    skb_shinfo(new)->gso_segs = skb_shinfo(old)->gso_segs;
 }
-
 
 /* [LNX] include/linux/skbuff.h: the software fallback for a device that cannot
  * checksum an encapsulated packet; the body is the port's (S1c). */
-int skb_csum_hwoffload_help(struct sk_buff *skb,
-			    const netdev_features_t features);
+int skb_csum_hwoffload_help(struct sk_buff *skb, const netdev_features_t features);
 
 /* [LNX] include/linux/skbuff.h: splice list onto the tail of head (no reset of
  * the source; the caller decides). */
-static __always_inline __unused void
-skb_queue_splice_tail(struct sk_buff_head *list, struct sk_buff_head *head)
+static __always_inline __unused void skb_queue_splice_tail(struct sk_buff_head *list, struct sk_buff_head *head)
 {
-	struct sk_buff *first, *last, *at, *it;
+    struct sk_buff *first, *last, *at, *it;
 
-	if (list->qlen == 0)
-		return;
-	first = list->next;
-	last = list->prev;
-	for (it = first; it != (struct sk_buff *)((void *)list); it = it->next)
-		lkpi_skb_set_queue_owner(it, head);
-	at = (struct sk_buff *)head;
-	head->prev->next = first;
-	first->prev = head->prev;
-	last->next = at;
-	at->prev = last;
-	head->qlen += list->qlen;
+    if (list->qlen == 0)
+        return;
+    first = list->next;
+    last = list->prev;
+    for (it = first; it != (struct sk_buff *)((void *)list); it = it->next)
+        lkpi_skb_set_queue_owner(it, head);
+    at = (struct sk_buff *)head;
+    head->prev->next = first;
+    first->prev = head->prev;
+    last->next = at;
+    at->prev = last;
+    head->qlen += list->qlen;
 }
 
 /* [LNX] include/linux/skbuff.h: "make at least write_len bytes writable".
@@ -552,38 +519,35 @@ int skb_ensure_writable(struct sk_buff *skb, unsigned int write_len);
 
 /* [LNX] include/linux/skbuff.h: the offset of the checksummed payload from the
  * packet's data start (the interface's csum_start - headroom). */
-static __always_inline __unused int
-skb_checksum_start_offset(const struct sk_buff *skb)
+static __always_inline __unused int skb_checksum_start_offset(const struct sk_buff *skb)
 {
-	return (int)skb->csum_start - (int)skb_headroom(skb);
+    return (int)skb->csum_start - (int)skb_headroom(skb);
 }
 
 /* [LNX] include/linux/skbuff.h: the device's offload features decide whether a
  * nonlinear buffer must be linearised first.  Page-frag features are not
  * modeled here, so the test reduces to the interface's nonlinear predicate. */
-static __always_inline __unused bool
-skb_needs_linearize(struct sk_buff *skb, netdev_features_t features)
+static __always_inline __unused bool skb_needs_linearize(struct sk_buff *skb, netdev_features_t features)
 {
-	(void)features;
-	return skb_is_nonlinear(skb);
+    (void)features;
+    return skb_is_nonlinear(skb);
 }
 
 /* [LNX] include/linux/skbuff.h: make the buffer private before a write path.
  * The port's skb_cloned() is conservative, so the copy branch is the one this
  * answer takes; a failed copy returns NULL, which is the interface's "drop"
  * answer and the caller's existing error path. */
-static __always_inline __unused struct sk_buff *
-skb_share_check(struct sk_buff *skb, gfp_t pri)
+static __always_inline __unused struct sk_buff *skb_share_check(struct sk_buff *skb, gfp_t pri)
 {
-	if (skb_cloned(skb)) {
-		struct sk_buff *n = skb_copy(skb, pri);
+    if (skb_cloned(skb)) {
+        struct sk_buff *n = skb_copy(skb, pri);
 
-		if (n == NULL)
-			return NULL;
-		kfree_skb(skb);
-		skb = n;
-	}
-	return skb;
+        if (n == NULL)
+            return NULL;
+        kfree_skb(skb);
+        skb = n;
+    }
+    return skb;
 }
 
 /* [LNX] include/linux/skbuff.h: clone the buffer and charge it to its socket
@@ -596,20 +560,19 @@ struct sk_buff *skb_clone_sk(struct sk_buff *skb);
  * descriptor cannot prove it private), so the writable answer is the same
  * conservative false - a caller takes the copy path, never writes a shared
  * payload. */
-#define	skb_clone_writable(skb, len)	(0)
+#define skb_clone_writable(skb, len) (0)
 
 /* [LNX] include/linux/skbuff.h: the queue successor and the ethernet header of
  * the buffer, stated where the rest of the buffer vocabulary lives. */
-static __always_inline __unused struct sk_buff *
-skb_queue_next(const struct sk_buff_head *list, const struct sk_buff *skb)
+static __always_inline __unused struct sk_buff *skb_queue_next(const struct sk_buff_head *list,
+                                                               const struct sk_buff *skb)
 {
-	return skb->next;
+    return skb->next;
 }
 
-static __always_inline __unused struct ethhdr *
-eth_hdr(const struct sk_buff *skb)
+static __always_inline __unused struct ethhdr *eth_hdr(const struct sk_buff *skb)
 {
-	return (struct ethhdr *)skb_mac_header(skb);
+    return (struct ethhdr *)skb_mac_header(skb);
 }
 
 #endif /* _LINUXKPI_LINUX_SKBUFF_H_ */

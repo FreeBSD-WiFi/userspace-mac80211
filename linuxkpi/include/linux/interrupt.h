@@ -37,8 +37,8 @@
 /* [LNX] include/linux/interrupt.h: the two state bits tasklet_trylock/unlock maintain
  * on tasklet_struct.state. */
 enum {
-	TASKLET_STATE_SCHED,	/* Tasklet is scheduled for execution */
-	TASKLET_STATE_RUN	/* Tasklet is running (SMP only) */
+    TASKLET_STATE_SCHED, /* Tasklet is scheduled for execution */
+    TASKLET_STATE_RUN    /* Tasklet is running (SMP only) */
 };
 
 /* [LNX] include/linux/interrupt.h:691-702, transcribed field for field. `count` is the
@@ -47,33 +47,31 @@ enum {
  * member is this port's: the work item the arm queues (see the @design note).
  * container_of walks back over it, so it must stay last. */
 struct tasklet_struct {
-	struct tasklet_struct	*next;
-	unsigned long		state;
-	atomic_t		count;
-	bool			use_callback;
-	union {
-		void (*func)(unsigned long data);
-		void (*callback)(struct tasklet_struct *t);
-	};
-	unsigned long		data;
-	struct work_struct	work;	/* the port's slot on the seam */
+    struct tasklet_struct *next;
+    unsigned long state;
+    atomic_t count;
+    bool use_callback;
+    union {
+        void (*func)(unsigned long data);
+        void (*callback)(struct tasklet_struct *t);
+    };
+    unsigned long data;
+    struct work_struct work; /* the port's slot on the seam */
 };
 
 /* [LNX] include/linux/interrupt.h:802-805: the operations, with the interface's exact
  * signatures. The bodies are the deferred-work seam's (linuxkpi_core.c); the library
  * header states the arm as a macro over the same body, so both spellings reach one
  * mechanism. */
-extern void tasklet_init(struct tasklet_struct *t,
-			 void (*func)(unsigned long), unsigned long data);
+extern void tasklet_init(struct tasklet_struct *t, void (*func)(unsigned long), unsigned long data);
 
 /* [LNX] include/linux/interrupt.h: the callback-form initialiser.  It is the
  * same record tasklet_init() prepares, with the callback arm selected. */
-static inline void tasklet_setup(struct tasklet_struct *t,
-				 void (*callback)(struct tasklet_struct *t))
+static inline void tasklet_setup(struct tasklet_struct *t, void (*callback)(struct tasklet_struct *t))
 {
-	tasklet_init(t, NULL, 0);
-	t->callback = callback;
-	t->use_callback = true;
+    tasklet_init(t, NULL, 0);
+    t->callback = callback;
+    t->use_callback = true;
 }
 extern void tasklet_disable(struct tasklet_struct *t);
 extern void tasklet_enable(struct tasklet_struct *t);
@@ -89,7 +87,7 @@ extern void tasklet_hi_schedule(struct tasklet_struct *t);
  * IRQ_HANDLED as the value macros every existing consumer compares against, so
  * this face keeps those and states the third value beside them. */
 #ifndef IRQ_WAKE_THREAD
-#define	IRQ_WAKE_THREAD		2
+#define IRQ_WAKE_THREAD 2
 #endif
 typedef int irqreturn_t;
 
@@ -98,17 +96,16 @@ typedef irqreturn_t (*irq_handler_t)(int irq, void *dev_id);
 
 /* [LNX] include/linux/interrupt.h:41-56: the flags this face names. A driver that
  * registers a shared or a one-shot line passes one of these. */
-#define	IRQF_SHARED		0x00000080
-#define	IRQF_ONESHOT		0x00002000
-#define	IRQF_NO_AUTOEN		0x00004000
+#define IRQF_SHARED    0x00000080
+#define IRQF_ONESHOT   0x00002000
+#define IRQF_NO_AUTOEN 0x00004000
 
 /* [LNX] include/linux/interrupt.h:154-160: the request/release pair. `irq` is the
  * interrupt the engine allocated (a pci_dev's .irq); the engine routes the
  * handler to the backend's registered vector. free_irq's dev_id must be the same
  * pointer the request named. */
-int	request_irq(unsigned int irq, irq_handler_t handler, unsigned long flags,
-	    const char *name, void *dev);
-void	free_irq(unsigned int irq, void *dev_id);
+int request_irq(unsigned int irq, irq_handler_t handler, unsigned long flags, const char *name, void *dev);
+void free_irq(unsigned int irq, void *dev_id);
 
 /*
  * [LNX] include/linux/hardirq.h:13: `extern void synchronize_irq(unsigned int
@@ -118,7 +115,7 @@ void	free_irq(unsigned int irq, void *dev_id);
  * handler runs to completion before the engine returns from the interrupt, so
  * there is no in-flight handler to wait for and the wait is empty.
  */
-void	synchronize_irq(unsigned int irq);
+void synchronize_irq(unsigned int irq);
 
 /* [LNX] include/linux/interrupt.h: the affinity-hint setter. The interface selects
  * between a CONFIG_SMP arm and the !CONFIG_SMP arm at include/linux/interrupt.h:407,
@@ -128,12 +125,11 @@ void	synchronize_irq(unsigned int irq);
  * caller passes NULL to clear the hint). */
 struct cpumask;
 
-static __always_inline __unused int
-irq_set_affinity_hint(unsigned int irq, const struct cpumask *m)
+static __always_inline __unused int irq_set_affinity_hint(unsigned int irq, const struct cpumask *m)
 {
-	(void)irq;
-	(void)m;
-	return -EINVAL;
+    (void)irq;
+    (void)m;
+    return -EINVAL;
 }
 
 #endif /* _LINUXKPI_LINUX_INTERRUPT_H_ */

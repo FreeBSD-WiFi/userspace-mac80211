@@ -20,34 +20,24 @@
 #include <linux/types.h>
 #include <linux/compiler.h>
 
-#define	const_bcd2bin(x)	(((x) & 0x0f) + ((x) >> 4) * 10)
-#define	const_bin2bcd(x)	((((x) / 10) << 4) + (x) % 10)
-#define	const_bcd_is_valid(x)	(((x) & 0x0f) < 10 && ((x) >> 4) < 10)
+#define const_bcd2bin(x)      (((x) & 0x0f) + ((x) >> 4) * 10)
+#define const_bin2bcd(x)      ((((x) / 10) << 4) + (x) % 10)
+#define const_bcd_is_valid(x) (((x) & 0x0f) < 10 && ((x) >> 4) < 10)
 
-static __always_inline __unused unsigned
-_bcd2bin(unsigned char val)
+static __always_inline __unused unsigned _bcd2bin(unsigned char val)
 {
-
-	return (val & 0x0f) + (val >> 4) * 10;
+    return (val & 0x0f) + (val >> 4) * 10;
 }
 
-static __always_inline __unused unsigned char
-_bin2bcd(unsigned val)
+static __always_inline __unused unsigned char _bin2bcd(unsigned val)
 {
-
-	return ((val / 10) << 4) + val % 10;
+    return ((val / 10) << 4) + val % 10;
 }
 
-#define	bcd2bin(x)					\
-		(__builtin_constant_p((u8)(x)) ?	\
-		const_bcd2bin(x) :			\
-		_bcd2bin(x))
+#define bcd2bin(x)      (__builtin_constant_p((u8)(x)) ? const_bcd2bin(x) : _bcd2bin(x))
 
-#define	bin2bcd(x)					\
-		(__builtin_constant_p((u8)(x)) ?	\
-		const_bin2bcd(x) :			\
-		_bin2bcd(x))
+#define bin2bcd(x)      (__builtin_constant_p((u8)(x)) ? const_bin2bcd(x) : _bin2bcd(x))
 
-#define	bcd_is_valid(x)		const_bcd_is_valid(x)
+#define bcd_is_valid(x) const_bcd_is_valid(x)
 
 #endif /* _LINUXKPI_LINUX_BCD_H_ */

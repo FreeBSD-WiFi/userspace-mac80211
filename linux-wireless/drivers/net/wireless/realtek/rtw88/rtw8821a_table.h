@@ -12,9 +12,9 @@ extern const struct rtw_table rtw8821a_bb_pg_tbl;
 extern const struct rtw_table rtw8821a_rf_a_tbl;
 extern const struct rtw_table rtw8821a_txpwr_lmt_tbl;
 
-extern const struct rtw_pwr_seq_cmd * const card_enable_flow_8821a[];
-extern const struct rtw_pwr_seq_cmd * const enter_lps_flow_8821a[];
-extern const struct rtw_pwr_seq_cmd * const card_disable_flow_8821a[];
+extern const struct rtw_pwr_seq_cmd *const card_enable_flow_8821a[];
+extern const struct rtw_pwr_seq_cmd *const enter_lps_flow_8821a[];
+extern const struct rtw_pwr_seq_cmd *const card_disable_flow_8821a[];
 
 extern const struct rtw_pwr_track_tbl rtw8821a_rtw_pwr_track_tbl;
 

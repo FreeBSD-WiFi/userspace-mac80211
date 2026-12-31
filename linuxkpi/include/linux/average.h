@@ -27,50 +27,45 @@
  * room), and `weight_rcp` is the reciprocal of the weight given to a new sample: it
  * must be a power of two, because the update is a shift.
  */
-#define	DECLARE_EWMA(name, _precision, _weight_rcp)			\
-	struct ewma_##name {						\
-		unsigned long internal;					\
-	};								\
-									\
-	static inline void						\
-	ewma_##name##_init(struct ewma_##name *e)			\
-	{								\
-		BUILD_BUG_ON(!__builtin_constant_p(_precision));	\
-		BUILD_BUG_ON(!__builtin_constant_p(_weight_rcp));	\
-		BUILD_BUG_ON((_precision) > 30);			\
-		BUILD_BUG_ON((_weight_rcp) == 0);			\
-		BUILD_BUG_ON((_weight_rcp) & ((_weight_rcp) - 1));	\
-		e->internal = 0;					\
-	}								\
-									\
-	static inline unsigned long					\
-	ewma_##name##_read(struct ewma_##name *e)			\
-	{								\
-		BUILD_BUG_ON(!__builtin_constant_p(_precision));	\
-		BUILD_BUG_ON(!__builtin_constant_p(_weight_rcp));	\
-		BUILD_BUG_ON((_precision) > 30);			\
-		BUILD_BUG_ON((_weight_rcp) == 0);			\
-		BUILD_BUG_ON((_weight_rcp) & ((_weight_rcp) - 1));	\
-		return e->internal >> (_precision);			\
-	}								\
-									\
-	static inline void						\
-	ewma_##name##_add(struct ewma_##name *e, unsigned long val)	\
-	{								\
-		unsigned long internal = READ_ONCE(e->internal);	\
-		unsigned long weight = ilog2(_weight_rcp);		\
-		unsigned long precision = _precision;			\
-									\
-		BUILD_BUG_ON(!__builtin_constant_p(_precision));	\
-		BUILD_BUG_ON(!__builtin_constant_p(_weight_rcp));	\
-		BUILD_BUG_ON((_precision) > 30);			\
-		BUILD_BUG_ON((_weight_rcp) == 0);			\
-		BUILD_BUG_ON((_weight_rcp) & ((_weight_rcp) - 1));	\
-									\
-		WRITE_ONCE(e->internal, internal ?			\
-			(((internal << weight) - internal) +		\
-				(val << precision)) >> weight :		\
-			(val << precision));				\
-	}
+#define DECLARE_EWMA(name, _precision, _weight_rcp)                                                             \
+    struct ewma_##name {                                                                                        \
+        unsigned long internal;                                                                                 \
+    };                                                                                                          \
+                                                                                                                \
+    static inline void ewma_##name##_init(struct ewma_##name *e)                                                \
+    {                                                                                                           \
+        BUILD_BUG_ON(!__builtin_constant_p(_precision));                                                        \
+        BUILD_BUG_ON(!__builtin_constant_p(_weight_rcp));                                                       \
+        BUILD_BUG_ON((_precision) > 30);                                                                        \
+        BUILD_BUG_ON((_weight_rcp) == 0);                                                                       \
+        BUILD_BUG_ON((_weight_rcp) & ((_weight_rcp) - 1));                                                      \
+        e->internal = 0;                                                                                        \
+    }                                                                                                           \
+                                                                                                                \
+    static inline unsigned long ewma_##name##_read(struct ewma_##name *e)                                       \
+    {                                                                                                           \
+        BUILD_BUG_ON(!__builtin_constant_p(_precision));                                                        \
+        BUILD_BUG_ON(!__builtin_constant_p(_weight_rcp));                                                       \
+        BUILD_BUG_ON((_precision) > 30);                                                                        \
+        BUILD_BUG_ON((_weight_rcp) == 0);                                                                       \
+        BUILD_BUG_ON((_weight_rcp) & ((_weight_rcp) - 1));                                                      \
+        return e->internal >> (_precision);                                                                     \
+    }                                                                                                           \
+                                                                                                                \
+    static inline void ewma_##name##_add(struct ewma_##name *e, unsigned long val)                              \
+    {                                                                                                           \
+        unsigned long internal = READ_ONCE(e->internal);                                                        \
+        unsigned long weight = ilog2(_weight_rcp);                                                              \
+        unsigned long precision = _precision;                                                                   \
+                                                                                                                \
+        BUILD_BUG_ON(!__builtin_constant_p(_precision));                                                        \
+        BUILD_BUG_ON(!__builtin_constant_p(_weight_rcp));                                                       \
+        BUILD_BUG_ON((_precision) > 30);                                                                        \
+        BUILD_BUG_ON((_weight_rcp) == 0);                                                                       \
+        BUILD_BUG_ON((_weight_rcp) & ((_weight_rcp) - 1));                                                      \
+                                                                                                                \
+        WRITE_ONCE(e->internal, internal ? (((internal << weight) - internal) + (val << precision)) >> weight : \
+                                           (val << precision));                                                 \
+    }
 
 #endif /* _LINUXKPI_LINUX_AVERAGE_H_ */

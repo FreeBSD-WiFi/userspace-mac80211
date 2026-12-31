@@ -20,92 +20,82 @@
 
 #include "tap_platform.h"
 
-static int
-tap_set_mac(const char *name, const uint8_t mac[6])
+static int tap_set_mac(const char *name, const uint8_t mac[6])
 {
-	struct ifreq ifr;
-	int fd;
-	int rc;
+    struct ifreq ifr;
+    int fd;
+    int rc;
 
-	fd = socket(AF_INET, SOCK_DGRAM, 0);
-	if (fd < 0)
-		return -1;
-	memset(&ifr, 0, sizeof(ifr));
-	(void)snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", name);
-	ifr.ifr_hwaddr.sa_family = ARPHRD_ETHER;
-	memcpy(ifr.ifr_hwaddr.sa_data, mac, 6);
-	rc = ioctl(fd, SIOCSIFHWADDR, &ifr);
-	close(fd);
-	if (rc != 0) {
-		fprintf(stderr, "host: cannot set %s MAC: %s\n", name,
-		    strerror(errno));
-		return -1;
-	}
-	return 0;
+    fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0)
+        return -1;
+    memset(&ifr, 0, sizeof(ifr));
+    (void)snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", name);
+    ifr.ifr_hwaddr.sa_family = ARPHRD_ETHER;
+    memcpy(ifr.ifr_hwaddr.sa_data, mac, 6);
+    rc = ioctl(fd, SIOCSIFHWADDR, &ifr);
+    close(fd);
+    if (rc != 0) {
+        fprintf(stderr, "host: cannot set %s MAC: %s\n", name, strerror(errno));
+        return -1;
+    }
+    return 0;
 }
 
-static int
-tap_set_up(const char *name)
+static int tap_set_up(const char *name)
 {
-	struct ifreq ifr;
-	int fd;
-	int rc;
+    struct ifreq ifr;
+    int fd;
+    int rc;
 
-	fd = socket(AF_INET, SOCK_DGRAM, 0);
-	if (fd < 0)
-		return -1;
-	memset(&ifr, 0, sizeof(ifr));
-	(void)snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", name);
-	rc = ioctl(fd, SIOCGIFFLAGS, &ifr);
-	if (rc == 0) {
-		ifr.ifr_flags |= IFF_UP;
-		rc = ioctl(fd, SIOCSIFFLAGS, &ifr);
-	}
-	close(fd);
-	if (rc != 0) {
-		fprintf(stderr, "host: cannot bring %s up: %s\n", name,
-		    strerror(errno));
-		return -1;
-	}
-	return 0;
+    fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0)
+        return -1;
+    memset(&ifr, 0, sizeof(ifr));
+    (void)snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", name);
+    rc = ioctl(fd, SIOCGIFFLAGS, &ifr);
+    if (rc == 0) {
+        ifr.ifr_flags |= IFF_UP;
+        rc = ioctl(fd, SIOCSIFFLAGS, &ifr);
+    }
+    close(fd);
+    if (rc != 0) {
+        fprintf(stderr, "host: cannot bring %s up: %s\n", name, strerror(errno));
+        return -1;
+    }
+    return 0;
 }
 
-int
-host_tap_platform_open(const char *name, const uint8_t mac[6], char *actual,
-    size_t actual_len)
+int host_tap_platform_open(const char *name, const uint8_t mac[6], char *actual, size_t actual_len)
 {
-	struct ifreq ifr;
-	int fd;
-	int rc;
+    struct ifreq ifr;
+    int fd;
+    int rc;
 
-	fd = open("/dev/net/tun", O_RDWR | O_CLOEXEC);
-	if (fd < 0) {
-		fprintf(stderr, "host: open /dev/net/tun: %s\n",
-		    strerror(errno));
-		return -1;
-	}
-	memset(&ifr, 0, sizeof(ifr));
-	ifr.ifr_flags = IFF_TAP | IFF_NO_PI;
-	(void)snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", name);
-	rc = ioctl(fd, TUNSETIFF, &ifr);
-	if (rc != 0) {
-		fprintf(stderr, "host: TUNSETIFF(%s): %s\n", name,
-		    strerror(errno));
-		close(fd);
-		return -1;
-	}
-	if (actual != NULL && actual_len != 0u)
-		(void)snprintf(actual, actual_len, "%s", ifr.ifr_name);
-	if (tap_set_mac(ifr.ifr_name, mac) != 0 ||
-	    tap_set_up(ifr.ifr_name) != 0) {
-		close(fd);
-		return -1;
-	}
-	return fd;
+    fd = open("/dev/net/tun", O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        fprintf(stderr, "host: open /dev/net/tun: %s\n", strerror(errno));
+        return -1;
+    }
+    memset(&ifr, 0, sizeof(ifr));
+    ifr.ifr_flags = IFF_TAP | IFF_NO_PI;
+    (void)snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", name);
+    rc = ioctl(fd, TUNSETIFF, &ifr);
+    if (rc != 0) {
+        fprintf(stderr, "host: TUNSETIFF(%s): %s\n", name, strerror(errno));
+        close(fd);
+        return -1;
+    }
+    if (actual != NULL && actual_len != 0u)
+        (void)snprintf(actual, actual_len, "%s", ifr.ifr_name);
+    if (tap_set_mac(ifr.ifr_name, mac) != 0 || tap_set_up(ifr.ifr_name) != 0) {
+        close(fd);
+        return -1;
+    }
+    return fd;
 }
 
-void
-host_tap_platform_close(int fd)
+void host_tap_platform_close(int fd)
 {
-	close(fd);
+    close(fd);
 }

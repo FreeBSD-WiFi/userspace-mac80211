@@ -25,7 +25,7 @@
 #include <linux/sprintf.h>
 
 /* Round x up to the next multiple of y (y a power of two in every caller here). */
-#define	roundup(x, y)	((((x) + ((y) - 1)) / (y)) * (y))
+#define roundup(x, y) ((((x) + ((y) - 1)) / (y)) * (y))
 
 /*
  * abs(): the driver calls it (the CFO and gain paths). A platform whose own C
@@ -38,7 +38,7 @@
 #ifndef LKPI_ABS_PLATFORM_PROVIDED
 static inline int abs(int x)
 {
-	return x < 0 ? -x : x;
+    return x < 0 ? -x : x;
 }
 #endif
 

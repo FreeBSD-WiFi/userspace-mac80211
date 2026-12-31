@@ -38,20 +38,19 @@
 struct kmem_cache;
 
 /* [LNX] include/linux/types.h: the cache-flag word type. */
-typedef unsigned int __bitwise	slab_flags_t;
+typedef unsigned int __bitwise slab_flags_t;
 
 /* [LNX] include/linux/slab.h:72,69: the one cache flag the compiled set names
  * (_SLAB_HWCACHE_ALIGN is bit 4 of the interface's flag enumeration). */
-#define	__SLAB_FLAG_BIT(nr)	((slab_flags_t __force)(1U << (nr)))
-#define	SLAB_HWCACHE_ALIGN	__SLAB_FLAG_BIT(4)
+#define __SLAB_FLAG_BIT(nr) ((slab_flags_t __force)(1U << (nr)))
+#define SLAB_HWCACHE_ALIGN  __SLAB_FLAG_BIT(4)
 
 /* [LNX] include/linux/slab.h:394-396,485,891,1308 */
-struct kmem_cache *kmem_cache_create(const char *name, unsigned int size,
-				     unsigned int align, slab_flags_t flags,
-				     void (*ctor)(void *));
+struct kmem_cache *kmem_cache_create(const char *name, unsigned int size, unsigned int align, slab_flags_t flags,
+                                     void (*ctor)(void *));
 void kmem_cache_destroy(struct kmem_cache *s);
 void *kmem_cache_alloc(struct kmem_cache *s, gfp_t flags);
 void kmem_cache_free(struct kmem_cache *s, void *objp);
-#define	kmem_cache_zalloc(_k, _flags)	kmem_cache_alloc((_k), (_flags) | __GFP_ZERO)
+#define kmem_cache_zalloc(_k, _flags) kmem_cache_alloc((_k), (_flags) | __GFP_ZERO)
 
 #endif /* _LINUXKPI_LINUX_SLAB_H_ */

@@ -37,12 +37,11 @@
  * helper answers true for every range, and the port keeps the call sites' shape and the
  * interface's type (int), not its comparison.
  */
-static __always_inline __unused int
-access_ok(const void __user *addr, unsigned long size)
+static __always_inline __unused int access_ok(const void __user *addr, unsigned long size)
 {
-	(void)addr;
-	(void)size;
-	return 1;
+    (void)addr;
+    (void)size;
+    return 1;
 }
 
 /*
@@ -51,18 +50,16 @@ access_ok(const void __user *addr, unsigned long size)
  * `unsigned long __must_check` the interface's prototypes use
  * (include/linux/uaccess.h:59-60 states the contract in words).
  */
-static __always_inline __unused unsigned long
-raw_copy_from_user(void *to, const void __user *from, unsigned long n)
+static __always_inline __unused unsigned long raw_copy_from_user(void *to, const void __user *from, unsigned long n)
 {
-	memcpy(to, (const void __force *)from, n);
-	return 0;
+    memcpy(to, (const void __force *)from, n);
+    return 0;
 }
 
-static __always_inline __unused unsigned long
-raw_copy_to_user(void __user *to, const void *from, unsigned long n)
+static __always_inline __unused unsigned long raw_copy_to_user(void __user *to, const void *from, unsigned long n)
 {
-	memcpy((void __force *)to, from, n);
-	return 0;
+    memcpy((void __force *)to, from, n);
+    return 0;
 }
 
 /*
@@ -73,28 +70,26 @@ raw_copy_to_user(void __user *to, const void *from, unsigned long n)
  * because that is how the interface's call sites spell "already checked, do not
  * zero-pad" and the names must exist for those call sites to compile.
  */
-static __always_inline __unused unsigned long
-__copy_from_user_inatomic(void *to, const void __user *from, unsigned long n)
+static __always_inline __unused unsigned long __copy_from_user_inatomic(void *to, const void __user *from,
+                                                                        unsigned long n)
 {
-	return raw_copy_from_user(to, from, n);
+    return raw_copy_from_user(to, from, n);
 }
 
-static __always_inline __unused unsigned long
-__copy_from_user(void *to, const void __user *from, unsigned long n)
+static __always_inline __unused unsigned long __copy_from_user(void *to, const void __user *from, unsigned long n)
 {
-	return raw_copy_from_user(to, from, n);
+    return raw_copy_from_user(to, from, n);
 }
 
-static __always_inline __unused unsigned long
-__copy_to_user_inatomic(void __user *to, const void *from, unsigned long n)
+static __always_inline __unused unsigned long __copy_to_user_inatomic(void __user *to, const void *from,
+                                                                      unsigned long n)
 {
-	return raw_copy_to_user(to, from, n);
+    return raw_copy_to_user(to, from, n);
 }
 
-static __always_inline __unused unsigned long
-__copy_to_user(void __user *to, const void *from, unsigned long n)
+static __always_inline __unused unsigned long __copy_to_user(void __user *to, const void *from, unsigned long n)
 {
-	return raw_copy_to_user(to, from, n);
+    return raw_copy_to_user(to, from, n);
 }
 
 /*
@@ -105,16 +100,14 @@ __copy_to_user(void __user *to, const void *from, unsigned long n)
  * nothing to check, and the copy itself is the zero-residue copy above - so the caller's
  * "did any byte fail to move" test reads false, which is the truth on this port.
  */
-static __always_inline __unused unsigned long
-copy_from_user(void *to, const void __user *from, unsigned long n)
+static __always_inline __unused unsigned long copy_from_user(void *to, const void __user *from, unsigned long n)
 {
-	return raw_copy_from_user(to, from, n);
+    return raw_copy_from_user(to, from, n);
 }
 
-static __always_inline __unused unsigned long
-copy_to_user(void __user *to, const void *from, unsigned long n)
+static __always_inline __unused unsigned long copy_to_user(void __user *to, const void *from, unsigned long n)
 {
-	return raw_copy_to_user(to, from, n);
+    return raw_copy_to_user(to, from, n);
 }
 
 #endif /* _LINUXKPI_ASM_UACCESS_H_ */

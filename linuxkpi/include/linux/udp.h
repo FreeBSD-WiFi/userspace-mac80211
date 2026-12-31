@@ -26,10 +26,10 @@ struct sk_buff;
 
 /* [LNX] include/uapi/linux/udp.h:24-29 */
 struct udphdr {
-	__be16	source;
-	__be16	dest;
-	__be16	len;
-	__sum16	check;
+    __be16 source;
+    __be16 dest;
+    __be16 len;
+    __sum16 check;
 };
 
 /*
@@ -41,15 +41,13 @@ struct udphdr {
  * length.  A frame whose network header cannot be derived, or one whose IP header
  * is not fully present, has no transport header and answers NULL.
  */
-static __always_inline __unused struct udphdr *
-udp_hdr(const struct sk_buff *skb)
+static __always_inline __unused struct udphdr *udp_hdr(const struct sk_buff *skb)
 {
-	const struct iphdr *iph = ip_hdr(skb);
+    const struct iphdr *iph = ip_hdr(skb);
 
-	if (iph == NULL)
-		return NULL;
-	return (struct udphdr *)((const unsigned char *)iph +
-	    ((unsigned int)iph->ihl * 4));
+    if (iph == NULL)
+        return NULL;
+    return (struct udphdr *)((const unsigned char *)iph + ((unsigned int)iph->ihl * 4));
 }
 
 #endif /* _LINUXKPI_LINUX_UDP_H_ */

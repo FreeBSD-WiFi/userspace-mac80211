@@ -13,41 +13,41 @@
  * struct aes_ccm_key - A key prepared for AES-CCM encryption and decryption
  */
 struct aes_ccm_key {
-	/* private: */
-	struct aes_enckey aes;
-	size_t authtag_len; /* Length of authentication tags in bytes */
+    /* private: */
+    struct aes_enckey aes;
+    size_t authtag_len; /* Length of authentication tags in bytes */
 };
 
 /**
  * struct aes_ccm_ctx - Context for incrementally en/decrypting a message
  */
 struct aes_ccm_ctx {
-	/* private: */
-	/*
+    /* private: */
+    /*
 	 * Pointer to the key, which is assumed to live at least as long as this
 	 * struct.
 	 */
-	const struct aes_ccm_key *key;
-	/*
+    const struct aes_ccm_key *key;
+    /*
 	 * The current CBC-MAC chaining value.  When not on a block boundary,
 	 * the partial block has been XOR'ed into this.  The number of partial
 	 * bytes is 'partial_len'.
 	 */
-	u8 mac[AES_BLOCK_SIZE] __aligned(__alignof__(__be64));
-	/* The current counter, a 128-bit big endian value */
-	u8 ctr[AES_BLOCK_SIZE] __aligned(__alignof__(__be64));
-	/* Buffered keystream for partial block updates */
-	u8 keystream[AES_BLOCK_SIZE] __aligned(__alignof__(__be64));
-	/* Encrypted counter of 0.  This gets XOR'ed with the tag at the end. */
-	u8 s0[AES_BLOCK_SIZE] __aligned(__alignof__(__be64));
-	/* Number of associated data bytes remaining to be provided */
-	u64 ad_remaining;
-	/* Number of en/decrypted data bytes remaining to be provided */
-	u64 data_remaining;
-	/* Current partial block length, 0 <= partial_len < AES_BLOCK_SIZE */
-	u32 partial_len;
-	/* True if associated data padding has been done */
-	bool ad_padded;
+    u8 mac[AES_BLOCK_SIZE] __aligned(__alignof__(__be64));
+    /* The current counter, a 128-bit big endian value */
+    u8 ctr[AES_BLOCK_SIZE] __aligned(__alignof__(__be64));
+    /* Buffered keystream for partial block updates */
+    u8 keystream[AES_BLOCK_SIZE] __aligned(__alignof__(__be64));
+    /* Encrypted counter of 0.  This gets XOR'ed with the tag at the end. */
+    u8 s0[AES_BLOCK_SIZE] __aligned(__alignof__(__be64));
+    /* Number of associated data bytes remaining to be provided */
+    u64 ad_remaining;
+    /* Number of en/decrypted data bytes remaining to be provided */
+    u64 data_remaining;
+    /* Current partial block length, 0 <= partial_len < AES_BLOCK_SIZE */
+    u32 partial_len;
+    /* True if associated data padding has been done */
+    bool ad_padded;
 };
 
 /**
@@ -66,8 +66,7 @@ struct aes_ccm_ctx {
  * * 0 on success
  * * -EINVAL if either of the lengths is invalid
  */
-int __must_check aes_ccm_preparekey(struct aes_ccm_key *key, const u8 *in_key,
-				    size_t key_len, size_t authtag_len);
+int __must_check aes_ccm_preparekey(struct aes_ccm_key *key, const u8 *in_key, size_t key_len, size_t authtag_len);
 
 /**
  * aes_ccm_encrypt() - Encrypt a message with AES-CCM
@@ -92,10 +91,8 @@ int __must_check aes_ccm_preparekey(struct aes_ccm_key *key, const u8 *in_key,
  * * -EINVAL if @nonce_len is invalid
  * * -EOVERFLOW if @data_len is too large for the selected @nonce_len
  */
-int __must_check aes_ccm_encrypt(u8 *dst, const u8 *src, size_t data_len,
-				 u8 *authtag, const u8 *ad, size_t ad_len,
-				 const u8 *nonce, size_t nonce_len,
-				 const struct aes_ccm_key *key);
+int __must_check aes_ccm_encrypt(u8 *dst, const u8 *src, size_t data_len, u8 *authtag, const u8 *ad, size_t ad_len,
+                                 const u8 *nonce, size_t nonce_len, const struct aes_ccm_key *key);
 
 /**
  * aes_ccm_decrypt() - Decrypt a message with AES-CCM
@@ -122,10 +119,8 @@ int __must_check aes_ccm_encrypt(u8 *dst, const u8 *src, size_t data_len,
  * * -EINVAL if @nonce_len is invalid
  * * -EOVERFLOW if @data_len is too large for the selected @nonce_len
  */
-int __must_check aes_ccm_decrypt(u8 *dst, const u8 *src, size_t data_len,
-				 const u8 *authtag, const u8 *ad, size_t ad_len,
-				 const u8 *nonce, size_t nonce_len,
-				 const struct aes_ccm_key *key);
+int __must_check aes_ccm_decrypt(u8 *dst, const u8 *src, size_t data_len, const u8 *authtag, const u8 *ad,
+                                 size_t ad_len, const u8 *nonce, size_t nonce_len, const struct aes_ccm_key *key);
 
 /**
  * aes_ccm_init() - Initialize context for incremental AES-CCM encryption or
@@ -175,9 +170,8 @@ int __must_check aes_ccm_decrypt(u8 *dst, const u8 *src, size_t data_len,
  * * -EINVAL if @nonce_len is invalid
  * * -EOVERFLOW if @data_len is too large for the selected @nonce_len
  */
-int __must_check aes_ccm_init(struct aes_ccm_ctx *ctx, u64 data_len, u64 ad_len,
-			      const u8 *nonce, size_t nonce_len,
-			      const struct aes_ccm_key *key);
+int __must_check aes_ccm_init(struct aes_ccm_ctx *ctx, u64 data_len, u64 ad_len, const u8 *nonce, size_t nonce_len,
+                              const struct aes_ccm_key *key);
 
 /**
  * aes_ccm_auth_update() - Incrementally process AES-CCM associated data
@@ -210,8 +204,7 @@ void aes_ccm_auth_update(struct aes_ccm_ctx *ctx, const u8 *ad, size_t len);
  *
  * Context: Any context.
  */
-void aes_ccm_encrypt_update(struct aes_ccm_ctx *ctx, u8 *dst, const u8 *src,
-			    size_t len);
+void aes_ccm_encrypt_update(struct aes_ccm_ctx *ctx, u8 *dst, const u8 *src, size_t len);
 
 /**
  * aes_ccm_decrypt_update() - Incrementally decrypt data with AES-CCM
@@ -231,8 +224,7 @@ void aes_ccm_encrypt_update(struct aes_ccm_ctx *ctx, u8 *dst, const u8 *src,
  *
  * Context: Any context.
  */
-void aes_ccm_decrypt_update(struct aes_ccm_ctx *ctx, u8 *dst, const u8 *src,
-			    size_t len);
+void aes_ccm_decrypt_update(struct aes_ccm_ctx *ctx, u8 *dst, const u8 *src, size_t len);
 
 /**
  * aes_ccm_encrypt_final() - Finish encrypting a message with AES-CCM
@@ -260,7 +252,6 @@ void aes_ccm_encrypt_final(struct aes_ccm_ctx *ctx, u8 *authtag);
  *   can be used.
  * * -EBADMSG if the message is inauthentic
  */
-int __must_check aes_ccm_decrypt_final(struct aes_ccm_ctx *ctx,
-				       const u8 *authtag);
+int __must_check aes_ccm_decrypt_final(struct aes_ccm_ctx *ctx, const u8 *authtag);
 
 #endif /* _CRYPTO_AES_CCM_H */

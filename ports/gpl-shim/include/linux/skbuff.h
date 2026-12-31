@@ -31,24 +31,23 @@
 
 #include_next <linux/skbuff.h>
 
-static inline __attribute__((__always_inline__)) struct sk_buff *
-wifi_skb_share_check(struct sk_buff *skb, gfp_t pri)
+static inline __attribute__((__always_inline__)) struct sk_buff *wifi_skb_share_check(struct sk_buff *skb, gfp_t pri)
 {
-	struct sk_buff *n;
+    struct sk_buff *n;
 
-	if (!skb_cloned(skb))
-		return skb;
-	n = skb_copy(skb, pri);
-	if (n == NULL) {
-		/* the interface's failure contract: the caller's buffer is
+    if (!skb_cloned(skb))
+        return skb;
+    n = skb_copy(skb, pri);
+    if (n == NULL) {
+        /* the interface's failure contract: the caller's buffer is
 		 * gone, not left for a later owner */
-		kfree_skb(skb);
-		return NULL;
-	}
-	kfree_skb(skb);
-	return n;
+        kfree_skb(skb);
+        return NULL;
+    }
+    kfree_skb(skb);
+    return n;
 }
 
-#define skb_share_check(skb, pri)	wifi_skb_share_check((skb), (pri))
+#define skb_share_check(skb, pri) wifi_skb_share_check((skb), (pri))
 
 #endif /* WIFI_GPL_SHIM_LINUX_SKBUFF_H */

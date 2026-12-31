@@ -30,43 +30,41 @@
  * Handlers are declared as a plain function pointer so `&handler` and `handler` are
  * both accepted, which is how the interface's handler tables are written. */
 struct iw_request_info {
-	__u16		cmd;	/* Wireless Extension command */
-	__u16		flags;	/* More to come ;-) */
+    __u16 cmd;   /* Wireless Extension command */
+    __u16 flags; /* More to come ;-) */
 };
 
 struct net_device;
 
-typedef int (*iw_handler)(struct net_device *dev, struct iw_request_info *info,
-			  union iwreq_data *wrqu, char *extra);
+typedef int (*iw_handler)(struct net_device *dev, struct iw_request_info *info, union iwreq_data *wrqu, char *extra);
 
 /* [LNX] include/net/iw_handler.h:322-351 */
 struct iw_handler_def {
-	const iw_handler	*standard;
-	__u16			num_standard;
+    const iw_handler *standard;
+    __u16 num_standard;
 #ifdef CONFIG_WEXT_PRIV
-	__u16			num_private;
-	__u16			num_private_args;
-	const iw_handler	*private;
-	const struct iw_priv_args *private_args;
+    __u16 num_private;
+    __u16 num_private_args;
+    const iw_handler *private;
+    const struct iw_priv_args *private_args;
 #endif
-	struct iw_statistics	*(*get_wireless_stats)(struct net_device *dev);
+    struct iw_statistics *(*get_wireless_stats)(struct net_device *dev);
 };
 
 /* [LNX] include/net/iw_handler.h:463-483: the stream builders a get-handler calls to
  * append one event to the reply buffer. Declared, not defined: the layout arithmetic
  * is the port's when it has a wireless-extension stream to build. */
-char *iwe_stream_add_event(struct iw_request_info *info, char *stream,
-			   char *ends, struct iw_event *iwe, int event_len);
-char *iwe_stream_add_point(struct iw_request_info *info, char *stream,
-			   char *ends, struct iw_event *iwe, char *extra);
-
+char *iwe_stream_add_event(struct iw_request_info *info, char *stream, char *ends, struct iw_event *iwe, int event_len);
+char *iwe_stream_add_point(struct iw_request_info *info, char *stream, char *ends, struct iw_event *iwe, char *extra);
 
 /* [LNX] include/net/iw_handler.h:415-417: with WEXT compiled out the event
  * flush is the interface's empty inline; core.c's call site is unconditional. */
 #ifdef CONFIG_CFG80211_WEXT
 void wireless_nlevent_flush(void);
 #else
-static inline void wireless_nlevent_flush(void) {}
+static inline void wireless_nlevent_flush(void)
+{
+}
 #endif
 
 #endif /* _LINUXKPI_NET_IW_HANDLER_H_ */

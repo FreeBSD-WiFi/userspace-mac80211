@@ -26,8 +26,8 @@
 #ifndef HOSTAP_SYMBOLS_H
 #define HOSTAP_SYMBOLS_H
 
-#define aes_encrypt	hostap_aes_encrypt
-#define aes_decrypt	hostap_aes_decrypt
-#define hmac_sha1	hostap_hmac_sha1
+#define aes_encrypt hostap_aes_encrypt
+#define aes_decrypt hostap_aes_decrypt
+#define hmac_sha1   hostap_hmac_sha1
 
 #endif /* HOSTAP_SYMBOLS_H */

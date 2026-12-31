@@ -26,57 +26,51 @@
 #include <linux/rfkill.h>
 
 struct lkpi_rfkill {
-	const char		*name;
-	struct device		*parent;
-	const struct rfkill_ops	*ops;
-	void			*ops_data;
-	bool			blocked;
+    const char *name;
+    struct device *parent;
+    const struct rfkill_ops *ops;
+    void *ops_data;
+    bool blocked;
 };
 
-struct rfkill *
-rfkill_alloc(const char *name, struct device *parent, enum rfkill_type type,
-	     const struct rfkill_ops *ops, void *ops_data)
+struct rfkill *rfkill_alloc(const char *name, struct device *parent, enum rfkill_type type,
+                            const struct rfkill_ops *ops, void *ops_data)
 {
-	struct lkpi_rfkill *rf;
+    struct lkpi_rfkill *rf;
 
-	(void)type;
-	rf = kzalloc(sizeof(*rf), GFP_KERNEL);
-	if (rf == NULL)
-		return NULL;
-	rf->name = name;
-	rf->parent = parent;
-	rf->ops = ops;
-	rf->ops_data = ops_data;
-	return (struct rfkill *)rf;
+    (void)type;
+    rf = kzalloc(sizeof(*rf), GFP_KERNEL);
+    if (rf == NULL)
+        return NULL;
+    rf->name = name;
+    rf->parent = parent;
+    rf->ops = ops;
+    rf->ops_data = ops_data;
+    return (struct rfkill *)rf;
 }
 
-int
-rfkill_register(struct rfkill *rfkill)
+int rfkill_register(struct rfkill *rfkill)
 {
-	return rfkill != NULL ? 0 : -EINVAL;
+    return rfkill != NULL ? 0 : -EINVAL;
 }
 
-void
-rfkill_unregister(struct rfkill *rfkill)
+void rfkill_unregister(struct rfkill *rfkill)
 {
-	(void)rfkill;
+    (void)rfkill;
 }
 
-void
-rfkill_destroy(struct rfkill *rfkill)
+void rfkill_destroy(struct rfkill *rfkill)
 {
-	kfree(rfkill);
+    kfree(rfkill);
 }
 
-bool
-rfkill_set_hw_state_reason(struct rfkill *rfkill, bool blocked,
-			   unsigned long reason)
+bool rfkill_set_hw_state_reason(struct rfkill *rfkill, bool blocked, unsigned long reason)
 {
-	struct lkpi_rfkill *rf = (struct lkpi_rfkill *)rfkill;
-	bool was = rf != NULL ? rf->blocked : false;
+    struct lkpi_rfkill *rf = (struct lkpi_rfkill *)rfkill;
+    bool was = rf != NULL ? rf->blocked : false;
 
-	(void)reason;
-	if (rf != NULL)
-		rf->blocked = blocked;
-	return was;
+    (void)reason;
+    if (rf != NULL)
+        rf->blocked = blocked;
+    return was;
 }

@@ -23,7 +23,7 @@
 #include "../linuxkpi_core.h"
 
 /* [LNX] include/kunit/visibility.h:28-29: the CONFIG_KUNIT-off arm. */
-#define	VISIBLE_IF_KUNIT	static
-#define	EXPORT_SYMBOL_IF_KUNIT(symbol)
+#define VISIBLE_IF_KUNIT static
+#define EXPORT_SYMBOL_IF_KUNIT(symbol)
 
 #endif /* _LINUXKPI_KUNIT_VISIBILITY_H_ */

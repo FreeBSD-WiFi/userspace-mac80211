@@ -28,11 +28,11 @@
 
 /* [LNX] include/linux/kern_levels.h: the levels the vendored macros name that the
  * contract header does not state; see the file comment for why they are empty. */
-#define	KERN_EMERG	""
-#define	KERN_ALERT	""
-#define	KERN_CRIT	""
-#define	KERN_NOTICE	""
-#define	KERN_DEFAULT	""	/* the interface's own value is empty too */
-#define	KERN_CONT	""
+#define KERN_EMERG   ""
+#define KERN_ALERT   ""
+#define KERN_CRIT    ""
+#define KERN_NOTICE  ""
+#define KERN_DEFAULT "" /* the interface's own value is empty too */
+#define KERN_CONT    ""
 
 #endif /* _LINUXKPI_LINUX_KERN_LEVELS_H_ */

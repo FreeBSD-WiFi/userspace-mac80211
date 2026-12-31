@@ -15,28 +15,27 @@
 #include <stddef.h>
 
 struct lkpi_sta_connect {
-	const char		*ssid;
-	unsigned int		 ssid_len;
-	const unsigned char	*bssid;		/* optional, 6 bytes */
-	unsigned int		 freq_mhz;	/* 0 = any */
-	const void		*ie;		/* RSN/WPA IE for the assoc request */
-	unsigned int		 ie_len;
-	int			 privacy;	/* NL80211_ATTR_PRIVACY */
+    const char *ssid;
+    unsigned int ssid_len;
+    const unsigned char *bssid; /* optional, 6 bytes */
+    unsigned int freq_mhz;      /* 0 = any */
+    const void *ie;             /* RSN/WPA IE for the assoc request */
+    unsigned int ie_len;
+    int privacy; /* NL80211_ATTR_PRIVACY */
 };
 
 struct lkpi_sta_bss {
-	unsigned char	bssid[6];
-	int		freq;
-	int		signal;		/* dBm */
-	int		beacon_int;
-	int		capability;
+    unsigned char bssid[6];
+    int freq;
+    int signal; /* dBm */
+    int beacon_int;
+    int capability;
 };
 
 /* Trigger an asynchronous scan.  Completion arrives through the host's
  * cfg80211 callback bridge, after which scan_results_* enumerates the BSS
  * table. */
-int lkpi_sta_drv_scan(const char *ssid, unsigned int ssid_len,
-		      unsigned int freq_mhz);
+int lkpi_sta_drv_scan(const char *ssid, unsigned int ssid_len, unsigned int freq_mhz);
 int lkpi_sta_drv_connect(const struct lkpi_sta_connect *c);
 int lkpi_sta_drv_connected(unsigned char bssid[6]);
 
@@ -49,9 +48,7 @@ int lkpi_sta_drv_mac(unsigned char mac[6]);
  * caller and the index no longer exists.  IEs larger than ie_max return
  * -EMSGSIZE. */
 int lkpi_sta_drv_scan_results_count(void);
-int lkpi_sta_drv_scan_results_get(unsigned int index,
-				  struct lkpi_sta_bss *out,
-				  unsigned char *ie, unsigned int ie_max,
-				  unsigned int *ie_len);
+int lkpi_sta_drv_scan_results_get(unsigned int index, struct lkpi_sta_bss *out, unsigned char *ie, unsigned int ie_max,
+                                  unsigned int *ie_len);
 
 #endif /* LINUX80211_STA_DRV_H */

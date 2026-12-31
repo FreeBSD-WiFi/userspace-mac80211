@@ -32,21 +32,21 @@ struct module;
 /* The array and string parameter spellings: same reasoning as module_param (the core),
  * each expanding to a repeated declaration that keeps the call site's trailing semicolon
  * meaningful. */
-#define	module_param_array(name, type, nump, perm)	extern int lkpi_module_param_inert__
-#define	module_param_string(name, string, len, perm)	extern int lkpi_module_param_inert__
+#define module_param_array(name, type, nump, perm)      extern int lkpi_module_param_inert__
+#define module_param_string(name, string, len, perm)    extern int lkpi_module_param_inert__
 
 /* The remaining description lines a module may carry. */
-#define	MODULE_VERSION(version)			extern int lkpi_module_version_inert__
-#define	MODULE_SUPPORTED_DEVICE(name)		extern int lkpi_module_supported_inert__
-#define	MODULE_ALIAS(alias)			extern int lkpi_module_alias_inert__
+#define MODULE_VERSION(version)                         extern int lkpi_module_version_inert__
+#define MODULE_SUPPORTED_DEVICE(name)                   extern int lkpi_module_supported_inert__
+#define MODULE_ALIAS(alias)                             extern int lkpi_module_alias_inert__
 /* [LNX] include/linux/module.h: the family/protocol aliases are module-loader
  * metadata; this project links one image, so they are the same inert line. */
-#define	MODULE_ALIAS_NET_PF_PROTO(pf, proto)	MODULE_ALIAS("net-pf-proto")
-#define	MODULE_ALIAS_NET_PF_PROTO_NAME(pf, proto, name)	MODULE_ALIAS(name)
-#define	MODULE_ALIAS_GENL_FAMILY(name)		MODULE_ALIAS(name)
+#define MODULE_ALIAS_NET_PF_PROTO(pf, proto)            MODULE_ALIAS("net-pf-proto")
+#define MODULE_ALIAS_NET_PF_PROTO_NAME(pf, proto, name) MODULE_ALIAS(name)
+#define MODULE_ALIAS_GENL_FAMILY(name)                  MODULE_ALIAS(name)
 /* [LNX] include/linux/module.h:302: the imported-namespace line. It is module
  * metadata for the loader; this project links one image, so it is inert. */
-#define	MODULE_IMPORT_NS(ns)			extern int lkpi_module_import_ns_inert__
+#define MODULE_IMPORT_NS(ns)                            extern int lkpi_module_import_ns_inert__
 
 /* ------------------------------------------------------------------ */
 /* The reference-count and module-request calls the compiled set       */
@@ -58,29 +58,26 @@ struct module;
 /* ------------------------------------------------------------------ */
 
 /* [LNX] include/linux/module.h:831-834 (!CONFIG_MODULES) */
-static __always_inline __unused bool
-try_module_get(struct module *module)
+static __always_inline __unused bool try_module_get(struct module *module)
 {
-	(void)module;
-	return true;
+    (void)module;
+    return true;
 }
 
 /* [LNX] include/linux/module.h:836-838 (!CONFIG_MODULES) */
-static __always_inline __unused void
-module_put(struct module *module)
+static __always_inline __unused void module_put(struct module *module)
 {
-	(void)module;
+    (void)module;
 }
 
 /* [LNX] include/linux/kmod.h:28 (!CONFIG_MODULES): the interface reaches this
  * through <linux/module.h>, which includes <linux/kmod.h>; a driver's firmware
  * path names it when the op-mode it wants is not registered. One image has no
  * module to load, so the interface's own not-available answer is the honest one. */
-static __always_inline __unused int
-request_module_nowait(const char *name, ...)
+static __always_inline __unused int request_module_nowait(const char *name, ...)
 {
-	(void)name;
-	return -ENOSYS;
+    (void)name;
+    return -ENOSYS;
 }
 
 /* [LNX] include/linux/module.h:23 includes <linux/moduleparam.h>; the compiled

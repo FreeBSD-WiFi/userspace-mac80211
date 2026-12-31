@@ -26,19 +26,19 @@ extern "C" {
 
 /* ---- pool sizing (overridable from configs) ----------------------- */
 #ifndef CONFIG_LKPI_SKB_POOL_NUM
-#define CONFIG_LKPI_SKB_POOL_NUM	48	/* skb header slots */
+#define CONFIG_LKPI_SKB_POOL_NUM 48 /* skb header slots */
 #endif
 #ifndef CONFIG_LKPI_SKB_DATA_POOL_NUM
-#define CONFIG_LKPI_SKB_DATA_POOL_NUM	48	/* data buffer slots */
+#define CONFIG_LKPI_SKB_DATA_POOL_NUM 48 /* data buffer slots */
 #endif
 #ifndef CONFIG_LKPI_SKB_DATA_BUF_SZ
-#define CONFIG_LKPI_SKB_DATA_BUF_SZ	2048	/* per-slot buffer */
+#define CONFIG_LKPI_SKB_DATA_BUF_SZ 2048 /* per-slot buffer */
 #endif
 
 /* NET_SKB_PAD ([LNX] skbuff.h): the headroom dev_alloc_skb reserves so
  * a later push of a header cannot underrun (rtw89 usb.c pull/push pair
  * depends on it). */
-#define NET_SKB_PAD	32
+#define NET_SKB_PAD 32
 
 /* ---- struct sk_buff (Linux shape, moved from linuxkpi_core.h) ------ */
 struct sk_buff_head;
@@ -51,61 +51,61 @@ struct page;
 #ifndef _LKPI_LIST_HEAD_TYPE
 #define _LKPI_LIST_HEAD_TYPE
 struct list_head {
-	struct list_head *next, *prev;
+    struct list_head *next, *prev;
 };
 #endif
 
 struct sk_buff {
-	/*
+    /*
 	 * [LNX] include/linux/skbuff.h:887-905: queue linkage and list_head are
 	 * the same two pointers.  mac80211 uses next/prev for sk_buff_head and
 	 * singly-linked GSO chains, and list for the list_head delivery paths;
 	 * keeping both views saves the 16 bytes a separate list_head would take.
 	 */
-	union {
-		struct {
-			struct sk_buff	*next;
-			struct sk_buff	*prev;
-		};
-		struct list_head list;
-	};
+    union {
+        struct {
+            struct sk_buff *next;
+            struct sk_buff *prev;
+        };
+        struct list_head list;
+    };
 
-	unsigned char	*head;
-	unsigned char	*data;
-	unsigned int	tail;
-	unsigned int	end;
-	unsigned int	len;
-	unsigned int	data_len;
-	unsigned int	truesize;
+    unsigned char *head;
+    unsigned char *data;
+    unsigned int tail;
+    unsigned int end;
+    unsigned int len;
+    unsigned int data_len;
+    unsigned int truesize;
 
-	uint16_t	protocol;
-	uint16_t	queue_mapping;
-	uint32_t	priority;
-	uint8_t		pkt_type;
-	uint8_t		ip_summed;
-	/* [LNX] include/linux/skbuff.h: the header-fragment flag, read by the
+    uint16_t protocol;
+    uint16_t queue_mapping;
+    uint32_t priority;
+    uint8_t pkt_type;
+    uint8_t ip_summed;
+    /* [LNX] include/linux/skbuff.h: the header-fragment flag, read by the
 	 * unmodified cfg80211 A-MSDU reuse path; the destructor the
 	 * transmit-completion path tests. */
-	unsigned int	head_frag:1;
-	/* [LNX] include/linux/skbuff.h: the tunnel-encapsulation flag the tx
+    unsigned int head_frag : 1;
+    /* [LNX] include/linux/skbuff.h: the tunnel-encapsulation flag the tx
 	 * checksum fixup tests. */
-	unsigned int	encapsulation:1;
-	void		(*destructor)(struct sk_buff *skb);
-	/* [LNX] include/linux/skbuff.h: the wifi-tx-status completion bits. */
-	unsigned int	wifi_acked_valid:1;
-	unsigned int	wifi_acked:1;
-	/* [LNX] skbuff.h: the running checksum a transmit path stamps onto a buffer
+    unsigned int encapsulation : 1;
+    void (*destructor)(struct sk_buff *skb);
+    /* [LNX] include/linux/skbuff.h: the wifi-tx-status completion bits. */
+    unsigned int wifi_acked_valid : 1;
+    unsigned int wifi_acked       : 1;
+    /* [LNX] skbuff.h: the running checksum a transmit path stamps onto a buffer
 	 * it hands to a hardware-checksum device, unioned with the start/offset pair
 	 * the checksum-offload query reads. */
-	union {
-		uint32_t	csum;
-		struct {
-			uint16_t	csum_start;
-			uint16_t	csum_offset;
-		};
-	};
+    union {
+        uint32_t csum;
+        struct {
+            uint16_t csum_start;
+            uint16_t csum_offset;
+        };
+    };
 
-	/* [LNX] include/linux/skbuff.h:2995-3220: the header offsets.  Linux
+    /* [LNX] include/linux/skbuff.h:2995-3220: the header offsets.  Linux
 	 * stores them as u16 offsets from head, with (u16)~0U meaning "not set".
 	 * This port keeps the old "the 802.11 header is data" derivation
 	 * reachable when an offset is unset (linuxkpi_core.h's
@@ -114,31 +114,31 @@ struct sk_buff {
 	 * vlan tag remain because the unmodified cfg80211/if_vlan helpers still
 	 * name them; inner_transport_header is the one inner offset mac80211
 	 * actually sets. */
-	uint16_t	mac_header;
-	uint16_t	mac_len;
-	uint16_t	network_header;
-	uint16_t	transport_header;
-	uint16_t	inner_transport_header;
-	union {
-		uint32_t	vlan_all;
-		struct {
-			uint16_t	vlan_proto;
-			uint16_t	vlan_tci;
-		};
-	};
+    uint16_t mac_header;
+    uint16_t mac_len;
+    uint16_t network_header;
+    uint16_t transport_header;
+    uint16_t inner_transport_header;
+    union {
+        uint32_t vlan_all;
+        struct {
+            uint16_t vlan_proto;
+            uint16_t vlan_tci;
+        };
+    };
 
-	struct net_device *dev;	/* the interface this buffer is on, as on the interface
+    struct net_device *dev; /* the interface this buffer is on, as on the interface
 				 * ([LNX] skbuff.h: `struct net_device *dev`); typed, not
 				 * void, because the drivers read fields through it */
-	void		*sk;
+    void *sk;
 
-	/* mac80211 control/status block (IEEE80211_SKB_CB lives here).  The
+    /* mac80211 control/status block (IEEE80211_SKB_CB lives here).  The
 	 * built ieee80211_tx_info and ieee80211_rx_status are both 48 bytes,
 	 * so this is the Linux-sized block, not the old 192-byte spare. */
-	char		cb[48] __attribute__((aligned(8)));
+    char cb[48] __attribute__((aligned(8)));
 } __attribute__((aligned(4)));
 
-#define LKPI_SKB_FREED_MAGIC	0xf2eef2eeU
+#define LKPI_SKB_FREED_MAGIC 0xf2eef2eeU
 
 /*
  * Pool-private bookkeeping is deliberately OUTSIDE struct sk_buff: the
@@ -154,30 +154,30 @@ unsigned int lkpi_skb_is_rx(const struct sk_buff *skb);
 
 /* ---- pool API ------------------------------------------------------ */
 struct lkpi_skb_pool_stats {
-	uint32_t	skb_used, skb_high;	/* header slots */
-	uint32_t	data_used, data_high;	/* data slots */
-	uint32_t	dyalloc_live;		/* heap-backed data in flight */
-	uint32_t	dyalloc_oversize;	/* requests > DATA_BUF_SZ */
-	uint32_t	slot_overflow;		/* header pool exhausted -> heap */
-	uint32_t	data_overflow;		/* data pool exhausted -> heap */
-	uint32_t	alloc_fail;		/* everything failed */
-	uint32_t	n_alloc, n_free;
-	uint32_t	double_free;		/* named and skipped */
-	uint32_t	stray_free;		/* pointer outside the pool */
-	uint32_t	uaf_write;		/* put/push on a freed slot */
-	uint32_t	fence_bad;		/* free-slot integrity scan */
-	uint32_t	frag_bad;		/* page frags or invalid frag_list refused */
-	uint32_t	stale_geom;		/* free refused: header geometry is not ours */
-	/* The supply side, split by what a refusal means: a header refusal is
+    uint32_t skb_used, skb_high;   /* header slots */
+    uint32_t data_used, data_high; /* data slots */
+    uint32_t dyalloc_live;         /* heap-backed data in flight */
+    uint32_t dyalloc_oversize;     /* requests > DATA_BUF_SZ */
+    uint32_t slot_overflow;        /* header pool exhausted -> heap */
+    uint32_t data_overflow;        /* data pool exhausted -> heap */
+    uint32_t alloc_fail;           /* everything failed */
+    uint32_t n_alloc, n_free;
+    uint32_t double_free; /* named and skipped */
+    uint32_t stray_free;  /* pointer outside the pool */
+    uint32_t uaf_write;   /* put/push on a freed slot */
+    uint32_t fence_bad;   /* free-slot integrity scan */
+    uint32_t frag_bad;    /* page frags or invalid frag_list refused */
+    uint32_t stale_geom;  /* free refused: header geometry is not ours */
+    /* The supply side, split by what a refusal means: a header refusal is
 	 * "every skb slot and every heap header is held", a small-data
 	 * refusal is "the static data slots are gone" (the request would have
 	 * fit one) and a large-data refusal is "the heap is gone" (the
 	 * request never fit a static slot - the 20 KB URB re-arm is one).
 	 * hdr_total and heap_hdr_cap make the spare count computable at report
 	 * time: spare = (hdr_total - skb_used) + (heap_hdr_cap - heap_hdr_live). */
-	uint32_t	fail_hdr, fail_small, fail_large;
-	uint32_t	heap_hdr_live, heap_hdr_cap;
-	uint32_t	hdr_total, data_total;
+    uint32_t fail_hdr, fail_small, fail_large;
+    uint32_t heap_hdr_live, heap_hdr_cap;
+    uint32_t hdr_total, data_total;
 };
 
 /* idempotent; called lazily from the allocator under the pool's
@@ -193,8 +193,7 @@ void lkpi_skb_pool_init(void);
  * variables let a board choose its pool sizes.  Resetting invalidates every live
  * object by contract.  Returns 0 on success.
  */
-int lkpi_skb_pool_configure(unsigned int n_header, unsigned int n_data,
-			    unsigned int data_sz, int heap_fallback);
+int lkpi_skb_pool_configure(unsigned int n_header, unsigned int n_data, unsigned int data_sz, int heap_fallback);
 
 /* the three symbols the linuxkpi_core.h macros have always mapped to;
  * only the implementation moved here */
@@ -217,15 +216,14 @@ void lkpi_skb_pool_stats(struct lkpi_skb_pool_stats *out);
  * object not on any queue (in flight between alloc and delivery) is not
  * reported.  Returns the number of rows written.
  */
-#define LKPI_SKBQ_CENSUS_MAX	8
+#define LKPI_SKBQ_CENSUS_MAX 8
 struct lkpi_skbq_census {
-	void		*q;		/* owning struct sk_buff_head */
-	uint32_t	items;
-	uint32_t	bytes;		/* sum of skb->len */
+    void *q; /* owning struct sk_buff_head */
+    uint32_t items;
+    uint32_t bytes; /* sum of skb->len */
 };
 
-unsigned int lkpi_skb_queue_census(struct lkpi_skbq_census *out,
-				   unsigned int max);
+unsigned int lkpi_skb_queue_census(struct lkpi_skbq_census *out, unsigned int max);
 
 /*
  * Queue-owner identity (CONFIG_LKPI_SKBQ_DIAG).  The census above names the
@@ -236,24 +234,23 @@ unsigned int lkpi_skb_queue_census(struct lkpi_skbq_census *out,
  * shape, and the frame head of the first entry says whether the queue holds
  * 802.11 MPDUs (mac80211's reorder) or transport buffers (rtw89's rx_queue).
  */
-#define LKPI_SKBQ_OWNER_MAX	8
+#define LKPI_SKBQ_OWNER_MAX 8
 struct lkpi_skbq_owner {
-	void		*q;
-	const void	*enq_ra;	/* first enqueue caller */
-	const void	*deq_ra;	/* first dequeue caller */
-	uint32_t	qlen;		/* the queue's own counter */
-	uint32_t	owned;		/* live frames the pool still names this queue */
-	uint32_t	enqs;
-	uint32_t	deqs;
-	uint32_t	len_min;
-	uint32_t	len_max;
-	uint32_t	len_avg;
-	uint32_t	first_len;
-	uint8_t		first_head[16];
+    void *q;
+    const void *enq_ra; /* first enqueue caller */
+    const void *deq_ra; /* first dequeue caller */
+    uint32_t qlen;      /* the queue's own counter */
+    uint32_t owned;     /* live frames the pool still names this queue */
+    uint32_t enqs;
+    uint32_t deqs;
+    uint32_t len_min;
+    uint32_t len_max;
+    uint32_t len_avg;
+    uint32_t first_len;
+    uint8_t first_head[16];
 };
 
-unsigned int lkpi_skbq_owner_dump(struct lkpi_skbq_owner *out,
-				  unsigned int max);
+unsigned int lkpi_skbq_owner_dump(struct lkpi_skbq_owner *out, unsigned int max);
 
 /*
  * Probe one queue the census already named (its address came from a live skb's
@@ -286,7 +283,7 @@ void lkpi_skb_fence_scan(void);
 unsigned long lkpi_spl_irqsave(void);
 void lkpi_spl_irqrestore(unsigned long flags);
 void lkpi_spl_log(const char *fmt, ...);
-void *lkpi_spl_malloc(unsigned int size);	/* dyalloc backing */
+void *lkpi_spl_malloc(unsigned int size); /* dyalloc backing */
 void lkpi_spl_free(void *p);
 /* [LNX] include/linux/mm.h: return one reference to a page (put_page).  The
  * fragment release calls it when a payload with rx fragments dies; the default

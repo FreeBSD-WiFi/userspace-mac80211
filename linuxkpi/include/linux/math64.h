@@ -38,6 +38,6 @@
 u64 mul_u64_add_u64_div_u64(u64 a, u64 b, u64 c, u64 d);
 
 /* [LNX] include/linux/math64.h:345 */
-#define	mul_u64_u64_div_u64(a, b, d)	mul_u64_add_u64_div_u64((a), (b), 0, (d))
+#define mul_u64_u64_div_u64(a, b, d) mul_u64_add_u64_div_u64((a), (b), 0, (d))
 
 #endif /* _LINUXKPI_LINUX_MATH64_H_ */

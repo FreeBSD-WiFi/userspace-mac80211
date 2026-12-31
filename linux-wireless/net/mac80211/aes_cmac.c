@@ -19,25 +19,24 @@
 
 static const u8 zero[IEEE80211_CMAC_256_MIC_LEN];
 
-void ieee80211_aes_cmac(const struct aes_cmac_key *key, const u8 *aad,
-			const u8 *data, size_t data_len, u8 *mic,
-			unsigned int mic_len)
+void ieee80211_aes_cmac(const struct aes_cmac_key *key, const u8 *aad, const u8 *data, size_t data_len, u8 *mic,
+                        unsigned int mic_len)
 {
-	struct aes_cmac_ctx ctx;
-	u8 out[AES_BLOCK_SIZE];
-	const __le16 *fc;
+    struct aes_cmac_ctx ctx;
+    u8 out[AES_BLOCK_SIZE];
+    const __le16 *fc;
 
-	aes_cmac_init(&ctx, key);
-	aes_cmac_update(&ctx, aad, AAD_LEN);
-	fc = (const __le16 *)aad;
-	if (ieee80211_is_beacon(*fc)) {
-		/* mask Timestamp field to zero */
-		aes_cmac_update(&ctx, zero, 8);
-		aes_cmac_update(&ctx, data + 8, data_len - 8 - mic_len);
-	} else {
-		aes_cmac_update(&ctx, data, data_len - mic_len);
-	}
-	aes_cmac_update(&ctx, zero, mic_len);
-	aes_cmac_final(&ctx, out);
-	memcpy(mic, out, mic_len);
+    aes_cmac_init(&ctx, key);
+    aes_cmac_update(&ctx, aad, AAD_LEN);
+    fc = (const __le16 *)aad;
+    if (ieee80211_is_beacon(*fc)) {
+        /* mask Timestamp field to zero */
+        aes_cmac_update(&ctx, zero, 8);
+        aes_cmac_update(&ctx, data + 8, data_len - 8 - mic_len);
+    } else {
+        aes_cmac_update(&ctx, data, data_len - mic_len);
+    }
+    aes_cmac_update(&ctx, zero, mic_len);
+    aes_cmac_final(&ctx, out);
+    memcpy(mic, out, mic_len);
 }

@@ -23,8 +23,7 @@
 
 /* [LNX] include/net/ip6_checksum.h:34-36: __sum16 csum_ipv6_magic(const struct in6_addr
  * *saddr, const struct in6_addr *daddr, __u32 len, __u8 proto, __wsum csum); */
-extern __sum16 csum_ipv6_magic(const struct in6_addr *saddr,
-			       const struct in6_addr *daddr,
-			       __u32 len, __u8 proto, __wsum csum);
+extern __sum16 csum_ipv6_magic(const struct in6_addr *saddr, const struct in6_addr *daddr, __u32 len, __u8 proto,
+                               __wsum csum);
 
 #endif /* _LINUXKPI_NET_IP6_CHECKSUM_H_ */

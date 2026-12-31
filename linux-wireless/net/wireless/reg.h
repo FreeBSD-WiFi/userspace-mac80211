@@ -10,9 +10,9 @@
  */
 
 enum ieee80211_regd_source {
-	REGD_SOURCE_INTERNAL_DB,
-	REGD_SOURCE_CRDA,
-	REGD_SOURCE_CACHED,
+    REGD_SOURCE_INTERNAL_DB,
+    REGD_SOURCE_CRDA,
+    REGD_SOURCE_CACHED,
 };
 
 extern const struct ieee80211_regdomain __rcu *cfg80211_regdomain;
@@ -22,8 +22,7 @@ bool is_world_regdom(const char *alpha2);
 bool reg_supported_dfs_region(enum nl80211_dfs_regions dfs_region);
 enum nl80211_dfs_regions reg_get_dfs_region(struct wiphy *wiphy);
 
-int regulatory_hint_user(const char *alpha2,
-			 enum nl80211_user_reg_hint_type user_reg_hint_type);
+int regulatory_hint_user(const char *alpha2, enum nl80211_user_reg_hint_type user_reg_hint_type);
 
 /**
  * regulatory_hint_indoor - hint operation in indoor env. or not
@@ -45,11 +44,9 @@ void wiphy_regulatory_deregister(struct wiphy *wiphy);
 int __init regulatory_init(void);
 void regulatory_exit(void);
 
-int set_regdom(const struct ieee80211_regdomain *rd,
-	       enum ieee80211_regd_source regd_src);
+int set_regdom(const struct ieee80211_regdomain *rd, enum ieee80211_regd_source regd_src);
 
-unsigned int reg_get_max_bandwidth(const struct ieee80211_regdomain *rd,
-				   const struct ieee80211_reg_rule *rule);
+unsigned int reg_get_max_bandwidth(const struct ieee80211_regdomain *rd, const struct ieee80211_reg_rule *rule);
 
 bool reg_last_request_cell_base(void);
 
@@ -71,9 +68,7 @@ bool reg_last_request_cell_base(void);
  * on a newly found BSS. If you cannot make use of this feature you can
  * set the wiphy->disable_beacon_hints to true.
  */
-void regulatory_hint_found_beacon(struct wiphy *wiphy,
-				  struct ieee80211_channel *beacon_chan,
-				  gfp_t gfp);
+void regulatory_hint_found_beacon(struct wiphy *wiphy, struct ieee80211_channel *beacon_chan, gfp_t gfp);
 
 /**
  * regulatory_hint_country_ie - hints a country IE as a regulatory domain
@@ -96,10 +91,7 @@ void regulatory_hint_found_beacon(struct wiphy *wiphy,
  * not observed. For this reason if a triplet is seen with channel
  * information for a band the BSS is not present in it will be ignored.
  */
-void regulatory_hint_country_ie(struct wiphy *wiphy,
-			 enum nl80211_band band,
-			 const u8 *country_ie,
-			 u8 country_ie_len);
+void regulatory_hint_country_ie(struct wiphy *wiphy, enum nl80211_band band, const u8 *country_ie, u8 country_ie_len);
 
 /**
  * regulatory_hint_disconnect - informs all devices have been disconnected
@@ -154,10 +146,8 @@ bool regulatory_indoor_allowed(void);
  *
  * This function should be called with rtnl lock held.
  */
-void regulatory_propagate_dfs_state(struct wiphy *wiphy,
-				    struct cfg80211_chan_def *chandef,
-				    enum nl80211_dfs_state dfs_state,
-				    enum nl80211_radar_event event);
+void regulatory_propagate_dfs_state(struct wiphy *wiphy, struct cfg80211_chan_def *chandef,
+                                    enum nl80211_dfs_state dfs_state, enum nl80211_radar_event event);
 
 /**
  * reg_dfs_domain_same - Checks if both wiphy have same DFS domain configured
@@ -183,4 +173,4 @@ extern unsigned int shipped_regdb_certs_len;
 extern const u8 extra_regdb_certs[];
 extern unsigned int extra_regdb_certs_len;
 
-#endif  /* __NET_WIRELESS_REG_H */
+#endif /* __NET_WIRELESS_REG_H */
