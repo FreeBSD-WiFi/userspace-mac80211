@@ -2,11 +2,10 @@
 
 This directory carries the Linux cfg80211/mac80211 stack and the rtw88 USB
 driver the host build compiles, so the build has no dependency on a Linux kernel
-source tree.  The imported bytes are from the project's Linux pin
-`b98a1dfd4661670b9e16d9c74da43e0389ef7e62` (`v7.3-rc2` fork,
-`github.com/KevinACoder/linux`), taken on 2026-12-16.  They are kept verbatim
-except for the recorded host-port delta below; the files carry their original
-SPDX headers.
+source tree.  The imported code strictly follows Linux mainline `v7.3-rc2`,
+commit `df2908090cda368b01ff43709f51890076c56157`.  It is kept
+upstream-identical except for `clang-format` formatting and the recorded
+host-port delta below.  The files carry their original SPDX headers.
 
 ## Scope
 
@@ -26,8 +25,8 @@ face live separately in [`../linuxkpi-gpl/`](../linuxkpi-gpl/README.md).
 
 ## Host-port deltas
 
-This is the only local delta in the imported tree.  It was explicitly approved
-for the host port on 2026-12-27 and is recorded in
+This is the only non-formatting local delta in the imported tree.  It was
+explicitly approved for the host port on 2026-12-27 and is recorded in
 [`../docs/PATCH-POLICY.md`](../docs/PATCH-POLICY.md).
 
 | File | Symbol | Base import | Local value | Recorded reason |
@@ -58,7 +57,8 @@ tracked GPL locations in this repository; see the root `LICENSES.md`,
 
 ## Updating
 
-1. Materialize the new Linux pin in a scratch tree.
+1. Materialize the new Linux mainline pin (release tag and commit) in a
+   scratch tree.
 2. Copy the needed source directories, `lib/math/reciprocal_div.c`,
    `lib/crypto/aes.c`, the closure headers and `COPYING` here.
 3. Re-evaluate the host-port deltas above against the new pin; reapply each

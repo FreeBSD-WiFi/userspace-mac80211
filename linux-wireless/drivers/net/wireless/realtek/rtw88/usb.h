@@ -30,7 +30,7 @@
 
 #define RTW_USB_PACKET_OFFSET_SZ    8
 /*
- * Host-port local delta from the Linux b98a1dfd4661 import: upstream uses
+ * Host-port local delta from the Linux v7.3-rc2 import: upstream uses
  * (1024 * 20).  The host's mac80211 A-MSDU path produces frames of roughly
  * 9.5-11.5 KiB, so 20 KiB leaves the RTL8822B three-descriptor USB aggregation
  * mostly unused.  40 KiB lets the driver put three A-MSDUs in one URB; the

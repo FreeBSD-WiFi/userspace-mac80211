@@ -2,22 +2,24 @@
 
 This repository keeps its own code, the GPL wireless stack/driver and the BSD
 LinuxKPI compatibility layer in the tree.  The policy has three parts:
-imported GPL source directories are kept verbatim except for explicitly
-recorded host-port deltas, the LinuxKPI layer is maintained in-tree, and
-fetched firmware has a pin verifier.
+imported GPL source directories are kept upstream-identical except for
+repository-wide `clang-format` formatting and explicitly recorded host-port
+deltas, the LinuxKPI layer is maintained in-tree, and fetched firmware has a
+pin verifier.
 
 ## The imported GPL wireless tree and fetched firmware
 
 | Tree | Default path | Rule |
 |---|---|---|
-| GPL wireless stack / driver / GPL headers | `linux-wireless/` | imported from Linux `b98a1dfd4661`; **verbatim except recorded host-port deltas**; committed |
+| GPL wireless stack / driver / GPL headers | `linux-wireless/` | imported from Linux mainline v7.3-rc2 (`df2908090cda`); **upstream-identical except `clang-format` formatting and recorded host-port deltas**; committed |
 | firmware blob | `external/firmware/` | fetched by URL/hash; never committed |
 
 The imported `linux-wireless/` tree is not edited in place for diagnostics or
-unapproved changes.  A host-port delta requires explicit owner approval and
-must be minimal, state its mechanism and bench result, and be recorded in
+unapproved changes.  `clang-format` formatting is allowed and is not a
+functional delta.  A host-port delta requires explicit owner approval and must
+be minimal, state its mechanism and bench result, and be recorded in
 `linux-wireless/README.md` with its base and local values.  The current import
-has one such delta:
+has one such functional delta:
 
 | File | Symbol | Base import | Local value | Recorded mechanism |
 |---|---|---|---|---|

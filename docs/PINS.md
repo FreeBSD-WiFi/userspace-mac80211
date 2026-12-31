@@ -9,11 +9,16 @@ submodules, and only the firmware blobs are fetched.
 
 | Component | Source | Pin | Lands in | Licence |
 |---|---|---|---|---|
-| Linux wireless stack: `cfg80211`, `mac80211`, `rtw88`, 2 lib helpers, 76-header closure | Linux release tree | `b98a1dfd4661670b9e16d9c74da43e0389ef7e62` (v7.3-rc2) | `linux-wireless/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause) |
+| Linux wireless stack: `cfg80211`, `mac80211`, `rtw88`, 2 lib helpers, 76-header closure | Linux mainline | `df2908090cda368b01ff43709f51890076c56157` (v7.3-rc2) | `linux-wireless/` | GPL-2.0 (rtw88: GPL-2.0 OR BSD-3-Clause) |
 
-The `linux-wireless/` import has one recorded host-port delta from this base
-pin: the rtw88 USB TX aggregation buffer is 40 KiB instead of upstream's
-20 KiB.  The file, mechanism and bench result are recorded in
+The recorded pin is the upstream mainline tag commit.  The imported tree
+strictly follows Linux mainline `v7.3-rc2`; the only differences from that tag
+are `clang-format` formatting and the recorded host-port delta below.
+Refreshes track mainline tags and commits.
+
+The `linux-wireless/` import has one recorded functional host-port delta from
+this base pin: the rtw88 USB TX aggregation buffer is 40 KiB instead of
+upstream's 20 KiB.  The file, mechanism and bench result are recorded in
 [`linux-wireless/README.md`](../linux-wireless/README.md); the base pin above is
 unchanged.
 
