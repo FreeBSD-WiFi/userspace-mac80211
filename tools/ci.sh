@@ -45,6 +45,7 @@ say "host regressions"
 "$MAKE" -C tests/host/hostap-runtime || die "host regression failed"
 "$MAKE" -C tests/host/sta-link || die "station link regression failed"
 "$MAKE" -C tests/host/wpa-standard || die "standard wpa_supplicant/wpa_cli regression failed"
+"$MAKE" -C tests/host/lkpi-timer || die "OSAL timer regression failed"
 
 if [ "$tier" = full ]; then
 	say "firmware pin"

@@ -59,8 +59,21 @@ tarballs.
   service binds the rtw88 LED class device to mac80211's throughput trigger:
   the LED is solid on while the radio is active and the link is idle, blinks
   with traffic, and turns off when the trigger is stopped.  LED brightness
-  updates run on the system workqueue because the rtw88 callback performs USB
-  register I/O.
+  updates run on a dedicated LED workqueue because the rtw88 callback performs
+  USB register I/O.
+- **OSAL timer regression** (`tests/host/lkpi-timer`): one-shot expiry,
+  self-rearm from the callback, stop/restart, delete-sync against a live
+  callback and repeated create/delete cycles, without a radio.
+- **Station A/B supervisor and local cutover runbook.**  The host deployment
+  now has a `wifi_ab` service that owns `wifi-host`, `wpa_supplicant` and
+  `dhclient` for one immutable release at a time, keeps the committed A
+  release as the fallback, probes startup/DHCP/gateway health, and rolls back
+  B automatically.  The legacy `wifi_station` service remains as the boot
+  fallback and defers to the manager while it is active.  The staging,
+  fake-component, preflight and detached cutover helpers are under
+  `deploy/freebsd/wifi-station-ab/`, with the operator procedure in
+  `docs/WIFI-STATION-AB.md`.  The first cutover committed `B-20270101` and
+  retained `A-20261230` as the previous release.
 
 ### Changed
 
@@ -91,7 +104,7 @@ tarballs.
   `ports/hostap/` in `wifi-host-ap`.  Both roles use the TAP bridge in `host/`.
 - **Build entry.**  `make` builds both host roles; the station role produces
   `wifi-host`, `wpa_supplicant` and `wpa_cli`.  `make check` runs the static
-  gates, both builds and the three host regressions.  Profiles are `host-sta`
+  gates, both builds and the host regressions.  Profiles are `host-sta`
   and `host-ap` with the host-only Kconfig options.
 - **Station security feature set.**  The station keeps the port's existing
   internal-crypto WPA2-PSK/open feature set while gaining the standard
@@ -140,6 +153,16 @@ tarballs.
 
 ### Fixed
 
+- LinuxKPI timers no longer create a POSIX `SIGEV_THREAD` helper per timer and
+  a worker thread per expiry.  The OSAL now runs every timer from one managed
+  deadline list, so an armed one-shot cannot silently lose its next callback
+  when the process cannot create a thread; the mac80211 throughput trigger and
+  the rtw88 LED blink timer both rely on that self-rearm.  `timer_delete_sync`
+  now waits for an executing callback and releases the OSAL timer, with a
+  surviving `timer_list` attached again by its next `mod_timer`; this also
+  removes the per-A-MPDU-session timer leak that accumulated over long uptime.
+  The LED trigger re-arms a still-requested blink when its timer is no longer
+  pending, so a lost edge can no longer freeze the LED on.
 - Association events now carry the selected operating frequency into
   wpa_supplicant.  The standard `wpa_cli status` therefore reports `freq=5200`
   (or the actual channel) instead of `freq=0`, and wpa_supplicant's internal

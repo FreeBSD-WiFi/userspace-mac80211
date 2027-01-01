@@ -5,7 +5,7 @@
  * The LinuxKPI layer and the host binaries, not the upstream wpa_supplicant
  * process, reach the operating system only through this surface.  It is
  * deliberately boring:
- * pthreads, POSIX semaphores, POSIX timers, a condvar message queue and an
+ * pthreads, POSIX semaphores, a condvar timer wheel and message queue, and an
  * auto-clearing event group.  Ticks are milliseconds.
  *
  * A zero timeout is a poll (never a one-tick wait), because LinuxKPI
@@ -107,9 +107,11 @@ static void *thread_trampoline(void *p)
     return NULL;
 }
 
+static int lkpi_timer_ensure(void);
+
 lkpi_os_status_t lkpi_os_init(void)
 {
-    return LKPI_OS_OK;
+    return lkpi_timer_ensure() ? LKPI_OS_OK : LKPI_OS_ERROR_RESOURCE;
 }
 
 uint32_t lkpi_os_tick_count(void)
@@ -390,30 +392,164 @@ lkpi_os_status_t lkpi_os_sem_delete(lkpi_os_sem_t semaphore_id)
 /* timers                                                              */
 /* ------------------------------------------------------------------ */
 
-#ifndef __OpenBSD__
 struct lkpi_os_timer {
-    timer_t timer;
+    struct lkpi_os_timer *next;
     lkpi_os_timer_fn_t func;
     void *arg;
     lkpi_os_timer_type_t type;
     char name[32];
+    uint64_t deadline_ms;
+    uint32_t interval_ms;
+    uint32_t active;
+    uint32_t running;
+    uint32_t dead;
 };
 
-static void timer_trampoline(union sigval sv)
-{
-    struct lkpi_os_timer *t = sv.sival_ptr;
+/*
+ * One process-wide timer thread drives every OSAL timer.  The previous
+ * implementation used a POSIX timer with SIGEV_THREAD per OSAL timer; on
+ * FreeBSD librt that creates a helper thread per timer and then a fresh worker
+ * thread for every expiry.  A single failed pthread_create() silently dropped
+ * that expiry, which is fatal for a self-rearming one-shot timer such as the
+ * mac80211 throughput sampler or the LED blink timer.  The managed list has
+ * no per-expiry thread creation, so an armed timer cannot lose a beat when the
+ * system is short of threads.  It also gives timer_delete_sync() a real
+ * completion point: a delete waits for an executing callback before freeing.
+ */
+static pthread_once_t lkpi_timer_once = PTHREAD_ONCE_INIT;
+static pthread_mutex_t lkpi_timer_lock;
+static pthread_cond_t lkpi_timer_cond;
+static struct lkpi_os_timer *lkpi_timer_head;
+static lkpi_os_thread_t lkpi_timer_thread;
+static int lkpi_timer_ready;
+static int lkpi_timer_cond_monotonic;
 
-    if (t != NULL && t->func != NULL)
-        t->func(t->arg);
+static void lkpi_timer_unlink_locked(struct lkpi_os_timer *t)
+{
+    struct lkpi_os_timer **pp = &lkpi_timer_head;
+
+    while (*pp != NULL) {
+        if (*pp == t) {
+            *pp = t->next;
+            t->next = NULL;
+            t->active = 0;
+            return;
+        }
+        pp = &(*pp)->next;
+    }
+    t->active = 0;
+}
+
+static void lkpi_timer_insert_locked(struct lkpi_os_timer *t)
+{
+    struct lkpi_os_timer **pp = &lkpi_timer_head;
+
+    while (*pp != NULL && (*pp)->deadline_ms <= t->deadline_ms)
+        pp = &(*pp)->next;
+    t->next = *pp;
+    *pp = t;
+    t->active = 1;
+}
+
+static void lkpi_timer_abstime(uint64_t mono_ms, struct timespec *ts)
+{
+    uint64_t now;
+    uint64_t real_ms;
+    uint64_t delta;
+    struct timespec rt;
+
+    if (lkpi_timer_cond_monotonic) {
+        ts->tv_sec = (time_t)(mono_ms / 1000u);
+        ts->tv_nsec = (long)(mono_ms % 1000u) * 1000000L;
+        return;
+    }
+
+    /*
+     * Some libc implementations cannot bind a condition variable to
+     * CLOCK_MONOTONIC.  Keep the deadline monotonic, but convert the remaining
+     * interval to CLOCK_REALTIME for the condvar wait.
+     */
+    clock_gettime(CLOCK_REALTIME, &rt);
+    now = now_ms();
+    real_ms = (uint64_t)rt.tv_sec * 1000u + (uint64_t)rt.tv_nsec / 1000000u;
+    delta = mono_ms > now ? mono_ms - now : 0u;
+    ts->tv_sec = (time_t)((real_ms + delta) / 1000u);
+    ts->tv_nsec = (long)((real_ms + delta) % 1000u) * 1000000L;
+}
+
+static void lkpi_timer_manager(void *arg)
+{
+    (void)arg;
+    pthread_mutex_lock(&lkpi_timer_lock);
+    for (;;) {
+        struct lkpi_os_timer *t;
+        uint64_t now;
+        struct timespec ts;
+
+        t = lkpi_timer_head;
+        if (t == NULL) {
+            (void)pthread_cond_wait(&lkpi_timer_cond, &lkpi_timer_lock);
+            continue;
+        }
+
+        now = now_ms();
+        if (t->deadline_ms > now) {
+            lkpi_timer_abstime(t->deadline_ms, &ts);
+            (void)pthread_cond_timedwait(&lkpi_timer_cond, &lkpi_timer_lock, &ts);
+            continue;
+        }
+
+        lkpi_timer_unlink_locked(t);
+        t->running = 1;
+        if (t->type == LKPI_OS_TIMER_PERIODIC && t->interval_ms != 0u && !t->dead) {
+            uint64_t next = t->deadline_ms + t->interval_ms;
+
+            if (next <= now)
+                next = now + t->interval_ms;
+            t->deadline_ms = next;
+            lkpi_timer_insert_locked(t);
+        }
+        pthread_mutex_unlock(&lkpi_timer_lock);
+
+        if (t->func != NULL)
+            t->func(t->arg);
+
+        pthread_mutex_lock(&lkpi_timer_lock);
+        t->running = 0;
+        pthread_cond_broadcast(&lkpi_timer_cond);
+    }
+}
+
+static void lkpi_timer_init_once(void)
+{
+    pthread_condattr_t cattr;
+    lkpi_os_thread_attr_t attr;
+
+    (void)pthread_mutex_init(&lkpi_timer_lock, NULL);
+    (void)pthread_condattr_init(&cattr);
+    lkpi_timer_cond_monotonic = (pthread_condattr_setclock(&cattr, CLOCK_MONOTONIC) == 0);
+    (void)pthread_cond_init(&lkpi_timer_cond, &cattr);
+    (void)pthread_condattr_destroy(&cattr);
+
+    memset(&attr, 0, sizeof(attr));
+    attr.name = "lkpi-timer";
+    attr.priority = LKPI_OS_PRIORITY_ABOVE_NORMAL;
+    lkpi_timer_thread = lkpi_os_thread_new(lkpi_timer_manager, NULL, &attr);
+    lkpi_timer_ready = (lkpi_timer_thread != NULL);
+}
+
+static int lkpi_timer_ensure(void)
+{
+    (void)pthread_once(&lkpi_timer_once, lkpi_timer_init_once);
+    return lkpi_timer_ready;
 }
 
 lkpi_os_timer_t lkpi_os_timer_new(lkpi_os_timer_fn_t func, lkpi_os_timer_type_t type, void *argument,
                                   const lkpi_os_timer_attr_t *attr)
 {
     struct lkpi_os_timer *t;
-    struct sigevent sev;
 
-    if (func == NULL)
+    if (func == NULL || !lkpi_timer_ensure())
         return NULL;
     t = calloc(1, sizeof(*t));
     if (t == NULL)
@@ -421,57 +557,59 @@ lkpi_os_timer_t lkpi_os_timer_new(lkpi_os_timer_fn_t func, lkpi_os_timer_type_t 
     t->func = func;
     t->arg = argument;
     t->type = type;
-    memset(&sev, 0, sizeof(sev));
-    sev.sigev_notify = SIGEV_THREAD;
-    sev.sigev_notify_function = timer_trampoline;
-    sev.sigev_value.sival_ptr = t;
     if (attr != NULL && attr->name != NULL)
         strncpy(t->name, attr->name, sizeof(t->name) - 1);
-    if (timer_create(CLOCK_MONOTONIC, &sev, &t->timer) != 0) {
-        free(t);
-        return NULL;
-    }
     return t;
 }
 
 lkpi_os_status_t lkpi_os_timer_start(lkpi_os_timer_t timer_id, uint32_t ticks)
 {
-    struct itimerspec its;
-
     if (timer_id == NULL)
         return LKPI_OS_ERROR_PARAMETER;
     if (ticks == 0)
         ticks = 1;
-    memset(&its, 0, sizeof(its));
-    its.it_value.tv_sec = ticks / 1000u;
-    its.it_value.tv_nsec = (long)(ticks % 1000u) * 1000000L;
-    if (timer_id->type == LKPI_OS_TIMER_PERIODIC) {
-        its.it_interval.tv_sec = its.it_value.tv_sec;
-        its.it_interval.tv_nsec = its.it_value.tv_nsec;
+
+    pthread_mutex_lock(&lkpi_timer_lock);
+    if (timer_id->dead) {
+        pthread_mutex_unlock(&lkpi_timer_lock);
+        return LKPI_OS_ERROR;
     }
-    return timer_settime(timer_id->timer, 0, &its, NULL) == 0 ? LKPI_OS_OK : LKPI_OS_ERROR;
+    if (timer_id->active)
+        lkpi_timer_unlink_locked(timer_id);
+    timer_id->interval_ms = ticks;
+    timer_id->deadline_ms = now_ms() + ticks;
+    lkpi_timer_insert_locked(timer_id);
+    pthread_cond_broadcast(&lkpi_timer_cond);
+    pthread_mutex_unlock(&lkpi_timer_lock);
+    return LKPI_OS_OK;
 }
 
 lkpi_os_status_t lkpi_os_timer_stop(lkpi_os_timer_t timer_id)
 {
-    struct itimerspec its;
-
     if (timer_id == NULL)
         return LKPI_OS_ERROR_PARAMETER;
-    memset(&its, 0, sizeof(its));
-    return timer_settime(timer_id->timer, 0, &its, NULL) == 0 ? LKPI_OS_OK : LKPI_OS_ERROR;
+
+    pthread_mutex_lock(&lkpi_timer_lock);
+    lkpi_timer_unlink_locked(timer_id);
+    pthread_cond_broadcast(&lkpi_timer_cond);
+    pthread_mutex_unlock(&lkpi_timer_lock);
+    return LKPI_OS_OK;
 }
 
 lkpi_os_status_t lkpi_os_timer_delete(lkpi_os_timer_t timer_id)
 {
     if (timer_id == NULL)
         return LKPI_OS_ERROR_PARAMETER;
-    timer_delete(timer_id->timer);
+
+    pthread_mutex_lock(&lkpi_timer_lock);
+    timer_id->dead = 1;
+    lkpi_timer_unlink_locked(timer_id);
+    while (timer_id->running)
+        (void)pthread_cond_wait(&lkpi_timer_cond, &lkpi_timer_lock);
+    pthread_mutex_unlock(&lkpi_timer_lock);
     free(timer_id);
     return LKPI_OS_OK;
 }
-
-#endif /* !__OpenBSD__ */
 
 /* ------------------------------------------------------------------ */
 /* message queues                                                      */

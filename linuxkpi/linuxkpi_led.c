@@ -6,14 +6,22 @@
  * default_trigger is mac80211's throughput trigger.  mac80211 registers that
  * trigger later, during ieee80211_register_hw(), so binding has to work in
  * both registration orders.  The rtw88 brightness callback performs USB
- * register I/O and therefore runs on the system workqueue; traffic blinking
- * uses a one-shot timer that toggles the work item.
+ * register I/O and therefore runs on a dedicated LED workqueue, not on the
+ * shared system queue; traffic blinking uses a one-shot timer that toggles
+ * the work item.
  */
 #include "linuxkpi_core.h"
 
 static spinlock_t lkpi_led_lock;
 static LIST_HEAD(lkpi_led_cdevs);
 static LIST_HEAD(lkpi_led_triggers);
+static struct workqueue_struct *lkpi_led_wq;
+
+void lkpi_led_core_init(void)
+{
+    if (lkpi_led_wq == NULL)
+        lkpi_led_wq = lkpi_alloc_workqueue("lkpi-led", 0, 1);
+}
 
 static struct led_trigger *lkpi_led_find_trigger(const char *name)
 {
@@ -37,8 +45,10 @@ static enum led_brightness lkpi_led_on_value(const struct led_classdev *led)
 /* Called with lkpi_led_lock held. */
 static void lkpi_led_queue_brightness(struct led_classdev *led, enum led_brightness brightness)
 {
+    struct workqueue_struct *wq = lkpi_led_wq != NULL ? lkpi_led_wq : lkpi_system_wq;
+
     led->set_brightness = brightness;
-    (void)schedule_work(&led->set_brightness_work);
+    (void)queue_work(wq, &led->set_brightness_work);
 }
 
 /* Called with lkpi_led_lock held. */
@@ -47,6 +57,16 @@ static void lkpi_led_stop_blink_locked(struct led_classdev *led)
     led->blink_active = false;
     led->blink_oneshot = false;
     (void)del_timer(&led->blink_timer);
+}
+
+/* Called with lkpi_led_lock held. */
+static void lkpi_led_arm_blink_locked(struct led_classdev *led)
+{
+    unsigned long delay = led->blink_on ? led->blink_delay_on : led->blink_delay_off;
+
+    if (delay == 0)
+        delay = 1;
+    (void)mod_timer(&led->blink_timer, jiffies + delay);
 }
 
 /* Called with lkpi_led_lock held. */
@@ -227,8 +247,20 @@ void lkpi_led_trigger_blink(struct led_trigger *trigger, unsigned long delay_on,
             continue;
         }
         if (led->blink_active && !led->blink_oneshot && led->blink_delay_on == on_jiffies &&
-            led->blink_delay_off == off_jiffies)
+            led->blink_delay_off == off_jiffies) {
+            /*
+             * blink_active is the requested state, not proof that the
+             * one-shot timer is still armed.  A lost timer event used to
+             * leave the LED frozen forever because the next throughput tick
+             * took this early return.  Re-arm the remaining half of the
+             * cycle whenever the timer is no longer pending; the timer
+             * callback holds the same lock and re-arms before releasing it,
+             * so this cannot race a live callback.
+             */
+            if (!timer_pending(&led->blink_timer))
+                lkpi_led_arm_blink_locked(led);
             continue;
+        }
 
         led->blink_delay_on = on_jiffies;
         led->blink_delay_off = off_jiffies;
@@ -237,7 +269,9 @@ void lkpi_led_trigger_blink(struct led_trigger *trigger, unsigned long delay_on,
             led->blink_oneshot = false;
             led->blink_on = true;
             lkpi_led_queue_brightness(led, lkpi_led_on_value(led));
-            mod_timer(&led->blink_timer, jiffies + on_jiffies);
+            lkpi_led_arm_blink_locked(led);
+        } else if (!timer_pending(&led->blink_timer)) {
+            lkpi_led_arm_blink_locked(led);
         }
     }
     lkpi_spin_unlock_irqrestore(&lkpi_led_lock, flags);

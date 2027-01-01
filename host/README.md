@@ -72,8 +72,8 @@ wpa_cli -i uwifi0 -p /var/run/wpa_supplicant status
   `/var/run/wpa_supplicant/uwifi0`.
 - The rtw88 LED class device is built and bound to mac80211's throughput
   trigger.  It is solid on with an active radio and idle link, blinks with
-  traffic, and turns off when the trigger stops.  Brightness updates run on the
-  host workqueue.
+  traffic, and turns off when the trigger stops.  Brightness updates run on a
+  dedicated LED workqueue.
 
 The current security/crypto feature set remains the port's existing one:
 WPA2-PSK/open and internal crypto.  EAP/TLS, WPA3/SAE, WPS, P2P and D-Bus are

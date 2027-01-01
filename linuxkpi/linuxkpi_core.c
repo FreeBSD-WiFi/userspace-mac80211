@@ -1846,6 +1846,28 @@ static void lkpi_timer_cb(void *arg)
         t->tl_func(t);
 }
 
+/*
+ * A timer object has no OS handle of its own.  Attach one at setup and
+ * re-attach it lazily on the first mod_timer() after a timer_delete_sync().
+ * The delete-sync form frees the OSAL timer so a mac80211 per-TID aggregation
+ * timer that is stopped and its object freed does not leave a timer behind.
+ * The Linux API allows a still-live timer to be rearmed after del_timer_sync(),
+ * so the handle is created again on demand instead of requiring a second
+ * timer_setup().
+ */
+static int lkpi_timer_attach(struct timer_list *t)
+{
+    struct lkpi_callout_shell *shell = (struct lkpi_callout_shell *)(void *)t->_callout;
+
+    shell->owner = t;
+    shell->timer = lkpi_os_timer_new(lkpi_timer_cb, LKPI_OS_TIMER_ONCE, t, NULL);
+    shell->inited = (shell->timer != NULL) ? 1u : 0u;
+    lkpi_tstats.setups++;
+    if (shell->timer == NULL)
+        lkpi_tstats.new_fail++;
+    return shell->timer != NULL;
+}
+
 void lkpi_timer_setup(struct timer_list *t, void (*func)(struct timer_list *))
 {
     struct lkpi_callout_shell *shell = (struct lkpi_callout_shell *)(void *)t->_callout;
@@ -1868,12 +1890,7 @@ void lkpi_timer_setup(struct timer_list *t, void (*func)(struct timer_list *))
     t->tl_func = func;
     t->tl_pending = false;
 
-    shell->owner = t;
-    shell->timer = lkpi_os_timer_new(lkpi_timer_cb, LKPI_OS_TIMER_ONCE, t, NULL);
-    shell->inited = (shell->timer != NULL) ? 1u : 0u;
-    lkpi_tstats.setups++;
-    if (shell->timer == NULL)
-        lkpi_tstats.new_fail++;
+    (void)lkpi_timer_attach(t);
 }
 
 int lkpi_mod_timer(struct timer_list *t, unsigned long expires)
@@ -1882,7 +1899,13 @@ int lkpi_mod_timer(struct timer_list *t, unsigned long expires)
     long delta = (long)(expires - lkpi_jiffies());
     int was;
 
-    if (!shell->inited)
+    /*
+     * A timer that was stopped with timer_delete_sync() and never re-setup is
+     * live Linux API as long as the caller still owns it: del_timer_sync()
+     * does not clear the function.  Reattach only when the function is known,
+     * so a never-initialised timer is not accidentally created.
+     */
+    if (!shell->inited && (t->tl_func == NULL || !lkpi_timer_attach(t)))
         return 0;
 
     was = shell->pending ? 1 : 0;
@@ -1932,12 +1955,18 @@ int lkpi_del_timer(struct timer_list *t)
 
 int lkpi_del_timer_sync(struct timer_list *t)
 {
-    int was = lkpi_del_timer(t);
+    struct lkpi_callout_shell *shell = (struct lkpi_callout_shell *)(void *)t->_callout;
+    int was;
 
-    /* The callback clears the pending flag as its first act, so waiting for the
-	 * flag is waiting for a callback that was already in flight. */
-    while (t->tl_pending)
-        (void)lkpi_os_delay(1);
+    if (!shell->inited)
+        return 0;
+
+    was = t->tl_pending ? 1 : 0;
+    shell->pending = 0;
+    t->tl_pending = false;
+    (void)lkpi_os_timer_delete(shell->timer);
+    shell->timer = NULL;
+    shell->inited = 0;
     return was;
 }
 
@@ -2286,6 +2315,7 @@ void lkpi_core_init(void)
     lkpi_bh_wq = lkpi_alloc_workqueue("lkpi-bh", WQ_HIGHPRI, 1);
     if (lkpi_bh_wq == NULL)
         lkpi_fatal("the BH workqueue could not be created");
+    lkpi_led_core_init();
     lkpi_bh_unbarrier = lkpi_os_sem_new(8u, 0u, NULL);
     lkpi_work_init(&lkpi_rcu_reclaim_work, lkpi_rcu_reclaim);
 }

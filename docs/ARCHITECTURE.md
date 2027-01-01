@@ -70,9 +70,12 @@ Ethernet side is the same TAP bridge.
 
 `ports/posix/lkpi_os.c` implements the OS surface the LinuxKPI layer and the
 host binaries use: threads, mutexes, semaphores, timers, message queues, event
-groups, critical sections and the heap over pthreads, POSIX semaphores and
-POSIX timers.  Ticks are milliseconds.  Logical thread priorities are kept for
-diagnostics but not forced onto the host scheduler.
+groups, critical sections and the heap over pthreads, POSIX semaphores and a
+first-party timer list driven by one service thread.  A timer expiry does not
+create a thread: the service thread owns the sorted deadline list and invokes
+the callback, which is the liveness property the LinuxKPI's self-rearming
+mac80211 and LED timers assume.  Ticks are milliseconds.  Logical thread
+priorities are kept for diagnostics but not forced onto the host scheduler.
 
 `wifi-host` and `wifi-host-ap` start a 1 kHz tick thread
 (`host/host_platform.c`) that advances the LinuxKPI jiffies clock and owns the

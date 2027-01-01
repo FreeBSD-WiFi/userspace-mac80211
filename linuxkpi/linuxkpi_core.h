@@ -4101,6 +4101,7 @@ struct led_trigger {
 
 int lkpi_led_classdev_register(struct device *dev, struct led_classdev *led_cdev);
 void lkpi_led_classdev_unregister(struct led_classdev *led_cdev);
+void lkpi_led_core_init(void);
 int lkpi_led_trigger_register(struct led_trigger *trigger);
 void lkpi_led_trigger_unregister(struct led_trigger *trigger);
 void lkpi_led_trigger_event(struct led_trigger *trigger, enum led_brightness brightness);

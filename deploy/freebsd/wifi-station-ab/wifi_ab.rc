@@ -1,0 +1,139 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# PROVIDE: wifi_ab
+# REQUIRE: NETWORKING
+# BEFORE: wifi_station
+# KEYWORD: shutdown
+#
+# Userspace Wi-Fi A/B manager.  The manager itself owns wifi-host,
+# wpa_supplicant and dhclient for the selected release.  daemon(8) only
+# restarts the manager; components are not independently supervised so a
+# failed trial cannot be silently restarted as the same version.
+#
+. /etc/rc.subr
+
+name="wifi_ab"
+rcvar="${name}_enable"
+start_cmd="${name}_start"
+stop_cmd="${name}_stop"
+status_cmd="${name}_status"
+
+load_rc_config $name
+: ${wifi_ab_enable:=NO}
+
+wifi_ab_root="/root/userspace_wifi"
+wifi_ab_run="/var/run/wifi_ab"
+wifi_ab_log="$wifi_ab_root/logs/ab"
+
+wifi_ab_super_pid() {
+    echo "$wifi_ab_run/manager.super.pid"
+}
+
+wifi_ab_child_pid() {
+    echo "$wifi_ab_run/manager.pid"
+}
+
+wifi_ab_running() {
+    ws_f=$(wifi_ab_super_pid)
+    [ -s "$ws_f" ] || return 1
+    ws_p=$(cat "$ws_f" 2>/dev/null)
+    [ -n "$ws_p" ] || return 1
+    kill -0 "$ws_p" 2>/dev/null
+}
+
+wifi_ab_start() {
+    umask 077
+    mkdir -p "$wifi_ab_run" "$wifi_ab_log" "$wifi_ab_root/coredumps"
+    chmod 700 "$wifi_ab_run" "$wifi_ab_log" "$wifi_ab_root/coredumps"
+    if wifi_ab_running; then
+        return 0
+    fi
+    # Do not start the new manager while the legacy station daemons are
+    # still alive.  The manager makes the same check; failing here avoids a
+    # daemon(8) restart loop.
+    oldrun="/var/run/wifi_station"
+    for oldpid in "$oldrun"/*.super.pid "$oldrun"/*.pid; do
+        [ -s "$oldpid" ] || continue
+        old=$(cat "$oldpid" 2>/dev/null)
+        [ -n "$old" ] || continue
+        if kill -0 "$old" 2>/dev/null; then
+            echo "wifi_ab: legacy wifi_station process $old is running" >&2
+            return 1
+        fi
+    done
+    rm -f "$(wifi_ab_super_pid)" "$(wifi_ab_child_pid)"
+    /usr/sbin/daemon -r -H \
+        -p "$(wifi_ab_child_pid)" \
+        -P "$(wifi_ab_super_pid)" \
+        -o "$wifi_ab_log/manager.stderr" -m 3 \
+        -t "wifi_ab/manager" \
+        /usr/local/bin/python3 -u "$wifi_ab_root/ab/wifi-ab-manager.py"
+    # Give daemon(8) a chance to publish the pid files before the legacy
+    # service starts later in the boot sequence.
+    ws_i=0
+    while [ "$ws_i" -lt 50 ]; do
+        [ -s "$(wifi_ab_child_pid)" ] && break
+        sleep 0.1
+        ws_i=$((ws_i + 1))
+    done
+}
+
+wifi_ab_stop_one() {
+    ws_super=$(wifi_ab_super_pid)
+    ws_child=$(wifi_ab_child_pid)
+    ws_spid=
+    ws_cpid=
+    [ -s "$ws_super" ] && ws_spid=$(cat "$ws_super" 2>/dev/null)
+    [ -s "$ws_child" ] && ws_cpid=$(cat "$ws_child" 2>/dev/null)
+
+    if [ -n "$ws_spid" ] && kill -0 "$ws_spid" 2>/dev/null; then
+        kill -TERM "$ws_spid" 2>/dev/null || true
+    fi
+    ws_i=0
+    while [ "$ws_i" -lt 300 ]; do
+        if [ -z "$ws_spid" ] || ! kill -0 "$ws_spid" 2>/dev/null; then
+            break
+        fi
+        sleep 0.1
+        ws_i=$((ws_i + 1))
+    done
+    if [ -n "$ws_spid" ] && kill -0 "$ws_spid" 2>/dev/null; then
+        kill -KILL "$ws_spid" 2>/dev/null || true
+    fi
+    if [ -n "$ws_cpid" ] && kill -0 "$ws_cpid" 2>/dev/null; then
+        kill -TERM "$ws_cpid" 2>/dev/null || true
+        ws_i=0
+        while [ "$ws_i" -lt 100 ]; do
+            kill -0 "$ws_cpid" 2>/dev/null || break
+            sleep 0.1
+            ws_i=$((ws_i + 1))
+        done
+        if kill -0 "$ws_cpid" 2>/dev/null; then
+            kill -KILL "$ws_cpid" 2>/dev/null || true
+        fi
+    fi
+    rm -f "$ws_super" "$ws_child"
+}
+
+wifi_ab_stop() {
+    wifi_ab_stop_one
+    # If the manager was killed without cleaning up, reap the children it
+    # recorded.  --cleanup refuses when the legacy station is active.
+    if [ -x /root/userspace_wifi/ab/wifi-ab-manager.py ]; then
+        /usr/local/bin/python3 /root/userspace_wifi/ab/wifi-ab-manager.py \
+            --cleanup >/dev/null 2>&1 || true
+    fi
+    return 0
+}
+
+wifi_ab_status() {
+    if wifi_ab_running; then
+        /usr/local/sbin/wifi-abctl --root "$wifi_ab_root" status
+        return $?
+    fi
+    echo "wifi_ab: not running"
+    return 1
+}
+
+run_rc_command "$1"

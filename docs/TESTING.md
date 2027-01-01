@@ -6,7 +6,7 @@ for another.
 | Tier | Command | Answers | Needs |
 |---|---|---|---|
 | static | `make check-static` / `tools/ci.sh static` | do the licence boundary, documentation, vendor repositories and configuration agree with the tree? | python3 and git |
-| host | `make check` / `tools/ci.sh host` | do both host roles build, and do the station-link, standard wpa_supplicant/wpa_cli and host AP runtime regressions pass? | a C compiler, make, libusb-1.0 and python3 |
+| host | `make check` / `tools/ci.sh host` | do both host roles build, and do the station-link, standard wpa_supplicant/wpa_cli, host AP runtime and OSAL timer regressions pass? | a C compiler, make, libusb-1.0 and python3 |
 | full | `tools/ci.sh full` | is the firmware pin present and verified? | the host tier plus pre-fetched firmware |
 | bench | the lab harness | did the radio scan, join, beacon and move bytes? | the hardware, an AP and peer, and lab credentials outside this repository |
 
@@ -38,8 +38,9 @@ tier and their raw evidence is kept outside this repository.
 ## Host build and regression
 
 `make check` runs the static gates, then `make -C host` (both roles), then
-the three host regressions (`tests/host/hostap-runtime`,
-`tests/host/sta-link` and `tests/host/wpa-standard`).
+the four host regressions (`tests/host/hostap-runtime`,
+`tests/host/sta-link`, `tests/host/wpa-standard` and
+`tests/host/lkpi-timer`).
 
 The station-link regression starts the real `host/sta_link_server.c` against a
 stub cfg80211 seam in one process and the real supplicant-side
@@ -67,6 +68,12 @@ recorded 5 GHz bench below, not by this test.
 The AP runtime regression links the real hostapd 2.12 runtime and driver
 objects against a stub cfg80211 seam; it starts, enables and stops open and
 WPA2 AP configurations without a radio.
+
+The OSAL timer regression builds `ports/posix/lkpi_os.c` directly and covers a
+one-shot expiry, 200 self-rearms from inside the callback, stop and restart,
+delete while a callback is running, and repeated create/start/delete cycles.
+These are the timer properties the mac80211 throughput LED trigger and its
+blink timer depend on; it needs no radio or wireless core.
 
 `wifi-host` and `wifi-host-ap` can also be exercised with `--init-only`, which
 initialises LinuxKPI, runs the module-init walk, loads the driver shared

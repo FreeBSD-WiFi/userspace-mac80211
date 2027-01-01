@@ -34,6 +34,7 @@ tests:
 	+$(MAKE) -C tests/host/hostap-runtime
 	+$(MAKE) -C tests/host/sta-link
 	+$(MAKE) -C tests/host/wpa-standard
+	+$(MAKE) -C tests/host/lkpi-timer
 
 check-static:
 	$(ROOT)/tools/check-static.sh
@@ -43,6 +44,7 @@ check: check-static
 	+$(MAKE) -C tests/host/hostap-runtime
 	+$(MAKE) -C tests/host/sta-link
 	+$(MAKE) -C tests/host/wpa-standard
+	+$(MAKE) -C tests/host/lkpi-timer
 
 clean:
 	+$(MAKE) -C host clean
@@ -50,7 +52,8 @@ clean:
 		$(ROOT)/build/sta-link-test-server \
 		$(ROOT)/build/sta-link-test-client \
 		$(ROOT)/build/wpa-standard-test-fake-host \
-		$(ROOT)/build/wpa-standard-test-driver
+		$(ROOT)/build/wpa-standard-test-driver \
+		$(ROOT)/build/lkpi-timer-test
 
 distclean:
 	rm -rf $(ROOT)/build

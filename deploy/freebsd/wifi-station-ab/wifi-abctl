@@ -1,0 +1,171 @@
+#!/usr/local/bin/python3
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Local control for the A/B Wi-Fi station manager.  The control surface is a
+# root-only request file in /var/run/wifi_ab; the manager is independent of the
+# network and continues a switch after the invoking session drops.
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(os.environ.get("WIFI_AB_ROOT", "/root/userspace_wifi"))
+RUN_DIR = Path(os.environ.get("WIFI_AB_RUN_DIR", "/var/run/wifi_ab"))
+STATE_DIR = Path(os.environ.get("WIFI_AB_STATE_DIR", "/var/db/wifi_ab"))
+STATUS = RUN_DIR / "status.json"
+REQUEST = RUN_DIR / "request.json"
+MANAGER = ROOT / "ab" / "wifi-ab-manager.py"
+
+
+def atomic_json(path, value):
+    path = Path(path)
+    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(value, f, indent=2, sort_keys=True)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+
+
+def read_status():
+    try:
+        with open(STATUS, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def manager_alive(status):
+    if not status:
+        return False
+    pid = status.get("manager_pid")
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def status_command(as_json):
+    status = read_status()
+    if status is None:
+        print("wifi_ab: manager not running (no status)")
+        return 1
+    if as_json:
+        print(json.dumps(status, indent=2, sort_keys=True))
+        return 0
+    print("manager: pid=%s phase=%s active=%s" %
+          (status.get("manager_pid"), status.get("phase"), status.get("active")))
+    print("last_good=%s previous=%s candidate=%s bad=%s" %
+          (status.get("last_good"), status.get("previous"),
+           status.get("candidate"), ",".join(status.get("bad") or []) or "-"))
+    health = status.get("health") or {}
+    print("health: link_ok=%s probe_ok=%s reason=%s" %
+          (health.get("link_ok"), health.get("probe_ok"), health.get("reason")))
+    if status.get("trial_remaining") is not None:
+        print("trial remaining: %ss" % status.get("trial_remaining"))
+    print("activity: %s" % status.get("activity"))
+    if status.get("last_request_result"):
+        print("last request: %s" % status.get("last_request_result"))
+    components = status.get("components") or {}
+    if components:
+        print("components:")
+        for name in sorted(components):
+            rec = components[name]
+            print("  %s: pid=%s release=%s running=%s" %
+                  (name, rec.get("pid"), rec.get("release"), rec.get("running")))
+    return 0
+
+
+def require_manager():
+    status = read_status()
+    if not manager_alive(status):
+        print("wifi_ab: manager is not running", file=sys.stderr)
+        return None
+    return status
+
+
+def request_command(cmd):
+    if os.geteuid() != 0:
+        print("wifi-abctl: must run as root", file=sys.stderr)
+        return 1
+    status = require_manager()
+    if status is None:
+        return 1
+    request = dict(cmd)
+    request["requested_at"] = time.time()
+    if "not_before" not in request and request.get("delay"):
+        request["not_before"] = time.time() + float(request.pop("delay"))
+    request.pop("delay", None)
+    RUN_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    atomic_json(REQUEST, request)
+    print("wifi_ab: request queued: %s" % request.get("cmd"))
+    return 0
+
+
+def check_command(release, preflight):
+    if os.geteuid() != 0:
+        print("wifi-abctl: must run as root", file=sys.stderr)
+        return 1
+    args = [sys.executable, str(MANAGER), "--root", str(ROOT),
+            "--check-release", release]
+    if preflight:
+        args.append("--preflight")
+    return subprocess.call(args)
+
+
+def main():
+    global ROOT, RUN_DIR, STATE_DIR, STATUS, REQUEST, MANAGER
+    parser = argparse.ArgumentParser(description="A/B Wi-Fi station control")
+    parser.add_argument("--root", default=str(ROOT))
+    sub = parser.add_subparsers(dest="command", required=True)
+    p_status = sub.add_parser("status")
+    p_status.add_argument("--json", action="store_true")
+    p_check = sub.add_parser("check")
+    p_check.add_argument("release")
+    p_check.add_argument("--preflight", action="store_true")
+    p_trial = sub.add_parser("trial")
+    p_trial.add_argument("release")
+    p_trial.add_argument("--delay", type=float, default=0.0)
+    p_rollback = sub.add_parser("rollback")
+    p_reset = sub.add_parser("reset-bad")
+    p_reset.add_argument("release")
+    args = parser.parse_args()
+    ROOT = Path(args.root)
+    RUN_DIR = Path(os.environ.get("WIFI_AB_RUN_DIR", "/var/run/wifi_ab"))
+    STATE_DIR = Path(os.environ.get("WIFI_AB_STATE_DIR", "/var/db/wifi_ab"))
+    STATUS = RUN_DIR / "status.json"
+    REQUEST = RUN_DIR / "request.json"
+    MANAGER = ROOT / "ab" / "wifi-ab-manager.py"
+
+    if args.command == "status":
+        return status_command(args.json)
+    if args.command == "check":
+        return check_command(args.release, args.preflight)
+    if args.command == "trial":
+        return request_command({"cmd": "trial", "release": args.release,
+                                "delay": args.delay})
+    if args.command == "rollback":
+        return request_command({"cmd": "rollback"})
+    if args.command == "reset-bad":
+        return request_command({"cmd": "reset_bad", "release": args.release})
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
